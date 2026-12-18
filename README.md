@@ -33,6 +33,7 @@
 - **Privacy & Telemetry:** Disable telemetry services/tasks, advertising ID, Cortana/Web search, Xbox Live/Game Bar, Office/Browser/NVIDIA telemetry, Recall/Copilot AI (Win11).
 - **Performance & Services:** Disable Superfetch/SysMain, network throttling, NTFS last access timestamp, Modern Standby, Print/Fax/Search/Error Reporting, Windows Update policy control, Driver update exclusion.
 - **Windows 10 / 11 UI & Policies:** Classic context menu, taskbar alignment, Widgets/Chat removal, Long Paths, Classic Photo Viewer, TPM/VBS toggles (`/unsafe`).
+- **Beginner Hover Explanations:** Hovering any tweak toggle shows a detailed teaching tip — *What it does / When ON / When OFF / Caution* — in plain language (catalog: `Optimizer/TweakDescriptions.cs`, EN for General/Windows 11/Advanced, VN for General; other languages keep their short translated tip). Security-relevant toggles (SmartScreen, System Restore, VBS, updates) explicitly warn what protection is lost.
 
 ### 2. Execution Control (Script, Interpreter & LOLBin Blocking)
 - **Horizontal Multi-Column UI:** Live system status probed directly from Windows Registry (`BLOCKED` in Red, `NOT BLOCKED` in Green, `PENDING` in Amber).

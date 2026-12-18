@@ -1166,6 +1166,8 @@ namespace Optimizer {
                 newsInterestsSw.Label.Tag = OptionsHelper.TranslationList["newsInterestsSw"].ToString();
                 enableUtcSw.Label.Tag = OptionsHelper.TranslationList["enableUtcSw"].ToString();
                 regBackupSw.Label.Tag = OptionsHelper.TranslationList["regBackupSw"].ToString();
+                // Detailed beginner hover explanations (What / When ON / When OFF / Caution)
+                TweakDescriptions.Apply(this);
             }
             catch (Exception err)
             {

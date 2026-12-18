@@ -11,6 +11,7 @@ namespace Optimizer {
         public event EventHandler ToggleClicked;
 
         bool _hover;
+        readonly Timer _tipTimer = new Timer { Interval = 450 };
 
         public ToggleCard()
         {
@@ -35,7 +36,15 @@ namespace Optimizer {
                 c.MouseMove += Card_MouseMove;
             }
 
+            _tipTimer.Tick += TipTimer_Tick;
             ApplyTheme(ThemeManager.Current);
+        }
+
+        void TipTimer_Tick(object sender, EventArgs e)
+        {
+            _tipTimer.Stop();
+            if (!_hover || Label.Tag == null) return;
+            TipBubble.ShowHover(Label, LabelText, Label.Tag.ToString());
         }
 
         public string LabelText
@@ -100,6 +109,8 @@ namespace Optimizer {
 
             _hover = hover;
             ApplyTheme(ThemeManager.Current);
+            if (hover && Label.Tag != null) _tipTimer.Start();
+            else { _tipTimer.Stop(); TipBubble.HideHover(Label); }
         }
 
         private void Card_MouseEnter(object sender, EventArgs e)
@@ -144,6 +155,13 @@ namespace Optimizer {
         {
             RefreshHoverFromCursor();
             base.OnMouseLeave(e);
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            _tipTimer.Stop();
+            TipBubble.HideHover(Label);
+            base.OnHandleDestroyed(e);
         }
 
         protected override void OnHandleCreated(EventArgs e)
