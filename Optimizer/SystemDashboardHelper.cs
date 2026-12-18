@@ -32,6 +32,9 @@ namespace Optimizer {
             public double NetworkSentPerSecond { get; set; }
             public string AdapterSummary { get; set; }
             public List<string> Warnings { get; set; }
+            /// <summary>True when delta metrics (CPU/network) had no baseline yet,
+            /// so the UI shows "warming up" instead of a misleading N/A.</summary>
+            public bool WarmingUp { get; set; }
         }
 
         internal sealed class HistoryEvent {
@@ -46,6 +49,9 @@ namespace Optimizer {
         // ------------------------------------------------------------------ live sampling
 
         internal sealed class LiveMonitor : IDisposable {
+            // Sample() runs on a background thread; the lock keeps baseline state
+            // consistent if a warm-up reset ever overlaps a timer sample.
+            readonly object _gate = new object();
             ulong _prevIdle, _prevKernel, _prevUser;
             bool _hasCpuBaseline;
             long _prevNetReceived, _prevNetSent;
@@ -62,9 +68,6 @@ namespace Optimizer {
                 {
                     _diskBusy = new PerformanceCounter("PhysicalDisk", "% Disk Time", "_Total", true);
                     _diskBytes = new PerformanceCounter("PhysicalDisk", "Disk Bytes/sec", "_Total", true);
-                    // Prime the counters: the first NextValue() of a rate counter is always 0.
-                    _diskBusy.NextValue();
-                    _diskBytes.NextValue();
                 }
                 catch (Exception ex)
                 {
@@ -72,26 +75,75 @@ namespace Optimizer {
                         "). This happens on localized Windows where counter names differ; CPU/RAM/Network still work.";
                     DisposeCounters();
                 }
+                // Prime every delta baseline up front (disk rate counters return 0
+                // on their first NextValue(); CPU/network need a previous reading),
+                // so the first real Sample() can already report values.
+                ResetBaselines();
+            }
+
+            /// <summary>
+            /// Captures fresh CPU / network / disk baselines NOW. The panel calls
+            /// this when the Live tab is shown or resumed, waits ~450 ms, then
+            /// samples - so delta values appear almost immediately and never span
+            /// a hidden/paused period (which would average them toward zero).
+            /// </summary>
+            public void ResetBaselines()
+            {
+                lock (_gate)
+                {
+                    _hasCpuBaseline = false;
+                    _hasNetBaseline = false;
+                    try
+                    {
+                        ulong idle, kernel, user;
+                        if (GetSystemTimes(out idle, out kernel, out user))
+                        {
+                            _prevIdle = idle; _prevKernel = kernel; _prevUser = user;
+                            _hasCpuBaseline = true;
+                        }
+                    }
+                    catch { /* Sample() will surface the failure as a warning */ }
+                    try
+                    {
+                        long received, sent, linkBitsPerSecond;
+                        List<string> adapters;
+                        ReadNetworkTotals(out received, out sent, out linkBitsPerSecond, out adapters);
+                        _prevNetReceived = received;
+                        _prevNetSent = sent;
+                        _prevNetTimeUtc = DateTime.UtcNow;
+                        _hasNetBaseline = true;
+                    }
+                    catch { /* Sample() will surface the failure as a warning */ }
+                    try
+                    {
+                        if (_diskBusy != null) _diskBusy.NextValue();
+                        if (_diskBytes != null) _diskBytes.NextValue();
+                    }
+                    catch { /* SampleDisk() will surface the failure as a warning */ }
+                }
             }
 
             public LiveSnapshot Sample()
             {
-                LiveSnapshot snap = new LiveSnapshot
+                lock (_gate)
                 {
-                    TimestampLocal = DateTime.Now,
-                    DiskBytesPerSecond = -1,
-                    NetworkReceivedPerSecond = -1,
-                    NetworkSentPerSecond = -1,
-                    AdapterSummary = string.Empty,
-                    Warnings = new List<string>()
-                };
-                if (_diskWarning != null) snap.Warnings.Add(_diskWarning);
+                    LiveSnapshot snap = new LiveSnapshot
+                    {
+                        TimestampLocal = DateTime.Now,
+                        DiskBytesPerSecond = -1,
+                        NetworkReceivedPerSecond = -1,
+                        NetworkSentPerSecond = -1,
+                        AdapterSummary = string.Empty,
+                        Warnings = new List<string>()
+                    };
+                    if (_diskWarning != null) snap.Warnings.Add(_diskWarning);
 
-                SampleCpu(snap);
-                SampleMemory(snap);
-                SampleDisk(snap);
-                SampleNetwork(snap);
-                return snap;
+                    SampleCpu(snap);
+                    SampleMemory(snap);
+                    SampleDisk(snap);
+                    SampleNetwork(snap);
+                    return snap;
+                }
             }
 
             void SampleCpu(LiveSnapshot snap)
@@ -99,7 +151,12 @@ namespace Optimizer {
                 try
                 {
                     ulong idle, kernel, user;
-                    if (!GetSystemTimes(out idle, out kernel, out user)) return;
+                    if (!GetSystemTimes(out idle, out kernel, out user))
+                    {
+                        snap.Warnings.Add("CPU sampling failed: GetSystemTimes returned an error.");
+                        return;
+                    }
+                    if (!_hasCpuBaseline) snap.WarmingUp = true;
                     if (_hasCpuBaseline)
                     {
                         ulong idleDelta = idle - _prevIdle;
@@ -125,7 +182,11 @@ namespace Optimizer {
                 {
                     MemoryStatusEx status = new MemoryStatusEx();
                     status.Length = (uint)Marshal.SizeOf(typeof(MemoryStatusEx));
-                    if (!GlobalMemoryStatusEx(ref status)) return;
+                    if (!GlobalMemoryStatusEx(ref status))
+                    {
+                        snap.Warnings.Add("Memory sampling failed: GlobalMemoryStatusEx returned an error.");
+                        return;
+                    }
                     snap.MemoryTotalBytes = (long)status.TotalPhys;
                     snap.MemoryUsedBytes = (long)(status.TotalPhys - status.AvailPhys);
                     snap.MemoryUsedPercent = status.MemoryLoad;
@@ -156,25 +217,23 @@ namespace Optimizer {
             {
                 try
                 {
-                    long received = 0, sent = 0, linkBitsPerSecond = 0;
-                    List<string> adapters = new List<string>();
-                    foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
-                    {
-                        if (nic.OperationalStatus != OperationalStatus.Up) continue;
-                        if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
-                            nic.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
-                        IPv4InterfaceStatistics stats = nic.GetIPv4Statistics();
-                        received += stats.BytesReceived;
-                        sent += stats.BytesSent;
-                        if (nic.Speed > 0) linkBitsPerSecond += nic.Speed;
-                        adapters.Add(nic.Name);
-                    }
+                    long received, sent, linkBitsPerSecond;
+                    List<string> adapters;
+                    ReadNetworkTotals(out received, out sent, out linkBitsPerSecond, out adapters);
+                    // Cap the summary so the gauge detail zone never overflows:
+                    // first two adapters, then "+N more".
                     snap.AdapterSummary = adapters.Count == 0
                         ? "No active adapter"
-                        : string.Join(", ", adapters.ToArray());
+                        : adapters.Count <= 2
+                            ? string.Join(", ", adapters.ToArray())
+                            : adapters[0] + ", " + adapters[1] + " +" + (adapters.Count - 2) + " more";
 
                     DateTime nowUtc = DateTime.UtcNow;
-                    if (_hasNetBaseline)
+                    if (!_hasNetBaseline)
+                    {
+                        snap.WarmingUp = true;
+                    }
+                    else
                     {
                         double seconds = (nowUtc - _prevNetTimeUtc).TotalSeconds;
                         if (seconds > 0.1)
@@ -186,6 +245,10 @@ namespace Optimizer {
                                 double usedBits = (snap.NetworkReceivedPerSecond + snap.NetworkSentPerSecond) * 8.0;
                                 snap.NetworkUtilizationPercent = Math.Min(100, 100.0 * usedBits / linkBitsPerSecond);
                             }
+                        }
+                        else
+                        {
+                            snap.WarmingUp = true;
                         }
                     }
                     _prevNetReceived = received;
@@ -199,6 +262,24 @@ namespace Optimizer {
                 }
             }
 
+            static void ReadNetworkTotals(out long received, out long sent,
+                out long linkBitsPerSecond, out List<string> adapters)
+            {
+                received = 0; sent = 0; linkBitsPerSecond = 0;
+                adapters = new List<string>();
+                foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                    if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                        nic.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    IPv4InterfaceStatistics stats = nic.GetIPv4Statistics();
+                    received += stats.BytesReceived;
+                    sent += stats.BytesSent;
+                    if (nic.Speed > 0) linkBitsPerSecond += nic.Speed;
+                    adapters.Add(nic.Name);
+                }
+            }
+
             void DisposeCounters()
             {
                 if (_diskBusy != null) { _diskBusy.Dispose(); _diskBusy = null; }
@@ -207,9 +288,12 @@ namespace Optimizer {
 
             public void Dispose()
             {
-                if (_disposed) return;
-                _disposed = true;
-                DisposeCounters();
+                lock (_gate)
+                {
+                    if (_disposed) return;
+                    _disposed = true;
+                    DisposeCounters();
+                }
             }
 
             [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
