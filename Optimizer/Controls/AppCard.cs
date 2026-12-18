@@ -138,6 +138,8 @@ namespace Optimizer {
         public AppCard()
         {
             InitializeComponent();
+            appTitle.Font = Typography.Get(11f, Typography.Weight.Semibold);
+            appSubtitle.Font = Typography.Get(9.5f, Typography.Weight.Regular);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
             foreach (Control c in new Control[] { appTitle, appImage, appSubtitle })

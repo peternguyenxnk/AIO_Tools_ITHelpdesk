@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Optimizer {
@@ -26,6 +26,8 @@ namespace Optimizer {
         public string Manufacturer { get; set; }
         public string MemoryType { get; set; }
         public UInt32 Speed { get; set; }
+        public string DeviceLocator { get; set; }
+        public string PartNumber { get; set; }
     }
 
     public sealed class VirtualMemory {
@@ -42,6 +44,8 @@ namespace Optimizer {
         public UInt32 RefreshRate { get; set; }
         public string DACType { get; set; }
         public string VideoMemoryType { get; set; }
+        public string DriverVersion { get; set; }
+        public string DriverDate { get; set; }
     }
 
     public sealed class Disk {
@@ -50,6 +54,8 @@ namespace Optimizer {
         public string MediaType { get; set; }
         public string Model { get; set; }
         public ByteSize Capacity { get; set; }
+        public string SerialNumber { get; set; }
+        public string InterfaceType { get; set; }
     }
 
     public sealed class Volume {
@@ -63,6 +69,7 @@ namespace Optimizer {
         public ByteSize UsedSpace { get; set; }
         public string Indexing { get; set; }
         public string Label { get; set; }
+        public string DeviceId { get; set; }
     }
 
     public sealed class NetworkDevice {

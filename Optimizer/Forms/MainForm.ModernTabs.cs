@@ -129,12 +129,27 @@ namespace Optimizer {
             InitDiskActivityUi();
             InitDnsUi();
             InitPingerUi();
+            InitNetworkToolsUi();
             InitHostsUi();
             InitAppsUi();
             InitIntegratorUi();
             InitRegistryUi();
             InitOptionsUi();
             RefreshModernTabStrings();
+        }
+
+        TabPage _networkToolsPage;
+
+        void InitNetworkToolsUi()
+        {
+            _networkToolsPage = new TabPage("Toolbox");
+            NetworkToolsPanel panel = new NetworkToolsPanel();
+            panel.NavigateRequested += target =>
+            {
+                if (networkMonitorTab != null) tabCollection.SelectedTab = networkMonitorTab;
+            };
+            _networkToolsPage.Controls.Add(panel);
+            netTools.TabPages.Add(_networkToolsPage);
         }
 
         void RefreshModernTabStrings()

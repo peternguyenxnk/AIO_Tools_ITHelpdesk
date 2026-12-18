@@ -136,6 +136,26 @@ namespace Optimizer {
             using (SolidBrush b = new SolidBrush(bg)) e.Graphics.FillRectangle(b, e.Bounds);
 
             Color fg = StatusColor(e.SubItem.Text, p);
+            string badge = e.SubItem.Text == null ? string.Empty : e.SubItem.Text.Trim().ToUpperInvariant();
+            if (badge == "PASS" || badge == "INFO" || badge == "WARN" || badge == "FAIL" || badge == "OK")
+            {
+                // Colored status chip (green/amber/red) instead of plain colored text.
+                Rectangle chip = new Rectangle(e.Bounds.X + Draw.SI(6), e.Bounds.Y + Draw.SI(3),
+                    Math.Min(e.Bounds.Width - Draw.SI(12), Draw.SI(64)), Math.Max(Draw.SI(14), e.Bounds.Height - Draw.SI(6)));
+                using (GraphicsPath path = Rounded(chip, Draw.SI(7)))
+                using (SolidBrush fill = new SolidBrush(Color.FromArgb(46, fg)))
+                using (Pen edge = new Pen(Color.FromArgb(140, fg)))
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    e.Graphics.FillPath(fill, path);
+                    e.Graphics.DrawPath(edge, path);
+                }
+                TextRenderer.DrawText(e.Graphics, badge,
+                    Typography.Get(9f, Typography.Weight.Semibold), chip, fg,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                return;
+            }
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y,
                 Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text,
@@ -144,14 +164,26 @@ namespace Optimizer {
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
+        static GraphicsPath Rounded(Rectangle rect, int radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            int d = Math.Max(2, radius * 2);
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
         /// <summary>Semantic status coloring shared by every Phase 2 list.</summary>
         internal static Color StatusColor(string text, Palette p)
         {
             if (string.IsNullOrEmpty(text)) return p.TextPrimary;
             string t = text.Trim().ToUpperInvariant();
-            if (t == "PASS" || t == "OK" || t == "HEALTHY" || t == "CLEAN" || t == "INFO")
+            if (t == "PASS" || t == "OK" || t == "HEALTHY" || t == "CLEAN")
                 return p.IsDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 101, 52);
-            if (t == "WARN" || t == "WARNING" || t == "SKIPPED" || t == "HANG" || t == "UPDATE")
+            if (t == "INFO" || t == "WARN" || t == "WARNING" || t == "SKIPPED" || t == "HANG" || t == "UPDATE")
                 return p.IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(146, 64, 14);
             if (t == "FAIL" || t == "ERROR" || t == "CRITICAL" || t == "CRASH" || t == "BSOD" ||
                 t == "UNEXPECTED SHUTDOWN" || t == "MATCH" || t == "UNHEALTHY")
@@ -340,7 +372,9 @@ namespace Optimizer {
         internal static string FormatBytes(long bytes)
         {
             if (bytes < 0) return "N/A";
-            string[] units = { "B", "KB", "MB", "GB", "TB" };
+            // Binary units labeled honestly (GiB = 2^30 bytes) so disk/RAM sizes never
+            // appear to disagree with decimal-GB figures elsewhere (owner screenshot).
+            string[] units = { "B", "KiB", "MiB", "GiB", "TiB" };
             double value = bytes;
             int unit = 0;
             while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }

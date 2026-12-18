@@ -47,10 +47,29 @@
 | **System Hardening & Privacy** | General / Windows 10-11 / Advanced tweaks, privacy & telemetry controls, performance & services, UI/policy options, silent JSON automation + CLI switches |
 | **Security & Compliance** | Execution Control (script extensions, interpreters, LOLBins), CIS Benchmark Windows 11 (score, restore point, Restore Defaults), **YARA Scanner** (Phase 2) |
 | **Monitoring & Diagnostics** | **Dashboard & History** (Phase 2), Network Monitor, Network/Pinger + DNS switcher, Disk Activity, Hardware Inspector, **Hardware Diagnostics** (Phase 2), Devices & Drivers |
-| **Classic Helpdesk Utilities** | UWP Apps uninstaller, Startup Manager, Apps Downloader, Cleaner, File Handles unlocker, HOSTS Editor, Registry repair, Integrator |
+| **Classic Helpdesk Utilities** | Uninstall Software (Microsoft Store/UWP apps),  Startup Manager, Apps Downloader, Cleaner, File Handles unlocker, HOSTS Editor, Registry repair, Integrator |
 | **Reporting & Configuration** | Application Config + ISO/IEC 27001 HTML audit report (SHA-256 digest, Teams/Slack/Discord/Telegram/SMTP dispatch, YARA Section 7), Options |
 
 **Working rules confirmed this session:** re-read README + project .md files before every session (multi-agent); log every error with root cause/fix/prevention in `PROJECT_INSTRUCTIONS.md` Build Issues Log; commit names `Preview_<Version>_<Short change or error name>` given before every push; YARA engine bundled in release ZIP (`tools/yara64.exe`), rules stay external in `rules/` for easy IOC updates (not embedded in the exe); backups local only, `01_OriginalSourceCode/` never touched.
+
+---
+
+## 1d. UI Pass 2 + Network Toolbox (2026-12-18 23:44-23:45 owner feedback, pending CI + screenshot smoke test)
+
+- Detailed tweak hovers completed to **69 EN + 69 VN** (Windows 11/Advanced VN added).
+- **UWP Apps renamed to Uninstall Software** (EN.json labels; internal names unchanged); Apps tab larger fonts; logo redrawn in code (original white mask, red accents, dark rounded square in `Theme/LogoArt.cs`; `optimizer.ico` exe/taskbar icon unchanged - follow-up to regenerate).
+- Cleaner rebalanced: category column 44%, larger fonts, right summary guidance + selected count before Analyze.
+- **Network Toolbox** new tab beside Ping/DNS: Overview / Traceroute / DNS Lookup (A/AAAA/CNAME/MX/TXT/NS) / Port Checker / Quick Fix (Flush DNS, DHCP renew, Winsock/TCP-IP reset with confirmation); `NetworkToolsHelper.cs` + `Controls/NetworkToolsPanel.cs`, async/cancellable, beginner hovers, shortcuts to Network Monitor instead of duplicating LAN/Wi-Fi/Connections.
+- Unverified: compile (no MSBuild here), logo at small size, Cleaner balance/buttons, Uninstall Software label, Apps fonts, Windows 11 hovers VN/EN, Network Toolbox tools on Windows.
+
+---
+
+## 1e. Hardware Tab Rework (2026-12-18 23:50 owner Storage review, pending CI + screenshot smoke test)
+
+- Root cause of duplicate partitions: `IndiciumHelper.GetVolumes()` appended to static `Volumes` without clearing (same for network adapters/peripherals) - every refresh duplicated rows. Fixed by clearing per query + dedupe by volume DeviceID in `HardwarePanel`; identical CPUs grouped, NICs/peripherals deduped, Save/Copy duplicate-free.
+- Storage: partition cards (letter + label + filesystem, Used/Free bars, amber <15% / red <10% free), disk summary (model/interface NVMe/SATA/USB/virtual/firmware/serial/health badge), consistent GiB (decimal GB once in summary), friendly SMART not-exposed wording, SSD temperature/wear/power-on hours/uncorrected errors via `MSFT_StorageReliabilityCounter` when exposed, Measure speed / Quick SMART buttons navigate to Hardware Diagnostics.
+- All Hardware tabs: per-tab summary, PASS/INFO/WARN/FAIL badge chips (INFO amber), RAM slot/part + in-use %, GPU driver version/date, NIC link speed, battery wear guidance.
+- Unverified: compile, Storage dedupe/cards/badges on VM + real NVMe/SATA, SMART wording, speed-link navigation, other tabs at wide/narrow widths.
 
 ---
 

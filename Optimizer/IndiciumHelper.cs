@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Management;
@@ -120,6 +120,8 @@ namespace Optimizer {
                     module = new RAM();
 
                     module.BankLabel = Convert.ToString(mo.Properties["BankLabel"].Value);
+                    module.DeviceLocator = Convert.ToString(mo.Properties["DeviceLocator"].Value);
+                    module.PartNumber = Convert.ToString(mo.Properties["PartNumber"].Value);
                     module.Capacity = ByteSize.FromBytes(Convert.ToDouble(mo.Properties["Capacity"].Value));
                     module.Manufacturer = Convert.ToString(mo.Properties["Manufacturer"].Value);
                     module.Speed = Convert.ToUInt32(mo.Properties["Speed"].Value);
@@ -221,6 +223,8 @@ namespace Optimizer {
                     disk.BytesPerSector = Convert.ToUInt32(mo2.Properties["BytesPerSector"].Value);
                     disk.FirmwareRevision = Convert.ToString(mo2.Properties["FirmwareRevision"].Value);
                     disk.MediaType = Convert.ToString(mo2.Properties["MediaType"].Value);
+                    disk.SerialNumber = Convert.ToString(mo2.Properties["SerialNumber"].Value);
+                    disk.InterfaceType = Convert.ToString(mo2.Properties["InterfaceType"].Value);
                     disk.Capacity = ByteSize.FromBytes(Convert.ToDouble(mo2.Properties["Size"].Value));
 
                     disks.Add(disk);
@@ -236,6 +240,11 @@ namespace Optimizer {
 
         public static void GetVolumes()
         {
+            // Static lists must be cleared per call: appending without clearing duplicated
+            // every partition on each Hardware refresh (owner screenshot 2026-12-18).
+            Volumes.Clear();
+            Opticals.Clear();
+            Removables.Clear();
             try
             {
                 ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Volume");
@@ -256,6 +265,7 @@ namespace Optimizer {
                     bool temp2 = Convert.ToBoolean(mo.Properties["IndexingEnabled"].Value);
                     volume.Indexing = (temp2) ? "Yes" : "No";
                     volume.Label = Convert.ToString(mo.Properties["Label"].Value);
+                    volume.DeviceId = Convert.ToString(mo.Properties["DeviceID"].Value);
 
                     if (i == 2)
                     {
@@ -279,6 +289,8 @@ namespace Optimizer {
 
         public static void GetPeripherals()
         {
+            Keyboards.Clear();
+            PointingDevices.Clear();
             try
             {
                 ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT * FROM Win32_Keyboard");
@@ -346,6 +358,8 @@ namespace Optimizer {
                     gpu.ResolutionY = Convert.ToUInt32(mo.Properties["CurrentVerticalResolution"].Value);
                     gpu.RefreshRate = Convert.ToUInt32(mo.Properties["CurrentRefreshRate"].Value);
                     gpu.DACType = Convert.ToString(mo.Properties["AdapterDACType"].Value);
+                    gpu.DriverVersion = Convert.ToString(mo.Properties["DriverVersion"].Value);
+                    gpu.DriverDate = Convert.ToString(mo.Properties["DriverDate"].Value);
                     UInt16 vtype = Convert.ToUInt16(mo.Properties["VideoMemoryType"].Value);
                     gpu.VideoMemoryType = SanitizeVideoMemoryType(vtype);
 
@@ -362,6 +376,8 @@ namespace Optimizer {
 
         public static void GetNetworkAdapters()
         {
+            PhysicalAdapters.Clear();
+            VirtualAdapters.Clear();
             try
             {
                 ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT * FROM Win32_NetworkAdapter");

@@ -33,7 +33,7 @@
 - **Privacy & Telemetry:** Disable telemetry services/tasks, advertising ID, Cortana/Web search, Xbox Live/Game Bar, Office/Browser/NVIDIA telemetry, Recall/Copilot AI (Win11).
 - **Performance & Services:** Disable Superfetch/SysMain, network throttling, NTFS last access timestamp, Modern Standby, Print/Fax/Search/Error Reporting, Windows Update policy control, Driver update exclusion.
 - **Windows 10 / 11 UI & Policies:** Classic context menu, taskbar alignment, Widgets/Chat removal, Long Paths, Classic Photo Viewer, TPM/VBS toggles (`/unsafe`).
-- **Beginner Hover Explanations:** Hovering any tweak toggle shows a detailed teaching tip — *What it does / When ON / When OFF / Caution* — in plain language (catalog: `Optimizer/TweakDescriptions.cs`, EN for General/Windows 11/Advanced, VN for General; other languages keep their short translated tip). Security-relevant toggles (SmartScreen, System Restore, VBS, updates) explicitly warn what protection is lost.
+- **Beginner Hover Explanations:** Hovering any tweak toggle shows a detailed teaching tip — *What it does / When ON / When OFF / Caution* — in plain language (catalog: `Optimizer/TweakDescriptions.cs`, EN for General/Windows 11/Advanced, VN for all 69 tweaks; other languages keep their short translated tip). Security-relevant toggles (SmartScreen, System Restore, VBS, updates) explicitly warn what protection is lost.
 
 ### 2. Execution Control (Script, Interpreter & LOLBin Blocking)
 - **Horizontal Multi-Column UI:** Live system status probed directly from Windows Registry (`BLOCKED` in Red, `NOT BLOCKED` in Green, `PENDING` in Amber).
@@ -49,6 +49,7 @@
 - **DNS Cache:** Resolver cache inspector + one-click **Flush DNS Cache**.
 - **Wi-Fi Analyzer:** Nearby SSID, Signal `%`, Channel, `802.11*` radio type, Authentication, and BSSID discovery.
 - **LAN Subnet Scanner:** Async `/24` ICMP + ARP + Reverse DNS host discovery with Cancel support.
+- **Network Toolbox** (Toolbox tab beside Ping/DNS, `NetworkToolsHelper` + `NetworkToolsPanel`): Overview (IP/gateway/DNS), Traceroute, DNS Lookup (A/AAAA/CNAME/MX/TXT/NS), TCP Port Checker, Quick Fix (Flush DNS, DHCP renew, Winsock/TCP-IP reset with confirmation) — beginner hover explanations, async/cancellable.
 
 ### 4. CIS Benchmark Windows 11 & Restore Defaults (`CisBenchmarkPanel`)
 - Live compliance probe for **19 Windows 11 CIS Level 1 / Level 2 controls** with real-time compliance score (`%` passed).
@@ -64,12 +65,12 @@
 ### 6. Report & Dispatch — ISO/IEC 27001 Audit Reporting (`ApplicationConfigPanel`)
 - Sidebar menu **Report & Dispatch** (renamed from Application Config). Generates self-contained dark-mode **HTML Audit Reports** with SHA-256 integrity digest covering asset baseline (`A.5.9`/`A.8.1`), hardening posture (`A.8.9`), execution control (`A.8.7`), network/HOSTS (`A.8.20`), and security exceptions.
 - Dispatches reports to **MS Teams**, **Slack**, **Discord**, **Telegram**, and **SMTP Email** via `config.js`, with per-channel icon tabs and full-width balanced layout.
-- **Hardware** inventory is grouped into classified tabs (Overview / CPU / RAM / Storage health / Graphics & Board / Network & Devices / Battery & Power) with boot time + uptime and Save/Copy export; tab headers auto-size to full titles with a clear selected highlight across the app.
+- **Hardware** inventory is grouped into classified tabs (Overview / CPU / RAM / Storage / Graphics & Board / Network & Devices / Battery & Power) with per-tab summary, colored PASS/INFO/WARN/FAIL badges, deduplicated rows (identical CPUs grouped, partitions keyed by volume ID), consistent GiB units, partition cards with Used/Free bars and low-space warnings, disk model/interface (NVMe/SATA/USB/virtual) + firmware/serial, SSD temperature/wear/power-on hours when the bus exposes them (honest "not exposed" otherwise), boot time + uptime, Save/Copy export without duplicates, and one-click links to Hardware Diagnostics for speed/SMART tests.
 
 ### 7. Classic Helpdesk Utilities
 - **Drive & Browser Cleaner** (Temp, BSOD dumps, Chrome/Edge/Firefox/Brave)
 - **Startup Manager** (Registry + Startup folders + Task Manager approval state + Backup/Restore)
-- **HOSTS Editor**, **Pinger & Quick DNS Switcher**, **UWP Apps Uninstaller**, **Apps Downloader (`feed.json`)**, **Registry Repair**, **File Handle Unlocker**, **Disk Activity Monitor**, **Hardware Inspector (Indicium)**, and **Context Menu Integrator**.
+- **HOSTS Editor**, **Pinger & Quick DNS Switcher**, **Uninstall Software** (Microsoft Store/UWP apps), **Apps Downloader (`feed.json`)**, **Registry Repair**, **File Handle Unlocker**, **Disk Activity Monitor**, **Hardware Inspector (Indicium)**, and **Context Menu Integrator**.
 
 ### 8. Real-Time Dashboard & System History (`DashboardPanel`) — Monitoring / Observability
 - **Live Monitor:** Arc gauges with 60-sample sparklines for CPU (`GetSystemTimes`), RAM (`GlobalMemoryStatusEx`), Disk busy % + throughput (`PhysicalDisk` counters, degrades to N/A on localized Windows), and Network utilization + download/upload rates (per-adapter statistics). Pause + 1/2/5 s refresh; sampling stops while the tab is hidden.
