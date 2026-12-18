@@ -273,3 +273,6 @@ AuditReports/
 
 # Original source code backup (compiled binaries, zips - do not commit)
 01_OriginalSourceCode/
+
+# Local rollback backup (not for version control)
+_backup_v1.0.0/
