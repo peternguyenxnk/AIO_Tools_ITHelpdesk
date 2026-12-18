@@ -22,110 +22,42 @@ namespace Optimizer {
 
         private void t1_Tick(object sender, EventArgs e)
         {
-            string s0 = "";
-            string s1 = "O";
-            string s2 = "Op";
-            string s3 = "Opt";
-            string s4 = "Opti";
-            string s5 = "Optim";
-            string s6 = "Optimi";
-            string s7 = "Optimiz";
-            string s8 = "Optimize";
-            string s9 = "Optimizer";
+            string[] frames = {
+                "", "A", "AI", "AIO", "AIO ", "AIO T", "AIO To", "AIO Too", "AIO Tool", "AIO Tools", "AIO Tools ", "AIO Tools I", "AIO Tools IT", "AIO Tools IT ", "AIO Tools IT H", "AIO Tools IT He", "AIO Tools IT Hel", "AIO Tools IT Help", "AIO Tools IT Helpd", "AIO Tools IT Helpdes", "AIO Tools IT Helpdesk"
+            };
 
-            switch (l1.Text)
+            int index = Array.IndexOf(frames, l1.Text);
+            if (index >= 0 && index < frames.Length - 1)
             {
-                case "":
-                    l1.Text = s1;
-                    break;
-                case "O":
-                    l1.Text = s2;
-                    break;
-                case "Op":
-                    l1.Text = s3;
-                    break;
-                case "Opt":
-                    l1.Text = s4;
-                    break;
-                case "Opti":
-                    l1.Text = s5;
-                    break;
-                case "Optim":
-                    l1.Text = s6;
-                    break;
-                case "Optimi":
-                    l1.Text = s7;
-                    break;
-                case "Optimiz":
-                    l1.Text = s8;
-                    break;
-                case "Optimize":
-                    l1.Text = s9;
-                    t1.Stop();
-                    t2.Start();
-                    break;
-                case "Optimizer":
-                    l1.Text = s0;
-                    break;
+                l1.Text = frames[index + 1];
+            }
+            else if (index == frames.Length - 1)
+            {
+                t1.Stop();
+                t2.Start();
             }
         }
 
         private void t2_Tick(object sender, EventArgs e)
         {
-            string s0 = "";
-            string s1 = "d";
-            string s2 = "de";
-            string s3 = "dea";
-            string s4 = "dead";
-            string s5 = "deadm";
-            string s6 = "deadmo";
-            string s7 = "deadmoo";
-            string s8 = "deadmoon";
-            string s9 = "deadmoon © ";
-            string s10 = "deadmoon © ∞";
+            string[] frames = {
+                "", "N", "Ng", "Ngu", "Nguy", "Nguye", "Nguyen", "Nguyen ", "Nguyen T", "Nguyen Th", "Nguyen The", "Nguyen The ", "Nguyen The P", "Nguyen The Ph", "Nguyen The Phu", "Nguyen The Phuo", "Nguyen The Phuong", "Nguyen The Phuong ©"
+            };
 
-            switch (l2.Text)
+            int index = Array.IndexOf(frames, l2.Text);
+            if (index >= 0 && index < frames.Length - 1)
             {
-                case "":
-                    l2.Text = s1;
-                    break;
-                case "d":
-                    l2.Text = s2;
-                    break;
-                case "de":
-                    l2.Text = s3;
-                    break;
-                case "dea":
-                    l2.Text = s4;
-                    break;
-                case "dead":
-                    l2.Text = s5;
-                    break;
-                case "deadm":
-                    l2.Text = s6;
-                    break;
-                case "deadmo":
-                    l2.Text = s7;
-                    break;
-                case "deadmoo":
-                    l2.Text = s8;
-                    break;
-                case "deadmoon":
-                    l2.Text = s9;
-                    break;
-                case "deadmoon © ":
-                    l2.Text = s10;
-                    t2.Stop();
-                    break;
-                case "deadmoon © ∞":
-                    l2.Text = s0;
-                    break;
+                l2.Text = frames[index + 1];
+            }
+            else if (index == frames.Length - 1)
+            {
+                t2.Stop();
             }
         }
 
         private void l2_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start("https://github.com/hellzerg/optimizer");
+            Process.Start(Constants.GITHUB_REPO);
         }
     }
 }

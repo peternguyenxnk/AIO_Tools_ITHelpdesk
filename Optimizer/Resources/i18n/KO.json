@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Windows 버전이 일치하지 않습니다!",
 	"confInvalidFormatMsg": "구성 파일의 형식이 잘못되었습니다!",
 	"confNotFoundMsg": "구성 파일이 없습니다!",
-	"argInvalidMsg": "잘못된 인수입니다! 예를 들면: Optimizer.exe /config=win10.conf",
+	"argInvalidMsg": "잘못된 인수입니다! 예를 들면: AIOToolsITHelpdesk.exe /config=win10.conf",
 	"alreadyRunningMsg": "Optimizer가 백그라운드에서 이미 실행 중입니다!",
 	"StartupPreviewForm": "시작 항목 미리 보기",
 	"StartupRestoreForm": "시작 항목 복원",

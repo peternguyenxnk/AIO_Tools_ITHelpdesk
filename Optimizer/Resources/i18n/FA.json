@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "نسخه ویندوز مطابقت ندارد!",
 	"confInvalidFormatMsg": "فایل پیکربندی در قالب نامعتبر است!",
 	"confNotFoundMsg": "فایل کانفیگ وجود ندارد!",
-	"argInvalidMsg": "argument نامعتبر! مثال: Optimizer.exe /template.json",
+	"argInvalidMsg": "argument نامعتبر! مثال: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizer در حال حاضر در پس زمینه اجرا می شود!",
 	"StartupPreviewForm": "پیش نمایش آیتم ها Startup",
 	"StartupRestoreForm": "بازگرداندن آیتم های Startup",

@@ -245,7 +245,7 @@
 	"confInvalidVersionMsg": "Windows-Version stimmt nicht überein!",
 	"confInvalidFormatMsg": "Config-Datei hat ein ungültiges Format!",
 	"confNotFoundMsg": "Config-Datei existiert nicht!",
-	"argInvalidMsg": "Ungültiges Argument! Beispiel: Optimizer.exe /template.json",
+	"argInvalidMsg": "Ungültiges Argument! Beispiel: AIOToolsITHelpdesk.exe /template.json",
 	"StartupPreviewForm": "Startup Elemente Vorschau",
 	"StartupRestoreForm": "Startup-Elemente wiederherstellen",
 	"backupL": "Startobjekte wiederherstellen",

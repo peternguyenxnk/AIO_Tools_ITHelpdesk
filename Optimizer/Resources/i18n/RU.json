@@ -246,7 +246,7 @@
 	"confInvalidVersionMsg": "Версия Windows не совпадает!",
 	"confInvalidFormatMsg": "Файл конфигурации поврежден!",
 	"confNotFoundMsg": "Файл конфигурации отсутствует!",
-	"argInvalidMsg": "Недействительный параметр! Пример: Optimizer.exe /template.json",
+	"argInvalidMsg": "Недействительный параметр! Пример: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Приложение уже запущено!",
 	"StartupPreviewForm": "Предварительный просмотр элементов автозагрузки",
 	"StartupRestoreForm": "Восстановить элементы автозагрузки",

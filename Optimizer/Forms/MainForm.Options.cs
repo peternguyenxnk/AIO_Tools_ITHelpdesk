@@ -69,7 +69,7 @@ namespace Optimizer {
             // Updates
             _optUpdateCard = NewCard(optionsTab);
             _optAppName = NewLabel(_optUpdateCard, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
-            _optAppName.Text = "Optimizer";
+            _optAppName.Text = Constants.APP_NAME;
             _optVersion = NewLabel(_optUpdateCard, 9f, Typography.Weight.Regular, LabelTone.Secondary);
             Reparent(btnUpdate, _optUpdateCard);
             _optMeasure[_optUpdateCard] = LayoutOptionsUpdate;
@@ -124,14 +124,14 @@ namespace Optimizer {
                 _updatingDpiAwarenessToggle = false;
 
                 Logger.LogError("MainForm.DpiAwarenessToggle_ToggleClicked", ex.Message, ex.StackTrace);
-                FluentMessageBox.Show("Optimizer could not update its application configuration file.\n\n" + ex.Message,
-                    "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                FluentMessageBox.Show(Constants.APP_NAME + " could not update its application configuration file.\n\n" + ex.Message,
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
             string state = enabled ? "enabled" : "disabled";
-            if (FluentMessageBox.Show("High-DPI compatibility has been " + state + ".\n\nRestart Optimizer now to apply the change?",
-                "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show("High-DPI compatibility has been " + state + ".\n\nRestart " + Constants.APP_NAME + " now to apply the change?",
+                Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 _trayMenu = false;
                 if (Program.MUTEX != null)

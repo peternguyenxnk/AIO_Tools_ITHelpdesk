@@ -241,7 +241,7 @@
 	"confInvalidVersionMsg": "A Windows verzió nem egyezik!",
 	"confInvalidFormatMsg": "A konfigurációs fájl érvénytelen formátumú!",
 	"confNotFoundMsg": "Konfig fájl nem létezik!",
-	"argInvalidMsg": "Hibás érvelés! Példa: Optimizer.exe /template.json",
+	"argInvalidMsg": "Hibás érvelés! Példa: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Az Optimizer már fut a háttérben!",
 	"StartupPreviewForm": "Indítási elemek előnézete",
 	"StartupRestoreForm": "Indítási elemek visszaállítása",

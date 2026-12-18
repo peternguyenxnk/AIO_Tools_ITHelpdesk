@@ -244,7 +244,7 @@
   "confInvalidVersionMsg": "Phiên bản Windows không trùng khớp!",
   "confInvalidFormatMsg": "Định dạng tệp cấu hình không đúng",
   "confNotFoundMsg": "Tệp cấu hình không tồn tại!",
-  "argInvalidMsg": "Đối số không phù hợp! Ví dụ: Optimizer.exe /template.json",
+  "argInvalidMsg": "Đối số không phù hợp! Ví dụ: AIOToolsITHelpdesk.exe /template.json",
   "alreadyRunningMsg": "Optimizer đã chạy trong nền rồi!",
   "StartupPreviewForm": "Xem trước các mục khởi chạy",
   "StartupRestoreForm": "Khôi phục các mục khởi chạy",

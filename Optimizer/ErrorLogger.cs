@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Optimizer {
     internal static class Logger {
-        internal static string ErrorLogFile = Path.Combine(CoreHelper.CoreFolder, "Optimizer.log");
+        internal static string ErrorLogFile = Path.Combine(CoreHelper.CoreFolder, "AIOTools.log");
 
         static readonly object _logSync = new object();
         static string _checkedHeaderFile;
@@ -45,7 +45,7 @@ namespace Optimizer {
         {
             try
             {
-                File.WriteAllText($"Optimizer.SilentReport.{DateTime.Now.ToString("yyyyMMddTHHmm")}.log", _silentReportLog.ToString());
+                File.WriteAllText($"AIOTools.SilentReport.{DateTime.Now.ToString("yyyyMMddTHHmm")}.log", _silentReportLog.ToString());
             }
             catch { }
         }

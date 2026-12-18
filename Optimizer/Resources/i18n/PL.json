@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Wersja systemu Windows nie pasuje!",
 	"confInvalidFormatMsg": "Plik konfiguracyjny jest uszkodzony!",
 	"confNotFoundMsg": "Plik konfiguracyjny nie istnieje!",
-	"argInvalidMsg": "Niepoprawny argument! Przykład: Optimizer.exe /template.json",
+	"argInvalidMsg": "Niepoprawny argument! Przykład: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Program jest już uruchomiony!",
 	"StartupPreviewForm": "Podgląd elementów startowych",
 	"StartupRestoreForm": "Przywróć elementy startowe",

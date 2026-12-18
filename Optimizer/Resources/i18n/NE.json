@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Windows संस्करण मिलेन!",
 	"confInvalidFormatMsg": "कन्फिग फाइल अमान्य ढाँचामा छ!",
 	"confNotFoundMsg": "कन्फिग फाइल अवस्थित छैन!",
-	"argInvalidMsg": "अवैध आर्ग्यूमेन्ट! उदाहरण: Optimizer.exe /template.json",
+	"argInvalidMsg": "अवैध आर्ग्यूमेन्ट! उदाहरण: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "अपटिमाइजर पहिले नै पृष्ठभूमिमा चलिरहेको छ!",
 	"StartupPreviewForm": "स्टार्टअप वस्तुहरूको पूर्वावलोकन",
 	"StartupRestoreForm": "स्टार्टअप वस्तुहरू पुनर्स्थापन गर्नुहोस्",

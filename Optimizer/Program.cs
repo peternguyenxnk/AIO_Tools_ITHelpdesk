@@ -12,8 +12,8 @@ namespace Optimizer {
         /// <summary>
         /// Version properties. Do NOT leave them empty
         /// </summary>
-        internal readonly static float Major = 17;
-        internal readonly static float Minor = 3;
+        internal readonly static float Major = 1;
+        internal readonly static float Minor = 2;
         internal readonly static bool EXPERIMENTAL_BUILD = false;
 
         internal static string GetCurrentVersionTostring()
@@ -37,14 +37,14 @@ namespace Optimizer {
 
         internal static MainForm _MainForm;
 
-        static string _adminMissingMessage = "Optimizer needs to be run as administrator!\nApp will now close...";
-        static string _unsupportedMessage = "Optimizer works with Windows 7 and higher!\nApp will now close...";
+        static string _adminMissingMessage = Constants.APP_NAME + " needs to be run as administrator!\nApp will now close...";
+        static string _unsupportedMessage = Constants.APP_NAME + " works with Windows 7 and higher!\nApp will now close...";
 
         static string _confInvalidVersionMsg = "Windows version does not match!";
         static string _confInvalidFormatMsg = "Config file is in invalid format!";
         static string _confNotFoundMsg = "Config file does not exist!";
-        static string _argInvalidMsg = "Invalid argument! Example: Optimizer.exe /config=win10.json";
-        static string _alreadyRunningMsg = "Optimizer is already running in the background!";
+        static string _argInvalidMsg = "Invalid argument! Example: AIOToolsITHelpdesk.exe /config=win10.json";
+        static string _alreadyRunningMsg = Constants.APP_NAME + " is already running in the background!";
 
         const string MUTEX_GUID = @"{AITOOLS-OPTIMIZER-0EFC7B8A-D1FC-467F-B4B1-0117C643FE19}";
         internal static Mutex MUTEX;
@@ -75,7 +75,7 @@ namespace Optimizer {
 
             if (!_notRunning)
             {
-                FluentMessageBox.Show(_alreadyRunningMsg, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(_alreadyRunningMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Environment.Exit(0);
                 return;
             }
@@ -158,8 +158,8 @@ namespace Optimizer {
 
                 if (arg == "/version")
                 {
-                    if (!EXPERIMENTAL_BUILD) FluentMessageBox.Show($"Optimizer: {GetCurrentVersionTostring()}\n\nCoded by: deadmoon © ∞\n\nhttps://github.com/hellzerg/optimizer", "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    else FluentMessageBox.Show("Optimizer: EXPERIMENTAL BUILD. PLEASE DELETE AFTER TESTING.\n\nCoded by: deadmoon © ∞\n\nhttps://github.com/hellzerg/optimizer", "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!EXPERIMENTAL_BUILD) FluentMessageBox.Show($"{Constants.APP_NAME}: {GetCurrentVersionTostring()}\n\nBy: {Constants.AUTHOR}\n\n{Constants.GITHUB_REPO}", Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    else FluentMessageBox.Show($"{Constants.APP_NAME}: EXPERIMENTAL BUILD. PLEASE DELETE AFTER TESTING.\n\nBy: {Constants.AUTHOR}\n\n{Constants.GITHUB_REPO}", Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                     Environment.Exit(0);
                     return;
@@ -203,7 +203,7 @@ namespace Optimizer {
 
                     if (!File.Exists(fileName))
                     {
-                        FluentMessageBox.Show(_confNotFoundMsg, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        FluentMessageBox.Show(_confNotFoundMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         Environment.Exit(0);
                         return;
                     }
@@ -212,13 +212,13 @@ namespace Optimizer {
 
                     if (SilentOps.CurrentSilentConfig == null)
                     {
-                        FluentMessageBox.Show(_confInvalidFormatMsg, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        FluentMessageBox.Show(_confInvalidFormatMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         Environment.Exit(0);
                         return;
                     }
                     if (!SilentOps.ProcessWindowsVersionCompatibility())
                     {
-                        FluentMessageBox.Show(_confInvalidVersionMsg, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        FluentMessageBox.Show(_confInvalidVersionMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         Environment.Exit(0);
                         return;
                     }

@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Versi Windows tidak cocok!",
 	"confInvalidFormatMsg": "Format file konfigurasi tidak valid!",
 	"confNotFoundMsg": "Berkas konfigurasi tidak ada!",
-	"argInvalidMsg": "Argumen tidak valid! Contoh: Optimizer.exe /template.json",
+	"argInvalidMsg": "Argumen tidak valid! Contoh: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizer sudah berjalan di latar belakang!",
 	"StartupPreviewForm": "Pratinjau Item Startup",
   	"StartupRestoreForm": "Kembalikan Item Startup",

@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Verzija Windowsa ne odgovara!",
 	"confInvalidFormatMsg": "Konfiguracijska datoteka nije u važećem formatu!",
 	"confNotFoundMsg": "Konfiguracijska datoteka ne postoji!",
-	"argInvalidMsg": "Neispravan argument! Primjer: Optimizer.exe /template.json",
+	"argInvalidMsg": "Neispravan argument! Primjer: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizator već radi u pozadini!",
 	"StartupPreviewForm": "Pregled stavki pokretanja",
 	"StartupRestoreForm": "Vrati stavke pokretanja",

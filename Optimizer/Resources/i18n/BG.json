@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Windows версията не съвпада!",
 	"confInvalidFormatMsg": "Конфиг файла е в невалиден формат!",
 	"confNotFoundMsg": "Конфиг файла не съществува!",
-	"argInvalidMsg": "Невалиден аргумент! Пример: Optimizer.exe /template.json",
+	"argInvalidMsg": "Невалиден аргумент! Пример: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Оптимизатора върви в заден фон!",
 	"StartupPreviewForm": "Педварителен преглед на Стартъп елементите",
 	"StartupRestoreForm": "Възтанови Стартъп елементите",
