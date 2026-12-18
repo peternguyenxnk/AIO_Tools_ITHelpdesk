@@ -15,11 +15,11 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
 
-      - uses: microsoft/setup-msbuild@v3
+      - uses: microsoft/setup-msbuild@v2
 
-      - uses: NuGet/setup-nuget@v4
+      - uses: NuGet/setup-nuget@v2
 
       - name: Build
         shell: pwsh

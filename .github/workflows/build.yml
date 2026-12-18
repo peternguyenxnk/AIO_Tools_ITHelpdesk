@@ -15,7 +15,7 @@ jobs:
 
       - uses: microsoft/setup-msbuild@v2
 
-      - uses: nuget/setup-nuget@v2
+      - uses: NuGet/setup-nuget@v2
 
       - name: Restore NuGet packages
         shell: pwsh
@@ -34,8 +34,11 @@ jobs:
         run: |
           $exe = Join-Path $env:GITHUB_WORKSPACE 'bin\release\Optimizer.exe'
           $cfg = Join-Path $env:GITHUB_WORKSPACE 'bin\release\Optimizer.exe.config'
+          $jsSample = Join-Path $env:GITHUB_WORKSPACE 'config.example.js'
+          $jsOut = Join-Path $env:GITHUB_WORKSPACE 'bin\release\config.example.js'
           if (-not (Test-Path -LiteralPath $exe)) { throw "Missing build output: $exe" }
           if (-not (Test-Path -LiteralPath $cfg)) { throw "Missing build output: $cfg" }
+          if (Test-Path -LiteralPath $jsSample) { Copy-Item -LiteralPath $jsSample -Destination $jsOut -Force }
           Get-Item -LiteralPath $exe, $cfg | Format-Table Name, Length, LastWriteTime
 
       - name: Upload Optimizer.exe artifact
@@ -45,4 +48,5 @@ jobs:
           path: |
             bin/release/Optimizer.exe
             bin/release/Optimizer.exe.config
+            bin/release/config.example.js
           if-no-files-found: error

@@ -165,6 +165,13 @@ namespace Optimizer {
         public bool DisableCoPilotAI { get; set; }
 
         /// <summary>
+        /// The state of the Advanced tweaks
+        /// </summary>
+        public bool DisableHPET { get; set; }
+        public bool EnableLoginVerbose { get; set; }
+        public bool EnableRegistryBackups { get; set; }
+
+        /// <summary>
         /// Execution Control - Script/Interpreter blocking
         /// Users can customize which extensions/interpreters to block
         /// </summary>

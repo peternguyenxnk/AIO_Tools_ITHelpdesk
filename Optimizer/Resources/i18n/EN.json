@@ -299,7 +299,7 @@
 	"btnCopyHW": "Copy",
 	"btnSaveHW": "Save",
 	"indiciumTab": "Hardware",
-	"executionControlTab": "Execution Control",
+	"applicationConfigTab": "Application Config",
 	"toolHWCopy": "Copy",
 	"toolHWGoogle": "Search with Google",
 	"toolHWDuck": "Search with DuckDuckGo",
