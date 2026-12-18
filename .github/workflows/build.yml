@@ -39,25 +39,21 @@ jobs:
           msbuild "${{ steps.find_sln.outputs.SLN_PATH }}" /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
           if ($LASTEXITCODE -ne 0) { throw 'MSBuild failed.' }
 
-      - name: Verify build outputs
+      - name: Package release ZIP with bundled YARA and rules
         shell: pwsh
         run: |
-          $slnDir = "${{ steps.find_sln.outputs.SLN_DIR }}"
-          $exe = Join-Path $slnDir 'bin\release\Optimizer.exe'
-          $cfg = Join-Path $slnDir 'bin\release\Optimizer.exe.config'
-          $jsSample = Join-Path $env:GITHUB_WORKSPACE 'config.example.js'
-          $jsOut = Join-Path $slnDir 'bin\release\config.example.js'
-          if (-not (Test-Path -LiteralPath $exe)) { throw "Missing build output: $exe" }
-          if (-not (Test-Path -LiteralPath $cfg)) { throw "Missing build output: $cfg" }
-          if (Test-Path -LiteralPath $jsSample) { Copy-Item -LiteralPath $jsSample -Destination $jsOut -Force }
-          Get-Item -LiteralPath $exe, $cfg | Format-Table Name, Length, LastWriteTime
+          $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\release'
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE 'package\Optimizer-Release'
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE 'package\Optimizer-Release.zip'
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
+            -BuildOutputDir $buildOutputDir `
+            -PackageDir $packageDir `
+            -ZipPath $zipPath
+          if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
 
-      - name: Upload Optimizer.exe artifact
+      - name: Upload Optimizer release ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: Optimizer-Release
-          path: |
-            ${{ steps.find_sln.outputs.SLN_DIR }}/bin/release/Optimizer.exe
-            ${{ steps.find_sln.outputs.SLN_DIR }}/bin/release/Optimizer.exe.config
-            ${{ steps.find_sln.outputs.SLN_DIR }}/bin/release/config.example.js
+          path: package/Optimizer-Release.zip
           if-no-files-found: error

@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -38,6 +38,14 @@ namespace Optimizer {
         // Device, Driver, Wi-Fi Backup & Health tab
         TabPage deviceDriverTab;
         DeviceDriverPanel _deviceDriverPanel;
+
+        // Phase 2: Monitoring / Security Triage / Hardware Diagnostics tabs
+        TabPage dashboardTab;
+        DashboardPanel _dashboardPanel;
+        TabPage yaraScannerTab;
+        YaraScannerPanel _yaraScannerPanel;
+        TabPage diagnosticsTab;
+        DiagnosticsPanel _diagnosticsPanel;
 
         // Bottom single-line system status bar
         BottomStatusBar _bottomStatusBar;
@@ -1284,6 +1292,9 @@ namespace Optimizer {
             InitCisBenchmarkTab();
             InitDeviceDriverTab();
             InitNetworkMonitorTab();
+            InitDashboardTab();
+            InitYaraScannerTab();
+            InitDiagnosticsTab();
             InitApplicationConfigTab();
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
@@ -3051,6 +3062,9 @@ namespace Optimizer {
             sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Shield);
             sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(networkMonitorTab, SidebarNav.Glyph.Pulse);
+            sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Heart);
+            sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
+            sidebarNav.SetGlyph(diagnosticsTab, SidebarNav.Glyph.Wrench);
             sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
 
             foreach (TabPage page in tabCollection.TabPages)
@@ -6376,6 +6390,39 @@ namespace Optimizer {
             deviceDriverTab.Text = Translate("deviceDriverTab");
         }
 
+        // Phase 2 panels share one tab-creation path so classification/order stays consistent:
+        // Monitoring (Dashboard) -> Security Triage (YARA) -> Hardware Diagnostics.
+        TabPage AddPanelTab(string name, Control panel)
+        {
+            TabPage tab = new TabPage();
+            tab.Name = name;
+            tab.SuspendLayout();
+            tab.AutoScroll = true;
+            tab.Controls.Add(panel);
+            tab.ResumeLayout(false);
+            tabCollection.TabPages.Add(tab);
+            tab.Text = Translate(name);
+            return tab;
+        }
+
+        void InitDashboardTab()
+        {
+            _dashboardPanel = new DashboardPanel();
+            dashboardTab = AddPanelTab("dashboardTab", _dashboardPanel);
+        }
+
+        void InitYaraScannerTab()
+        {
+            _yaraScannerPanel = new YaraScannerPanel();
+            yaraScannerTab = AddPanelTab("yaraScannerTab", _yaraScannerPanel);
+        }
+
+        void InitDiagnosticsTab()
+        {
+            _diagnosticsPanel = new DiagnosticsPanel();
+            diagnosticsTab = AddPanelTab("diagnosticsTab", _diagnosticsPanel);
+        }
+
         void InitBottomStatusBar()
         {
             // Keep top-left header clean: hide OS/Bitness/.NET labels that collided with the app title and version
@@ -6434,6 +6481,12 @@ namespace Optimizer {
                 return "Devices & Drivers";
             if (key == "networkMonitorTab")
                 return "Network Monitor";
+            if (key == "dashboardTab")
+                return "Dashboard & History";
+            if (key == "yaraScannerTab")
+                return "YARA Scanner";
+            if (key == "diagnosticsTab")
+                return "Hardware Diagnostics";
             if (key == "applicationConfigTab")
                 return "Application Config";
             return key;

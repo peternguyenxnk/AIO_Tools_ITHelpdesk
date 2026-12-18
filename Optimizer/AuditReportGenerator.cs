@@ -75,6 +75,9 @@ namespace Optimizer {
             bool cmdBlocked = blockedInts.Any(x => string.Equals(x, "cmd.exe", StringComparison.OrdinalIgnoreCase));
             int exceptionCount = exceptions.Count + (cmdBlocked ? 1 : 0);
 
+            // Latest YARA triage scan (if any) is attached to this report and covered by the digest.
+            YaraScannerHelper.ScanResult yara = YaraScannerHelper.ReportStore.Last;
+
             StringBuilder canonical = new StringBuilder();
             canonical.AppendLine("REPORT_ID=" + reportId);
             canonical.AppendLine("UTC=" + utcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
@@ -93,6 +96,16 @@ namespace Optimizer {
             canonical.AppendLine("INT_BLOCK=" + string.Join(",", blockedInts));
             canonical.AppendLine("LOL_BLOCK=" + string.Join(",", blockedLols));
             canonical.AppendLine("HOSTS_CUSTOM_COUNT=" + customHosts.Count);
+            if (yara != null)
+            {
+                canonical.AppendLine("YARA_ENGINE=" + yara.EnginePath + "|" + yara.EngineVersion);
+                canonical.AppendLine("YARA_TARGETS=" + yara.TargetsDescription);
+                canonical.AppendLine("YARA_FINDINGS=" + yara.Findings.Count);
+                foreach (YaraScannerHelper.Finding finding in yara.Findings)
+                {
+                    canonical.AppendLine("YARA_MATCH=" + finding.RuleName + "|" + finding.Target + "|" + finding.Sha256);
+                }
+            }
 
             string sha256 = ComputeSha256Hex(canonical.ToString());
 
@@ -115,6 +128,10 @@ namespace Optimizer {
             summary.AppendFormat(CultureInfo.InvariantCulture, "Org: {0} | Host: {1} | Operator: {2}", appConfig.Organization, hostName, operatorName).AppendLine();
             summary.AppendFormat(CultureInfo.InvariantCulture, "UTC: {0} | OS: {1}", utcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture), osDetails).AppendLine();
             summary.AppendFormat(CultureInfo.InvariantCulture, "Active Controls: {0} | Audit Exceptions/Warnings: {1} | Custom HOSTS: {2}", activeCount, exceptionCount, customHosts.Count).AppendLine();
+            if (yara != null)
+            {
+                summary.AppendFormat(CultureInfo.InvariantCulture, "YARA Triage: {0} match(es) on {1}", yara.Findings.Count, yara.TargetsDescription).AppendLine();
+            }
             if (!string.IsNullOrWhiteSpace(operatorNote))
             {
                 summary.AppendFormat(CultureInfo.InvariantCulture, "Note: {0}", operatorNote.Trim()).AppendLine();
@@ -150,8 +167,10 @@ namespace Optimizer {
             string extAction, int activeCount, int exceptionCount, string sha256, string operatorNote)
         {
             StringBuilder sb = new StringBuilder(16384);
-            string statusBadgeClass = exceptionCount == 0 ? "badge-ok" : "badge-warn";
-            string statusText = exceptionCount == 0 ? "BASELINE CLEAN (0 EXCEPTIONS)" : (exceptionCount + " EXCEPTION(S) REQUIRE REVIEW");
+            YaraScannerHelper.ScanResult yara = YaraScannerHelper.ReportStore.Last;
+            int reviewCount = exceptionCount + (yara != null && yara.Findings.Count > 0 ? 1 : 0);
+            string statusBadgeClass = reviewCount == 0 ? "badge-ok" : "badge-warn";
+            string statusText = reviewCount == 0 ? "BASELINE CLEAN (0 EXCEPTIONS)" : (reviewCount + " ITEM(S) REQUIRE REVIEW");
 
             sb.AppendLine("<!DOCTYPE html>");
             sb.AppendLine("<html lang=\"en\"><head><meta charset=\"utf-8\">");
@@ -189,6 +208,10 @@ namespace Optimizer {
             sb.AppendLine("<button type=\"button\" onclick=\"showSec('s-exec',this)\">4. Execution Control (A.8.7)</button>");
             sb.AppendLine("<button type=\"button\" onclick=\"showSec('s-net',this)\">5. Network &amp; HOSTS (A.8.20)</button>");
             sb.AppendFormat("<button type=\"button\" onclick=\"showSec('s-exc',this)\">6. Audit Exceptions ({0})</button>\n", exceptionCount);
+            if (yara != null)
+            {
+                sb.AppendFormat("<button type=\"button\" onclick=\"showSec('s-yara',this)\">7. YARA Triage (A.8.7) — {0} match(es)</button>\n", yara.Findings.Count);
+            }
             sb.AppendLine("</nav>");
 
             sb.AppendLine("<main class=\"main\">");
@@ -315,6 +338,14 @@ namespace Optimizer {
                 sb.AppendLine("</tbody></table>");
             }
             sb.AppendLine("</section>");
+
+            // Section 7: YARA triage findings attached from YaraScannerPanel (when a scan ran)
+            if (yara != null)
+            {
+                sb.AppendLine("<section id=\"s-yara\" class=\"sec\">");
+                sb.AppendLine(YaraScannerHelper.BuildHtmlSection(yara));
+                sb.AppendLine("</section>");
+            }
 
             sb.AppendLine("</main></div>");
             sb.AppendLine("<script>function showSec(id,btn){var s=document.querySelectorAll('.sec');for(var i=0;i<s.length;i++)s[i].classList.remove('active');var b=document.querySelectorAll('.nav button');for(var j=0;j<b.length;j++)b[j].classList.remove('active');var el=document.getElementById(id);if(el)el.classList.add('active');if(btn)btn.classList.add('active');}</script>");

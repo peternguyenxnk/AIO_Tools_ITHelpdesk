@@ -64,10 +64,26 @@
 - Generates self-contained dark-mode **HTML Audit Reports** with SHA-256 integrity digest covering asset baseline (`A.5.9`/`A.8.1`), hardening posture (`A.8.9`), execution control (`A.8.7`), network/HOSTS (`A.8.20`), and security exceptions.
 - Dispatches reports to **MS Teams**, **Slack**, **Discord**, **Telegram**, and **SMTP Email** via `config.js`.
 
-### 5. Classic Helpdesk Utilities
+### 7. Classic Helpdesk Utilities
 - **Drive & Browser Cleaner** (Temp, BSOD dumps, Chrome/Edge/Firefox/Brave)
 - **Startup Manager** (Registry + Startup folders + Task Manager approval state + Backup/Restore)
 - **HOSTS Editor**, **Pinger & Quick DNS Switcher**, **UWP Apps Uninstaller**, **Apps Downloader (`feed.json`)**, **Registry Repair**, **File Handle Unlocker**, **Disk Activity Monitor**, **Hardware Inspector (Indicium)**, and **Context Menu Integrator**.
+
+### 8. Real-Time Dashboard & System History (`DashboardPanel`) — Monitoring / Observability
+- **Live Monitor:** Arc gauges with 60-sample sparklines for CPU (`GetSystemTimes`), RAM (`GlobalMemoryStatusEx`), Disk busy % + throughput (`PhysicalDisk` counters, degrades to N/A on localized Windows), and Network utilization + download/upload rates (per-adapter statistics). Pause + 1/2/5 s refresh; sampling stops while the tab is hidden.
+- **System History:** Reliability timeline from `Win32_ReliabilityRecords` merged with Event Log — application crashes/hangs, bugchecks (BSOD), unexpected shutdowns (Kernel-Power 41 / EventLog 6008), updates — with 7/30/90-day range, category filter, and CSV export.
+
+### 9. YARA Malware & IOC Triage (`YaraScannerPanel`) — Security / Threat Triage
+- **Engine:** Official `yara64.exe` CLI invoked as an external process (no native `libyara` P/Invoke). Release ZIPs bundle the pinned engine at `tools\yara64.exe` beside `Optimizer.exe`; the app auto-locates it, and a custom path can still be browsed manually. The app itself never downloads the engine at runtime. Scans use `-N` (no symlink following), `-a` timeout, `-z` size cap, capped threads, and per-argument quoting (no shell).
+- **Rule Pack:** `rules/*.yar` / `*.yara` with subfolder categories, tick-to-enable, import (never overwrites), and syntax validation against an empty probe file (YARA `-C` means *compiled rules*, not validation).
+- **Targets:** Suspicious folder/file, Downloads, Temp, Startup folders, or a running process (memory scan by PID). Findings show rule, target, **SHA-256** and size.
+- **Reporting:** Standalone HTML export, and findings attach automatically as **Section 7 (A.8.7 / A.5.24)** of the next ISO/IEC 27001 audit report, covered by its SHA-256 digest.
+
+### 10. Core Hardware Diagnostics (`DiagnosticsPanel`) — Hardware / Core Diagnostics
+- **Quick Test:** One sweep across CPU, RAM, disk, network and battery. **CPU & RAM Stress:** Verified SHA-256 compute load (30/60/120 s, all threads) and pattern-verified RAM allocation test — both bounded and cancellable.
+- **Disk & SMART:** `MSFT_PhysicalDisk` health, `MSStorageDriver_FailurePredictStatus` SMART prediction, drive inventory, plus sequential write/read speed test on a single verified temp file that is always deleted afterwards.
+- **Network & Battery:** Gateway/internet ICMP latency + jitter, DNS resolution timing, and battery wear % from design vs full-charge capacity (`root\WMI` battery classes + `Win32_Battery`, cycle count when exposed).
+- All results land in one classified table (Category / Test / Status / Metric / Detail) with CSV export.
 
 ---
 
@@ -91,8 +107,9 @@ See [AUTOMATION.md](AUTOMATION.md) for the full JSON schema and all CLI switches
 ## Build & Packaging
 
 ### Automated CI Build (GitHub Actions)
-- **Every Push / PR to `main`:** [.github/workflows/build.yml](.github/workflows/build.yml) builds `Release | Any CPU` on `windows-latest` and uploads `Optimizer-Release` (`Optimizer.exe` + `Optimizer.exe.config`) under the **Actions** tab.
-- **Tagged Release:** Run [.github/workflows/ci.yaml](.github/workflows/ci.yaml) manually with a version tag (e.g., `1.2`) to publish a GitHub Release.
+- **Every Push / PR to `main`:** [.github/workflows/build.yml](.github/workflows/build.yml) builds `Release | Any CPU` on `windows-latest`, packages `Optimizer-Release.zip`, and uploads it under the **Actions** tab.
+- **Tagged Release:** Run [.github/workflows/ci.yaml](.github/workflows/ci.yaml) manually with a version tag (e.g., `1.2`) to publish `AIO-Tools-ITHelpdesk-<tag>.zip` as a GitHub Release.
+- **Release ZIP contents:** `Optimizer.exe`, `Optimizer.exe.config`, `config.example.js` (when present), `tools/yara64.exe`, `tools/yara-release.json`, `rules/`, `LICENSES/YARA-COPYING.txt`, and `SHA256SUMS.txt`. CI downloads the pinned official YARA asset from `tools/yara-release.json`, verifies its SHA-256, checks `yara64.exe --version`, and validates `rules/helpdesk_template.yar` before zipping. The YARA binary is not committed to git.
 
 ### Local Windows Build (MSBuild)
 ```powershell

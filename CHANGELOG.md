@@ -1,3 +1,11 @@
+## [Unreleased]
+- **DashboardPanel (Monitoring / Observability)** - Real-time CPU/RAM/Disk/Network arc gauges with sparklines (locale-independent Win32 sampling, disk counters degrade to N/A) + system history timeline from `Win32_ReliabilityRecords` and Event Log (app crashes/hangs, BSOD, unexpected shutdowns 41/6008, updates) with category filter and CSV export
+- **YaraScannerPanel (Security / Threat Triage)** - Dedicated YARA Scanner menu with safe `yara64.exe` CLI integration (`-N`/`-a`/`-z`, capped threads, quoted arguments, timeout + cancellation), `rules/*.yar` rule-pack management with import and syntax validation, folder/Downloads/Temp/Startup/process-memory scans, SHA-256 findings, standalone HTML export, and automatic attachment as Section 7 of the ISO/IEC 27001 audit report
+- **Release ZIP Packaging** - CI now packages `Optimizer.exe` with bundled `tools/yara64.exe`, `rules/`, `LICENSES/YARA-COPYING.txt`, `tools/yara-release.json`, and `SHA256SUMS.txt`; the pinned official YARA 4.5.5 win64 asset is SHA-256 verified in CI and the binary is not committed to git
+- **DiagnosticsPanel (Hardware / Core Diagnostics)** - Quick Test sweep plus classified CPU/RAM stress (verified workloads), disk SMART/health (`MSFT_PhysicalDisk`, `MSStorageDriver_FailurePredictStatus`) and sequential speed test, network latency/DNS timing, and battery wear %; shared classified results table with CSV export
+- **Architecture** - Phase 2 code is separated per module (helper = data/tests, panel = UI only, shared `PanelUi` factory/gauge) so each feature can be troubleshot independently
+- **Status** - Implemented locally on top of the v1.0.2 baseline; pending GitHub Actions Windows build and Windows 10/11 smoke test before any version is confirmed
+
 ## [1.0.2] - 2025-12-18
 - **Network Scanner & Monitoring** - Local IP range scan, device discovery, ARP table monitoring, DNS cache viewer/flusher, port scanner per device, service detection, vulnerability hints, network topology map
 - **Network Monitoring & Visibility** - Real-time network adapter monitor, active connections viewer (netstat-like), listening ports scanner, ARP table monitor, DNS cache viewer/flusher, bandwidth usage per process, wireless signal/channel analyzer
