@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Optimizer {
-    /// <summary>Network Toolbox tab (UI only; logic in NetworkToolsHelper). Classified: Overview / Traceroute / DNS Lookup / Port Checker / Quick Fix.</summary>
+    /// <summary>Network Toolbox tab (UI only; logic in NetworkToolsHelper + NetworkExtrasHelper). Classified: Overview / Traceroute / DNS Lookup / Port Checker / Quick Fix / Public IP / Speed Test / Wake-on-LAN / Scan History.</summary>
     internal sealed class NetworkToolsPanel : UserControl {
         internal event Action<string> NavigateRequested;
         readonly ToolTip _tips = new ToolTip { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 20000 };
@@ -12,14 +16,26 @@ namespace Optimizer {
         TextBox _traceHost, _dnsHost, _portHost, _portNum;
         ComboBox _dnsType;
         TextBox _overviewLog, _traceLog, _dnsLog, _portLog, _fixLog;
+        TextBox _publicIpLog, _speedLog, _wolLog;
+        TextBox _speedDownloadUrl, _speedUploadUrl;
+        ComboBox _speedSize;
+        ProgressBar _speedProgress;
+        TextBox _wolName, _wolMac, _wolBroadcast, _wolPort;
+        PanelUi.BufferedListView _wolList, _historyList, _historyDevices;
+        Label _historyStatus;
+        List<NetworkExtrasHelper.ScanHistoryEntry> _historyScans = new List<NetworkExtrasHelper.ScanHistoryEntry>();
 
         internal NetworkToolsPanel()
         {
             Dock = DockStyle.Fill;
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header("NETWORK / TOOLBOX", "Network Toolbox", "Beginner-friendly network checks: your connection, route, DNS names, open ports and quick fixes. Hover any button for a plain-language explanation."), 0, 0);
-            root.Controls.Add(PanelUi.Tabs(Page("1 \u00b7 Overview", BuildOverview()), Page("2 \u00b7 Traceroute", BuildTrace()), Page("3 \u00b7 DNS Lookup", BuildDns()), Page("4 \u00b7 Port Checker", BuildPort()), Page("5 \u00b7 Quick Fix", BuildFix())), 0, 1);
+            root.Controls.Add(PanelUi.Tabs(Page("1 \u00b7 Overview", BuildOverview()), Page("2 \u00b7 Traceroute", BuildTrace()), Page("3 \u00b7 DNS Lookup", BuildDns()), Page("4 \u00b7 Port Checker", BuildPort()), Page("5 \u00b7 Quick Fix", BuildFix()), Page("6 \u00b7 Public IP", BuildPublicIp()), Page("7 \u00b7 Speed Test", BuildSpeed()), Page("8 \u00b7 Wake-on-LAN", BuildWol()), Page("9 \u00b7 Scan History", BuildHistory())), 0, 1);
             Controls.Add(root);
+            // Local saved data only (no network): Wake-on-LAN devices + scan history.
+            // Public IP is NEVER fetched automatically - button click only.
+            RefreshWolList();
+            RefreshHistory();
             PanelUi.ApplyTheme(this, ThemeManager.Current);
             RefreshOverview();
         }
@@ -146,6 +162,484 @@ namespace Optimizer {
             _fixLog = PanelUi.LogBox("Start with Flush DNS (safe). Renew IP drops the connection briefly. Winsock/TCP-IP resets ask for confirmation and need a restart.");
             root.Controls.Add(_fixLog, 0, 1);
             return root;
+        }
+
+        Label NoteLabel(string text)
+        {
+            Label label = PanelUi.Label(text, 10f, Typography.Weight.Regular, true);
+            label.AutoSize = false;
+            label.Dock = DockStyle.Fill;
+            return label;
+        }
+
+        // ------------------------------------------------------------
+        // 6. Public IP (Batch E item 14) - opt-in button only
+        // ------------------------------------------------------------
+        Control BuildPublicIp()
+        {
+            TableLayoutPanel root = PanelUi.Rows(40, 58, 0);
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            FluentButton btn = PanelUi.Button("Check my public IP", 200, ButtonKind.Primary, RunPublicIp);
+            Tip(btn, "What it does: Asks an external service (ipify, with Cloudflare trace as fallback) what public IP address your internet connection appears from.\n\nPrivacy: this contacts that external service, which will see your public IP - that is how it can answer. Nothing is sent until you click, and no other data is included.\n\nUse it when: Support asks for your public/WAN IP, or you want to confirm a VPN is active. This is not your local 192.168.x.x address.");
+            bar.Controls.Add(btn);
+            bar.Controls.Add(CancelButton());
+            root.Controls.Add(bar, 0, 0);
+            root.Controls.Add(NoteLabel("Privacy note: nothing is checked automatically. Clicking the button contacts ipify (api.ipify.org) over HTTPS; if that fails, Cloudflare trace (cloudflare.com/cdn-cgi/trace) is tried. The service sees your public IP address. ISP/organization is not available from these sources, so it is not shown or guessed."), 0, 1);
+            _publicIpLog = PanelUi.LogBox("Not checked yet. Click \"Check my public IP\" when you want to look it up.");
+            root.Controls.Add(_publicIpLog, 0, 2);
+            return root;
+        }
+
+        void RunPublicIp()
+        {
+            _publicIpLog.Text = "Contacting ipify over HTTPS...";
+            RunAsync(_publicIpLog, token =>
+            {
+                NetworkExtrasHelper.PublicIpResult result = NetworkExtrasHelper.GetPublicIp(token);
+                List<string> lines = new List<string>();
+                lines.Add("Public IP address: " + result.IpAddress);
+                lines.Add("Source: " + result.Source);
+                lines.Add("Checked: " + result.CheckedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) +
+                          " local (" + result.CheckedUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC)");
+                if (!string.IsNullOrEmpty(result.Colo))
+                    lines.Add("Cloudflare data center (colo): " + result.Colo);
+                if (!string.IsNullOrEmpty(result.Loc))
+                    lines.Add("Country code (loc): " + result.Loc);
+                lines.Add("ISP / organization: not available from this source (the documented response contains the IP only).");
+                lines.Add(string.Empty);
+                lines.Add("Beginner note: this is the address websites see. It is usually shared by every device on your network (NAT) and can change when the router reconnects. A VPN would make this show the VPN server's address instead.");
+                return string.Join(Environment.NewLine, lines.ToArray());
+            });
+        }
+
+        // ------------------------------------------------------------
+        // 7. Speed Test (Batch E item 15) - user-configurable URL only.
+        // Cloudflare's __down/__up endpoints require an authorization
+        // token (Network Quality private beta), so no speed endpoint is
+        // hard-coded; see NetworkExtrasHelper header for the evidence.
+        // ------------------------------------------------------------
+        Control BuildSpeed()
+        {
+            TableLayoutPanel root = PanelUi.Rows(40, 40, 40, 26, 0);
+            FlowLayoutPanel bar1 = PanelUi.Toolbar();
+            _speedDownloadUrl = Input(string.Empty, 520);
+            Tip(_speedDownloadUrl, "Paste a direct link to a test file you control or trust (https preferred), ideally 10 MB or larger, for example https://your-server.example/testfile.bin\n\nWhy no built-in server? The well-known Cloudflare speed endpoints now require an authorization token for third-party use, so this app does not use them without permission. Your own server/NAS or an ISP test file you trust works.");
+            bar1.Controls.Add(PanelUi.Label("Download test-file URL:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(_speedDownloadUrl);
+            root.Controls.Add(bar1, 0, 0);
+
+            FlowLayoutPanel bar2 = PanelUi.Toolbar();
+            _speedUploadUrl = Input(string.Empty, 520);
+            Tip(_speedUploadUrl, "Optional. Only fill this if you have a server that accepts an HTTP POST of random data (for example your own test server). Leave empty to measure latency + download only - upload is then honestly reported as not measured, never guessed.");
+            bar2.Controls.Add(PanelUi.Label("Upload URL (optional):", 10.5f, Typography.Weight.Semibold, false));
+            bar2.Controls.Add(_speedUploadUrl);
+            root.Controls.Add(bar2, 0, 1);
+
+            FlowLayoutPanel bar3 = PanelUi.Toolbar();
+            _speedSize = PanelUi.Combo(new[] { "5 MB", "10 MB", "25 MB" }, 1, 110);
+            Tip(_speedSize, "Maximum download size for the test. Larger = steadier result but uses more data. Upload (if a URL is given) uses the same size, capped at 10 MB. The test stops at this size even if the server file is bigger.");
+            FluentButton start = PanelUi.Button("Start speed test...", 190, ButtonKind.Primary, RunSpeed);
+            Tip(start, "What it does: Pings the download host (latency), downloads up to the selected size while timing it, and uploads random data if you gave an upload URL.\n\nData warning: this uses real data (you will be asked to confirm the approximate MB first). Avoid it on metered/mobile connections. Results are single-connection and include connection setup, so treat them as a practical estimate, not a lab measurement.");
+            bar3.Controls.Add(PanelUi.Label("Test size:", 10.5f, Typography.Weight.Semibold, false));
+            bar3.Controls.Add(_speedSize);
+            bar3.Controls.Add(start);
+            bar3.Controls.Add(CancelButton());
+            root.Controls.Add(bar3, 0, 2);
+
+            _speedProgress = new ProgressBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, Value = 0, Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(2)) };
+            root.Controls.Add(_speedProgress, 0, 3);
+            _speedLog = PanelUi.LogBox("Enter a download test-file URL, then Start. No built-in speed server is used: Cloudflare's speed endpoints require an authorization token for third-party use, so the test runs against a URL you choose. Latency + download are measured; upload only if you provide an upload URL.");
+            root.Controls.Add(_speedLog, 0, 4);
+            return root;
+        }
+
+        void RunSpeed()
+        {
+            Uri downloadUri;
+            Uri uploadUri = null;
+            long downloadCap;
+            long uploadBytes;
+            try
+            {
+                downloadUri = NetworkExtrasHelper.ValidateTestUrl(_speedDownloadUrl.Text, "Download test-file URL");
+                if (_speedUploadUrl.Text.Trim().Length > 0)
+                    uploadUri = NetworkExtrasHelper.ValidateTestUrl(_speedUploadUrl.Text, "Upload URL");
+                string sizeText = _speedSize.SelectedItem == null ? "10 MB" : _speedSize.SelectedItem.ToString();
+                long sizeMb = sizeText.StartsWith("5", StringComparison.Ordinal) ? 5
+                    : sizeText.StartsWith("25", StringComparison.Ordinal) ? 25 : 10;
+                downloadCap = sizeMb * 1024 * 1024;
+                uploadBytes = Math.Min(downloadCap, NetworkExtrasHelper.MaxUploadBytes);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _speedLog.Text = ex.Message;
+                return;
+            }
+
+            long approxMb = downloadCap / (1024 * 1024) + (uploadUri == null ? 0 : uploadBytes / (1024 * 1024));
+            string warning = "This speed test will contact " + downloadUri.Host +
+                (uploadUri == null ? string.Empty : " and " + uploadUri.Host) +
+                " and transfer up to about " + approxMb + " MB of data" +
+                (uploadUri == null ? " (download only; upload will not be measured)." : " (download + upload).") +
+                Environment.NewLine + Environment.NewLine +
+                "Avoid running it on a metered/mobile connection. Continue?";
+            if (MessageBox.Show(this, warning, "Start speed test?", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+
+            _speedProgress.Value = 0;
+            _speedLog.Clear();
+            PanelUi.AppendLog(_speedLog, "Speed test started (single connection, capped at about " + approxMb + " MB).");
+            string lastPhase = string.Empty;
+            RunAsync(null, token =>
+            {
+                NetworkExtrasHelper.SpeedTestResult result = NetworkExtrasHelper.RunSpeedTest(
+                    downloadUri, uploadUri, downloadCap, uploadBytes, token,
+                    (phase, bytes) => PanelUi.Ui(this, () =>
+                    {
+                        if (IsDisposed) return;
+                        if (phase != lastPhase)
+                        {
+                            lastPhase = phase;
+                            PanelUi.AppendLog(_speedLog, phase + "...");
+                        }
+                        long cap = phase == "Uploading" ? uploadBytes : downloadCap;
+                        if (cap > 0 && bytes > 0)
+                        {
+                            int percent = (int)Math.Min(100, bytes * 100 / cap);
+                            if (percent > _speedProgress.Value) _speedProgress.Value = percent;
+                        }
+                    }));
+                PanelUi.Ui(this, () => { if (!IsDisposed) _speedProgress.Value = 100; });
+                return FormatSpeedResult(result);
+            }, _speedLog);
+        }
+
+        static string FormatSpeedResult(NetworkExtrasHelper.SpeedTestResult result)
+        {
+            List<string> lines = new List<string>();
+            lines.Add("=== Speed test result (" + result.DownloadHost + ") ===");
+            if (result.LatencyAverageMs.HasValue)
+            {
+                lines.Add("Latency (ping): average " + result.LatencyAverageMs.Value.ToString("0", CultureInfo.InvariantCulture) +
+                          " ms, min " + result.LatencyMinMs.Value.ToString("0", CultureInfo.InvariantCulture) +
+                          " ms, max " + result.LatencyMaxMs.Value.ToString("0", CultureInfo.InvariantCulture) +
+                          " ms (" + result.LatencySamples + " replies, " + result.LatencyFailures + " lost) - " +
+                          NetworkExtrasHelper.DescribeLatency(result.LatencyAverageMs.Value) + ".");
+            }
+            else
+            {
+                lines.Add("Latency (ping): not available (host did not answer ping).");
+            }
+            lines.Add("Download: " + result.DownloadMbps.ToString("0.0", CultureInfo.InvariantCulture) + " Mbps (" +
+                      PanelUi.FormatBytes(result.DownloadBytes) + " in " +
+                      result.DownloadSeconds.ToString("0.00", CultureInfo.InvariantCulture) + " s, content type " +
+                      result.DownloadContentType + ") - " + NetworkExtrasHelper.DescribeDownload(result.DownloadMbps) + ".");
+            if (result.UploadMbps.HasValue)
+            {
+                lines.Add("Upload: " + result.UploadMbps.Value.ToString("0.0", CultureInfo.InvariantCulture) + " Mbps (" +
+                          PanelUi.FormatBytes(result.UploadBytes) + " in " +
+                          result.UploadSeconds.ToString("0.00", CultureInfo.InvariantCulture) + " s).");
+            }
+            else if (!result.UploadAttempted)
+            {
+                lines.Add("Upload: not measured (no upload URL given).");
+            }
+            lines.Add(string.Empty);
+            lines.Add("What Mbps means: megabits per second. Divide by 8 for megabytes per second (MB/s) - for example 80 Mbps is about 10 MB/s, so a 100 MB file takes roughly 10 seconds at that rate.");
+            lines.Add("Method note: single connection, timing includes DNS/connection setup, so this is a practical estimate. Wi-Fi signal, other devices and the test server itself all affect the number; repeat once before blaming the ISP.");
+            foreach (string note in result.Notes)
+                lines.Add("Note: " + note);
+            return string.Join(Environment.NewLine, lines.ToArray());
+        }
+
+        // ------------------------------------------------------------
+        // 8. Wake-on-LAN (Batch E item 16)
+        // ------------------------------------------------------------
+        Control BuildWol()
+        {
+            TableLayoutPanel root = PanelUi.Rows(40, 40, 0, 64, 0);
+            FlowLayoutPanel bar1 = PanelUi.Toolbar();
+            _wolName = Input(string.Empty, 170);
+            _wolMac = Input(string.Empty, 180);
+            _wolBroadcast = Input(NetworkExtrasHelper.DefaultBroadcastAddress(), 150);
+            _wolPort = Input("9", 70);
+            Tip(_wolMac, "The target computer's network-card MAC address, for example AA:BB:CC:DD:EE:FF. Find it in Network Monitor > Scan/ARP, on the device label, or with ipconfig /all on that PC (Physical Address). Hyphens and bare hex are accepted and normalized.");
+            Tip(_wolBroadcast, "Broadcast address of your LAN, normally ending in .255 (pre-filled from this PC's adapter). Wake-on-LAN broadcasts do not cross routers, so the target must be on the same local network.");
+            Tip(_wolPort, "UDP port for the magic packet. 9 (discard) is the usual choice; some devices use 7.");
+            bar1.Controls.Add(PanelUi.Label("Name:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(_wolName);
+            bar1.Controls.Add(PanelUi.Label("MAC:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(_wolMac);
+            bar1.Controls.Add(PanelUi.Label("Broadcast:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(_wolBroadcast);
+            bar1.Controls.Add(PanelUi.Label("Port:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(_wolPort);
+            root.Controls.Add(bar1, 0, 0);
+
+            FlowLayoutPanel bar2 = PanelUi.Toolbar();
+            FluentButton send = PanelUi.Button("Send wake packet", 190, ButtonKind.Primary, RunWolSend);
+            Tip(send, "What it does: Broadcasts a 102-byte magic packet (6x 0xFF + the MAC repeated 16 times) 3 times by UDP.\n\nBefore it can work: Wake-on-LAN must be enabled in the target's BIOS/UEFI and in its network adapter settings (Device Manager > adapter > Power Management / Advanced: Wake on Magic Packet), and the target normally needs a wired Ethernet connection and standby power. Sending does not prove it woke up.");
+            FluentButton save = PanelUi.Button("Save device", 140, ButtonKind.Standard, RunWolSave);
+            Tip(save, "Saves name/MAC/broadcast/port to this PC (%APPDATA%\\AIO_Tools_ITHelpdesk\\wol-devices.json, no secrets) so you can wake it again with one click. Saving the same MAC updates the existing entry.");
+            FluentButton remove = PanelUi.Button("Remove selected", 160, ButtonKind.Standard, RunWolRemove);
+            Tip(remove, "Removes the selected saved device from this PC's list. It does not change anything on the target device.");
+            FluentButton refresh = PanelUi.Button("Refresh list", 130, ButtonKind.Standard, RefreshWolList);
+            bar2.Controls.Add(send);
+            bar2.Controls.Add(save);
+            bar2.Controls.Add(remove);
+            bar2.Controls.Add(refresh);
+            bar2.Controls.Add(CancelButton());
+            root.Controls.Add(bar2, 0, 1);
+
+            _wolList = PanelUi.ListView(
+                new[] { "Name", "MAC address", "Broadcast", "Port", "Last sent" },
+                new[] { 220, 190, 170, 80, 220 });
+            _wolList.SelectedIndexChanged += (s, e) => WolSelectionChanged();
+            root.Controls.Add(_wolList, 0, 2);
+            root.Controls.Add(NoteLabel("Beginner guide: Wake-on-LAN only works if the target supports it and it is switched on in BIOS/UEFI + adapter settings, the PC has standby power, and it is on the same wired LAN. Wi-Fi wake is rarely supported. If nothing happens, check those first, then the MAC/broadcast values."), 0, 3);
+            _wolLog = PanelUi.LogBox("Enter a MAC address (or select a saved device), then Send wake packet.");
+            root.Controls.Add(_wolLog, 0, 4);
+            return root;
+        }
+
+        void WolSelectionChanged()
+        {
+            if (_wolList.SelectedItems.Count == 0) return;
+            ListViewItem item = _wolList.SelectedItems[0];
+            _wolName.Text = item.Text;
+            if (item.SubItems.Count > 1) _wolMac.Text = item.SubItems[1].Text;
+            if (item.SubItems.Count > 2) _wolBroadcast.Text = item.SubItems[2].Text;
+            if (item.SubItems.Count > 3) _wolPort.Text = item.SubItems[3].Text;
+        }
+
+        void RefreshWolList()
+        {
+            try
+            {
+                List<NetworkExtrasHelper.WakeDevice> devices = NetworkExtrasHelper.LoadWakeDevices();
+                _wolList.BeginUpdate();
+                _wolList.Items.Clear();
+                foreach (NetworkExtrasHelper.WakeDevice device in devices)
+                {
+                    ListViewItem item = new ListViewItem(device.Name ?? string.Empty);
+                    item.SubItems.Add(device.MacAddress ?? string.Empty);
+                    item.SubItems.Add(device.BroadcastAddress ?? string.Empty);
+                    item.SubItems.Add(device.Port.ToString(CultureInfo.InvariantCulture));
+                    item.SubItems.Add(device.LastSentUtc.HasValue
+                        ? device.LastSentUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+                        : "never");
+                    _wolList.Items.Add(item);
+                }
+                _wolList.EndUpdate();
+            }
+            catch (Exception ex)
+            {
+                PanelUi.AppendLog(_wolLog, "Saved devices could not be loaded: " + ex.Message);
+            }
+        }
+
+        void RunWolSave()
+        {
+            int port;
+            if (!int.TryParse(_wolPort.Text.Trim(), out port))
+            {
+                _wolLog.Text = "Port must be a number (normally 9).";
+                return;
+            }
+            try
+            {
+                NetworkExtrasHelper.SaveWakeDevice(new NetworkExtrasHelper.WakeDevice
+                {
+                    Name = _wolName.Text,
+                    MacAddress = _wolMac.Text,
+                    BroadcastAddress = _wolBroadcast.Text,
+                    Port = port
+                });
+                RefreshWolList();
+                PanelUi.AppendLog(_wolLog, "Saved. Select it in the list next time, then Send wake packet.");
+            }
+            catch (Exception ex)
+            {
+                _wolLog.Text = "Could not save: " + ex.Message;
+            }
+        }
+
+        void RunWolRemove()
+        {
+            string mac = _wolMac.Text.Trim();
+            if (mac.Length == 0)
+            {
+                _wolLog.Text = "Select a saved device (or enter its MAC) first.";
+                return;
+            }
+            if (MessageBox.Show(this, "Remove the saved device with MAC " + mac + " from this PC's list?",
+                    "Remove saved device?", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            try
+            {
+                NetworkExtrasHelper.RemoveWakeDevice(mac);
+                RefreshWolList();
+                PanelUi.AppendLog(_wolLog, "Removed " + mac + " from the saved list.");
+            }
+            catch (Exception ex)
+            {
+                _wolLog.Text = "Could not remove: " + ex.Message;
+            }
+        }
+
+        void RunWolSend()
+        {
+            string mac = _wolMac.Text.Trim();
+            string broadcast = _wolBroadcast.Text.Trim();
+            int port;
+            if (!int.TryParse(_wolPort.Text.Trim(), out port))
+            {
+                _wolLog.Text = "Port must be a number (normally 9).";
+                return;
+            }
+            RunAsync(null, token =>
+            {
+                string message = NetworkExtrasHelper.SendWakePacket(mac, broadcast, port);
+                NetworkExtrasHelper.MarkWakeSent(mac);
+                return message;
+            }, _wolLog);
+        }
+
+        // ------------------------------------------------------------
+        // 9. Scan History (Batch E item 16)
+        // ------------------------------------------------------------
+        Control BuildHistory()
+        {
+            TableLayoutPanel root = PanelUi.Rows(40, 0, 0);
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            FluentButton refresh = PanelUi.Button("Refresh history", 160, ButtonKind.Primary, RefreshHistory);
+            Tip(refresh, "Reloads saved LAN scans from this PC (%APPDATA%\\AIO_Tools_ITHelpdesk\\scan-history.json, last 30 scans). Scans are recorded automatically when a Network Monitor > Scan finishes; cancelled scans are not recorded.");
+            FluentButton export = PanelUi.Button("Export CSV...", 140, ButtonKind.Standard, ExportHistoryCsv);
+            Tip(export, "Exports every saved scan to one CSV file (time, subnet, IP, MAC, hostname, vendor, latency) for tickets or spreadsheets. The file stays where you save it; nothing is uploaded.");
+            FluentButton clear = PanelUi.Button("Clear history...", 150, ButtonKind.Standard, ClearHistory);
+            Tip(clear, "Deletes all saved scan history on this PC. It does not affect the network or other tools.");
+            _historyStatus = PanelUi.Label("No scans loaded yet.", 10f, Typography.Weight.Regular, true);
+            bar.Controls.Add(refresh);
+            bar.Controls.Add(export);
+            bar.Controls.Add(clear);
+            bar.Controls.Add(_historyStatus);
+            root.Controls.Add(bar, 0, 0);
+
+            _historyList = PanelUi.ListView(
+                new[] { "Scan time (local)", "Subnet", "Hosts found" },
+                new[] { 260, 220, 400 });
+            _historyList.SelectedIndexChanged += (s, e) => HistorySelectionChanged();
+            root.Controls.Add(_historyList, 0, 1);
+
+            _historyDevices = PanelUi.ListView(
+                new[] { "IPv4 address", "MAC address", "Hostname", "Vendor", "Latency" },
+                new[] { 170, 190, 280, 220, 120 });
+            root.Controls.Add(_historyDevices, 0, 2);
+            return root;
+        }
+
+        void RefreshHistory()
+        {
+            try
+            {
+                _historyScans = NetworkExtrasHelper.LoadScanHistory();
+                _historyList.BeginUpdate();
+                _historyList.Items.Clear();
+                foreach (NetworkExtrasHelper.ScanHistoryEntry scan in _historyScans)
+                {
+                    ListViewItem item = new ListViewItem(
+                        scan.ScannedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                    item.SubItems.Add(scan.SubnetPrefix ?? string.Empty);
+                    item.SubItems.Add(scan.Devices == null ? "0" : scan.Devices.Count.ToString(CultureInfo.InvariantCulture));
+                    _historyList.Items.Add(item);
+                }
+                _historyList.EndUpdate();
+                _historyDevices.Items.Clear();
+                _historyStatus.Text = _historyScans.Count == 0
+                    ? "No saved scans yet. Run Network Monitor > Scan; finished scans appear here."
+                    : _historyScans.Count + " saved scan(s). Select one to see its devices.";
+                if (_historyList.Items.Count > 0)
+                    _historyList.Items[0].Selected = true;
+            }
+            catch (Exception ex)
+            {
+                _historyStatus.Text = "History could not be loaded: " + ex.Message;
+            }
+        }
+
+        void HistorySelectionChanged()
+        {
+            _historyDevices.BeginUpdate();
+            _historyDevices.Items.Clear();
+            if (_historyList.SelectedItems.Count > 0)
+            {
+                int index = _historyList.SelectedItems[0].Index;
+                if (index >= 0 && index < _historyScans.Count)
+                {
+                    NetworkExtrasHelper.ScanHistoryEntry scan = _historyScans[index];
+                    if (scan.Devices != null)
+                    {
+                        foreach (NetworkExtrasHelper.ScanHistoryDevice device in scan.Devices)
+                        {
+                            ListViewItem item = new ListViewItem(device.IpAddress ?? string.Empty);
+                            item.SubItems.Add(device.MacAddress ?? string.Empty);
+                            item.SubItems.Add(device.Hostname ?? string.Empty);
+                            item.SubItems.Add(device.Vendor ?? string.Empty);
+                            item.SubItems.Add(device.ResponseTimeMs.ToString(CultureInfo.InvariantCulture) + " ms");
+                            _historyDevices.Items.Add(item);
+                        }
+                    }
+                }
+            }
+            _historyDevices.EndUpdate();
+        }
+
+        void ExportHistoryCsv()
+        {
+            if (_historyScans.Count == 0)
+            {
+                _historyStatus.Text = "Nothing to export yet. Run a LAN scan first.";
+                return;
+            }
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = "Export scan history as CSV";
+                dialog.Filter = "CSV file (*.csv)|*.csv|All files (*.*)|*.*";
+                dialog.FileName = "scan-history-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".csv";
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    File.WriteAllText(dialog.FileName,
+                        NetworkExtrasHelper.BuildScanHistoryCsv(_historyScans),
+                        new UTF8Encoding(true));
+                    _historyStatus.Text = "Exported " + _historyScans.Count + " scan(s) to " + dialog.FileName;
+                }
+                catch (Exception ex)
+                {
+                    _historyStatus.Text = "Export failed: " + ex.Message;
+                }
+            }
+        }
+
+        void ClearHistory()
+        {
+            if (_historyScans.Count == 0)
+            {
+                _historyStatus.Text = "History is already empty.";
+                return;
+            }
+            if (MessageBox.Show(this, "Delete all " + _historyScans.Count + " saved scan(s) on this PC?",
+                    "Clear scan history?", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            try
+            {
+                NetworkExtrasHelper.ClearScanHistory();
+                RefreshHistory();
+            }
+            catch (Exception ex)
+            {
+                _historyStatus.Text = "Clear failed: " + ex.Message;
+            }
         }
 
         void RefreshOverview() { RunAsync(_overviewLog, token => string.Join(Environment.NewLine, NetworkToolsHelper.LocalSummary().ToArray())); }

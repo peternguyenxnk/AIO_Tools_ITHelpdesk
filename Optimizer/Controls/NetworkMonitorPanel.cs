@@ -818,9 +818,21 @@ namespace Optimizer {
                 }
                 _lvScan.EndUpdate();
 
-                _scanStatusLbl.Text = _scanCts.IsCancellationRequested
-                    ? "Scan cancelled."
-                    : string.Format(CultureInfo.InvariantCulture, "Scan complete: {0} active host(s) found.", devices.Count);
+                if (_scanCts.IsCancellationRequested)
+                {
+                    _scanStatusLbl.Text = "Scan cancelled.";
+                }
+                else
+                {
+                    // Batch E item 16: persist finished scans to local history
+                    // (Toolbox > Scan History). RecordScan never throws into
+                    // the scanner; a save failure only changes this status.
+                    bool saved = NetworkExtrasHelper.RecordScan(prefix, devices);
+                    _scanStatusLbl.Text = string.Format(CultureInfo.InvariantCulture,
+                        "Scan complete: {0} active host(s) found.{1}", devices.Count,
+                        saved ? " Saved to scan history (Network Toolbox > Scan History)."
+                              : " (Scan history could not be saved; see log.)");
+                }
             }
             catch (Exception ex)
             {
