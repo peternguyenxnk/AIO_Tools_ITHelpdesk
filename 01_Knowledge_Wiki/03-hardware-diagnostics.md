@@ -111,6 +111,24 @@ flag usually means a missing honest-state branch, not dead code to silence.
   `MSFT_StorageReliabilityCounter`, `Win32_Battery`); verify properties
   against Microsoft Learn before extending them (Evidence Rule R18).
 
+## Operational playbook (expanded, R3)
+
+### Choosing the right test depth
+
+Diagnostics are organised so a quick sanity check does not cost an hour and a deep check is a deliberate decision. The Quick profile answers "is anything obviously broken" in minutes; Full adds GPU inventory, the bounded 2D render smoke, and peripheral presence; Stress deliberately loads CPU, memory, and disk and therefore carries a thermal warning and a cancel path. Match depth to the complaint: a machine that blue-screens under load justifies Stress with the user warned and work saved; a machine that merely feels slow usually needs Quick plus the dashboard, not a stress run that heats a marginal laptop and creates a new incident. Always ask what changed recently — new RAM, a dropped laptop, a driver update, a spill — because history localises faults faster than any test. Record the profile, duration, and result classification in the ticket so the next technician does not repeat the same run blindly.
+
+### Interpreting component results
+
+Treat each result as evidence with a confidence level, not as a verdict stamped by the machine. A memory allocation test that passes does not prove every cell is healthy at every temperature; it proves the tested pattern survived the tested window, which is why intermittent faults may need repeated or longer runs and, ultimately, swapping known-good parts. Disk health combines SMART/reliability counters with read/write behaviour: a drive reporting warnings deserves backup first and replacement planning even if benchmarks look fine today, because the cost asymmetry is extreme — a planned replacement is an inconvenience, an unplanned failure is data loss. Battery wear is a ratio of full-charge to design capacity; high wear explains short runtime but does not by itself prove a safety problem, while swelling, heat, or sudden shutdowns at moderate charge are stop-and-escalate signs regardless of percentages. GPU inventory reports what Windows reports, including the documented AdapterRAM under-reporting on large cards, and the GDI+ render smoke only proves the 2D path draws correctly; neither is a GPU stress test, and the panel says so rather than dressing up a smoke test as validation.
+
+### Peripherals and guided checks
+
+Peripheral presence checks confirm Windows can see a keyboard, pointing device, audio endpoint, printer, or camera; they deliberately do not capture camera images or microphone audio, because presence plus a guided human confirmation (type in the test area, move and click, listen for the tone and answer heard/not heard) gives the helpdesk answer without creating privacy incidents. When presence fails, work the physical layer first — cable, port, hub, dock, Bluetooth pairing, and a different machine if available — before reinstalling drivers, and use Devices & Drivers to check error codes and driver dates. When presence succeeds but function fails, the fault is usually configuration: default device selection, muted endpoints, printer queues, or application permissions. Document which layer failed; "printer broken" tickets that actually mean "wrong default printer" waste everyone's time.
+
+### Safety and escalation
+
+Stress tests raise temperature and power draw: never run them unattended on a machine with a swollen battery, a blocked fan, or unsaved user work, and stop if the chassis becomes unusually hot or the machine throttles hard. Back up before disk tests on any drive already warning. Escalate with data: attach the classified results, note what was not tested and why, and state the next physical step you recommend (reseat, swap, vendor warranty) instead of repeating software tests that cannot distinguish the remaining hypotheses.
+
 ## Tóm tắt tiếng Việt
 
 Hardware Diagnostics chạy các kiểm tra có giới hạn và hủy được: Quick Test
@@ -123,3 +141,5 @@ kèm lý do", không phải lỗi. Bài học CS0219: dự án bật TreatWarnin
 nên biến gán mà không đọc sẽ làm CI thất bại; cách sửa đúng là dùng cờ đó
 cho nhánh trạng thái trung thực, không dùng pragma che giấu. PASS ở đây là
 tín hiệu sức khỏe cơ bản, không phải chứng nhận của hãng.
+
+Phần mở rộng R3 hướng dẫn chọn độ sâu kiểm tra (Quick/Full/Stress) theo triệu chứng, cách đọc kết quả từng linh kiện với mức tin cậy trung thực (RAM pass chưa phải bảo đảm tuyệt đối, SMART cảnh báo thì sao lưu trước, pin phồng là dừng và leo thang, GPU smoke không phải stress test), kiểm tra ngoại vi không xâm phạm riêng tư, và an toàn nhiệt/nguồn khi stress.

@@ -117,6 +117,24 @@ non-secret settings.
 - Project records: `README.md` §6, `SECURITY.md`, `config.example.js`,
   `CHECKPOINT.md` §1g, `PROJECT_INSTRUCTIONS.md` Build Issues Log (Batch B).
 
+## Operational playbook (expanded, R3)
+
+### Why dispatch hardening matters
+
+A report is only useful if it arrives, arrives at the right place, and does not leak secrets on the way. The hardening work therefore treats sending as a small distributed-systems problem: validate the channel configuration before trusting it, prove it with a test send, record every delivery attempt, retry transient failures with limits, protect stored credentials with DPAPI so copying a config file does not copy the secrets, and redact sensitive values from what is rendered and logged. Each of those controls addresses a failure that actually happens in helpdesk life: a webhook URL pasted into the wrong channel, an SMTP password sitting in plaintext next to the executable, a report that silently never arrived during an incident, or a helpful screenshot that includes a product key. Understanding the controls lets an operator choose friction deliberately instead of discovering, mid-incident, that the safety net was decorative.
+
+### Configuring a channel safely
+
+Configure one channel at a time and use Validate, then Test Send, before relying on it for real reports. Validation catches malformed URLs, missing fields, and unsupported combinations locally; the test send proves the far end accepts the payload and that you are looking at the right destination — check the actual Teams/Slack/Discord/Telegram/email destination, not just the success message, because "delivered to the wrong channel" is a privacy incident with a green tick. Prefer least-privilege credentials: a webhook scoped to one channel, an SMTP account that can only send, and never a personal password reused elsewhere. After saving, confirm secrets are stored protected rather than plaintext, and remember the DPAPI boundary: protected secrets decrypt only for the same Windows user on the same machine, so moving to a new PC means re-entering them, by design. Document channel ownership in the ticket or runbook — who may change the destination is a governance question, not a settings question.
+
+### Delivery log, retry, and failure reading
+
+When a report does not arrive, read the delivery log before resending blindly. Distinguish configuration errors (authentication refused, destination not found), which retrying will never fix, from transient errors (timeouts, rate limits, temporary server errors), where bounded retry is appropriate. Repeated manual resends into a rate-limited channel make the problem worse and can duplicate incident notifications; the log's timestamps and attempt counts let you coordinate instead of spamming. If delivery keeps failing during an incident, fall back to generating the report file locally and handing it over through an approved channel, then fix dispatch afterwards — the report's value decays with time, while the channel bug will still be there tomorrow. After fixing, send a test, then the real report, and note both in the ticket so the timeline is reconstructable.
+
+### Redaction and content discipline
+
+Redaction is a safety net, not permission to be careless. Before dispatch, know which report sections you are sending and whether the destination audience should see hostnames, user names, IP addresses, installed-software lists, or vulnerability details. Internal helpdesk channels and external vendor contacts deserve different payloads. Keep credentials, product keys, Wi-Fi passwords, and personal file paths out of free-text notes entirely; redaction patterns cannot catch every secret a human pastes. Periodically review who can read each destination channel, because a report archive in a broadly readable channel becomes an asset inventory for an attacker. The goal is boring reliability: the right report, to the right people, with proof it arrived and nothing extra attached.
+
 ## Tóm tắt tiếng Việt
 
 Batch B (mục 4–7) làm cứng đường gửi báo cáo: mỗi kênh (Teams/Slack/
@@ -130,3 +148,5 @@ mang theo bí mật; redaction che IP/tên người dùng/Wi-Fi/serial (mặc đ
 tất cả) trước khi tính SHA-256 và trạng thái che được in trong báo cáo.
 Nguyên tắc đã ghi: mã hóa trước, xóa trắng sau; hàng đợi chỉ lưu metadata +
 đường dẫn file, không lưu nội dung hay bí mật.
+
+Phần mở rộng R3 giải thích vận hành Report & Dispatch an toàn: cấu hình từng kênh, Validate rồi Test Send và kiểm tra đúng đích đến, quyền tối thiểu cho webhook/SMTP, ranh giới DPAPI (cùng user/cùng máy), đọc delivery log để phân biệt lỗi cấu hình với lỗi tạm thời trước khi retry, phương án dự phòng tạo file cục bộ khi kênh hỏng, và kỷ luật redaction/nội dung theo đối tượng nhận.

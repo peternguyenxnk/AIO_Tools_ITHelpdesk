@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.x. 4.0)'
+        description: 'Release tag X.Y.Z, optional leading v (e.g. 1.0.3 or v1.0.3; must match version.txt)'
         required: true
         type: string
 
@@ -16,6 +16,31 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Tag handling: the entered tag is kept verbatim for the GitHub
+      # Release tag/title, but published file names use the version with
+      # any leading v stripped (v1.0.3 -> AIO_Helpdesk_1.0.3.exe/.zip).
+      # version.txt is the single source of truth: a tag whose stripped
+      # version differs from version.txt fails before building.
+      - name: Resolve and validate release version
+        id: version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG.Trim()
+          $version = $tag
+          if ($version -match '^[vV]') { $version = $version.Substring(1) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Enter the release tag as X.Y.Z or vX.Y.Z, for example 1.0.3 or v1.0.3; got '$tag'."
+          }
+          $fileVersion = (Get-Content -LiteralPath 'version.txt' -Raw).Trim()
+          if ($fileVersion -match '^[vV]') { $fileVersion = $fileVersion.Substring(1) }
+          if ($fileVersion -ne $version) {
+            throw "Tag/version mismatch: tag '$tag' resolves to version '$version' but version.txt says '$fileVersion'. version.txt is the single source of truth - fix the tag or version.txt."
+          }
+          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Release version: $version (asset AIO_Helpdesk_$version.zip, exe AIO_Helpdesk_$version.exe)"
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -42,20 +67,16 @@ jobs:
 
       - name: Package release ZIP with bundled YARA and rules
         shell: pwsh
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          if ($env:RELEASE_TAG -notmatch '^\d+\.\d+$') {
-            throw 'Enter the release tag in X.X format, for example 4.0.'
-          }
-
+          $version = '${{ steps.version.outputs.VERSION }}'
           $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\Release'
-          $packageDir = Join-Path $env:GITHUB_WORKSPACE 'package\AIO-Tools-ITHelpdesk'
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO-Tools-ITHelpdesk-$env:RELEASE_TAG.zip"
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO_Helpdesk_$version.zip"
           & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
             -BuildOutputDir $buildOutputDir `
             -PackageDir $packageDir `
-            -ZipPath $zipPath
+            -ZipPath $zipPath `
+            -Version $version
           if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
           "RELEASE_ZIP=$zipPath" >> $env:GITHUB_ENV
 

@@ -1,0 +1,346 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Optimizer {
+    /// <summary>
+    /// PDF Tools sub-tab (Utilities, v1.0.3 Preview). Dependency-free subset:
+    /// PDF info, images-to-PDF, extract embedded JPEG images.
+    /// Merge/split/rotate/reorder/password/metadata-edit/PDF-compression
+    /// are WAITING on the pinned PDF-library decision (see
+    /// PdfToolsHelper header + WAITING_LIST 1.11) and are labelled as such
+    /// in the UI - no fake buttons.
+    /// </summary>
+    public sealed class PdfToolsPanel : UserControl, IThemeable {
+        readonly ToolTip _toolTip = new ToolTip();
+        readonly List<string> _imageQueue = new List<string>();
+        PanelUi.BufferedListView _imageList;
+        TextBox _output;
+        Label _status;
+        FluentButton _infoBtn;
+        FluentButton _addImagesBtn;
+        FluentButton _removeImageBtn;
+        FluentButton _clearImagesBtn;
+        FluentButton _makePdfBtn;
+        FluentButton _extractBtn;
+        FluentButton _cancelBtn;
+        CancellationTokenSource _cts;
+        bool _busy;
+
+        public PdfToolsPanel()
+        {
+            DoubleBuffered = true;
+            Dock = DockStyle.Fill;
+            _toolTip.InitialDelay = 450;
+            _toolTip.AutoPopDelay = 12000;
+            BuildUi();
+            ApplyTheme(ThemeManager.Current);
+        }
+
+        void BuildUi()
+        {
+            Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8));
+            TableLayoutPanel root = PanelUi.Rows(42, 42, 0, 30);
+
+            FlowLayoutPanel bar1 = PanelUi.Toolbar();
+            _infoBtn = PanelUi.Button("PDF Info...", 150, ButtonKind.Primary, PickPdfInfo);
+            _extractBtn = PanelUi.Button("Extract JPEG Images from PDF...", 300,
+                ButtonKind.Standard, PickExtract);
+            Hover(_infoBtn,
+                "What it does: reads a PDF's version, page count estimate, encryption flag and metadata (title/author/dates) without changing the file.\n" +
+                "Caution: modern PDFs can hide this data in compressed object streams, so results are best-effort and labelled as an estimate. Scan is capped at 64 MiB.",
+                "Đọc phiên bản, số trang ước tính, cờ mã hóa và metadata của PDF mà không sửa tệp. PDF hiện đại có thể giấu dữ liệu trong object stream nén nên kết quả là ước tính.");
+            Hover(_extractBtn,
+                "What it does: saves the JPEG photos embedded inside a PDF as .jpg files, byte-for-byte (no quality loss).\n" +
+                "Caution: only JPEG (DCTDecode) images can be extracted without a PDF library; other image types are reported, not faked. Encrypted PDFs are refused. Existing files are never overwritten.",
+                "Lưu ảnh JPEG nhúng trong PDF thành tệp .jpg nguyên bản, không mất chất lượng. Chỉ hỗ trợ JPEG (DCTDecode); PDF mã hóa sẽ bị từ chối. Không ghi đè tệp cũ.");
+            bar1.Controls.AddRange(new Control[] { _infoBtn, _extractBtn });
+            root.Controls.Add(bar1, 0, 0);
+
+            FlowLayoutPanel bar2 = PanelUi.Toolbar();
+            _addImagesBtn = PanelUi.Button("Add Images...", 160, ButtonKind.Standard, AddImages);
+            _removeImageBtn = PanelUi.Button("Remove Selected", 180, ButtonKind.Standard, RemoveSelected);
+            _clearImagesBtn = PanelUi.Button("Clear List", 130, ButtonKind.Standard, ClearImages);
+            _makePdfBtn = PanelUi.Button("Create PDF from Images...", 260,
+                ButtonKind.Primary, CreatePdf);
+            _cancelBtn = PanelUi.Button("Cancel", 110, ButtonKind.Standard, CancelWork);
+            _cancelBtn.Enabled = false;
+            Hover(_addImagesBtn,
+                "What it does: adds JPG/PNG/BMP/GIF/TIFF images to the list below, in order. Each image becomes one PDF page.\n" +
+                "Caution: WebP is not supported (Windows System.Drawing has no WebP codec).",
+                "Thêm ảnh JPG/PNG/BMP/GIF/TIFF vào danh sách; mỗi ảnh là một trang PDF. Không hỗ trợ WebP.");
+            Hover(_makePdfBtn,
+                "What it does: creates a new PDF, one image per page (A4, aspect kept). JPEGs are embedded losslessly; PNG/BMP/GIF/TIFF are converted to JPEG quality 90 on white, so transparency is flattened.\n" +
+                "Caution: the output is a new file - an existing file is never overwritten (a numbered copy is created instead).",
+                "Tạo PDF mới, mỗi ảnh một trang A4. JPEG nhúng nguyên bản; định dạng khác chuyển thành JPEG chất lượng 90 nền trắng. Không bao giờ ghi đè tệp cũ.");
+            bar2.Controls.AddRange(new Control[]
+                { _addImagesBtn, _removeImageBtn, _clearImagesBtn, _makePdfBtn, _cancelBtn });
+            root.Controls.Add(bar2, 0, 1);
+
+            TableLayoutPanel split = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0)
+            };
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
+            split.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            _imageList = PanelUi.ListView(
+                new[] { "#", "Image (one per PDF page, in order)" },
+                new[] { 44, 420 });
+            split.Controls.Add(_imageList, 0, 0);
+            _output = PanelUi.LogBox(
+                "PDF Tools - what works now (no PDF library, fully offline):\r\n" +
+                "- PDF Info: version, page estimate, encryption flag, metadata.\r\n" +
+                "- Images to PDF: one image per A4 page; JPEG embedded losslessly.\r\n" +
+                "- Extract JPEG images embedded in a PDF, byte-for-byte.\r\n\r\n" +
+                "WAITING (needs the owner's pinned PDF-library decision): merge, split,\r\n" +
+                "rotate/reorder pages, password protect/remove, edit metadata, compress PDF.\r\n" +
+                "Reason: PDFsharp up to 6.2.4 is MIT, but 6.5.0+ is AGPL/commercial; pinning\r\n" +
+                "the MIT build into this app + packaging must be verified in CI first\r\n" +
+                "(WAITING_LIST 1.11). Until then these are honestly not offered.");
+            split.Controls.Add(_output, 1, 0);
+            root.Controls.Add(split, 0, 2);
+
+            _status = PanelUi.Label("Ready. Originals are never modified or overwritten.",
+                9.5f, Typography.Weight.Regular, true);
+            root.Controls.Add(_status, 0, 3);
+            Controls.Add(root);
+        }
+
+        void Hover(Control control, string english, string vietnamese)
+        {
+            bool vn = OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            _toolTip.SetToolTip(control, vn ? vietnamese : english);
+        }
+
+        void SetBusy(bool busy, string status)
+        {
+            _busy = busy;
+            _infoBtn.Enabled = !busy;
+            _extractBtn.Enabled = !busy;
+            _addImagesBtn.Enabled = !busy;
+            _removeImageBtn.Enabled = !busy;
+            _clearImagesBtn.Enabled = !busy;
+            _makePdfBtn.Enabled = !busy;
+            _cancelBtn.Enabled = busy;
+            if (status != null) _status.Text = status;
+        }
+
+        void CancelWork()
+        {
+            if (_cts != null) _cts.Cancel();
+        }
+
+        async void PickPdfInfo()
+        {
+            if (_busy) return;
+            string path;
+            using (OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*",
+                Title = "Select a PDF to inspect (read-only)"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                path = ofd.FileName;
+            }
+            SetBusy(true, "Reading PDF info...");
+            try
+            {
+                PdfToolsHelper.PdfInfo info = await Task.Run(
+                    () => PdfToolsHelper.ReadInfo(path));
+                _output.Text = info.Describe();
+                _status.Text = info.Error != null
+                    ? "Could not read that PDF."
+                    : "PDF info read (file unchanged).";
+            }
+            catch (Exception ex)
+            {
+                _output.Text = "ERROR: " + ex.Message;
+                _status.Text = "PDF info failed.";
+            }
+            finally { SetBusy(false, null); }
+        }
+
+        void AddImages()
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = "Images (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff)|" +
+                         "*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|All files (*.*)|*.*",
+                Title = "Add images (each becomes one PDF page, in order)",
+                Multiselect = true
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                foreach (string file in ofd.FileNames) _imageQueue.Add(file);
+            }
+            RefreshImageList();
+            _status.Text = _imageQueue.Count + " image(s) queued for the PDF.";
+        }
+
+        void RemoveSelected()
+        {
+            List<int> indexes = new List<int>();
+            foreach (ListViewItem item in _imageList.SelectedItems)
+                indexes.Add(item.Index);
+            indexes.Sort();
+            for (int i = indexes.Count - 1; i >= 0; i--)
+                _imageQueue.RemoveAt(indexes[i]);
+            RefreshImageList();
+        }
+
+        void ClearImages()
+        {
+            _imageQueue.Clear();
+            RefreshImageList();
+            _status.Text = "Image list cleared.";
+        }
+
+        void RefreshImageList()
+        {
+            _imageList.BeginUpdate();
+            try
+            {
+                _imageList.Items.Clear();
+                for (int i = 0; i < _imageQueue.Count; i++)
+                {
+                    ListViewItem item = new ListViewItem(
+                        (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    item.SubItems.Add(_imageQueue[i]);
+                    _imageList.Items.Add(item);
+                }
+            }
+            finally { _imageList.EndUpdate(); }
+        }
+
+        async void CreatePdf()
+        {
+            if (_busy) return;
+            if (_imageQueue.Count == 0)
+            {
+                _status.Text = "Add at least one image first.";
+                return;
+            }
+            string outputPath;
+            using (SaveFileDialog sfd = new SaveFileDialog
+            {
+                Filter = "PDF files (*.pdf)|*.pdf",
+                Title = "Create PDF (existing files are never overwritten)",
+                FileName = "images.pdf"
+            })
+            {
+                if (sfd.ShowDialog(this) != DialogResult.OK) return;
+                outputPath = PdfToolsHelper.UniquePath(sfd.FileName);
+            }
+            List<string> queue = new List<string>(_imageQueue);
+            _cts = new CancellationTokenSource();
+            SetBusy(true, "Creating PDF...");
+            try
+            {
+                CancellationToken token = _cts.Token;
+                PdfToolsHelper.ImagesToPdfResult result = await Task.Run(
+                    () => PdfToolsHelper.ImagesToPdf(queue, outputPath, token,
+                        line => PanelUi.AppendLog(_output, line)));
+                if (result.Error != null)
+                {
+                    _output.Text = "ERROR: " + result.Error;
+                    _status.Text = "PDF creation did not complete.";
+                }
+                else
+                {
+                    _output.Text = "Created: " + result.OutputPath + "\r\n" +
+                        "Pages: " + result.Pages + " (one image per page)" +
+                        (result.Skipped.Count > 0
+                            ? "\r\nSkipped:\r\n- " + string.Join("\r\n- ", result.Skipped.ToArray())
+                            : string.Empty);
+                    _status.Text = "PDF created. Open it once to verify before sending.";
+                }
+            }
+            catch (Exception ex)
+            {
+                _output.Text = "ERROR: " + ex.Message;
+                _status.Text = "PDF creation failed.";
+            }
+            finally
+            {
+                SetBusy(false, null);
+                if (_cts != null) { _cts.Dispose(); _cts = null; }
+            }
+        }
+
+        async void PickExtract()
+        {
+            if (_busy) return;
+            string pdfPath;
+            using (OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*",
+                Title = "Select a PDF to extract JPEG images from"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                pdfPath = ofd.FileName;
+            }
+            string folder = FolderPicker.ShowDialog(this,
+                "Choose the output folder for extracted .jpg files",
+                Path.GetDirectoryName(pdfPath));
+            if (string.IsNullOrEmpty(folder)) return;
+            _cts = new CancellationTokenSource();
+            SetBusy(true, "Extracting embedded JPEG images...");
+            try
+            {
+                CancellationToken token = _cts.Token;
+                PdfToolsHelper.ExtractResult result = await Task.Run(
+                    () => PdfToolsHelper.ExtractJpegImages(pdfPath, folder, token));
+                if (result.Error != null)
+                {
+                    _output.Text = "ERROR: " + result.Error;
+                    _status.Text = "Extraction did not complete.";
+                }
+                else
+                {
+                    _output.Text = result.Note +
+                        (result.Files.Count > 0
+                            ? "\r\n\r\n" + string.Join("\r\n", result.Files.ToArray())
+                            : string.Empty);
+                    _status.Text = result.Files.Count > 0
+                        ? "Extraction complete (original PDF unchanged)."
+                        : "Nothing extractable found - see note.";
+                }
+            }
+            catch (Exception ex)
+            {
+                _output.Text = "ERROR: " + ex.Message;
+                _status.Text = "Extraction failed.";
+            }
+            finally
+            {
+                SetBusy(false, null);
+                if (_cts != null) { _cts.Dispose(); _cts = null; }
+            }
+        }
+
+        public void ApplyTheme(Palette palette)
+        {
+            PanelUi.ApplyTheme(this, palette);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (_cts != null) { _cts.Cancel(); _cts.Dispose(); _cts = null; }
+                _toolTip.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+}

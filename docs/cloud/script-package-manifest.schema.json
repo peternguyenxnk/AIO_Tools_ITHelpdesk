@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "aio.script-package/1",
+  "title": "Signed-script package manifest (local verifier contract)",
+  "type": "object",
+  "required": ["name", "version", "sha256"],
+  "properties": {
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "signerThumbprint": {
+      "type": "string",
+      "description": "Self-claimed by the package; proves nothing alone. Approval requires the same thumbprint pinned out-of-band by an admin."
+    },
+    "signature": {
+      "type": "string",
+      "description": "PLACEHOLDER for a future detached-signature design. The local verifier ignores this field for trust decisions; Authenticode on the script file plus a pinned signer is the current trust anchor."
+    }
+  },
+  "additionalProperties": true
+}

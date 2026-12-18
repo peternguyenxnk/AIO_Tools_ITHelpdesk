@@ -116,6 +116,24 @@ matches/errors. Exit codes: 0 clean, 4 matches, 3 dispatch failed (queued),
 - Project records: `README.md` §9, `AUTOMATION.md`, `CHECKPOINT.md` §1j,
   `PROJECT_INSTRUCTIONS.md` Build Issues Log (Batch D design risks).
 
+## Operational playbook (expanded, R3)
+
+### Quarantine as evidence handling
+
+Quarantine exists to make a suspicious file safe without destroying the evidence it represents. Moving a file into quarantine, recording its original path, hash, detection rule, and time, and preventing execution lets you stabilise the machine while preserving the option of deeper analysis or vendor submission. Treat quarantined material as hostile: never open it to "see what it does", never copy it to a shared folder for a colleague to inspect casually, and never restore it because a user insists the file is important — importance is a reason for careful analysis, not for bypassing controls. If the file turns out to be a false positive, restore it through the recorded flow so the audit trail shows detection, decision, and return, and report the false positive with the rule name and hash so the pack improves. If it is confirmed malicious, keep it quarantined until the incident is closed and retention rules say it may be deleted, then delete it deliberately rather than letting quarantines accumulate forever on user machines.
+
+### Rule packs and supply-chain discipline
+
+A rule pack is executable-adjacent content: it decides what your scanner calls dangerous. Only install packs from sources you can name, verify the manifest and hashes before activation, and keep the previous known-good pack available so a bad update can be rolled back instead of leaving the scanner blind or screaming. Update packs on a cadence, test against a clean folder and a harmless test detection after each update, and record pack versions in scan reports so results remain interpretable months later. Be suspicious of urgency: "install this emergency rule pack from a chat link" is exactly how a defence tool becomes an attack vector. The same discipline applies to scheduled scans: a schedule is a standing instruction running with the user's or system's privileges, so review what it scans, when, and where results go, and remove schedules from retired machines.
+
+### Designing a scheduled scan that helps
+
+Schedule for coverage without harm: scan user-writable locations and download areas more often than entire drives, run heavy scans outside working hours, and make sure results land somewhere a human actually reads — an unread scheduled report is theatre. Tune by outcome: if every run produces the same known false positive, fix the rule or the allow-listing properly instead of training everyone to ignore the report, because the one real detection will hide in that noise. After an incident, temporarily increase frequency and scope, then return to baseline and document both changes. Periodically prove the schedule works by checking the last run time and result, especially after password changes, machine replacements, or rule-pack updates. A scheduled scan that silently stopped months ago creates false assurance, which is worse than an honest manual process.
+
+### Incident sequence
+
+On a scheduled-scan detection: preserve the report, quarantine through the flow, check the audit chain and Alerts history for corroborating events, determine scope (one file, one user, or fleet-wide via the same rule), and only then remediate and rescan. Communicate in facts — rule, file, hash, action taken, current state — and avoid declaring a machine "clean" from one rescan; say what was checked and what remains unexamined. Close the loop by updating rules, schedules, or user guidance so the same detection next month is either prevented or handled faster.
+
 ## Tóm tắt tiếng Việt
 
 Batch D (mục 11–13): **Quarantine** chuyển file khớp quy tắc vào
@@ -129,3 +147,5 @@ chặn path traversal/payload lạ/quá cỡ, sao lưu rule cũ cục bộ kèm 
 URL HTTPS là tùy chọn do người dùng nhập, không có URL tích hợp. **Quét
 tuần** qua Task Scheduler chạy `/yarascan` (Downloads + Startup), chỉ gửi
 thông báo khi có khớp hoặc lỗi, không lưu mật khẩu.
+
+Phần mở rộng R3 coi quarantine là xử lý bằng chứng (không mở file, không khôi phục theo yêu cầu miệng, khôi phục qua luồng có audit khi false positive), kỷ luật chuỗi cung ứng rule pack (nguồn rõ ràng, kiểm tra manifest/hash, giữ pack tốt trước đó để rollback), thiết kế lịch quét có người đọc kết quả và kiểm chứng lịch còn chạy, cùng trình tự xử lý sự cố từ phát hiện đến quét lại.

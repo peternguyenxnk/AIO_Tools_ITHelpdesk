@@ -107,6 +107,24 @@ failures must be visible.
 - Project records: `README.md` §8, `CHECKPOINT.md` §1b/§1f,
   `PROJECT_INSTRUCTIONS.md` Build Issues Log (Dashboard entry).
 
+## Operational playbook (expanded, R3)
+
+### What the dashboard is for
+
+The Dashboard & History view exists to answer "is this machine struggling right now, and has it been struggling over time?" without opening Task Manager, Event Viewer, and three other tools. Live gauges show current CPU, memory, disk, and network pressure; history and the unified scan timeline (added in R1) show what the tools themselves have done and found. The Overview tab is the at-a-glance health summary; this dashboard is where you watch behaviour over minutes and correlate it with events. That difference matters when a user says "it is slow sometimes": a single screenshot of a calm machine proves nothing, while a few minutes of gauges during the reported slowdown, plus the timeline of recent scans, alerts, and reports, usually shows whether the bottleneck is CPU saturation, memory pressure with paging, a disk at one hundred percent active time, or network throughput that simply does not match the task.
+
+### Watching with intent
+
+Decide what you expect to see before you watch. If opening a large spreadsheet is slow, disk and CPU should spike briefly and settle; sustained disk saturation with low throughput suggests a failing drive or an antivirus scan, while sustained CPU with one process dominating suggests a runaway task. Use the pause and refresh-interval controls to capture a stable reading instead of chasing flickering numbers, and note the warm-up behaviour: the first samples after opening can be unrepresentative while counters initialise, which the panel labels rather than hiding. Sensor values that the hardware does not expose through a documented interface — fan speed and GPU utilisation on much hardware — are shown as not available with a reason. Treat that honesty as a feature: an invented number would be worse than a gap, because decisions (replace a fan, blame a GPU) would rest on fiction. When a value matters and is unavailable here, use the vendor's own utility or the BIOS hardware monitor and record that source in the ticket.
+
+### History, timeline, and evidence
+
+History turns anecdotes into evidence. Before changing anything on a misbehaving machine, glance at the timeline: recent diagnostic runs, YARA scans, report dispatches, and alert events often explain the present (for example, a scheduled scan running during the reported slowdown, or repeated disk warnings trending the wrong way). Export the timeline to CSV when a ticket needs an attachment, and filter by type and date instead of scrolling. After a fix, run the same check again so the timeline contains the after state; a ticket that shows warning, action, and clean re-check closes faster and survives audit. Remember the limits: the local timeline is capped, lives on the machine, and is only as complete as the actions taken through this app. It complements, and never replaces, Windows Event Logs, the antivirus console, and the hash-chained audit log in Alerts & Audit, which is the tamper-evident record of security-relevant actions.
+
+### Common misreadings
+
+High memory use alone is not a fault: Windows caches aggressively, and the question is whether the machine is paging hard under pressure. One hundred percent disk active time with tiny throughput is more worrying than the same percentage during a large copy. Network gauges show this adapter's traffic, not internet health; pair them with the Network tools before blaming the ISP. Finally, gauges are samples, not oscilloscopes: brief spikes between samples are missed by design, so for intermittent faults combine a longer watch with event-log timestamps rather than demanding the gauge catch the exact millisecond.
+
 ## Tóm tắt tiếng Việt
 
 Dashboard gồm Live Monitor (đồng hồ CPU/RAM/Disk/Network kèm biểu đồ
@@ -119,3 +137,5 @@ làm rơi callback UI dùng để reset trạng thái, không chạy việc bấ
 trong constructor trước khi có handle, và lỗi phải hiển thị rõ thay vì im
 lặng hiện "—". Disk có thể hiện N/A trên Windows bản địa hóa tên counter —
 đó là suy giảm trung thực, không phải số sai.
+
+Phần mở rộng R3 giải thích cách dùng Dashboard & History để chẩn đoán máy chậm: quan sát có chủ đích (kỳ vọng trước, phân biệt CPU/RAM/đĩa/mạng), tôn trọng giá trị N/A trung thực cho cảm biến không lộ qua giao diện tài liệu, dùng timeline/CSV làm bằng chứng trước–sau khi sửa, và tránh hiểu sai thường gặp (RAM cao chưa chắc lỗi, đĩa 100% với throughput thấp mới đáng lo, gauge là mẫu lấy theo chu kỳ chứ không phải máy hiện sóng).

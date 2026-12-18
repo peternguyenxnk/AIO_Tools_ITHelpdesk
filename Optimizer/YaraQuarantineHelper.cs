@@ -406,6 +406,11 @@ namespace Optimizer {
                 }
                 catch { /* audit failure must not undo a completed quarantine action */ }
             }
+            // R2: mirror quarantine actions into the hash-chained audit log.
+            // File name only (no full path) to keep the chain shareable.
+            AuditChainHelper.Append("Quarantine:" + (action ?? string.Empty),
+                System.IO.Path.GetFileName(originalPath ?? string.Empty) +
+                " rule=" + (ruleName ?? string.Empty) + " " + (detail ?? string.Empty));
         }
     }
 }

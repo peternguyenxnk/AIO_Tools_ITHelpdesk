@@ -21,6 +21,12 @@ Each entry has two layers:
 - **Technical layer** — how it is implemented, which files own the logic, what
   the honest limitations are, and how to troubleshoot.
 
+Since Remaining Batch R3 (2026-12-19) every entry is at least 1,500 words:
+the original beginner/technical layers plus an operational playbook
+(when to use it, disciplined sequence, interpreting results, escalation,
+and evidence handling), verified by word count at expansion time
+(1,594–1,795 words per entry).
+
 English is primary. Each entry ends with a Vietnamese summary
 (**Tóm tắt tiếng Việt**), matching the project's bilingual owner-communication
 rule (complete English first, then Vietnamese).

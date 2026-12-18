@@ -19,6 +19,10 @@ namespace Optimizer {
         readonly ToolTip _tip = new ToolTip();
         readonly List<TabPage> _items = new List<TabPage>();
         readonly Dictionary<string, Glyph> _glyphs = new Dictionary<string, Glyph>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, ModuleKind> _modules = new Dictionary<string, ModuleKind>(StringComparer.OrdinalIgnoreCase);
+        // With 30+ tabs the item list is taller than most windows; without scrolling
+        // the lower modules were unreachable by mouse (final review 1.0.3).
+        int _scrollOffset;
 
         const int MenuIndex = -1;
 
@@ -98,6 +102,55 @@ namespace Optimizer {
             Invalidate();
         }
 
+        public void SetModule(TabPage page, ModuleKind module)
+        {
+            if (page == null) return;
+            _modules[page.Name] = module;
+            Invalidate();
+        }
+
+        ModuleKind ModuleFor(TabPage page)
+        {
+            ModuleKind module;
+            return page != null && _modules.TryGetValue(page.Name, out module) ? module : ModuleKind.Overview;
+        }
+
+        int ContentHeight { get { return TopOffset + (_items.Count + 1) * (ItemHeight + Draw.SI(2)) + Draw.SI(8); } }
+        int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
+
+        void ClampScroll()
+        {
+            _scrollOffset = Math.Max(0, Math.Min(_scrollOffset, MaxScroll));
+        }
+
+        void EnsureVisible(int index)
+        {
+            if (index < 0) return;
+            Rectangle r = ItemRect(index);
+            if (r.Top < TopOffset) _scrollOffset -= TopOffset - r.Top;
+            else if (r.Bottom > Height) _scrollOffset += r.Bottom - Height;
+            ClampScroll();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (MaxScroll <= 0) return;
+            int step = ItemHeight + Draw.SI(2);
+            _scrollOffset -= Math.Sign(e.Delta) * step * Math.Max(1, Math.Abs(e.Delta) / 120);
+            ClampScroll();
+            int h = HitTest(e.Location);
+            _hover = h;
+            Invalidate();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ClampScroll();
+            Invalidate();
+        }
+
         public Glyph GetGlyph(TabPage page)
         {
             Glyph glyph;
@@ -157,7 +210,11 @@ namespace Optimizer {
         }
 
         void Page_TextChanged(object sender, EventArgs e) { Invalidate(); }
-        void Tabs_Changed(object sender, EventArgs e) { Invalidate(); }
+        void Tabs_Changed(object sender, EventArgs e)
+        {
+            if (_tabs != null) EnsureVisible(_items.IndexOf(_tabs.SelectedTab));
+            Invalidate();
+        }
         void Tabs_ControlChanged(object sender, ControlEventArgs e)
         {
             RefreshItems();
@@ -173,7 +230,7 @@ namespace Optimizer {
         Rectangle ItemRect(int index)
         {
             int pad = Draw.SI(4);
-            int y = TopOffset + (index + 1) * (ItemHeight + Draw.SI(2));
+            int y = TopOffset + (index + 1) * (ItemHeight + Draw.SI(2)) - _scrollOffset;
             if (index == MenuIndex) y = TopOffset;
             return new Rectangle(pad, y, Width - pad * 2, ItemHeight);
         }
@@ -243,8 +300,8 @@ namespace Optimizer {
             base.OnKeyDown(e);
             if (_tabs == null || _items.Count == 0) return;
             int sel = _items.IndexOf(_tabs.SelectedTab);
-            if (e.KeyCode == Keys.Down) { Activate(Math.Min(_items.Count - 1, sel + 1)); e.Handled = true; }
-            else if (e.KeyCode == Keys.Up) { Activate(Math.Max(0, sel - 1)); e.Handled = true; }
+            if (e.KeyCode == Keys.Down) { int n = Math.Min(_items.Count - 1, sel + 1); Activate(n); EnsureVisible(n); e.Handled = true; }
+            else if (e.KeyCode == Keys.Up) { int n = Math.Max(0, sel - 1); Activate(n); EnsureVisible(n); e.Handled = true; }
         }
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
@@ -256,14 +313,35 @@ namespace Optimizer {
             Graphics g = e.Graphics;
             g.Clear(p.Sidebar);
 
-            DrawItem(g, p, MenuIndex, null, false);
-
             TabPage selected = _tabs != null ? _tabs.SelectedTab : null;
+            // Items scroll under the pinned menu button; clip so they never paint over it.
+            int clipTop = ItemRect(MenuIndex).Bottom + Draw.SI(2);
+            System.Drawing.Drawing2D.GraphicsState state = g.Save();
+            g.SetClip(new Rectangle(0, clipTop, Width, Math.Max(0, Height - clipTop)));
             for (int i = 0; i < _items.Count; i++)
+            {
+                Rectangle r = ItemRect(i);
+                if (r.Bottom < clipTop || r.Top > Height) continue;
                 DrawItem(g, p, i, _items[i], _items[i] == selected);
+            }
+            g.Restore(state);
+            DrawItem(g, p, MenuIndex, null, false);
+            DrawScrollThumb(g, p);
 
             using (Pen line = new Pen(p.Stroke))
                 g.DrawLine(line, Width - 1, 0, Width - 1, Height);
+        }
+
+        void DrawScrollThumb(Graphics g, Palette p)
+        {
+            if (MaxScroll <= 0 || Height <= 0) return;
+            int trackH = Height - Draw.SI(16);
+            int thumbH = Math.Max(Draw.SI(36), trackH * Height / Math.Max(1, ContentHeight));
+            int thumbY = Draw.SI(8) + (trackH - thumbH) * _scrollOffset / MaxScroll;
+            Rectangle thumb = new Rectangle(Width - Draw.SI(6), thumbY, Draw.SI(3), thumbH);
+            using (GraphicsPath path = Draw.RoundedRect(thumb, Draw.S(1.5f)))
+            using (SolidBrush b = new SolidBrush(p.StrokeStrong))
+                g.FillPath(b, path);
         }
 
         void DrawItem(Graphics g, Palette p, int index, TabPage page, bool selected)
@@ -287,7 +365,7 @@ namespace Optimizer {
                 float barH = Draw.S(16);
                 RectangleF bar = new RectangleF(r.Left, r.Top + (r.Height - barH) / 2f, Draw.S(3), barH);
                 using (GraphicsPath path = Draw.RoundedRect(bar, Draw.S(1.5f)))
-                using (SolidBrush b = new SolidBrush(p.Accent))
+                using (SolidBrush b = new SolidBrush(p.ModuleColor(ModuleFor(page))))
                     g.FillPath(b, path);
             }
 
@@ -308,7 +386,7 @@ namespace Optimizer {
             else
             {
                 if (page != null && !_glyphs.TryGetValue(page.Name, out glyph)) glyph = Glyph.Default;
-                DrawGlyph(g, glyph, icon, selected ? p.AccentText : fg);
+                DrawGlyph(g, glyph, icon, selected ? p.ModuleColor(ModuleFor(page)) : fg);
             }
             g.SmoothingMode = SmoothingMode.None;
 

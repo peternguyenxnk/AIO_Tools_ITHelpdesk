@@ -104,6 +104,24 @@ list during Batch G. CIS/NIST are always labelled frameworks, never ISO.
 - Project records: `README.md` §6, `CHECKPOINT.md` §1i,
   `PROJECT_INSTRUCTIONS.md` Build Issues Log (Batch G design risks).
 
+## Operational playbook (expanded, R3)
+
+### What "standards-based" does and does not claim
+
+The comprehensive report organises evidence using the structure and vocabulary of recognised standards — ISO/IEC 27001 control themes, CIS Benchmark hardening ideas, and NIST guidance where relevant — so findings can be discussed with auditors, management, and other technicians in a shared language. It does not certify compliance, and the internal posture score is a transparent local methodology, not an ISO grade. That honesty is operationally important: overstating a report destroys credibility the first time an auditor asks for the certification body, while a clearly scoped evidence report is genuinely useful in an audit as supporting material. When presenting results, say exactly what was collected, when, from which machine, and which checks were not applicable or not exposed, rather than rounding the story up to "compliant". Decision-makers can handle scoped truth; what they cannot handle is discovering later that a green summary hid unexamined areas.
+
+### Reading the report in order
+
+Read the executive summary and assessment first for the shape of the risk, then the vulnerability and recommendation sections for what to fix, and only then the detailed hardware, software, and process inventories when a specific claim needs checking. For each finding, look for the trio that makes it actionable: evidence (what was observed), impact (why it matters on this machine), and remediation (the concrete next step, ideally linked to a tool in this app such as CIS checklist, Restore & Undo, or Devices & Drivers). Findings without evidence are opinions; evidence without impact is trivia; impact without remediation is anxiety. Use the report digest/hash when filing or dispatching so recipients can confirm the file they received is the file that was generated, and generate a fresh report after remediation instead of annotating the old one — the pair shows progress with provenance.
+
+### Prioritising remediation
+
+Fix in risk order, not report order. Exposed remote access, disabled protection, unsupported operating systems, and unpatched known-exploited software outrank cosmetic configuration drift. Group fixes that share a maintenance window and a restore point: create the restore point, apply the batch, verify with the relevant panel, then regenerate the report. Where a recommendation conflicts with a business requirement — legacy software needing an old protocol, a vendor requiring an exception — record the exception, its owner, and its review date rather than silently skipping the item; an explicit risk acceptance is a control, a silent skip is a future surprise. For CIS-related items, use the detailed checklist's per-item explanations and blind-tick warnings instead of bulk-applying: hardening that breaks the user's work gets reverted wholesale, while understood, staged hardening survives.
+
+### Sharing and retention
+
+A comprehensive report is among the most sensitive files this app produces: it maps hardware, software, accounts posture, network details, and weaknesses in one document. Dispatch it only to audiences who need that depth, through the hardened channels, with redaction appropriate to the audience, and store filed copies with access control and retention limits. For vendor or external sharing, prefer an extract covering the relevant finding over the full report. Keep generated reports out of source control and shared downloads folders. Finally, schedule regeneration after major changes and periodically for trend: a single report is a photograph, a dated series is a control operating over time, and auditors and managers both trust the series more.
+
 ## Tóm tắt tiếng Việt
 
 Batch G xây dựng lại báo cáo HTML thành báo cáo hệ thống toàn diện theo
@@ -117,3 +135,5 @@ tiết CIS, kiểm kê tài sản/phần mềm, tiến trình/dịch vụ, mạn
 được ghi nhãn là framework, không phải ISO. Báo cáo không bao giờ thu thập
 mật khẩu Wi-Fi, redaction áp dụng trước SHA-256 bao phủ mọi phần, và tuyên
 bố miễn trừ "chỉ là công cụ hỗ trợ ánh xạ/bằng chứng" được in trong mọi báo cáo.
+
+Phần mở rộng R3 làm rõ báo cáo chuẩn hoá không phải chứng nhận tuân thủ và điểm posture là phương pháp nội bộ minh bạch, cách đọc báo cáo theo thứ tự tóm tắt–đánh giá–khuyến nghị–chi tiết, yêu cầu bằng chứng/tác động/biện pháp cho mỗi phát hiện, ưu tiên khắc phục theo rủi ro kèm restore point và ghi nhận ngoại lệ có chủ sở hữu, cùng kỷ luật chia sẻ/lưu trữ vì báo cáo là bản đồ điểm yếu của máy.

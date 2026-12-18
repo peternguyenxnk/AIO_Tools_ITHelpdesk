@@ -277,8 +277,9 @@ AuditReports/
 # Original upstream source - not part of this project, do not touch or commit
 01_OriginalSourceCode/
 
-# Local rollback backup - local only, never commit or push to GitHub
+# Local rollback backups - local only, never commit or push to GitHub
 _backup_v1.0.0/
+_backup_*/
 
 # Bundled third-party binaries are fetched by CI from the pinned manifest
 # in tools/yara-release.json; do not commit downloaded executables or packages.

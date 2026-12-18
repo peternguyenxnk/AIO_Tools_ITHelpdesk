@@ -97,6 +97,24 @@ malware that does not match any rule will not be flagged.
 - Project records: `README.md` §9, `CHECKPOINT.md` §1b/§1j,
   `PROJECT_INSTRUCTIONS.md` Build Issues Log (2026-12-18 YARA entries).
 
+## Operational playbook (expanded, R3)
+
+### When to reach for this tool
+
+Use the YARA Scanner when you have a concrete suspicion to test: a user reports a strange attachment, a browser download behaves oddly, an endpoint product raises an alert you want a second opinion on, or you are triaging a folder after an incident and need to know which files match known indicators of compromise. It is a triage instrument, not a replacement for the installed antivirus: the antivirus watches continuously and can block execution, while this scanner answers a narrower question on demand — "does anything in this target match these rules?" Keeping that distinction clear prevents two common mistakes: treating a clean YARA scan as proof a machine is safe, and treating a single rule match as proof a file is malicious. Rules describe patterns; context decides meaning. A legitimate administration tool, a packed installer, or a test file can match a broad rule, and genuinely malicious files that no rule describes will pass silently.
+
+### A disciplined scan sequence
+
+Start narrow. Scan the specific file or download folder first, read every finding with its rule name and matched strings, and only widen to a user profile or a whole drive when the narrow result justifies it. Record the target, the rule pack version, and the time before you change anything, because later questions ("what did we know, and when?") are unanswerable from memory. If a finding looks real, do not open, rename, or "test" the file; use the quarantine flow described in entry 07 so the bytes are preserved for analysis but cannot run. If a finding looks like a false positive, note the exact rule and file hash before allow-listing anything, and prefer reporting the false positive upstream over silently ignoring the rule, because the same rule protects every other machine. After remediation, rescan the same target with the same rules and keep both results: the before/after pair is the evidence that the action worked, and it belongs in the ticket.
+
+### Reading findings like an analyst
+
+Treat severity as a sorting aid, not a verdict. A high-severity match on a file in a temp folder that arrived minutes before symptoms began deserves immediate escalation; the same match inside a signed vendor installer that has been present for months deserves verification of the signature and hash first. Check three things for every finding: provenance (where did this file come from and when), signature (is it Authenticode-signed by the expected publisher, which the Devices & Drivers verifier can show), and prevalence (does the same file exist, identical, on healthy machines). Those three checks resolve most false positives without weakening detection. Conversely, a clean scan on a machine with clear symptoms means the rules did not describe the problem, not that no problem exists: escalate to the antivirus vendor's support, check startup items and scheduled tasks, and review the Alerts & Audit history for corroborating events.
+
+### Rule hygiene
+
+Rules are code and must be handled like code: only load packs from sources you trust, verify pack manifests and hashes as entry 07 describes, and never edit a rule in place to make a finding disappear. If a rule is noisy in your environment, document the noise, tune a local copy under version control, and keep the original so updates remain comparable. Test new rules against a known-clean folder and a known test file before trusting them in an incident; a rule that matches everything is as useless as one that matches nothing. Finally, remember performance and privacy: scanning large trees reads many files, can contend with the antivirus, and file paths in reports can reveal user names and project names, so share scan reports through the redacted dispatch channels rather than pasting them into public chats.
+
 ## Tóm tắt tiếng Việt
 
 YARA Scanner quét thư mục/file/Downloads/Temp/Startup hoặc tiến trình đang
@@ -108,3 +126,5 @@ thêm, không xóa file chỉ vì khớp quy tắc. Quét sạch nghĩa là "kh�
 nào khớp", không có nghĩa máy chắc chắn sạch. Lưu ý bài học đã ghi: cờ `-C`
 của YARA là "compiled rules", không phải kiểm tra hợp lệ; mọi chuỗi khai báo
 phải được tham chiếu trong `condition:`.
+
+Phần mở rộng R3 bổ sung quy trình vận hành: quét hẹp trước rồi mới mở rộng, ghi lại mục tiêu/phiên bản rule/thời gian, kiểm tra nguồn gốc–chữ ký–mức phổ biến cho mỗi phát hiện, cách ly thay vì mở file đáng ngờ, quét lại sau khắc phục để có bằng chứng trước/sau, và vệ sinh rule (chỉ dùng pack tin cậy, kiểm tra hash, không sửa rule để giấu phát hiện). Quét sạch không chứng minh máy an toàn; một rule khớp cũng không tự chứng minh file độc hại.

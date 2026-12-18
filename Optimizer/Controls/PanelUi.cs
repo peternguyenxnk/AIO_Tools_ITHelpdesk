@@ -52,6 +52,12 @@ namespace Optimizer {
         /// <summary>Category header: small classification chip text + title + one-line purpose.</summary>
         internal static Panel Header(string category, string title, string subtitle)
         {
+            return Header(category, title, subtitle, ModuleKind.Overview);
+        }
+
+        /// <summary>Header whose category chip carries the feature-family accent (Palette.ModuleColor).</summary>
+        internal static Panel Header(string category, string title, string subtitle, ModuleKind module)
+        {
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -66,7 +72,7 @@ namespace Optimizer {
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(20)));
 
             Label chip = Label(category, 8.5f, Typography.Weight.Semibold, false);
-            chip.Tag = "accent";
+            chip.Tag = "module:" + module.ToString();
             chip.Margin = new Padding(0);
             Label head = Label(title, 17f, Typography.Weight.Display, false);
             head.Margin = new Padding(0);
@@ -124,7 +130,7 @@ namespace Optimizer {
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y,
                 Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, e.Header.Text,
-                Typography.Get(9.5f, Typography.Weight.Semibold), r, p.TextSecondary,
+                Typography.Get(10f, Typography.Weight.Semibold), r, p.TextSecondary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
@@ -137,11 +143,11 @@ namespace Optimizer {
 
             Color fg = StatusColor(e.SubItem.Text, p);
             string badge = e.SubItem.Text == null ? string.Empty : e.SubItem.Text.Trim().ToUpperInvariant();
-            if (badge == "PASS" || badge == "INFO" || badge == "WARN" || badge == "FAIL" || badge == "OK")
+            if (badge == "PASS" || badge == "INFO" || badge == "WARN" || badge == "FAIL" || badge == "OK" || badge == "LOW" || badge == "REVIEW" || badge == "HIGH-ATTENTION")
             {
                 // Colored status chip (green/amber/red) instead of plain colored text.
                 Rectangle chip = new Rectangle(e.Bounds.X + Draw.SI(6), e.Bounds.Y + Draw.SI(3),
-                    Math.Min(e.Bounds.Width - Draw.SI(12), Draw.SI(64)), Math.Max(Draw.SI(14), e.Bounds.Height - Draw.SI(6)));
+                    Math.Min(e.Bounds.Width - Draw.SI(12), Math.Max(Draw.SI(64), Draw.SI(badge.Length * 8 + 18))), Math.Max(Draw.SI(14), e.Bounds.Height - Draw.SI(6)));
                 using (GraphicsPath path = Rounded(chip, Draw.SI(7)))
                 using (SolidBrush fill = new SolidBrush(Color.FromArgb(46, fg)))
                 using (Pen edge = new Pen(Color.FromArgb(140, fg)))
@@ -181,12 +187,14 @@ namespace Optimizer {
         {
             if (string.IsNullOrEmpty(text)) return p.TextPrimary;
             string t = text.Trim().ToUpperInvariant();
-            if (t == "PASS" || t == "OK" || t == "HEALTHY" || t == "CLEAN")
-                return p.IsDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 101, 52);
-            if (t == "INFO" || t == "WARN" || t == "WARNING" || t == "SKIPPED" || t == "HANG" || t == "UPDATE")
-                return p.IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(146, 64, 14);
+            if (t == "PASS" || t == "OK" || t == "HEALTHY" || t == "CLEAN" || t == "LOW")
+                return p.Success;
+            if (t == "INFO")
+                return p.Info;
+            if (t == "WARN" || t == "WARNING" || t == "SKIPPED" || t == "HANG" || t == "UPDATE" || t == "REVIEW")
+                return p.Warning;
             if (t == "FAIL" || t == "ERROR" || t == "CRITICAL" || t == "CRASH" || t == "BSOD" ||
-                t == "UNEXPECTED SHUTDOWN" || t == "MATCH" || t == "UNHEALTHY")
+                t == "UNEXPECTED SHUTDOWN" || t == "MATCH" || t == "UNHEALTHY" || t == "HIGH-ATTENTION")
                 return p.Danger;
             return p.TextPrimary;
         }
@@ -211,7 +219,7 @@ namespace Optimizer {
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Width = Draw.SI(width),
-                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Font = Typography.Get(10f, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4))
             };
             cb.Items.AddRange(items);
@@ -227,7 +235,7 @@ namespace Optimizer {
                 Text = text,
                 AutoSize = true,
                 Checked = isChecked,
-                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Font = Typography.Get(10f, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(6), Draw.SI(12), Draw.SI(4))
             };
         }
@@ -302,8 +310,11 @@ namespace Optimizer {
             if (label != null)
             {
                 string tag = label.Tag as string;
+                ModuleKind module;
                 label.ForeColor = tag == "secondary" ? palette.TextSecondary
                     : tag == "accent" ? palette.AccentText
+                    : tag != null && tag.StartsWith("module:", StringComparison.Ordinal) &&
+                      Enum.TryParse(tag.Substring(7), out module) ? palette.ModuleColor(module)
                     : palette.TextPrimary;
                 label.BackColor = Color.Transparent;
             }
@@ -492,8 +503,7 @@ namespace Optimizer {
         Color ThresholdColor(double percent)
         {
             if (percent >= 90) return _palette.Danger;
-            if (percent >= 75)
-                return _palette.IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(217, 119, 6);
+            if (percent >= 75) return _palette.Warning;
             return EffectiveAccent();
         }
 
@@ -589,7 +599,7 @@ namespace Optimizer {
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             TextRenderer.DrawText(g, DetailText,
-                Typography.Get(9f, Typography.Weight.Regular), detailRect, p.TextSecondary,
+                Typography.Get(9.5f, Typography.Weight.Regular), detailRect, p.TextSecondary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.Top |
                 TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 

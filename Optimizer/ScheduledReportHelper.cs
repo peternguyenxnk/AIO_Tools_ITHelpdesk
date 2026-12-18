@@ -35,7 +35,11 @@ namespace Optimizer {
     ///          suppress the confirmation prompt (delete). The UI asks for
     ///          its own strong confirmation before either call.
     ///
-    /// The task runs:  "Optimizer.exe" /sendreport
+    /// The task runs the current executable (published name
+    /// AIO_Helpdesk_VERSION.exe; build output Optimizer.exe) with
+    /// /sendreport. The exe path is always resolved from the running
+    /// process, never a hard-coded file name, so the packaging rename
+    /// cannot break the registered task.
     /// Program.cs handles /sendreport before the single-instance mutex and
     /// before any UI, so it works while the GUI is open and never shows a
     /// window. RunSilentReportAsync below generates the ISO 27001 report,
@@ -76,8 +80,17 @@ namespace Optimizer {
                     }
                 }
                 catch { }
+                // Fallback must not assume the build-output name: the
+                // published exe is renamed at packaging time
+                // (AIO_Helpdesk_VERSION.exe). FriendlyName is the file
+                // name of the running executable, whatever it is called.
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory ?? Environment.CurrentDirectory;
-                return Path.Combine(baseDir, "Optimizer.exe");
+                string exeName = AppDomain.CurrentDomain.FriendlyName;
+                if (string.IsNullOrWhiteSpace(exeName))
+                {
+                    return baseDir;
+                }
+                return Path.Combine(baseDir, exeName);
             }
         }
 
