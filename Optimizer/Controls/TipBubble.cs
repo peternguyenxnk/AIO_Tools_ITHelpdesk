@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -23,6 +23,7 @@ namespace Optimizer {
         byte _alpha;
         readonly Timer _fade = new Timer { Interval = 15 };
         bool _filtering;
+        bool _pinned; // click-opened tips stay until dismissed; hover tips hide on mouse-leave
 
         const int WS_EX_LAYERED = 0x80000;
         const int WS_EX_TOOLWINDOW = 0x80;
@@ -49,7 +50,24 @@ namespace Optimizer {
                 return;
             }
             if (_instance == null || _instance.IsDisposed) _instance = new TipBubble();
+            _instance._pinned = true;
             _instance.Open(anchor, title, text);
+        }
+
+        /// <summary>Shows the tip on hover (not pinned); hides again on mouse-leave.</summary>
+        internal static void ShowHover(Control anchor, string title, string text)
+        {
+            if (anchor == null || string.IsNullOrWhiteSpace(text)) return;
+            if (_instance != null && !_instance.IsDisposed && _instance.Visible && _instance._anchor == anchor) return;
+            if (_instance == null || _instance.IsDisposed) _instance = new TipBubble();
+            _instance._pinned = false;
+            _instance.Open(anchor, title, text);
+        }
+
+        internal static void HideHover(Control anchor)
+        {
+            if (_instance != null && !_instance.IsDisposed && _instance.Visible && !_instance._pinned && _instance._anchor == anchor)
+                _instance.Dismiss();
         }
 
         internal static void CloseAll()
@@ -88,8 +106,15 @@ namespace Optimizer {
         static int Pad { get { return Draw.SI(14); } }
         static int GlyphSize { get { return Draw.SI(20); } }
 
-        static Font TitleFont { get { return Typography.Get(10.5f, Typography.Weight.Semibold); } }
+        static Font TitleFont { get { return Typography.Get(11f, Typography.Weight.Semibold); } }
         static Font BodyFont { get { return Typography.Get(10f, Typography.Weight.Regular); } }
+        static Font SectionFont { get { return Typography.Get(10f, Typography.Weight.Semibold); } }
+
+        static bool IsSectionHeader(string head)
+        {
+            return head == "What it does:" || head == "When ON:" || head == "When OFF:" || head == "Caution:"
+                || head == "Là gì:" || head == "Khi BẬT:" || head == "Khi TẮT:" || head == "Lưu ý:";
+        }
 
         void Open(Control anchor, string title, string text)
         {
@@ -113,7 +138,7 @@ namespace Optimizer {
             int tipX = rtl ? anchorRect.Right - Math.Max(Draw.SI(12), textW / 2) : anchorRect.Left + Math.Max(Draw.SI(12), textW / 2);
             tipX = Math.Max(work.Left + Draw.SI(24), Math.Min(work.Right - Draw.SI(24), tipX));
 
-            int bodyW = Math.Min(Draw.SI(380), work.Width - Draw.SI(16));
+            int bodyW = Math.Min(Draw.SI(460), work.Width - Draw.SI(16));
             Size body = Measure(bodyW);
 
             int gap = Draw.SI(2);
@@ -150,9 +175,25 @@ namespace Optimizer {
             {
                 g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
                 SizeF t = _title.Length > 0 ? g.MeasureString(_title, TitleFont, textW, sf) : SizeF.Empty;
-                SizeF b = g.MeasureString(_text, BodyFont, textW, sf);
-                int contentW = (int)Math.Ceiling(Math.Max(t.Width, b.Width));
-                int contentH = (int)Math.Ceiling(t.Height) + (_title.Length > 0 ? Draw.SI(4) : 0) + (int)Math.Ceiling(b.Height);
+                float bodyH = 0;
+                float bodyWMax = 0;
+                string[] paragraphs = _text.Split(new string[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < paragraphs.Length; i++)
+                {
+                    string para = paragraphs[i];
+                    int colon = para.IndexOf(':');
+                    string head = colon > 0 && colon < 24 ? para.Substring(0, colon + 1) : null;
+                    if (head != null && IsSectionHeader(head))
+                    {
+                        bodyH += (float)Math.Ceiling(g.MeasureString(head, SectionFont, textW, sf).Height) + Draw.SI(2);
+                        para = para.Substring(colon + 1).TrimStart();
+                    }
+                    SizeF b = g.MeasureString(para, BodyFont, textW, sf);
+                    bodyH += (float)Math.Ceiling(b.Height) + (i > 0 ? Draw.SI(6) : 0);
+                    bodyWMax = Math.Max(bodyWMax, b.Width);
+                }
+                int contentW = (int)Math.Ceiling(Math.Max(t.Width, bodyWMax));
+                int contentH = (int)Math.Ceiling(t.Height) + (_title.Length > 0 ? Draw.SI(6) : 0) + (int)Math.Ceiling(bodyH);
                 int w = Math.Max(Draw.SI(200), Math.Min(maxW, textLeft + contentW + Pad + Draw.SI(2)));
                 int h = Math.Max(GlyphSize, contentH) + Pad * 2;
                 return new Size(w, h);
@@ -228,9 +269,32 @@ namespace Optimizer {
                         float lineH = BodyFont.GetHeight(g);
                         area.Y += Math.Max(0, (GlyphSize - lineH) / 2f);
                     }
-                    using (SolidBrush b = new SolidBrush(_title.Length > 0 ? p.TextSecondary : p.TextPrimary))
+                    // Structured sections: "What it does:" / "When ON:" / "When OFF:" /
+                    // "Caution:" (and VN equivalents) get an accent semibold header.
+                    string[] paragraphs = _text.Split(new string[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries);
+                    float y = area.Y;
+                    for (int i = 0; i < paragraphs.Length; i++)
                     {
-                        g.DrawString(_text, BodyFont, b, area, sf);
+                        if (i > 0) y += Draw.SI(6);
+                        string para = paragraphs[i];
+                        int colon = para.IndexOf(':');
+                        string head = colon > 0 && colon < 24 ? para.Substring(0, colon + 1) : null;
+                        if (head != null && IsSectionHeader(head))
+                        {
+                            using (SolidBrush hb = new SolidBrush(p.AccentText))
+                                g.DrawString(head, SectionFont, hb, new RectangleF(area.X, y, area.Width, area.Bottom - y), sf);
+                            y += (float)Math.Ceiling(g.MeasureString(head, SectionFont, (int)area.Width, sf).Height) + Draw.SI(2);
+                            string rest = para.Substring(colon + 1).TrimStart();
+                            using (SolidBrush b = new SolidBrush(p.TextSecondary))
+                                g.DrawString(rest, BodyFont, b, new RectangleF(area.X, y, area.Width, area.Bottom - y), sf);
+                            y += (float)Math.Ceiling(g.MeasureString(rest, BodyFont, (int)area.Width, sf).Height);
+                        }
+                        else
+                        {
+                            using (SolidBrush b = new SolidBrush(_title.Length > 0 ? p.TextSecondary : p.TextPrimary))
+                                g.DrawString(para, BodyFont, b, new RectangleF(area.X, y, area.Width, area.Bottom - y), sf);
+                            y += (float)Math.Ceiling(g.MeasureString(para, BodyFont, (int)area.Width, sf).Height);
+                        }
                     }
                 }
             }

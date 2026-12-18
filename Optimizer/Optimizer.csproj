@@ -131,6 +131,7 @@
     <Compile Include="Controls\HardwarePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="TweakDescriptions.cs" />
     <Compile Include="CisBenchmarkHelper.cs" />
     <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="SystemDashboardHelper.cs" />

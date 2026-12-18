@@ -145,6 +145,7 @@ Based on MyLabs monitoring requirements, prioritize:
 - **Single responsibility** per method/class
 - **Clearly separated code + clearly classified UI** for every new feature (helper = data/tests/process logic, panel = UI only), so troubleshooting stays easy
 - **Conservative C#** for .NET Framework 4.8 / older MSBuild: no records, switch expressions, target-typed `new`, or nullable reference types unless the toolchain is verified to support them
+- **Detailed tweak explanations:** every new tweak toggle gets a beginner hover entry in `Optimizer/TweakDescriptions.cs` (What it does / When ON / When OFF, plus Caution for security-relevant toggles — state what protection is lost, never encourage disabling protections). One-line tips alone are not enough for beginners.
 
 ---
 

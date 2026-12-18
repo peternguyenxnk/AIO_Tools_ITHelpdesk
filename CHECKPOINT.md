@@ -57,5 +57,5 @@
 ## 2. Immediate Next Steps on Resume
 
 1. **Confirm latest GitHub Actions run is green** after the UI layout polish commit (tab auto-size/highlight, Report & Dispatch rename + channel icons, grouped Hardware tabs, full-width lists/forms).
-2. **Smoke-test on Windows 10/11** from `Optimizer-Release.zip`: tab titles fully readable + selected highlight, YARA list fills width (no white strip), Report & Dispatch layout/icons, Hardware grouped tabs + Save/Copy, Dashboard gauges + history/CSV, YARA scan (bundled `tools/yara64.exe`, template validation, Downloads scan), Diagnostics Quick Test, ISO 27001 report YARA section + digest.
+2. **Smoke-test on Windows 10/11** from `Optimizer-Release.zip`: tab titles fully readable + selected highlight, YARA list fills width (no white strip), Report & Dispatch layout/icons, Hardware grouped tabs + Save/Copy, Dashboard gauges + history/CSV, YARA scan (bundled `tools/yara64.exe`, template validation, Downloads scan), Diagnostics Quick Test, ISO 27001 report YARA section + digest, **tweak hover tips** (General EN+VN detailed What/ON/OFF/Caution, positioning at screen edges, click-to-pin, no flicker).
 3. **Owner confirms completed version** after smoke testing → only then bump version, finalize `CHANGELOG.md`, and prepare the ready-to-copy GitHub Release changelog.
