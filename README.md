@@ -124,6 +124,7 @@ msbuild .\Optimizer.sln /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any 
 
 | Document | Purpose |
 |----------|---------|
+| [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md) | Working rules for all agents, incl. **Build Issues Log & Prevention Rules** (every CI/build error, root cause, fix, and pre-push checklist — read before coding) |
 | [ROADMAP.md](ROADMAP.md) | Prioritized IT Helpdesk feature tracker (Device Manager, YARA Scanner, Event Log/BSOD, AD/GPO, etc.) |
 | [AUTOMATION.md](AUTOMATION.md) | Silent deployment JSON templates & CLI switches |
 | [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |
