@@ -224,6 +224,12 @@ namespace Optimizer {
                         }
                     }
                 }
+                if (!storageFound)
+                {
+                    results.Add(Make("Disk", "Physical disk health", Status.Info, "not exposed",
+                        "MSFT_PhysicalDisk returned no physical disks on this machine/bus; " +
+                        "disk health is not exposed through Windows Storage WMI here, which is not by itself a sign of failure.", watch));
+                }
             }
             catch (Exception ex)
             {
