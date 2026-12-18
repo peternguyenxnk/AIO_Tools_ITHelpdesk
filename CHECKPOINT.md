@@ -1,6 +1,7 @@
 # Session Checkpoint — AIO Tools IT Helpdesk
 
-- **Date:** 2026-12-18
+- **Date:** 2026-12-18 23:12 (Asia/Ho_Chi_Minh) — owner confirmed the feature set is temporarily stable ("tạm ổn")
+- **Baseline version:** `1.0.2` (`version.txt` unchanged; no version bump until owner confirms a completed version)
 - **Workspace Path:** `/Users/Anonymous/NTphuongPro/Knowledge/MyLabs/03_MiniProJect/AIO_Tools_ITHelpdesk`
 - **GitHub Repository:** `https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk` (branch: `main`)
 - **Upstream Reference:** `01_OriginalSourceCode/` (excluded in `.gitignore`)
@@ -24,7 +25,7 @@
 
 ---
 
-## 1b. Phase 2 Implemented (Pending CI Build & Windows Smoke Test)
+## 1b. Phase 2 Implemented (Owner-Confirmed Feature Set, Pending Windows Smoke Test)
 
 | Module | Key Files | Status |
 |---|---|---|
@@ -33,15 +34,28 @@
 | **Core Hardware Diagnostics** | `Optimizer/HardwareDiagnosticsHelper.cs`, `Optimizer/Controls/DiagnosticsPanel.cs` | ✅ Quick Test + CPU/RAM stress (verified), SMART/health + disk speed, network latency/DNS, battery wear; classified results + CSV |
 | **Shared UI + Integration** | `Optimizer/Controls/PanelUi.cs`, `Optimizer/Forms/MainForm.cs`, `Optimizer/AuditReportGenerator.cs`, `Optimizer/Optimizer.csproj` | ✅ Three classified tabs (Monitoring → Security Triage → Hardware Diagnostics) before Application Config; helper/UI separation per module |
 
-**Not yet verified:** no local Windows/MSBuild available on the Mac — build must go through GitHub Actions (`windows-latest`), then smoke-test all three panels on Windows 10/11 from the packaged ZIP (including bundled `tools/yara64.exe`, bundled `rules/`, and scanning with a known test rule). Do not bump the version until the owner confirms. Owner decision 2026-12-18: keep Phase 2 local for owner review first — do not commit or push until the owner says so.
+**CI evidence so far (owner-pasted logs, 2026-12-18 evening):** first run failed `CS0160` in `PanelUi.cs` (catch ordering — fixed, logged in `PROJECT_INSTRUCTIONS.md` Build Issues Log); next run passed MSBuild, downloaded pinned YARA 4.5.5, verified SHA-256 `352396c8…0163e4`, `yara64.exe --version` OK, then failed validating the template rule's unreferenced `$placeholder` string (fixed to `$placeholder and false`, logged). Owner then confirmed the feature set is temporarily stable at 23:12 and asked for this checkpoint.
+
+**Not yet verified:** Windows 10/11 runtime smoke test from the packaged ZIP (Dashboard gauges/history, YARA bundled engine auto-locate + template validation + Downloads scan, Diagnostics Quick Test, ISO report YARA section). Do not bump the version or publish a release until the owner confirms a completed version after smoke testing.
+
+---
+
+## 1c. Owner-Confirmed Feature Set (2026-12-18 23:12)
+
+| Category | Features |
+|---|---|
+| **System Hardening & Privacy** | General / Windows 10-11 / Advanced tweaks, privacy & telemetry controls, performance & services, UI/policy options, silent JSON automation + CLI switches |
+| **Security & Compliance** | Execution Control (script extensions, interpreters, LOLBins), CIS Benchmark Windows 11 (score, restore point, Restore Defaults), **YARA Scanner** (Phase 2) |
+| **Monitoring & Diagnostics** | **Dashboard & History** (Phase 2), Network Monitor, Network/Pinger + DNS switcher, Disk Activity, Hardware Inspector, **Hardware Diagnostics** (Phase 2), Devices & Drivers |
+| **Classic Helpdesk Utilities** | UWP Apps uninstaller, Startup Manager, Apps Downloader, Cleaner, File Handles unlocker, HOSTS Editor, Registry repair, Integrator |
+| **Reporting & Configuration** | Application Config + ISO/IEC 27001 HTML audit report (SHA-256 digest, Teams/Slack/Discord/Telegram/SMTP dispatch, YARA Section 7), Options |
+
+**Working rules confirmed this session:** re-read README + project .md files before every session (multi-agent); log every error with root cause/fix/prevention in `PROJECT_INSTRUCTIONS.md` Build Issues Log; commit names `Preview_<Version>_<Short change or error name>` given before every push; YARA engine bundled in release ZIP (`tools/yara64.exe`), rules stay external in `rules/` for easy IOC updates (not embedded in the exe); backups local only, `01_OriginalSourceCode/` never touched.
 
 ---
 
 ## 2. Immediate Next Steps on Resume
 
-1. **Push & Verify GitHub Actions Build:**
-   ```bash
-   cd /Users/Anonymous/NTphuongPro/Knowledge/MyLabs/03_MiniProJect/AIO_Tools_ITHelpdesk && git add . && git commit -m "Phase 1 complete: CIS Win11, Devices/Drivers/Wi-Fi, Network Monitor, Dark UI & Checkpoint" && git push
-   ```
-2. **Smoke-Test `Optimizer.exe` on Windows 10/11** (download `Optimizer-Release` from GitHub Actions).
-3. **Smoke-test Phase 2 panels** on Windows 10/11 from `Optimizer-Release.zip`: Dashboard gauges + history, YARA scan (bundled `tools/yara64.exe` auto-located, validate `rules/helpdesk_template.yar`, scan Downloads), Diagnostics Quick Test. Fix any CI/compile errors first, then owner confirms the next version before changelog/release notes are finalized.
+1. **Confirm latest GitHub Actions run is green** after `Preview_1.0.2_Fix YARA template unreferenced string` (build + package + template validation + `Optimizer-Release.zip` artifact).
+2. **Smoke-test on Windows 10/11** from `Optimizer-Release.zip`: Dashboard gauges + history/CSV, YARA scan (bundled `tools/yara64.exe` auto-located, validate `rules/helpdesk_template.yar`, scan Downloads, findings + SHA-256), Diagnostics Quick Test, then generate the ISO 27001 report and confirm the YARA section + digest.
+3. **Owner confirms completed version** after smoke testing → only then bump version, finalize `CHANGELOG.md`, and prepare the ready-to-copy GitHub Release changelog.
