@@ -1,3 +1,19 @@
+## [1.0.0] - 2025-12-18
+- **Baseline release** - AIO_Tools_ITHelpdesk rebranded from Optimizer
+- **Execution Control** - Block extensions (.ps1, .vbs, .js, .bat, .cmd...), interpreters (powershell, cmd, wscript, cscript, mshta), LOLBins (certutil, bitsadmin, msbuild, installutil, regsvr32, rundll32)
+- **Multi-channel Report Delivery** - Teams, Slack, Discord, Telegram, Email (SMTP) with capability-gated UI
+- **ISO 27001:2022 Audit Report** - HTML generator with SHA-256 digest, policy compliance tracking
+- **Application Config Panel** - 5-tab UI (Teams, Slack, Discord, Telegram, Email) with real-time validation
+- **config.js** - External configuration file (gitignored) for channel credentials
+- **Silent Mode** - JSON template-driven automation (ProcessControl, Cleaner, Pinger, Hosts, RegistryFix, Integrator, Tweaks)
+- **CI/CD Workflows** - Build (build.yml), Release (ci.yaml), SignPath signing (signpath.yaml) with dynamic solution discovery
+- **ExecutionControlPanel** - User-customizable lists with Add Custom, Live Preview, HKCU Test Mode, Import/Export JSON
+- **ReportDeliveryService** - Fixed CS0165 build error (unassigned 'reason' variable in 5 methods)
+- **GitHub Actions** - Fixed hardcoded solution paths with dynamic recursive discovery
+- **v1.0.0 tagged** - Git tag v1.0.0, baseline backup at _backup_v1.0.0/
+
++- **PROJECT_INSTRUCTIONS.md** - Applied MyLabs InfraOps Workspace rules to this project (KFR-01, KFR-02, KFR-03, KFR-04, R18, R20, Plan→Act→Test→Review)
+
 ## [17.5] - 2026-12-14
 - Fixed: Minor issue with the updater
 - Improved: Performance upgrades
