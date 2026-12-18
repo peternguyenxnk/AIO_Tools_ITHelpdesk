@@ -341,15 +341,40 @@ namespace Optimizer {
                 ApplyTheme(child, palette);
         }
 
-        /// <summary>Marshals an action to the UI thread if the control is still alive.</summary>
+        /// <summary>
+        /// Marshals an action to the UI thread if the control is still alive.
+        /// If the handle does not exist yet the action is QUEUED for HandleCreated
+        /// instead of being dropped: dropping it silently latched state machines
+        /// that reset their "busy" flag inside the callback (Dashboard sampling
+        /// stuck on "Sampling..." forever, owner screenshot 2026-12-18).
+        /// </summary>
         internal static void Ui(Control control, Action action)
         {
-            if (control == null || control.IsDisposed) return;
+            if (control == null || action == null || control.IsDisposed) return;
             try
             {
-                // Without a handle there is no UI thread to marshal to yet; the next
-                // refresh/sample after the panel is shown renders current state.
-                if (!control.IsHandleCreated) return;
+                if (!control.IsHandleCreated)
+                {
+                    object gate = new object();
+                    bool queued = true;
+                    EventHandler handler = null;
+                    handler = (s, e) =>
+                    {
+                        lock (gate)
+                        {
+                            if (!queued) return;
+                            queued = false;
+                        }
+                        control.HandleCreated -= handler;
+                        Ui(control, action);
+                    };
+                    control.HandleCreated += handler;
+                    // The handle may have been created on the UI thread between the
+                    // check above and subscribing; if so, run now (handler is
+                    // disarmed by the gate so the action still runs exactly once).
+                    if (control.IsHandleCreated) handler(control, EventArgs.Empty);
+                    return;
+                }
                 if (control.InvokeRequired) control.BeginInvoke(action);
                 else action();
             }
@@ -396,28 +421,41 @@ namespace Optimizer {
     }
 
     /// <summary>
-    /// Modern arc gauge with a 60-sample sparkline. Pure presentation: the owning panel feeds it
-    /// a percent (or null for N/A), a headline value and a detail line.
+    /// Modern arc gauge card with a 60-sample sparkline. Pure presentation: the owning
+    /// panel feeds it a percent (or null for N/A), a headline value and a detail line,
+    /// plus a per-metric accent color (CPU violet, RAM cyan, Disk amber, Network green).
+    ///
+    /// Geometry rule (owner screenshot 2026-12-18): every element gets its own bounded
+    /// zone inside the card - title, arc, value, detail, sparkline - and the arc
+    /// diameter is min(zone width, zone height, cap) with the stroke inset, so the
+    /// ring can never fill/clip the card no matter how tall or wide the card is.
+    /// The owning panel bounds the card height itself (~300 px, 2x2 wrap when narrow).
     /// </summary>
     internal sealed class MetricGauge : Control, IThemeable {
         readonly Queue<double> _history = new Queue<double>();
         Palette _palette = ThemeManager.Current;
 
         public string Title { get; set; }
+        public Color AccentColor { get; set; }
         public double? Percent { get; private set; }
         public string ValueText { get; private set; }
         public string DetailText { get; private set; }
 
-        public MetricGauge(string title)
+        public MetricGauge(string title) : this(title, Color.Empty)
+        {
+        }
+
+        public MetricGauge(string title, Color accentColor)
         {
             Title = title;
-            ValueText = "—";
+            AccentColor = accentColor;
+            ValueText = "\u2014";
             DetailText = string.Empty;
             DoubleBuffered = true;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             Margin = new Padding(Draw.SI(6));
-            MinimumSize = new Size(Draw.SI(150), Draw.SI(170));
+            MinimumSize = new Size(Draw.SI(160), Draw.SI(220));
         }
 
         public void SetValue(double? percent, string valueText, string detailText)
@@ -425,7 +463,7 @@ namespace Optimizer {
             Percent = percent.HasValue
                 ? Math.Max(0, Math.Min(100, percent.Value))
                 : (double?)null;
-            ValueText = valueText ?? "—";
+            ValueText = valueText ?? "\u2014";
             DetailText = detailText ?? string.Empty;
             if (Percent.HasValue)
             {
@@ -437,16 +475,26 @@ namespace Optimizer {
 
         public void ApplyTheme(Palette palette)
         {
+            if (palette == null) return;
             _palette = palette;
             BackColor = palette.Layer1;
             Invalidate();
         }
 
-        Color AccentFor(double percent)
+        // Per-metric accent, darkened on the light theme so cyan/green stay readable.
+        Color EffectiveAccent()
+        {
+            Color accent = AccentColor.IsEmpty ? _palette.Accent : AccentColor;
+            return _palette.IsDark ? accent : ColorMath.Blend(accent, Color.Black, 0.28);
+        }
+
+        // Threshold shift: metric accent normally, amber from 75%, red from 90%.
+        Color ThresholdColor(double percent)
         {
             if (percent >= 90) return _palette.Danger;
-            if (percent >= 75) return _palette.IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(217, 119, 6);
-            return _palette.Accent;
+            if (percent >= 75)
+                return _palette.IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(217, 119, 6);
+            return EffectiveAccent();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -456,75 +504,131 @@ namespace Optimizer {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Palette p = _palette;
             Rectangle bounds = ClientRectangle;
+            if (bounds.Width < Draw.SI(40) || bounds.Height < Draw.SI(40)) return;
 
-            using (SolidBrush bg = new SolidBrush(p.Layer1))
-            using (Pen border = new Pen(p.Stroke))
-            using (GraphicsPath card = RoundedRect(new Rectangle(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1), Draw.SI(10)))
+            Color accent = EffectiveAccent();
+            Color stateColor = Percent.HasValue ? ThresholdColor(Percent.Value) : accent;
+
+            // Card: subtle vertical tint of the metric accent over the Obsidian layer,
+            // with a soft accent border so the four metrics are told apart at a glance.
+            Rectangle cardRect = new Rectangle(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
+            using (GraphicsPath card = RoundedRect(cardRect, Draw.SI(12)))
+            using (LinearGradientBrush fill = new LinearGradientBrush(cardRect,
+                ColorMath.Blend(p.Layer1, accent, p.IsDark ? 0.13 : 0.07), p.Layer1, 90f))
+            using (Pen border = new Pen(Color.FromArgb(120, accent), 1.2f))
             {
-                g.FillPath(bg, card);
+                g.FillPath(fill, card);
                 g.DrawPath(border, card);
             }
 
+            int pad = Draw.SI(12);
+            int contentX = bounds.X + pad;
+            int contentW = Math.Max(0, bounds.Width - pad * 2);
+
+            // Zone 1: title (always fully inside the card, ellipsized if narrow).
+            Rectangle titleRect = new Rectangle(contentX, bounds.Y + Draw.SI(10), contentW, Draw.SI(22));
             TextRenderer.DrawText(g, (Title ?? string.Empty).ToUpperInvariant(),
-                Typography.Get(8.5f, Typography.Weight.Semibold),
-                new Rectangle(bounds.X, bounds.Y + Draw.SI(10), bounds.Width, Draw.SI(18)),
-                p.TextSecondary,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                Typography.Get(9.5f, Typography.Weight.Semibold), titleRect, accent,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            int ruleW = Math.Min(Draw.SI(38), contentW);
+            using (SolidBrush rule = new SolidBrush(Color.FromArgb(170, accent)))
+                g.FillRectangle(rule, bounds.X + (bounds.Width - ruleW) / 2,
+                    titleRect.Bottom + Draw.SI(1), ruleW, Math.Max(2, Draw.SI(3)));
 
-            int diameter = Math.Min(bounds.Width - Draw.SI(36), bounds.Height - Draw.SI(96));
-            diameter = Math.Max(Draw.SI(60), diameter);
-            Rectangle arc = new Rectangle(
-                bounds.X + (bounds.Width - diameter) / 2,
-                bounds.Y + Draw.SI(32), diameter, diameter);
-            float penWidth = Math.Max(6f, diameter / 14f);
+            // Zone 5 (reserved first): sparkline pinned to the card bottom.
+            Rectangle sparkRect = new Rectangle(contentX,
+                bounds.Bottom - pad - Draw.SI(26), contentW, Draw.SI(26));
+            // Zone 4: detail line(s) directly above the sparkline.
+            Rectangle detailRect = new Rectangle(contentX,
+                sparkRect.Y - Draw.SI(38), contentW, Draw.SI(34));
 
-            using (Pen track = new Pen(p.Stroke, penWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            // Zone 2: arc between title and detail. Diameter is bounded by BOTH the
+            // zone width and height and capped, so a tall/wide card gets whitespace,
+            // never a giant ring; the stroke is inset so it cannot clip the card.
+            int arcZoneTop = titleRect.Bottom + Draw.SI(10);
+            int arcZoneH = Math.Max(0, detailRect.Y - Draw.SI(4) - arcZoneTop);
+            int diameter = Math.Min(Math.Min(contentW, arcZoneH), Draw.SI(178));
+            Rectangle arcRect = Rectangle.Empty;
+            if (diameter >= Draw.SI(44))
             {
-                g.DrawArc(track, arc, 135f, 270f);
-            }
-            if (Percent.HasValue && Percent.Value > 0)
-            {
-                using (Pen value = new Pen(AccentFor(Percent.Value), penWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                float penWidth = Math.Max(7f, Math.Min(14f, diameter / 13f));
+                int inset = (int)Math.Ceiling(penWidth / 2f) + 1;
+                arcRect = new Rectangle(
+                    bounds.X + (bounds.Width - diameter) / 2 + inset,
+                    arcZoneTop + (arcZoneH - diameter) / 2 + inset,
+                    diameter - inset * 2, diameter - inset * 2);
+
+                using (Pen track = new Pen(Color.FromArgb(p.IsDark ? 150 : 110, p.TextSecondary), penWidth)
+                    { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 {
-                    g.DrawArc(value, arc, 135f, (float)(270.0 * Percent.Value / 100.0));
+                    g.DrawArc(track, arcRect, 135f, 270f);
+                }
+                if (Percent.HasValue && Percent.Value > 0)
+                {
+                    using (LinearGradientBrush gradient = new LinearGradientBrush(arcRect,
+                        ColorMath.Blend(stateColor, Color.White, 0.38), stateColor, 45f))
+                    using (Pen value = new Pen(gradient, penWidth)
+                        { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    {
+                        g.DrawArc(value, arcRect, 135f, (float)(270.0 * Percent.Value / 100.0));
+                    }
                 }
             }
 
+            // Zone 3: headline value centered in the arc (or in the arc zone).
+            int centerY = arcRect.IsEmpty
+                ? arcZoneTop + arcZoneH / 2
+                : arcRect.Y + arcRect.Height / 2;
+            float valueSize = diameter >= Draw.SI(150) ? 21f : diameter >= Draw.SI(110) ? 18f : 15f;
             TextRenderer.DrawText(g, ValueText,
-                Typography.Get(16f, Typography.Weight.Display),
-                new Rectangle(bounds.X, arc.Y + diameter / 2 - Draw.SI(16), bounds.Width, Draw.SI(30)),
-                p.TextPrimary,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                Typography.Get(valueSize, Typography.Weight.Display),
+                new Rectangle(contentX, centerY - Draw.SI(18), contentW, Draw.SI(36)),
+                Percent.HasValue && Percent.Value >= 90 ? p.Danger : p.TextPrimary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             TextRenderer.DrawText(g, DetailText,
-                Typography.Get(8.5f, Typography.Weight.Regular),
-                new Rectangle(bounds.X + Draw.SI(8), arc.Bottom - Draw.SI(6), bounds.Width - Draw.SI(16), Draw.SI(30)),
-                p.TextSecondary,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                Typography.Get(9f, Typography.Weight.Regular), detailRect, p.TextSecondary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.Top |
+                TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            DrawSparkline(g, new Rectangle(bounds.X + Draw.SI(14), bounds.Bottom - Draw.SI(30),
-                bounds.Width - Draw.SI(28), Draw.SI(20)), p);
+            DrawSparkline(g, sparkRect, stateColor);
         }
 
-        void DrawSparkline(Graphics g, Rectangle area, Palette p)
+        void DrawSparkline(Graphics g, Rectangle area, Color color)
         {
-            if (_history.Count < 2 || area.Width < 10 || area.Height < 4) return;
+            // Baseline first so the zone reads as a chart even before 2 samples exist.
+            using (Pen baseline = new Pen(Color.FromArgb(70, _palette.TextSecondary), 1f))
+                g.DrawLine(baseline, area.X, area.Bottom - 1, area.Right, area.Bottom - 1);
+            if (_history.Count < 2 || area.Width < 10 || area.Height < 6) return;
+
             double[] values = _history.ToArray();
             PointF[] points = new PointF[values.Length];
             for (int i = 0; i < values.Length; i++)
             {
                 float x = area.X + area.Width * i / (float)(values.Length - 1);
-                float y = area.Bottom - (float)(area.Height * values[i] / 100.0);
+                float y = area.Bottom - 2 - (float)((area.Height - 4) * values[i] / 100.0);
                 points[i] = new PointF(x, y);
             }
-            using (Pen line = new Pen(p.Accent, 1.6f))
+            // Translucent fill under the line, then the colored line + last-point dot.
+            PointF[] fillPoints = new PointF[values.Length + 2];
+            Array.Copy(points, fillPoints, values.Length);
+            fillPoints[values.Length] = new PointF(area.Right, area.Bottom - 1);
+            fillPoints[values.Length + 1] = new PointF(area.X, area.Bottom - 1);
+            using (SolidBrush fill = new SolidBrush(Color.FromArgb(38, color)))
+                g.FillPolygon(fill, fillPoints);
+            using (Pen line = new Pen(color, 1.8f) { LineJoin = LineJoin.Round })
                 g.DrawLines(line, points);
+            PointF last = points[points.Length - 1];
+            using (SolidBrush dot = new SolidBrush(color))
+                g.FillEllipse(dot, last.X - 2.5f, last.Y - 2.5f, 5f, 5f);
         }
 
         static GraphicsPath RoundedRect(Rectangle rect, int radius)
         {
+            int d = Math.Max(2, Math.Min(radius * 2, Math.Min(rect.Width, rect.Height)));
             GraphicsPath path = new GraphicsPath();
-            int d = radius * 2;
             path.AddArc(rect.X, rect.Y, d, d, 180, 90);
             path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
             path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
