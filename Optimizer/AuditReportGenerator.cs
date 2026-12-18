@@ -30,12 +30,12 @@ namespace Optimizer {
 
     internal static class AuditReportGenerator {
         sealed class PolicyAuditRow {
-            public string Domain;
-            public string ControlName;
-            public bool IsApplied;
-            public string IsoControl;
-            public string CisRef;
-            public bool IsSecurityExceptionWhenApplied;
+            public string Domain { get; set; }
+            public string ControlName { get; set; }
+            public bool IsApplied { get; set; }
+            public string IsoControl { get; set; }
+            public string CisRef { get; set; }
+            public bool IsSecurityExceptionWhenApplied { get; set; }
         }
 
         internal static GeneratedAuditReport BuildAndSave(ReportAppConfig appConfig, string operatorNote)
