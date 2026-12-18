@@ -8,8 +8,10 @@ namespace Optimizer {
     /// <summary>
     /// App logo drawn in code: an original stylized white mask with red accents
     /// on a dark rounded square (no downloaded/trademarked artwork). Replaces
-    /// the old purple checkmark. The exe/taskbar icon (optimizer.ico) is a
-    /// separate resource and is not changed by this class.
+    /// the old purple checkmark. The exe/taskbar icon (optimizer.ico,
+    /// csproj ApplicationIcon) was regenerated from this same drawing in
+    /// Remaining Batch R3 (16-256 px, scripts/generate-optimizer-ico.py);
+    /// keep the two in sync when the drawing changes.
     /// </summary>
     internal static class LogoArt {
         sealed class State {

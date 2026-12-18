@@ -371,6 +371,12 @@ namespace Optimizer {
         {
             ChannelDeliveryResult result = await DispatchAsync(channelKey, rootCfg, report).ConfigureAwait(false);
             DeliveryLogStore.RecordAttempt(channelKey, result, report, isTest);
+            // R2: dispatch audit entry - channel + outcome only, never the
+            // webhook URL/token/recipient (detail is redacted again inside).
+            AuditChainHelper.Append(isTest ? "ReportDispatchTest" : "ReportDispatch",
+                (channelKey ?? string.Empty) + " " +
+                (result.Success ? "SUCCESS" : "FAILED") + ": " +
+                (result.Message ?? string.Empty));
             return result;
         }
 

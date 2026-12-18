@@ -12,8 +12,11 @@ namespace Optimizer {
     /// <summary>
     /// DiagnosticsPanel — Hardware / Core Diagnostics category.
     /// Tabs classify the tests so a technician can jump straight to the failing subsystem:
-    ///  1 Quick Test (all subsystems, short) · 2 CPU &amp; RAM Stress ·
-    ///  3 Disk &amp; SMART · 4 Network &amp; Battery.
+    ///  1 Profiles (Quick / Full / Stress) · 2 CPU &amp; RAM Stress ·
+    ///  3 Disk &amp; SMART · 4 Network &amp; Battery · 5 GPU &amp; 2D Render ·
+    ///  6 Peripherals (presence + guided keyboard/mouse/audio confirmation).
+    /// Every finished suite is recorded to the unified scan-history timeline
+    /// (Dashboard &amp; History tab 3) via ScanHistoryStore.
     /// Results land in one shared, classified results table. UI only: every test lives in
     /// HardwareDiagnosticsHelper and is bounded + cancellable.
     /// </summary>
@@ -34,6 +37,15 @@ namespace Optimizer {
         TextBox _diskFolderBox;
         NumericUpDown _diskSizeNum;
 
+        // Peripherals tab interactive state (guided confirmation only;
+        // nothing typed/clicked here is stored or sent anywhere).
+        TextBox _keyTestBox;
+        Label _mouseTestLabel;
+        Label _peripheralStatus;
+        int _keyPressCount;
+        int _mouseClickCount;
+        string _lastKeyName = string.Empty;
+
         readonly List<HardwareDiagnosticsHelper.DiagnosticResult> _results =
             new List<HardwareDiagnosticsHelper.DiagnosticResult>();
 
@@ -52,9 +64,10 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(
                 "HARDWARE / CORE DIAGNOSTICS",
                 "Core Hardware Diagnostics",
-                "Quick and stress tests for CPU, RAM, disk SMART + speed, network latency and laptop battery wear."), 0, 0);
+                "Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals."), 0, 0);
 
-            _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab());
+            _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
+                BuildGpuTab(), BuildPeripheralsTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -87,15 +100,23 @@ namespace Optimizer {
 
         TabPage BuildQuickTab()
         {
-            TabPage page = new TabPage("1 · Quick Test");
-            TableLayoutPanel root = PanelUi.Rows(28, 40, 0);
-            root.Controls.Add(PanelUi.Label(
-                "One sweep across every subsystem: CPU compute, RAM pattern, disk SMART + speed, network latency, battery wear.",
-                9.5f, Typography.Weight.Regular, true), 0, 0);
+            TabPage page = new TabPage("1 · Profiles: Quick / Full / Stress");
+            TableLayoutPanel root = PanelUi.Rows(52, 40, 0);
+            Label profileGuide = PanelUi.Label(
+                "Quick (~1 min): CPU, RAM, disk SMART + speed, network, battery.  " +
+                "Full (several min): everything in Quick, longer, plus GPU inventory + 2D render smoke and peripheral presence.  " +
+                "Stress: sustained CPU + larger RAM + disk load with a thermal warning - cancel any time with Cancel Running Test. " +
+                "Results are classified PASS/WARN/FAIL/INFO/SKIPPED below and each run is added to the scan-history timeline.",
+                9.5f, Typography.Weight.Regular, true);
+            profileGuide.AutoSize = false;
+            profileGuide.Dock = DockStyle.Fill;
+            root.Controls.Add(profileGuide, 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Run Quick Test (All Subsystems)", 270, ButtonKind.Primary, RunQuickTest)
+                PanelUi.Button("Run Quick Profile", 175, ButtonKind.Primary, RunQuickTest),
+                PanelUi.Button("Run Full Profile", 175, ButtonKind.Primary, RunFullProfile),
+                PanelUi.Button("Run Stress Profile", 185, ButtonKind.Standard, RunStressProfile)
             });
             root.Controls.Add(bar, 0, 1);
             page.Controls.Add(root);
@@ -173,6 +194,113 @@ namespace Optimizer {
             return page;
         }
 
+        TabPage BuildGpuTab()
+        {
+            TabPage page = new TabPage("5 · GPU & 2D Render");
+            TableLayoutPanel root = PanelUi.Rows(52, 40, 0);
+            Label gpuGuide = PanelUi.Label(
+                "GPU inventory reads name/driver/reported AdapterRAM from Win32_VideoController " +
+                "(AdapterRAM is uint32 and can under-report above ~4 GiB - see result detail). " +
+                "The render check is a bounded offscreen GDI+ 2D drawing smoke test, explicitly NOT a GPU stress/compute test.",
+                9.5f, Typography.Weight.Regular, true);
+            gpuGuide.AutoSize = false;
+            gpuGuide.Dock = DockStyle.Fill;
+            root.Controls.Add(gpuGuide, 0, 0);
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            bar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Button("Check GPU Inventory / Driver", 250, ButtonKind.Primary, RunGpuInventory),
+                PanelUi.Button("Run 2D Render Smoke (5 s)", 235, ButtonKind.Primary, RunRenderSmoke)
+            });
+            root.Controls.Add(bar, 0, 1);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        TabPage BuildPeripheralsTab()
+        {
+            TabPage page = new TabPage("6 · Peripherals");
+            TableLayoutPanel root = PanelUi.Rows(52, 40, 44, 64, 40, 28);
+            Label peripheralGuide = PanelUi.Label(
+                "Presence checks read keyboard/mouse/audio/printer/camera status from WMI/PnP only - " +
+                "camera and microphone media is never captured. Then confirm function yourself: type in the box, " +
+                "click the mouse area, play the tone, and record the guided result.",
+                9.5f, Typography.Weight.Regular, true);
+            peripheralGuide.AutoSize = false;
+            peripheralGuide.Dock = DockStyle.Fill;
+            root.Controls.Add(peripheralGuide, 0, 0);
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            bar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Button("Check Peripheral Presence", 235, ButtonKind.Primary, RunPeripheralPresence),
+                PanelUi.Button("Play Audio Test Tone", 195, ButtonKind.Standard, PlayTone),
+                PanelUi.Button("Tone Heard (Pass)", 165, ButtonKind.Standard,
+                    () => RecordGuided("Audio tone (guided)", true)),
+                PanelUi.Button("Tone Not Heard (Fail)", 185, ButtonKind.Standard,
+                    () => RecordGuided("Audio tone (guided)", false))
+            });
+            root.Controls.Add(bar, 0, 1);
+
+            _keyTestBox = new TextBox
+            {
+                Dock = DockStyle.Fill,
+                Font = Typography.Get(10f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4))
+            };
+            _keyTestBox.KeyDown += (sender, e) =>
+            {
+                _keyPressCount++;
+                _lastKeyName = e.KeyCode.ToString();
+                UpdatePeripheralStatus();
+            };
+            root.Controls.Add(_keyTestBox, 0, 2);
+
+            _mouseTestLabel = PanelUi.Label(
+                "Mouse test area: click here (left/right/middle) - clicks are counted locally only.",
+                10f, Typography.Weight.Regular, true);
+            _mouseTestLabel.AutoSize = false;
+            _mouseTestLabel.Dock = DockStyle.Fill;
+            _mouseTestLabel.BorderStyle = BorderStyle.FixedSingle;
+            _mouseTestLabel.TextAlign = ContentAlignment.MiddleCenter;
+            _mouseTestLabel.MouseDown += (sender, e) =>
+            {
+                _mouseClickCount++;
+                UpdatePeripheralStatus();
+            };
+            root.Controls.Add(_mouseTestLabel, 0, 3);
+
+            FlowLayoutPanel recordBar = PanelUi.Toolbar();
+            recordBar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Button("Record Keyboard / Mouse Result", 270, ButtonKind.Primary,
+                    RecordKeyboardMouse),
+                PanelUi.Button("Reset Interactive Counts", 220, ButtonKind.Subtle, () =>
+                {
+                    _keyPressCount = 0;
+                    _mouseClickCount = 0;
+                    _lastKeyName = string.Empty;
+                    _keyTestBox.Clear();
+                    UpdatePeripheralStatus();
+                })
+            });
+            root.Controls.Add(recordBar, 0, 4);
+            _peripheralStatus = PanelUi.Label(
+                "Keyboard: 0 key(s). Mouse: 0 click(s). Click the text box and type to start.",
+                9f, Typography.Weight.Regular, true);
+            root.Controls.Add(_peripheralStatus, 0, 5);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        void UpdatePeripheralStatus()
+        {
+            _peripheralStatus.Text = "Keyboard: " + _keyPressCount + " key(s)" +
+                (_lastKeyName.Length > 0 ? " (last: " + _lastKeyName + ")" : string.Empty) +
+                ". Mouse: " + _mouseClickCount + " click(s).";
+            _mouseTestLabel.Text = "Mouse test area: " + _mouseClickCount +
+                " click(s) counted. Click again to keep testing.";
+        }
+
         static NumericUpDown MakeNumeric(int min, int max, int value)
         {
             return new NumericUpDown
@@ -203,6 +331,154 @@ namespace Optimizer {
                 results.AddRange(HardwareDiagnosticsHelper.BatteryHealth());
                 return results;
             });
+        }
+
+        void RunFullProfile()
+        {
+            string diskFolder = _diskFolderBox.Text;
+            RunSuite("Full Profile", token =>
+            {
+                List<HardwareDiagnosticsHelper.DiagnosticResult> results =
+                    new List<HardwareDiagnosticsHelper.DiagnosticResult>();
+                results.Add(HardwareDiagnosticsHelper.CpuTest(10, Environment.ProcessorCount, token));
+                results.Add(HardwareDiagnosticsHelper.RamTest(1024, 2, token));
+                results.AddRange(HardwareDiagnosticsHelper.DiskSmart());
+                results.Add(HardwareDiagnosticsHelper.DiskSpeed(diskFolder, 256, token));
+                results.AddRange(HardwareDiagnosticsHelper.NetworkLatency(token));
+                results.AddRange(HardwareDiagnosticsHelper.BatteryHealth());
+                results.AddRange(GpuPeripheralDiagnosticsHelper.GpuInventory());
+                results.Add(GpuPeripheralDiagnosticsHelper.Render2DSmoke(5, token));
+                results.AddRange(GpuPeripheralDiagnosticsHelper.PeripheralPresence());
+                return results;
+            });
+        }
+
+        void RunStressProfile()
+        {
+            string diskFolder = _diskFolderBox.Text;
+            if (MessageBox.Show(this,
+                "Stress Profile loads all " + Environment.ProcessorCount +
+                " logical processors for 60 seconds, then tests 2 GiB of RAM (3 passes) " +
+                "and a 512 MiB disk write/read. Fans will spin up and the machine will " +
+                "get hot and slow; on a laptop keep it plugged in, ventilated, and do " +
+                "not run this on a machine with known cooling problems. " +
+                "You can cancel at any time.\n\nContinue?",
+                "Stress Profile - thermal/load warning",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            RunSuite("Stress Profile", token =>
+            {
+                List<HardwareDiagnosticsHelper.DiagnosticResult> results =
+                    new List<HardwareDiagnosticsHelper.DiagnosticResult>();
+                results.Add(HardwareDiagnosticsHelper.CpuTest(60, Environment.ProcessorCount, token));
+                if (!token.IsCancellationRequested)
+                    results.Add(HardwareDiagnosticsHelper.RamTest(2048, 3, token));
+                if (!token.IsCancellationRequested)
+                    results.Add(HardwareDiagnosticsHelper.DiskSpeed(diskFolder, 512, token));
+                return results;
+            });
+        }
+
+        void RunGpuInventory()
+        {
+            RunSuite("GPU Inventory", token => GpuPeripheralDiagnosticsHelper.GpuInventory());
+        }
+
+        void RunRenderSmoke()
+        {
+            RunSuite("2D Render Smoke", token => new List<HardwareDiagnosticsHelper.DiagnosticResult>
+            {
+                GpuPeripheralDiagnosticsHelper.Render2DSmoke(5, token)
+            });
+        }
+
+        void RunPeripheralPresence()
+        {
+            RunSuite("Peripheral Presence",
+                token => GpuPeripheralDiagnosticsHelper.PeripheralPresence());
+        }
+
+        void PlayTone()
+        {
+            _peripheralStatus.Text = "Playing 880 Hz test tone on the default sound device...";
+            Task.Run(() =>
+            {
+                string error = GpuPeripheralDiagnosticsHelper.PlayTestTone();
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    _peripheralStatus.Text = error == null
+                        ? "Tone played. If you heard it, press Tone Heard (Pass); otherwise Tone Not Heard (Fail)."
+                        : "Tone could not be played: " + error +
+                          " Press Tone Not Heard (Fail) to record it, then check audio driver/service.";
+                });
+            });
+        }
+
+        void RecordGuided(string testName, bool passed)
+        {
+            AddResults(new List<HardwareDiagnosticsHelper.DiagnosticResult>
+            {
+                new HardwareDiagnosticsHelper.DiagnosticResult
+                {
+                    Category = "Peripherals",
+                    TestName = testName,
+                    ResultStatus = passed
+                        ? HardwareDiagnosticsHelper.Status.Pass
+                        : HardwareDiagnosticsHelper.Status.Fail,
+                    Metric = passed ? "operator confirmed" : "operator reported failure",
+                    Detail = passed
+                        ? "Operator confirmed the guided check worked. This is a human " +
+                          "confirmation, not an automated measurement."
+                        : "Operator reported the guided check did not work. Check the " +
+                          "device, cable/port, driver, and Windows privacy/service settings.",
+                    Duration = TimeSpan.Zero
+                }
+            });
+            ScanHistoryStore.Record("Diagnostic", testName,
+                passed ? "PASS (guided)" : "FAIL (guided)",
+                "Guided peripheral confirmation recorded by operator.");
+            _status.Text = testName + " recorded: " + (passed ? "PASS" : "FAIL") + ".";
+        }
+
+        void RecordKeyboardMouse()
+        {
+            AddResults(new List<HardwareDiagnosticsHelper.DiagnosticResult>
+            {
+                new HardwareDiagnosticsHelper.DiagnosticResult
+                {
+                    Category = "Peripherals",
+                    TestName = "Keyboard input (guided)",
+                    ResultStatus = _keyPressCount > 0
+                        ? HardwareDiagnosticsHelper.Status.Pass
+                        : HardwareDiagnosticsHelper.Status.Info,
+                    Metric = _keyPressCount + " key(s)",
+                    Detail = _keyPressCount > 0
+                        ? "Keys reached the test box (last: " + _lastKeyName +
+                          "). Typed content was not stored."
+                        : "No keys were pressed in the test box, so the keyboard was not " +
+                          "functionally confirmed (INFO, not a failure).",
+                    Duration = TimeSpan.Zero
+                },
+                new HardwareDiagnosticsHelper.DiagnosticResult
+                {
+                    Category = "Peripherals",
+                    TestName = "Mouse click (guided)",
+                    ResultStatus = _mouseClickCount > 0
+                        ? HardwareDiagnosticsHelper.Status.Pass
+                        : HardwareDiagnosticsHelper.Status.Info,
+                    Metric = _mouseClickCount + " click(s)",
+                    Detail = _mouseClickCount > 0
+                        ? "Clicks reached the mouse test area."
+                        : "No clicks were made in the test area, so the mouse was not " +
+                          "functionally confirmed (INFO, not a failure).",
+                    Duration = TimeSpan.Zero
+                }
+            });
+            ScanHistoryStore.Record("Diagnostic", "Keyboard / mouse (guided)",
+                _keyPressCount + " key(s), " + _mouseClickCount + " click(s)",
+                "Guided interactive peripheral confirmation.");
+            _status.Text = "Keyboard / mouse guided result recorded.";
         }
 
         void RunCpuStress()
@@ -301,19 +577,26 @@ namespace Optimizer {
                         }
                     };
                 }
+                // Count + record on the background thread: PanelUi.Ui can
+                // drop its callback if the panel has no handle, and the
+                // timeline entry must not be lost with it.
+                int pass = 0, warn = 0, fail = 0;
+                foreach (HardwareDiagnosticsHelper.DiagnosticResult r in results)
+                {
+                    if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Pass) pass++;
+                    else if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Warn) warn++;
+                    else if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Fail) fail++;
+                }
+                ScanHistoryStore.Record("Diagnostic", suiteName,
+                    pass + " pass, " + warn + " warn, " + fail + " fail",
+                    results.Count + " classified result(s). See Hardware Diagnostics " +
+                    "results table / CSV export for detail.");
                 PanelUi.Ui(this, () =>
                 {
                     if (IsDisposed) return;
                     _running = false;
                     _cancelBtn.Enabled = false;
                     AddResults(results);
-                    int pass = 0, warn = 0, fail = 0;
-                    foreach (HardwareDiagnosticsHelper.DiagnosticResult r in results)
-                    {
-                        if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Pass) pass++;
-                        else if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Warn) warn++;
-                        else if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Fail) fail++;
-                    }
                     _status.Text = suiteName + " finished: " + pass + " pass · " + warn +
                                    " warn · " + fail + " fail.";
                     PanelUi.AppendLog(_log, _status.Text);

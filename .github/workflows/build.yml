@@ -13,6 +13,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # version.txt is the single source of truth for published names:
+      # exe AIO_Helpdesk_VERSION.exe, config AIO_Helpdesk_VERSION.exe.config,
+      # ZIP/artifact AIO_Helpdesk_VERSION.zip (artifact name without .zip,
+      # GitHub appends .zip on download). A leading v is stripped.
+      - name: Resolve version from version.txt
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath 'version.txt' -Raw).Trim()
+          if ($version -match '^[vV]') { $version = $version.Substring(1) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "version.txt must contain X.Y.Z (for example 1.0.3); got '$version'."
+          }
+          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Published version: $version (AIO_Helpdesk_$version.exe / AIO_Helpdesk_$version.zip)"
+
       - uses: microsoft/setup-msbuild@v2
 
       - uses: NuGet/setup-nuget@v2
@@ -42,18 +58,20 @@ jobs:
       - name: Package release ZIP with bundled YARA and rules
         shell: pwsh
         run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
           $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\release'
-          $packageDir = Join-Path $env:GITHUB_WORKSPACE 'package\Optimizer-Release'
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE 'package\Optimizer-Release.zip'
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version.zip"
           & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
             -BuildOutputDir $buildOutputDir `
             -PackageDir $packageDir `
-            -ZipPath $zipPath
+            -ZipPath $zipPath `
+            -Version $version
           if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
 
-      - name: Upload Optimizer release ZIP artifact
+      - name: Upload AIO Helpdesk release ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Optimizer-Release
-          path: package/Optimizer-Release.zip
+          name: AIO_Helpdesk_${{ steps.version.outputs.VERSION }}
+          path: package/AIO_Helpdesk_${{ steps.version.outputs.VERSION }}.zip
           if-no-files-found: error

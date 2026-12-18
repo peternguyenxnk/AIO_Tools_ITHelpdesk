@@ -169,6 +169,10 @@ namespace Optimizer {
 
         void RefreshExecutionControlStrings()
         {
+            if (overviewTab != null)
+                overviewTab.Text = Translate("overviewTab");
+            if (_overviewPanel != null)
+                _overviewPanel.RefreshLanguage();
             if (executionControlTab != null)
                 executionControlTab.Text = Translate("executionControlTab");
             if (cisBenchmarkTab != null)
@@ -185,6 +189,14 @@ namespace Optimizer {
                 diagnosticsTab.Text = Translate("diagnosticsTab");
             if (applicationConfigTab != null)
                 applicationConfigTab.Text = Translate("applicationConfigTab");
+            if (alertsAuditTab != null)
+                alertsAuditTab.Text = Translate("alertsAuditTab");
+            if (softwareLicenseTab != null)
+                softwareLicenseTab.Text = Translate("softwareLicenseTab");
+            if (playbooksTab != null)
+                playbooksTab.Text = Translate("playbooksTab");
+            if (utilitiesTab != null)
+                utilitiesTab.Text = Translate("utilitiesTab");
         }
     }
 }

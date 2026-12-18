@@ -1,4 +1,4 @@
-﻿{
+{
   "subSystem": "Hệ thống",
   "subPrivacy": "Quyền riêng tư",
   "subGaming": "Gaming",
@@ -301,6 +301,10 @@
   "btnSaveHW": "Lưu",
   "indiciumTab": "Phần cứng",
   "cisBenchmarkTab": "CIS Benchmark Win11",
+  "restoreUndoTab": "Khôi phục & Hoàn tác",
+  "browserAccountTab": "Bảo mật trình duyệt & tài khoản",
+  "secureEraseTab": "Xóa an toàn (Secure Erase)",
+  "overviewTab": "Tổng quan",
   "deviceDriverTab": "Thiết bị & Driver",
   "networkMonitorTab": "Giám sát mạng",
   "applicationConfigTab": "Cấu hình ứng dụng",
@@ -406,6 +410,11 @@
   "hpetSw": "Tắt HPET",
   "loginVerboseSw": "Bật Màn hình đăng nhập chi tiết",
   "advancedTab": "Nâng cao",
+  "cloudTab": "Sẵn sàng Cloud",
+  "alertsAuditTab": "Cảnh báo & Kiểm toán",
+  "softwareLicenseTab": "Phần mềm & Giấy phép",
+  "playbooksTab": "Sổ tay xử lý sự cố",
+  "utilitiesTab": "Tiện ích",
   "btnRestartSafe": "Khởi động ở Chế độ An toàn (Safe Mode)",
   "btnRestart": "Khởi động ở Chế độ Bình thường",
   "classicPhotoViewerSw": "Khôi phục Photo Viewer cổ điển (Windows 7, Windows 8)",

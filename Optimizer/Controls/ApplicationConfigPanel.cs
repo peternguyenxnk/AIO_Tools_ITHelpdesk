@@ -31,6 +31,7 @@ namespace Optimizer {
         TextBox _operatorNoteBox;
         Label _noteLabel;
         FluentButton _exportHtmlBtn;
+        FluentButton _exportPdfBtn;
         FluentButton _sendSelectedBtn;
         FluentButton _reloadBtn;
         FluentButton _saveBtn;
@@ -293,6 +294,7 @@ namespace Optimizer {
             _saveBtn = MakeButton("Save config.js", ButtonKind.Primary, 130, () => SaveToConfigJs());
             _reloadBtn = MakeButton("Reload config.js", ButtonKind.Standard, 130, () => ReloadFromConfigJs(true));
             _exportHtmlBtn = MakeButton("Export & View HTML", ButtonKind.Standard, 155, () => ExportAndPreviewReport());
+            _exportPdfBtn = MakeButton("Export PDF (print)", ButtonKind.Standard, 160, () => ExportPdfGuidance());
             _sendSelectedBtn = MakeButton("Send Audit Report", ButtonKind.Primary, 155, () => SendToSelectedChannelsAsync());
 
             _revealSecretsChk = MakeCheck("Show tokens/passwords", false);
@@ -301,7 +303,7 @@ namespace Optimizer {
 
             actionFlow.Controls.AddRange(new Control[]
             {
-                _saveBtn, _reloadBtn, _exportHtmlBtn, _sendSelectedBtn, _revealSecretsChk
+                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _sendSelectedBtn, _revealSecretsChk
             });
             grid.Controls.Add(actionFlow, 0, 3);
             grid.SetColumnSpan(actionFlow, 4);
@@ -1025,6 +1027,43 @@ namespace Optimizer {
             {
                 AppendLog("[ERROR] Report generation failed: " + ex.Message);
                 FluentMessageBox.Show(this, "Report generation failed:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        // R2 PDF export (WAITING_LIST 1.10): guidance, no PDF library.
+        // Generates the same print-ready HTML report, opens it in the
+        // browser, and shows exact Microsoft Print to PDF steps.
+        async void ExportPdfGuidance()
+        {
+            SetBusy(true);
+            try
+            {
+                SyncUiToModel();
+                GeneratedAuditReport report = await AuditReportGenerator
+                    .BuildAndSaveAsync(_config, _operatorNoteBox.Text, ReportProgress());
+                AppendLog("[OK] Generated HTML report for PDF print: " + report.FilePath);
+                string error;
+                if (!PdfExportHelper.OpenReportForPrint(report.FilePath, out error))
+                {
+                    FluentMessageBox.Show(this, error, "Export PDF",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                FluentMessageBox.Show(this,
+                    PdfExportHelper.InstructionsEn() + "\r\n\r\n" +
+                    PdfExportHelper.InstructionsVn(),
+                    "Export PDF - print to PDF", MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERROR] PDF export guidance failed: " + ex.Message);
+                FluentMessageBox.Show(this, "PDF export failed:\n" + ex.Message,
+                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {

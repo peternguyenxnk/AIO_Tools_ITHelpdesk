@@ -5,6 +5,9 @@ namespace Optimizer {
     /// <summary>
     /// Semantic color tokens modelled after the Windows 11 (Fluent) design language.
     /// </summary>
+    /// <summary>Sidebar/panel feature families, in navigation order (Overview first).</summary>
+    public enum ModuleKind { Overview, Hardening, Security, Monitoring, Utilities, Reporting }
+
     public sealed class Palette {
         internal static readonly Color DefaultAccent = Color.FromArgb(56, 189, 248);
 
@@ -33,6 +36,31 @@ namespace Optimizer {
         public Color Selection { get; private set; }
         public Color ToggleOff { get; private set; }
         public Color Danger { get; private set; }
+        // Semantic severity tokens (final review 1.0.3): one source for PASS/WARN/INFO
+        // everywhere instead of per-panel literals. Danger above is the FAIL token.
+        public Color Success { get; private set; }
+        public Color Warning { get; private set; }
+        public Color Info { get; private set; }
+
+        // Shared geometry tokens: cards 12, controls/chips 6-7 (see docs/DESIGN_SYSTEM.md).
+        internal const int CardRadius = 12;
+        internal const int ControlRadius = 6;
+
+        /// <summary>Feature-family accent, contrast-checked against Layer1 for text use.</summary>
+        internal Color ModuleColor(ModuleKind kind)
+        {
+            Color raw;
+            switch (kind)
+            {
+                case ModuleKind.Hardening: raw = Color.FromArgb(56, 189, 248); break;   // sky
+                case ModuleKind.Security: raw = Color.FromArgb(167, 139, 250); break;   // violet
+                case ModuleKind.Monitoring: raw = Color.FromArgb(52, 211, 153); break;  // emerald
+                case ModuleKind.Utilities: raw = Color.FromArgb(251, 191, 36); break;   // amber
+                case ModuleKind.Reporting: raw = Color.FromArgb(244, 114, 182); break;  // pink
+                default: raw = Accent; break;                                            // Overview = user accent
+            }
+            return ColorMath.EnsureContrast(raw, Layer1, 3.0, IsDark ? Color.White : Color.Black);
+        }
 
         internal static Palette Create(ThemeMode mode, Color accent)
         {
@@ -62,6 +90,9 @@ namespace Optimizer {
                 p.Selection = Color.FromArgb(212, 212, 212);
                 p.ToggleOff = Color.FromArgb(126, 126, 126);
                 p.Danger = Color.FromArgb(196, 43, 28);
+                p.Success = Color.FromArgb(22, 101, 52);
+                p.Warning = Color.FromArgb(146, 64, 14);
+                p.Info = Color.FromArgb(3, 105, 161);
                 p.AccentHover = ColorMath.Blend(accent, accentStateTarget, 0.10);
                 p.AccentPressed = ColorMath.Blend(accent, accentStateTarget, 0.20);
                 p.AccentText = ColorMath.EnsureContrast(accent, p.Layer1, 4.5, Color.Black);
@@ -86,6 +117,9 @@ namespace Optimizer {
                 p.Selection = Color.FromArgb(38, 53, 77);       // #26354D
                 p.ToggleOff = Color.FromArgb(71, 85, 105);      // #475569
                 p.Danger = Color.FromArgb(248, 113, 113);       // #F87171
+                p.Success = Color.FromArgb(74, 222, 128);
+                p.Warning = Color.FromArgb(251, 191, 36);
+                p.Info = Color.FromArgb(56, 189, 248);
                 p.AccentHover = ColorMath.Blend(accent, accentStateTarget, 0.12);
                 p.AccentPressed = ColorMath.Blend(accent, accentStateTarget, 0.22);
                 p.AccentText = ColorMath.EnsureContrast(accent, p.Layer1, 4.5, Color.White);

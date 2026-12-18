@@ -1,0 +1,54 @@
+using System.Windows.Forms;
+
+namespace Optimizer {
+    /// <summary>
+    /// Utilities tab host (v1.0.3 Preview): one sub-tab per feature so each
+    /// tool is classified and troubleshootable on its own -
+    /// PDF Tools / Screenshot &amp; Capture / File Compression.
+    /// Module accent: Utilities = amber (docs/DESIGN_SYSTEM.md).
+    /// Logic lives in PdfToolsHelper / ScreenshotHelper /
+    /// ImageCompressionHelper; this file only hosts the sub-panels.
+    /// </summary>
+    public sealed class UtilitiesPanel : UserControl, IThemeable {
+        readonly PdfToolsPanel _pdfPanel;
+        readonly ScreenshotPanel _screenshotPanel;
+        readonly ImageCompressionPanel _compressionPanel;
+
+        public UtilitiesPanel()
+        {
+            DoubleBuffered = true;
+            Dock = DockStyle.Fill;
+            Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
+
+            _pdfPanel = new PdfToolsPanel();
+            _screenshotPanel = new ScreenshotPanel();
+            _compressionPanel = new ImageCompressionPanel();
+
+            TabPage pdfPage = new TabPage("PDF Tools");
+            pdfPage.Controls.Add(_pdfPanel);
+            TabPage shotPage = new TabPage("Screenshot / Capture");
+            shotPage.Controls.Add(_screenshotPanel);
+            TabPage compressPage = new TabPage("File Compression");
+            compressPage.Controls.Add(_compressionPanel);
+
+            TableLayoutPanel root = PanelUi.Rows(74, 0);
+            root.Controls.Add(PanelUi.Header(
+                "UTILITIES / TIỆN ÍCH",
+                "Utilities",
+                "Everyday helpdesk tools that work fully offline: PDF info and images-to-PDF, " +
+                "screenshot capture with annotation, and image compression. Originals are never overwritten.",
+                ModuleKind.Utilities), 0, 0);
+            root.Controls.Add(PanelUi.Tabs(pdfPage, shotPage, compressPage), 0, 1);
+            Controls.Add(root);
+            ApplyTheme(ThemeManager.Current);
+        }
+
+        public void ApplyTheme(Palette palette)
+        {
+            PanelUi.ApplyTheme(this, palette);
+            _pdfPanel.ApplyTheme(palette);
+            _screenshotPanel.ApplyTheme(palette);
+            _compressionPanel.ApplyTheme(palette);
+        }
+    }
+}

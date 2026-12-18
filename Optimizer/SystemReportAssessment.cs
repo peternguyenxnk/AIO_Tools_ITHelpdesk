@@ -105,8 +105,10 @@ namespace Optimizer {
             if (data == null) data = new SystemReportData();
             if (policyRows == null) policyRows = new List<ReportPolicyRow>();
 
-            result.CisTotal = data.Cis.Count;
-            result.CisPass = data.Cis.Count(c => c.IsCompliant);
+            // Batch 2: N/A items (service not installed / probe error) are
+            // excluded from the denominator, never counted as PASS or FAIL.
+            result.CisTotal = data.Cis.Count(c => !c.IsNotApplicable);
+            result.CisPass = data.Cis.Count(c => !c.IsNotApplicable && c.IsCompliant);
             double cisPercent = result.CisTotal > 0
                 ? result.CisPass * 100.0 / result.CisTotal : -1;
 
@@ -227,7 +229,7 @@ namespace Optimizer {
 
             foreach (CisBenchmarkHelper.CisControl control in data.Cis)
             {
-                if (control.IsCompliant) continue;
+                if (control.IsCompliant || control.IsNotApplicable) continue;
                 int likelihood = control.RiskLevel == "High" ? 4
                     : control.RiskLevel == "Medium" ? 3 : 2;
                 int impact = control.RiskLevel == "High" ? 4
@@ -610,7 +612,7 @@ namespace Optimizer {
                 "Reliability/event history collected: " + data.History.Count +
                     " event(s) in 30 days. PowerShell Script Block Logging CIS check: " +
                     (scriptLogging == null ? "not probed"
-                        : scriptLogging.IsCompliant ? "PASS" : "FAIL") +
+                        : scriptLogging.StatusText) +
                     ". Log retention/protection/SIEM forwarding are not assessed.",
                 "Enable script-block logging, protect and forward logs per policy, review them.",
                 "NIST CSF DE.CM; SP 800-53 AU family; CIS Control 8"));

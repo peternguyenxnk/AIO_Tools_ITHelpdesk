@@ -454,16 +454,15 @@ namespace Optimizer {
                     "<th>Impact &amp; remediation</th></tr></thead><tbody>");
                 foreach (CisBenchmarkHelper.CisControl c in ctx.Data.Cis)
                 {
-                    string expected = c.IsService
-                        ? "Service " + c.ServiceName + " start type compliant (see CIS panel)"
-                        : "Registry value compliant (" + c.RegistryDisplayPath + ")";
+                    string expected = CisBenchmarkHelper.ExpectedValueText(c) +
+                        " (" + c.RegistryDisplayPath + ")";
                     sb.AppendFormat("<tr><td><code>{0}</code> {1}<br><span class=\"sub\">{2}</span></td>" +
                         "<td>{3}</td><td>{4}</td><td>Expected: {5}<br>Actual: {6}</td>" +
                         "<td>{7}</td><td>{8}<br><span class=\"sub\">Remediation: apply " +
                         "from the CIS Benchmark panel (restore point first), or set " +
                         "the documented value via Group Policy.</span></td></tr>\n",
                         E(c.CisId), E(c.Level), E(c.Category), E(c.Title),
-                        c.IsCompliant ? Badge("Pass") : Badge("Fail"),
+                        c.IsNotApplicable ? Badge("N/A") : (c.IsCompliant ? Badge("Pass") : Badge("Fail")),
                         E(expected),
                         E(string.IsNullOrEmpty(c.CurrentValueText)
                             ? "(value absent / not compliant)" : c.CurrentValueText),

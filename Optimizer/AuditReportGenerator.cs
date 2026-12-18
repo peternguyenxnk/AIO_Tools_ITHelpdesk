@@ -214,6 +214,12 @@ namespace Optimizer {
                 "SHA-256: {0}", sha256);
 
             Report(progress, "Report saved: " + fullPath);
+            // Unified scan-history timeline (R1): counts/ID only, no report
+            // body, no secrets. Record is best-effort and never throws.
+            ScanHistoryStore.Record("Report", "ISO system report " + reportId,
+                "generated · posture " + assessment.Score.Score + "/100 · " +
+                assessment.Risks.Count + " risk(s)",
+                "Host " + hostName + " · file " + fileName);
             return new GeneratedAuditReport
             {
                 ReportId = reportId,

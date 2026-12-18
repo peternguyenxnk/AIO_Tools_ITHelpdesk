@@ -9,6 +9,12 @@ using System.Windows.Forms;
 namespace Optimizer {
     /// <summary>
     /// Device Management, Driver Backup/Install, Wi-Fi Password Backup &amp; System Health Panel.
+    /// R3: per-device driver status/version/provider/date, official-link +
+    /// Microsoft Catalog search, Authenticode-verified installer run (only
+    /// after signature display + explicit confirmation + restore-point
+    /// prompt), remove/rollback guidance, and encrypted Wi-Fi export/import
+    /// (passwords opt-in only). Logic: DriverInstallHelper /
+    /// WifiEncryptedExportHelper; this file is UI wiring only.
     /// </summary>
     public sealed class DeviceDriverPanel : UserControl, IThemeable {
         sealed class BufferedListView : ListView {
@@ -29,13 +35,18 @@ namespace Optimizer {
 
         // Tab 2: Drivers Backup/Install + Official Links
         FluentButton _refreshDrvBtn, _backupDrvBtn, _installDrvBtn, _removeDrvBtn;
+        FluentButton _catalogBtn, _vendorBtn, _guidanceBtn, _rollbackBtn;
+        FluentButton _verifyInstallerBtn, _runInstallerBtn;
+        DriverInstallHelper.AuthenticodeResult _lastVerifiedInstaller;
         BufferedListView _lvDrivers;
         BufferedListView _lvVendorLinks;
         TextBox _drvLogBox;
 
         // Tab 3: Wi-Fi Profiles & Passwords
         CheckBox _showPassChk;
+        CheckBox _wifiIncludePassChk, _wifiDpapiChk;
         FluentButton _refreshWifiBtn, _backupWifiBtn, _restoreWifiBtn;
+        FluentButton _exportEncWifiBtn, _importEncWifiBtn;
         BufferedListView _lvWifi;
 
         // Tab 4: System Health & Windows Admin Tools
@@ -128,21 +139,28 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(42)));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(78)));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 58f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 42f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(88)));
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
             _refreshDrvBtn = MakeBtn("Refresh Drivers", 130, () => LoadDriversTab());
             _backupDrvBtn = MakeBtn("Backup All Drivers", 150, () => BackupDriversAsync());
             _installDrvBtn = MakeBtn("Install from Folder (.inf)", 175, () => InstallDriversFromFolderAsync());
             _removeDrvBtn = MakeBtn("Remove Selected OEM", 165, () => RemoveSelectedDriverAsync());
-            bar.Controls.AddRange(new Control[] { _refreshDrvBtn, _backupDrvBtn, _installDrvBtn, _removeDrvBtn });
+            _catalogBtn = MakeBtn("Microsoft Catalog Search", 185, () => OpenCatalogSearch());
+            _vendorBtn = MakeBtn("Official Vendor Page", 170, () => OpenVendorPage());
+            _guidanceBtn = MakeBtn("Install Guidance", 140, () => ShowDriverGuidance(false));
+            _rollbackBtn = MakeBtn("Rollback Guidance", 150, () => ShowDriverGuidance(true));
+            _verifyInstallerBtn = MakeBtn("Verify Downloaded Installer", 205, () => VerifyInstaller());
+            _runInstallerBtn = MakeBtn("Run Verified Installer", 180, () => RunVerifiedInstaller());
+            _runInstallerBtn.Enabled = false;
+            bar.Controls.AddRange(new Control[] { _refreshDrvBtn, _backupDrvBtn, _installDrvBtn, _removeDrvBtn, _catalogBtn, _vendorBtn, _guidanceBtn, _rollbackBtn, _verifyInstallerBtn, _runInstallerBtn });
 
             _lvDrivers = CreateListView(
-                new[] { "Device Name", "Class", "Provider", "Version", "INF Package", "Signed" },
-                new[] { 270, 105, 165, 130, 125, 80 });
+                new[] { "Device Name", "Class", "Status", "Provider", "Version", "Driver Date", "INF Package", "Signed" },
+                new[] { 250, 90, 170, 150, 115, 95, 105, 80 });
 
             _lvVendorLinks = CreateListView(
                 new[] { "Essential Driver Category", "Vendor", "Official Download Portal (Double-Click to Open)" },
@@ -170,7 +188,7 @@ namespace Optimizer {
                 ScrollBars = ScrollBars.Vertical,
                 Font = Typography.GetMono(8.5f, FontStyle.Regular),
                 BorderStyle = BorderStyle.FixedSingle,
-                Text = "Ready. Use 'Backup All Drivers' to export 3rd-party drivers with pnputil, or double-click a vendor link above for Audio/Wi-Fi/LAN/GPU drivers."
+                Text = "Ready. No drivers are bundled (size/licence unverified): use official vendor links or Microsoft Catalog search, verify the downloaded installer signature here, and only then run it. Backup first; a restore-point prompt appears before install/remove."
             };
 
             root.Controls.Add(bar, 0, 0);
@@ -184,12 +202,30 @@ namespace Optimizer {
         TabPage BuildWifiTab()
         {
             var page = new TabPage("Wi-Fi Passwords & Backup");
-            var layout = MakeTwoRowLayout(44);
+            var layout = MakeTwoRowLayout(82);
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
             _refreshWifiBtn = MakeBtn("Refresh Profiles", 135, () => LoadWifiTab());
-            _backupWifiBtn = MakeBtn("Backup All Wi-Fi (XML)", 170, () => BackupWifiProfilesAsync());
+            _exportEncWifiBtn = MakeBtn("Export Encrypted Wi-Fi", 185, () => ExportEncryptedWifi());
+            _importEncWifiBtn = MakeBtn("Import Encrypted Wi-Fi", 185, () => ImportEncryptedWifi());
+            _backupWifiBtn = MakeBtn("Backup Plaintext XML (legacy)", 215, () => BackupWifiProfilesAsync());
             _restoreWifiBtn = MakeBtn("Restore Wi-Fi XML", 150, () => RestoreWifiProfileAsync());
+            _wifiIncludePassChk = new CheckBox
+            {
+                Text = "Include passwords in encrypted export (opt-in)",
+                AutoSize = true,
+                Checked = false,
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(Draw.SI(12), Draw.SI(7), 0, 0)
+            };
+            _wifiDpapiChk = new CheckBox
+            {
+                Text = "DPAPI instead of passphrase (same PC/user only)",
+                AutoSize = true,
+                Checked = false,
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(Draw.SI(12), Draw.SI(7), 0, 0)
+            };
             _showPassChk = new CheckBox
             {
                 Text = "Reveal Saved Wi-Fi Passwords",
@@ -200,7 +236,7 @@ namespace Optimizer {
             };
             _showPassChk.CheckedChanged += (s, e) => RenderWifiTable();
 
-            bar.Controls.AddRange(new Control[] { _refreshWifiBtn, _backupWifiBtn, _restoreWifiBtn, _showPassChk });
+            bar.Controls.AddRange(new Control[] { _refreshWifiBtn, _exportEncWifiBtn, _importEncWifiBtn, _backupWifiBtn, _restoreWifiBtn, _showPassChk, _wifiIncludePassChk, _wifiDpapiChk });
 
             _lvWifi = CreateListView(
                 new[] { "Wi-Fi Network (SSID)", "Authentication", "Security Key / Password" },
@@ -395,20 +431,153 @@ namespace Optimizer {
 
         void LoadDriversTab()
         {
-            var drivers = DeviceDriverHelper.GetThirdPartyDrivers();
+            var drivers = DriverInstallHelper.GetDeviceDriverStatuses();
             _lvDrivers.BeginUpdate();
             _lvDrivers.Items.Clear();
             foreach (var d in drivers)
             {
                 var item = new ListViewItem(d.DeviceName) { Tag = d };
                 item.SubItems.Add(d.DeviceClass);
+                item.SubItems.Add(d.StatusText);
                 item.SubItems.Add(d.Provider);
                 item.SubItems.Add(d.Version);
+                item.SubItems.Add(d.DriverDate);
                 item.SubItems.Add(d.InfName);
-                item.SubItems.Add(d.IsSigned ? "OK" : "Warning (Unsigned)");
+                item.SubItems.Add(d.IsSigned ? "OK" : "Warning (Unsigned/unknown)");
                 _lvDrivers.Items.Add(item);
             }
             _lvDrivers.EndUpdate();
+        }
+
+        DriverInstallHelper.DeviceDriverStatus SelectedDriver()
+        {
+            if (_lvDrivers.SelectedItems.Count == 0) return null;
+            return _lvDrivers.SelectedItems[0].Tag as DriverInstallHelper.DeviceDriverStatus;
+        }
+
+        void OpenCatalogSearch()
+        {
+            var row = SelectedDriver();
+            string term = row != null ? row.HardwareSearchTerm : string.Empty;
+            LaunchProcess(DriverInstallHelper.MicrosoftCatalogSearchUrl(term), "");
+            _drvLogBox.Text = "Opened Microsoft Update Catalog search" +
+                (term.Length > 0 ? " for " + term : string.Empty) +
+                ". Match Windows version + architecture (usually x64) and classification Drivers before downloading. " +
+                "Downloaded .cab packages can be extracted and installed via 'Install from Folder (.inf)' after backup.";
+        }
+
+        void OpenVendorPage()
+        {
+            var row = SelectedDriver();
+            string url = row != null
+                ? DriverInstallHelper.OfficialVendorUrl(row.Provider, row.DeviceName)
+                : null;
+            if (url == null)
+            {
+                _drvLogBox.Text = "No Intel/AMD/NVIDIA/Realtek match for the selected device. " +
+                    "Use Microsoft Catalog Search, Windows Update optional driver updates, or the PC maker's official support page for this exact model.";
+                return;
+            }
+            LaunchProcess(url, "");
+            _drvLogBox.Text = "Opened official vendor page: " + url +
+                " - pick the exact device model there; no deep download link is guessed by this app.";
+        }
+
+        void ShowDriverGuidance(bool rollback)
+        {
+            var row = SelectedDriver();
+            _drvLogBox.Text = rollback
+                ? DriverInstallHelper.RollbackGuidance(row)
+                : DriverInstallHelper.InstallGuidance(row);
+        }
+
+        // Returns false only when the user cancels. Yes = create a verified
+        // restore point first; No = explicit continue without one.
+        bool PromptRestorePoint(string action)
+        {
+            DialogResult choice = FluentMessageBox.Show(this,
+                "Before " + action + ", create a System Restore Point?\n\n" +
+                "Yes = create and verify one now (recommended).\n" +
+                "No = continue without one (your explicit choice).\n" +
+                "Cancel = do nothing.\n\n" +
+                "Restore points roll back system files/registry/drivers, not personal files.",
+                "Restore Point First", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+            if (choice == DialogResult.Cancel) return false;
+            if (choice == DialogResult.No) return true;
+            string message;
+            bool ok = TweakUndoHelper.CreateRestorePointVerified(
+                "Before " + action, out message);
+            _drvLogBox.Text = message;
+            if (ok) return true;
+            return FluentMessageBox.Show(this,
+                "Restore point was not created/verified:\n" + message +
+                "\n\nContinue " + action + " without one?",
+                "Restore Point Failed", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+                == DialogResult.Yes;
+        }
+
+        void VerifyInstaller()
+        {
+            using (var ofd = new OpenFileDialog
+            {
+                Filter = "Driver installer (*.exe;*.msi;*.cab)|*.exe;*.msi;*.cab|All files (*.*)|*.*",
+                Title = "Select the downloaded driver installer to verify (it will NOT run)"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                _lastVerifiedInstaller = DriverInstallHelper.VerifyAuthenticode(ofd.FileName);
+                _drvLogBox.Text = _lastVerifiedInstaller.Describe();
+                _runInstallerBtn.Enabled = _lastVerifiedInstaller.WinVerifyTrustOk;
+                AuditChainHelper.Append("DriverInstallerVerify",
+                    "file=" + Path.GetFileName(ofd.FileName) +
+                    " trusted=" + (_lastVerifiedInstaller.WinVerifyTrustOk ? "yes" : "no") +
+                    " sha256=" + _lastVerifiedInstaller.Sha256Hex);
+                if (!_lastVerifiedInstaller.WinVerifyTrustOk)
+                {
+                    FluentMessageBox.Show(this,
+                        "Windows does not trust this installer, so 'Run Verified Installer' stays disabled.\n\n" +
+                        _lastVerifiedInstaller.Describe(),
+                        "Installer Not Trusted", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+        }
+
+        void RunVerifiedInstaller()
+        {
+            if (_lastVerifiedInstaller == null) return;
+            // Re-verify immediately before running so a swapped file cannot
+            // ride on an earlier check.
+            var fresh = DriverInstallHelper.VerifyAuthenticode(_lastVerifiedInstaller.FilePath);
+            _lastVerifiedInstaller = fresh;
+            _drvLogBox.Text = fresh.Describe();
+            if (!fresh.WinVerifyTrustOk)
+            {
+                _runInstallerBtn.Enabled = false;
+                FluentMessageBox.Show(this,
+                    "Re-verification failed; the installer will not be run.\n\n" + fresh.Describe(),
+                    "Installer Not Trusted", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (FluentMessageBox.Show(this,
+                    "Run this installer now? Confirm the signer is the expected vendor and the package matches this device/OS.\n\n" +
+                    fresh.Describe(),
+                    "Confirm Run Driver Installer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+                != DialogResult.Yes)
+                return;
+            if (!PromptRestorePoint("running the driver installer")) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo(fresh.FilePath) { UseShellExecute = true });
+                AuditChainHelper.Append("DriverInstallerRun",
+                    "file=" + Path.GetFileName(fresh.FilePath) +
+                    " sha256=" + fresh.Sha256Hex + " signer=" + fresh.SignerSubject);
+                _drvLogBox.Text = "Installer started after signature display, explicit confirmation, and restore-point prompt. " +
+                    "Restart if asked, then Refresh Drivers and verify version/date/status.";
+            }
+            catch (Exception ex)
+            {
+                _drvLogBox.Text = "Could not start installer: " + ex.Message;
+            }
         }
 
         async void BackupDriversAsync()
@@ -438,11 +607,19 @@ namespace Optimizer {
             using (var fbd = new FolderBrowserDialog { Description = "Select folder containing .inf driver packages to install" })
             {
                 if (fbd.ShowDialog(this) != DialogResult.OK) return;
+                if (!PromptRestorePoint("installing INF driver packages")) return;
+                string addArgs = DriverInstallHelper.AddDriverFolderArguments(fbd.SelectedPath);
+                if (addArgs == null)
+                {
+                    _drvLogBox.Text = "Folder path cannot be quoted safely; nothing was installed.";
+                    return;
+                }
                 _installDrvBtn.Enabled = false;
                 _drvLogBox.Text = "Installing .inf drivers from " + fbd.SelectedPath + " ...";
                 try
                 {
-                    string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", "/add-driver \"" + fbd.SelectedPath + "\\*.inf\" /subdirs /install");
+                    string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", addArgs);
+                    AuditChainHelper.Append("DriverInfInstall", "folder install attempted via pnputil /add-driver /subdirs /install");
                     if (!IsDisposed)
                     {
                         _drvLogBox.Text = result;
@@ -458,24 +635,36 @@ namespace Optimizer {
 
         async void RemoveSelectedDriverAsync()
         {
-            if (_lvDrivers.SelectedItems.Count == 0)
+            var drv = SelectedDriver();
+            if (drv == null)
             {
-                FluentMessageBox.Show(this, "Select an oemXX.inf 3rd-party driver row first.", "Remove Driver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(this, "Select a device/driver row first.", "Remove Driver", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            var drv = _lvDrivers.SelectedItems[0].Tag as DeviceDriverHelper.DriverInfo;
-            if (drv == null || !drv.InfName.StartsWith("oem", StringComparison.OrdinalIgnoreCase))
+            string deleteArgs = DriverInstallHelper.DeleteDriverArguments(drv.InfName);
+            if (deleteArgs == null)
             {
-                FluentMessageBox.Show(this, "Only 3rd-party OEM packages (oem*.inf) can be safely removed here.", "Remove Driver", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                FluentMessageBox.Show(this,
+                    "Only 3rd-party OEM packages (oem*.inf) can be removed here. Selected INF: " + drv.InfName +
+                    "\n\nSee Rollback Guidance for Device Manager rollback/uninstall instead.",
+                    "Remove Driver", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            if (FluentMessageBox.Show(this, "Remove driver package '" + drv.InfName + "' (" + drv.DeviceName + ")?", "Confirm Remove Driver", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (FluentMessageBox.Show(this,
+                    "Remove driver package '" + drv.InfName + "' (" + drv.DeviceName + ", " +
+                    drv.Provider + " " + drv.Version + ")?\n\n" +
+                    "Command: pnputil " + deleteArgs + " (no /force is ever used). " +
+                    "Make sure a backup/replacement exists first.",
+                    "Confirm Remove Driver", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
+            if (!PromptRestorePoint("removing driver package " + drv.InfName)) return;
 
             _removeDrvBtn.Enabled = false;
             try
             {
-                string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", "/delete-driver " + drv.InfName + " /uninstall");
+                string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", deleteArgs);
+                AuditChainHelper.Append("DriverPackageRemove",
+                    "inf=" + drv.InfName + " device=" + drv.DeviceName);
                 if (!IsDisposed)
                 {
                     _drvLogBox.Text = result;
@@ -511,6 +700,13 @@ namespace Optimizer {
 
         async void BackupWifiProfilesAsync()
         {
+            if (FluentMessageBox.Show(this,
+                    "Legacy plaintext export writes Wi-Fi passwords in clear text (netsh key=clear). " +
+                    "Anyone who can read those XML files can join your networks.\n\n" +
+                    "Prefer 'Export Encrypted Wi-Fi'. Continue with plaintext anyway?",
+                    "Plaintext Wi-Fi Export Warning", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+                != DialogResult.Yes)
+                return;
             using (var fbd = new FolderBrowserDialog { Description = "Select folder to export Wi-Fi profiles (XML with keys)" })
             {
                 if (fbd.ShowDialog(this) != DialogResult.OK) return;
@@ -536,6 +732,159 @@ namespace Optimizer {
                     LoadWifiTab();
                     FluentMessageBox.Show(this, result, "Restore Wi-Fi Profile", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
+            }
+        }
+
+        void ExportEncryptedWifi()
+        {
+            bool includePasswords = _wifiIncludePassChk.Checked;
+            bool useDpapi = _wifiDpapiChk.Checked;
+            if (includePasswords && FluentMessageBox.Show(this,
+                    "You opted in to including Wi-Fi passwords. They will exist in plaintext only " +
+                    "inside the encrypted container (and briefly in a temp folder that is deleted).\n\n" +
+                    WifiEncryptedExportHelper.FormatDescription() + "\n\nContinue?",
+                    "Include Wi-Fi Passwords?", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+                != DialogResult.Yes)
+                return;
+
+            string passphrase = null;
+            if (!useDpapi)
+            {
+                passphrase = PromptPassphrase("Set export passphrase (min 10 characters)", true);
+                if (passphrase == null) return;
+            }
+            using (var sfd = new SaveFileDialog
+            {
+                Filter = "Encrypted Wi-Fi export (*.aiowifi)|*.aiowifi|All files (*.*)|*.*",
+                FileName = "WiFiProfiles_" + Environment.MachineName + ".aiowifi",
+                Title = "Save encrypted Wi-Fi export"
+            })
+            {
+                if (sfd.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    string summary = WifiEncryptedExportHelper.ExportEncrypted(
+                        sfd.FileName, includePasswords, passphrase);
+                    FluentMessageBox.Show(this, summary, "Encrypted Wi-Fi Export",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    FluentMessageBox.Show(this, ex.Message, "Encrypted Wi-Fi Export",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+        }
+
+        void ImportEncryptedWifi()
+        {
+            string sourcePath;
+            using (var ofd = new OpenFileDialog
+            {
+                Filter = "Encrypted Wi-Fi export (*.aiowifi)|*.aiowifi|All files (*.*)|*.*",
+                Title = "Select encrypted Wi-Fi export to import"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                sourcePath = ofd.FileName;
+            }
+            string passphrase = null;
+            if (!_wifiDpapiChk.Checked)
+            {
+                passphrase = PromptPassphrase("Enter export passphrase", false);
+                if (passphrase == null) return;
+            }
+            try
+            {
+                var preview = WifiEncryptedExportHelper.PreviewImport(sourcePath, passphrase);
+                var lines = new System.Collections.Generic.List<string>();
+                foreach (var profile in preview.Manifest.Profiles)
+                    lines.Add("- " + profile.Ssid + " (" + profile.Authentication + ")");
+                string question = "Import these Wi-Fi profiles for the current user " +
+                    "(netsh wlan add profile ... user=current)?\n\n" +
+                    string.Join("\n", lines.ToArray()) +
+                    "\n\nPasswords in export: " +
+                    (preview.Manifest.IncludePasswords ? "yes" : "no") +
+                    "\nExisting profiles with the same name may be overwritten by Windows.";
+                if (FluentMessageBox.Show(this, question, "Confirm Wi-Fi Import",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+                string summary = WifiEncryptedExportHelper.ImportPreviewed(preview);
+                LoadWifiTab();
+                FluentMessageBox.Show(this, summary, "Encrypted Wi-Fi Import",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                FluentMessageBox.Show(this, ex.Message, "Encrypted Wi-Fi Import",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // Modal passphrase prompt. Returns null on cancel. The passphrase is
+        // never logged, audited, or stored.
+        string PromptPassphrase(string title, bool confirm)
+        {
+            using (var form = new Form
+            {
+                Text = title,
+                Width = Draw.SI(440),
+                Height = Draw.SI(confirm ? 230 : 190),
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                ShowInTaskbar = false
+            })
+            {
+                var label = new Label
+                {
+                    Text = confirm
+                        ? "Passphrase (min 10 characters). There is no recovery if you lose it."
+                        : "Passphrase for this export file:",
+                    Left = Draw.SI(14), Top = Draw.SI(14), Width = Draw.SI(400),
+                    Font = Typography.Get(9.5f, Typography.Weight.Regular)
+                };
+                var box = new TextBox
+                {
+                    Left = Draw.SI(14), Top = Draw.SI(44), Width = Draw.SI(400),
+                    UseSystemPasswordChar = true
+                };
+                var confirmBox = new TextBox
+                {
+                    Left = Draw.SI(14), Top = Draw.SI(82), Width = Draw.SI(400),
+                    UseSystemPasswordChar = true,
+                    Visible = confirm
+                };
+                var ok = new Button
+                {
+                    Text = "OK", DialogResult = DialogResult.OK,
+                    Left = Draw.SI(238), Top = Draw.SI(confirm ? 128 : 92),
+                    Width = Draw.SI(84), Height = Draw.SI(30)
+                };
+                var cancel = new Button
+                {
+                    Text = "Cancel", DialogResult = DialogResult.Cancel,
+                    Left = Draw.SI(330), Top = ok.Top,
+                    Width = Draw.SI(84), Height = Draw.SI(30)
+                };
+                form.Controls.AddRange(new Control[] { label, box, confirmBox, ok, cancel });
+                form.AcceptButton = ok;
+                form.CancelButton = cancel;
+                if (form.ShowDialog(this) != DialogResult.OK) return null;
+                if (confirm && box.Text != confirmBox.Text)
+                {
+                    FluentMessageBox.Show(this, "Passphrases do not match; nothing was exported.",
+                        "Passphrase", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return null;
+                }
+                if (confirm && box.Text.Length < 10)
+                {
+                    FluentMessageBox.Show(this, "Passphrase must be at least 10 characters.",
+                        "Passphrase", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return null;
+                }
+                return box.Text;
             }
         }
 
@@ -581,6 +930,8 @@ namespace Optimizer {
 
             _errorsOnlyChk.ForeColor = palette.TextPrimary;
             _showPassChk.ForeColor = palette.TextPrimary;
+            _wifiIncludePassChk.ForeColor = palette.TextPrimary;
+            _wifiDpapiChk.ForeColor = palette.TextPrimary;
             _drvLogBox.BackColor = palette.InputFill;
             _drvLogBox.ForeColor = palette.TextSecondary;
 
@@ -592,7 +943,7 @@ namespace Optimizer {
                 lv.Invalidate();
             }
 
-            foreach (var btn in new[] { _refreshDevBtn, _scanHwBtn, _openDevMgmtBtn, _refreshDrvBtn, _backupDrvBtn, _installDrvBtn, _removeDrvBtn, _refreshWifiBtn, _backupWifiBtn, _restoreWifiBtn, _refreshHealthBtn })
+            foreach (var btn in new[] { _refreshDevBtn, _scanHwBtn, _openDevMgmtBtn, _refreshDrvBtn, _backupDrvBtn, _installDrvBtn, _removeDrvBtn, _catalogBtn, _vendorBtn, _guidanceBtn, _rollbackBtn, _verifyInstallerBtn, _runInstallerBtn, _refreshWifiBtn, _exportEncWifiBtn, _importEncWifiBtn, _backupWifiBtn, _restoreWifiBtn, _refreshHealthBtn })
             {
                 btn.ApplyTheme(palette);
             }
