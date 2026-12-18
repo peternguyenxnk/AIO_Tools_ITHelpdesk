@@ -22,12 +22,22 @@ jobs:
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v2
 
+      - name: Find solution file
+        id: find_sln
+        shell: pwsh
+        run: |
+          $sln = Get-ChildItem -Recurse -Filter "Optimizer.sln" | Select-Object -First 1
+          if ($null -eq $sln) { throw "Solution file Optimizer.sln not found in repository" }
+          echo "SLN_PATH=$($sln.FullName)" >> $env:GITHUB_OUTPUT
+          echo "SLN_DIR=$($sln.DirectoryName)" >> $env:GITHUB_OUTPUT
+          Write-Host "Found solution: $($sln.FullName)"
+
       - name: Restore NuGet packages
-        run: nuget restore AIO_Tools_ITHelpdesk/Optimizer/Optimizer.sln -NonInteractive
+        run: nuget restore "${{ steps.find_sln.outputs.SLN_PATH }}" -NonInteractive
 
       - name: Build Optimizer
         run: >
-          msbuild AIO_Tools_ITHelpdesk/Optimizer/Optimizer.sln
+          msbuild "${{ steps.find_sln.outputs.SLN_PATH }}"
           /m
           /p:Configuration=Release
           /verbosity:minimal
@@ -35,7 +45,7 @@ jobs:
       - name: Verify build output
         shell: pwsh
         run: |
-          $file = "AIO_Tools_ITHelpdesk/Optimizer/bin/release/Optimizer.exe"
+          $file = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" "bin/release/Optimizer.exe"
 
           if (!(Test-Path -LiteralPath $file)) {
               throw "Build output not found: $file"
@@ -47,7 +57,7 @@ jobs:
         id: upload-unsigned
         uses: actions/upload-artifact@v4
         with:
-          path: AIO_Tools_ITHelpdesk/Optimizer/bin/release/Optimizer.exe
+          path: ${{ steps.find_sln.outputs.SLN_DIR }}/bin/release/Optimizer.exe
           archive: false
           if-no-files-found: error
           retention-days: 1
