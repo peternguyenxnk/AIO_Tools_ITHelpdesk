@@ -3,7 +3,7 @@
         // ===== BRANDING (AIO Tools IT Helpdesk) =====
         internal static string APP_NAME = "AIO Tools IT Helpdesk";
         internal static string AUTHOR = "Nguyen The Phuong";
-        internal static string GITHUB_REPO = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk";
+        internal static string GITHUB_REPO = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk";
         internal static string CONTACT_EMAIL = "phuong.nguyenxnk@gmail.com";
         internal static string CONTACT_WHATSAPP = "0968677889";
 

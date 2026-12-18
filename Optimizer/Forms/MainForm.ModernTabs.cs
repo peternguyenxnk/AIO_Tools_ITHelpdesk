@@ -156,6 +156,10 @@ namespace Optimizer {
         {
             if (executionControlTab != null)
                 executionControlTab.Text = Translate("executionControlTab");
+            if (cisBenchmarkTab != null)
+                cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
+            if (deviceDriverTab != null)
+                deviceDriverTab.Text = Translate("deviceDriverTab");
             if (networkMonitorTab != null)
                 networkMonitorTab.Text = Translate("networkMonitorTab");
             if (applicationConfigTab != null)

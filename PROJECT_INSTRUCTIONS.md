@@ -21,8 +21,9 @@
 ## 📋 Project-Specific Rules
 
 ### **Version & Baseline**
-- **Current:** v1.0.0 (tagged `v1.0.0`, commit `6266f3b`)
-- **Baseline backup:** `_backup_v1.0.0/` (local only, in .gitignore)
+- **Current:** v1.0.2 (Network Scanner & Monitoring — confirmed by owner 2026-12-18 as the current baseline; see README/CHANGELOG)
+- **Previous baseline:** v1.0.0 (tagged `v1.0.0`, commit `6266f3b`)
+- **Baseline backup:** `_backup_v1.0.0/` (local only, in .gitignore — never push to GitHub)
 - **Rollback:** See `_backup_v1.0.0/ROLLBACK_INSTRUCTIONS.md`
 
 ### **Tech Stack**
@@ -158,7 +159,7 @@ Based on MyLabs monitoring requirements, prioritize:
 
 ---
 
-## 📋 Current State (v1.0.0)
+## 📋 Current State (v1.0.2 baseline)
 
 **Completed Features:**
 - System hardening (privacy, telemetry, services, startup, registry)

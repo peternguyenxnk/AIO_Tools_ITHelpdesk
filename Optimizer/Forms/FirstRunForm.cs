@@ -17,6 +17,7 @@ namespace Optimizer {
 
         private void FirstRunForm_Load(object sender, EventArgs e)
         {
+            this.Text = Constants.APP_NAME + " — Choose Language";
             radioArabic.Text = Constants.ARABIC;
             radioPortuguese.Text = Constants.PORTUGUESE;
             radioChinese.Text = Constants.CHINESE;
@@ -43,6 +44,9 @@ namespace Optimizer {
             radioEnglish.Text = Constants.ENGLISH;
             radioUrdu.Text = Constants.URDU;
             radioVietnam.Text = Constants.VIETNAMESE;
+
+            // Default language is English on first launch
+            radioEnglish.Checked = true;
         }
 
         private void pictureBox86_Click(object sender, EventArgs e)

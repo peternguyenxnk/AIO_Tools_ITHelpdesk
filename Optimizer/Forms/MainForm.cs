@@ -31,6 +31,75 @@ namespace Optimizer {
         TabPage networkMonitorTab;
         NetworkMonitorPanel _networkMonitorPanel;
 
+        // CIS Benchmark Win11 & Restore Defaults tab
+        TabPage cisBenchmarkTab;
+        CisBenchmarkPanel _cisBenchmarkPanel;
+
+        // Device, Driver, Wi-Fi Backup & Health tab
+        TabPage deviceDriverTab;
+        DeviceDriverPanel _deviceDriverPanel;
+
+        // Bottom single-line system status bar
+        BottomStatusBar _bottomStatusBar;
+
+        sealed class BottomStatusBar : Panel, IThemeable {
+            readonly Label _left;
+            readonly Label _right;
+
+            public BottomStatusBar()
+            {
+                DoubleBuffered = true;
+                Dock = DockStyle.Bottom;
+                Height = Draw.SI(28);
+                Padding = new Padding(Draw.SI(14), 0, Draw.SI(14), 0);
+
+                _left = new Label
+                {
+                    Dock = DockStyle.Fill,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    AutoEllipsis = true,
+                    Font = Typography.Get(8.5f, Typography.Weight.Regular)
+                };
+
+                _right = new Label
+                {
+                    Dock = DockStyle.Right,
+                    Width = Draw.SI(260),
+                    TextAlign = ContentAlignment.MiddleRight,
+                    AutoEllipsis = true,
+                    Font = Typography.Get(8.5f, Typography.Weight.Semibold)
+                };
+
+                Controls.Add(_left);
+                Controls.Add(_right);
+            }
+
+            public void SetInfo(string leftText, string rightText)
+            {
+                _left.Text = leftText;
+                _right.Text = rightText;
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                using (Pen border = new Pen(ThemeManager.Current.Stroke))
+                {
+                    e.Graphics.DrawLine(border, 0, 0, Width, 0);
+                }
+            }
+
+            public void ApplyTheme(Palette palette)
+            {
+                BackColor = palette.Sidebar;
+                _left.BackColor = palette.Sidebar;
+                _left.ForeColor = palette.TextSecondary;
+                _right.BackColor = palette.Sidebar;
+                _right.ForeColor = palette.AccentText;
+                Invalidate();
+            }
+        }
+
         List<StartupItem> _startUpItems = new List<StartupItem>();
         List<BackupStartupItem> _backupItems = new List<BackupStartupItem>();
 
@@ -59,20 +128,20 @@ namespace Optimizer {
         DesktopTypePosition _desktopItemPosition = DesktopTypePosition.Top;
 
         public List<AppInfo> AppsFromFeed = new List<AppInfo>();
-        readonly string _feedLink = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/feed.json";
-        readonly string _feedImages = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/images/feed.zip";
+        readonly string _feedLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/feed.json";
+        readonly string _feedImages = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/images/feed.zip";
 
         readonly string _licenseLink = "https://www.gnu.org/licenses/gpl-3.0.en.html";
         readonly string _discordLink = "https://discord.gg/RmHYWMxWfJ";
         readonly string _githubProjectLink = Constants.GITHUB_REPO;
         readonly string _paypalSupportLink = "https://www.paypal.com/paypalme/nguyenthephuong";
 
-        readonly string _latestVersionLink = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/version.txt";
-        readonly string _changelogRawLink = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/CHANGELOG.md";
-        readonly string _faqSectionLink = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/blob/master/FAQ.md";
+        readonly string _latestVersionLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/version.txt";
+        readonly string _changelogRawLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/CHANGELOG.md";
+        readonly string _faqSectionLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/blob/main/FAQ.md";
 
-        readonly string _bugReportLink = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
-        readonly string _featureRequestLink = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=feature_request.md&title=";
+        readonly string _bugReportLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
+        readonly string _featureRequestLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=feature_request.md&title=";
 
         string _noNewVersionMessage = "You already have the latest version!";
         string _betaVersionMessage = "You are using an experimental version!";
@@ -128,7 +197,7 @@ namespace Optimizer {
         private string NewDownloadLink(string latestVersion, string executableName)
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/releases/download/{0}/{1}",
+                "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases/download/{0}/{1}",
                 Uri.EscapeDataString(latestVersion), Uri.EscapeDataString(executableName));
         }
 
@@ -1212,6 +1281,8 @@ namespace Optimizer {
             };
             InitModernTabs();
             InitExecutionControlTab();
+            InitCisBenchmarkTab();
+            InitDeviceDriverTab();
             InitNetworkMonitorTab();
             InitApplicationConfigTab();
 
@@ -1297,10 +1368,11 @@ namespace Optimizer {
             c64.Checked = Environment.Is64BitOperatingSystem;
             c32.Checked = !Environment.Is64BitOperatingSystem;
 
-            // Windows version, architecture, .NET Framework
+            // Windows version, architecture, .NET Framework (displayed in clean single-line bottom status bar)
             txtOS.Text = Utilities.GetOS();
             txtBitness.Text = Utilities.GetBitness();
             txtNetFw.Text = ".NET Framework " + Utilities.GetNETFramework();
+            InitBottomStatusBar();
 
             // system color overriding
             _colorOverrider = new ColorOverrider();
@@ -2976,6 +3048,8 @@ namespace Optimizer {
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
+            sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Shield);
+            sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(networkMonitorTab, SidebarNav.Glyph.Pulse);
             sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
 
@@ -6270,6 +6344,83 @@ namespace Optimizer {
             networkMonitorTab.Text = Translate("networkMonitorTab");
         }
 
+        void InitCisBenchmarkTab()
+        {
+            cisBenchmarkTab = new TabPage();
+            cisBenchmarkTab.Name = "cisBenchmarkTab";
+            cisBenchmarkTab.SuspendLayout();
+            cisBenchmarkTab.AutoScroll = true;
+
+            _cisBenchmarkPanel = new CisBenchmarkPanel();
+            cisBenchmarkTab.Controls.Add(_cisBenchmarkPanel);
+
+            cisBenchmarkTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(cisBenchmarkTab);
+            cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
+        }
+
+        void InitDeviceDriverTab()
+        {
+            deviceDriverTab = new TabPage();
+            deviceDriverTab.Name = "deviceDriverTab";
+            deviceDriverTab.SuspendLayout();
+            deviceDriverTab.AutoScroll = true;
+
+            _deviceDriverPanel = new DeviceDriverPanel();
+            deviceDriverTab.Controls.Add(_deviceDriverPanel);
+
+            deviceDriverTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(deviceDriverTab);
+            deviceDriverTab.Text = Translate("deviceDriverTab");
+        }
+
+        void InitBottomStatusBar()
+        {
+            // Keep top-left header clean: hide OS/Bitness/.NET labels that collided with the app title and version
+            txtOS.Visible = false;
+            txtBitness.Visible = false;
+            txtNetFw.Visible = false;
+
+            label2.Location = new Point(Draw.SI(66), Draw.SI(10));
+            txtVersion.Location = new Point(Draw.SI(68), Draw.SI(38));
+
+            _bottomStatusBar = new BottomStatusBar();
+            Controls.Add(_bottomStatusBar);
+            _bottomStatusBar.BringToFront();
+            _bottomStatusBar.ApplyTheme(ThemeManager.Current);
+
+            txtOS.TextChanged += (s, e) => UpdateBottomStatusBar();
+            txtBitness.TextChanged += (s, e) => UpdateBottomStatusBar();
+            txtNetFw.TextChanged += (s, e) => UpdateBottomStatusBar();
+            txtVersion.TextChanged += (s, e) => UpdateBottomStatusBar();
+
+            UpdateBottomStatusBar();
+        }
+
+        void UpdateBottomStatusBar()
+        {
+            if (_bottomStatusBar == null) return;
+            string os = (txtOS.Text ?? string.Empty).Trim();
+            string bits = (txtBitness.Text ?? string.Empty).Trim();
+            string net = (txtNetFw.Text ?? string.Empty).Trim();
+            string host = Environment.MachineName;
+
+            string left = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}  •  {1}  •  {2}  •  Host: {3}  •  Administrator",
+                os, bits, net, host);
+
+            string right = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}  v{1}",
+                Constants.APP_NAME,
+                Program.GetCurrentVersionTostring());
+
+            _bottomStatusBar.SetInfo(left, right);
+        }
+
         string Translate(string key)
         {
             string value;
@@ -6277,6 +6428,10 @@ namespace Optimizer {
                 return value;
             if (key == "executionControlTab")
                 return "Execution Control";
+            if (key == "cisBenchmarkTab")
+                return "CIS Benchmark Win11";
+            if (key == "deviceDriverTab")
+                return "Devices & Drivers";
             if (key == "networkMonitorTab")
                 return "Network Monitor";
             if (key == "applicationConfigTab")
