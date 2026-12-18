@@ -14,6 +14,7 @@ This document tracks completed modules, in-progress engineering work, and priori
 - [x] **CIS Benchmark Windows 11 + Restore Defaults (`CisBenchmarkPanel`)** — 19 live-probed Windows 11 CIS L1/L2 controls, live compliance score `%`, mandatory risk & side-effect comments, one-click Windows System Restore Point (`SystemRestore` WMI), and one-click **Restore Defaults**.
 - [x] **Devices, Drivers, Wi-Fi Backup & Health (`DeviceDriverPanel`)** — 4 tabs: PnP Device Health (error filter + error code descriptions), Driver Backup/Install/Remove (`pnputil`) + Essential Driver Official Links (Audio/Wi-Fi/LAN/GPU), Wi-Fi Profiles & Password Backup/Restore (`netsh`), and System Health + Windows Admin Tools Launcher (`sfc`/`DISM`/Winsock/Event Viewer/Device Manager).
 - [x] **GitHub Actions CI/CD** — Automated `windows-latest` MSBuild + `Optimizer.exe` artifact packaging.
+- [x] **Phase 2 Panels (implemented, pending CI build + Windows smoke test)** — `DashboardPanel` (live CPU/RAM/Disk/Network gauges + `Win32_ReliabilityRecords` history), `YaraScannerPanel` (`yara64.exe` CLI + `rules/*.yar` management + ISO 27001 Section 7 attachment), `DiagnosticsPanel` (CPU/RAM stress, SMART + disk speed, network latency, battery wear). Code separated per module: helper = data/tests, panel = UI only, shared `PanelUi`.
 
 ---
 
@@ -28,10 +29,10 @@ This document tracks completed modules, in-progress engineering work, and priori
 
 ### P2 — YARA Rule Malware & IOC Triage Scanner (`YaraScannerPanel`)
 *Feasible and high-value for Helpdesk incident triage — recommended architecture below.*
-- [ ] **Engine Architecture (Recommended):** Bundle or auto-locate official `yara64.exe` (VirusTotal YARA, BSD-3-Clause) as an external CLI engine invoked safely via `ProcessStartInfo` with timeout + JSON/stdout parsing — avoids fragile native `libyara.dll` P/Invoke ABI/x86-x64 crashes in .NET Framework 4.8.
-- [ ] **Rule Pack Management:** Local `rules/` directory (`.yar` / `.yara`), enable/disable rule categories (Ransomware, Webshells, PowerShell Obfuscation, Persistence, LOLBins), custom rule editor & syntax validator (`yara64.exe -C`).
-- [ ] **Targeted Helpdesk Scans:** Scan suspicious folder, Downloads/Temp, Startup items, or running process memory (`yara64.exe <rules> <PID>`).
-- [ ] **Action & Reporting:** Quarantine copy (with SHA-256 hash), VirusTotal hash lookup link, and attach findings to the ISO 27001 HTML Audit Report.
+- [x] **Engine Architecture:** Auto-locate official `yara64.exe` (next to exe / `tools\` / PATH / browse) as an external CLI engine via `ProcessStartInfo` — no shell, quoted arguments, `-N`/`-a`/`-z`, capped threads, timeout + cancellation, stdout parsing. Never auto-downloaded (supply-chain safety). No native `libyara.dll` P/Invoke.
+- [x] **Rule Pack Management:** Local `rules/` directory (`.yar` / `.yara`, subfolder categories), tick-to-enable, import without overwrite, syntax validation against an empty probe file. **Correction:** YARA `-C` means *compiled rules*, not validation — do not use it as a validator.
+- [x] **Targeted Helpdesk Scans:** Suspicious folder/file, Downloads, Temp, Startup folders, or running process memory (`yara64.exe <rules> <PID>`).
+- [x] **Action & Reporting:** SHA-256 + size per finding, copy-hash, open matched folder, standalone HTML export, and findings attach automatically as Section 7 (A.8.7 / A.5.24) of the ISO 27001 HTML Audit Report. (Quarantine copy intentionally not implemented — destructive action needs its own owner-approved design.)
 
 ### P3 — Windows Troubleshooting & Incident Triage
 - [ ] **Event Log & BSOD Crash Analyzer:** Parse `System` / `Application` Critical & Error events (last 24h/7d) + `C:\Windows\Minidump\*.dmp` summary with top error codes.

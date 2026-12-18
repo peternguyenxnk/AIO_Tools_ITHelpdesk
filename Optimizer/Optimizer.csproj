@@ -116,8 +116,23 @@
     <Compile Include="Controls\DeviceDriverPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\PanelUi.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Controls\DashboardPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\YaraScannerPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\DiagnosticsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="CisBenchmarkHelper.cs" />
     <Compile Include="DeviceDriverHelper.cs" />
+    <Compile Include="SystemDashboardHelper.cs" />
+    <Compile Include="YaraScannerHelper.cs" />
+    <Compile Include="HardwareDiagnosticsHelper.cs" />
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="ReportDeliveryService.cs" />
     <Compile Include="Models\ReportAppConfig.cs" />
@@ -503,6 +518,14 @@
     <None Include="Resources\Flags\brazil.png" />
     <EmbeddedResource Include="Newtonsoft.Json.dll" />
     <Content Include="optimizer.ico" />
+    <Content Include="..\rules\helpdesk_template.yar">
+      <Link>rules\helpdesk_template.yar</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\rules\README.md">
+      <Link>rules\README.md</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>

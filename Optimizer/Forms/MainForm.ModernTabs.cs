@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -162,6 +162,12 @@ namespace Optimizer {
                 deviceDriverTab.Text = Translate("deviceDriverTab");
             if (networkMonitorTab != null)
                 networkMonitorTab.Text = Translate("networkMonitorTab");
+            if (dashboardTab != null)
+                dashboardTab.Text = Translate("dashboardTab");
+            if (yaraScannerTab != null)
+                yaraScannerTab.Text = Translate("yaraScannerTab");
+            if (diagnosticsTab != null)
+                diagnosticsTab.Text = Translate("diagnosticsTab");
             if (applicationConfigTab != null)
                 applicationConfigTab.Text = Translate("applicationConfigTab");
         }

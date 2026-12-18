@@ -279,3 +279,9 @@ AuditReports/
 
 # Local rollback backup - local only, never commit or push to GitHub
 _backup_v1.0.0/
+
+# Bundled third-party binaries are fetched by CI from the pinned manifest
+# in tools/yara-release.json; do not commit downloaded executables or packages.
+/tools/*.exe
+/package/
+/AIO-Tools-ITHelpdesk-*.zip

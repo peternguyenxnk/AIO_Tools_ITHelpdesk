@@ -40,7 +40,7 @@ jobs:
           msbuild "${{ steps.find_sln.outputs.SLN_PATH }}" /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
           if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
-      - name: Rename executable
+      - name: Package release ZIP with bundled YARA and rules
         shell: pwsh
         env:
           RELEASE_TAG: ${{ inputs.tag }}
@@ -49,15 +49,15 @@ jobs:
             throw 'Enter the release tag in X.X format, for example 4.0.'
           }
 
-          $source = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\Release\Optimizer.exe'
-          $destination = Join-Path $env:GITHUB_WORKSPACE "Optimizer.exe"
-
-          if (-not (Test-Path -LiteralPath $source)) {
-            throw "Build output not found: $source"
-          }
-
-          Move-Item -LiteralPath $source -Destination $destination
-          "RELEASE_EXE=$destination" >> $env:GITHUB_ENV
+          $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\Release'
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE 'package\AIO-Tools-ITHelpdesk'
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO-Tools-ITHelpdesk-$env:RELEASE_TAG.zip"
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
+            -BuildOutputDir $buildOutputDir `
+            -PackageDir $packageDir `
+            -ZipPath $zipPath
+          if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
+          "RELEASE_ZIP=$zipPath" >> $env:GITHUB_ENV
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -65,8 +65,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          gh release create $env:RELEASE_TAG $env:RELEASE_EXE `
-            --title "Optimizer" `
+          gh release create $env:RELEASE_TAG $env:RELEASE_ZIP `
+            --title "AIO Tools IT Helpdesk $env:RELEASE_TAG" `
             --target $env:GITHUB_SHA
 
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release creation failed.' }
