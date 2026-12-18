@@ -565,9 +565,21 @@ namespace Optimizer {
         /// <summary>HTML section fragment embedded into the ISO/IEC 27001 audit report.</summary>
         internal static string BuildHtmlSection(ScanResult result)
         {
+            // Standalone export heading (no report section number).
+            return BuildHtmlSection(result,
+                "YARA Malware &amp; IOC Triage (A.8.7 / A.5.24)");
+        }
+
+        /// <summary>
+        /// Section fragment with a caller-supplied heading. Batch G embeds
+        /// this as subsection 7.4 of the comprehensive report's security
+        /// posture section; the standalone export keeps working unchanged.
+        /// </summary>
+        internal static string BuildHtmlSection(ScanResult result, string headingHtml)
+        {
             if (result == null) return string.Empty;
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("<h2>7. YARA Malware &amp; IOC Triage (A.8.7 / A.5.24)</h2>");
+            sb.AppendLine("<h4>" + headingHtml + "</h4>");
             sb.AppendLine("<p class=\"sub\">Rule-based triage scan performed with the official YARA CLI. " +
                           "A match is an indicator for investigation, not proof of compromise.</p>");
             sb.AppendLine("<table>");
@@ -613,7 +625,7 @@ namespace Optimizer {
             sb.AppendLine("<html lang=\"en\"><head><meta charset=\"utf-8\">");
             sb.AppendLine("<title>YARA Triage Report — " + E(Environment.MachineName) + "</title>");
             sb.AppendLine("<style>body{margin:24px;font-family:'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#f1f5f9;font-size:13.5px;line-height:1.5}" +
-                          "h2{color:#38bdf8}.sub{color:#94a3b8}table{width:100%;border-collapse:collapse;margin:12px 0}" +
+                          "h2,h4{color:#38bdf8}h4{font-size:16px}.sub{color:#94a3b8}table{width:100%;border-collapse:collapse;margin:12px 0}" +
                           "th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #334155;vertical-align:top}" +
                           "code{font-family:Consolas,monospace;font-size:12px;word-break:break-all}</style>");
             sb.AppendLine("</head><body>");
