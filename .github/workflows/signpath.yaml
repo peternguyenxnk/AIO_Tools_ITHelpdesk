@@ -1,0 +1,135 @@
+
+name: Build and sign Optimizer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build-and-sign:
+    name: Build and sign
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v3
+
+      - name: Restore NuGet packages
+        run: nuget restore Optimizer.sln -NonInteractive
+
+      - name: Build Optimizer
+        run: >
+          msbuild Optimizer.sln
+          /m
+          /p:Configuration=Release
+          /verbosity:minimal
+
+      - name: Verify build output
+        shell: pwsh
+        run: |
+          $file = "bin/release/Optimizer.exe"
+
+          if (!(Test-Path -LiteralPath $file)) {
+              throw "Build output not found: $file"
+          }
+
+          Get-Item $file | Format-List FullName, Length
+
+      - name: Upload unsigned executable
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          path: bin/release/Optimizer.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign with SignPath
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ secrets.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+          skip-decompress: true
+
+      
+      - name: Verify signed executable
+        shell: pwsh
+        run: |
+          $file = "signed/Optimizer.exe"
+
+          if (!(Test-Path -LiteralPath $file)) {
+              throw "Signed executable not found: $file"
+          }
+
+          $signature = Get-AuthenticodeSignature -LiteralPath $file
+
+          if ($null -eq $signature.SignerCertificate) {
+              throw "The executable does not contain a valid signer certificate."
+          }
+
+          $expectedThumbprint = "9BECB195F8F1D4185E08D8BA5B605E44056466CD"
+          $expectedSubject = "CN=Test certificate for 'Optimizer [OSS]'"
+
+          $certificate = $signature.SignerCertificate
+
+          if ($certificate.Thumbprint -ne $expectedThumbprint) {
+              throw "Unexpected certificate thumbprint: $($certificate.Thumbprint)"
+          }
+
+          if ($certificate.Subject -ne $expectedSubject) {
+              throw "Unexpected certificate subject: $($certificate.Subject)"
+          }
+
+          if ($certificate.Subject -ne $certificate.Issuer) {
+              throw "Expected a self-signed test certificate."
+          }
+
+          $now = [DateTime]::UtcNow
+
+          if ($now -lt $certificate.NotBefore.ToUniversalTime() -or
+              $now -gt $certificate.NotAfter.ToUniversalTime()) {
+              throw "The signing certificate is outside its validity period."
+          }
+
+          if ($signature.Status -eq "Valid") {
+              Write-Host "Authenticode signature successfully verified."
+          }
+          elseif (
+              $signature.Status -eq "UnknownError" -and
+              $signature.StatusMessage -match '(?is)root certificate.*not trusted by the trust provider'
+          ) {
+              Write-Warning "Signature uses the expected SignPath self-signed test certificate."
+              Write-Warning "Windows does not trust this test certificate. This is expected."
+          }
+          else {
+              throw "Unexpected Authenticode verification result: $($signature.Status) - $($signature.StatusMessage)"
+          }
+
+          Write-Host "Signer: $($certificate.Subject)"
+          Write-Host "Thumbprint: $($certificate.Thumbprint)"
+          Write-Host "Signature verification completed."
+
+      - name: Upload signed executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: Optimizer-signed-${{ github.ref_name }}
+          path: signed/Optimizer.exe
+          if-no-files-found: error
+          retention-days: 30
