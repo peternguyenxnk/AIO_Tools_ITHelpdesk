@@ -241,6 +241,65 @@ Optimizer.exe /config=template-windows11.json
 
 ---
 
+## 🛡️ Antivirus False Positive Solutions
+
+This tool modifies system registry, services, and uses IFEO (Image File Execution Options) to block dangerous executables — behaviors that heuristic-based antivirus engines may flag as suspicious. **This is a false positive.**
+
+### **Why it gets flagged:**
+- Mass registry writes (HKLM/HKCU) for privacy tweaks
+- IFEO (Image File Execution Options) to block `powershell.exe`, `cmd.exe`, `wscript.exe`, etc.
+- Service modifications (stop/disable telemetry services)
+- Self-elevation via UAC manifest (`requireAdministrator`)
+- Embedded Newtonsoft.Json assembly
+- System setting modifications (telemetry, updates, privacy)
+
+### **Free Solutions to Reduce False Positives:**
+
+#### **1. Submit to Vendor Whitelists (Free, Most Effective)**
+Upload `Optimizer.exe` to all major vendors:
+- **Microsoft Defender**: https://www.microsoft.com/en-us/wdsi/filesubmission
+- **VirusTotal**: https://www.virustotal.com/gui/file-upload
+- **Kaspersky**: https://opentip.kaspersky.com/
+- **Bitdefender**: https://www.bitdefender.com/submit/
+- **ESET**: https://www.eset.com/contact/form/
+- **Malwarebytes**: https://www.malwarebytes.com/false-positive-report/
+- **Avast/AVG**: https://www.avast.com/false-positive-file-form.php
+- **Avira**: https://analysis.avira.com/submit/
+
+> **Typical timeline**: 24-72 hours for major vendors to clear.
+
+#### **2. Self-Signed Certificate (Free, Helps Identification)**
+```powershell
+# Create self-signed code signing cert
+New-SelfSignedCertificate -DnsName "AIOTools" -CertStoreLocation "Cert:\CurrentUser\My" -Type CodeSigningCert -Subject "CN=AIO Tools IT Helpdesk" -KeyUsage DigitalSignature -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddYears(5)
+
+# Sign the executable
+$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object {$_.Subject -like "*AIOTools*"} | Select-Object -First 1
+signtool sign /fd sha256 /sha1 $cert.Thumbprint Optimizer.exe
+```
+> Self-signed certs don't bypass SmartScreen but help AV identify the publisher.
+
+#### **3. Code Changes Already Applied (Reduce Heuristics):**
+- ✅ Updated AssemblyInfo.cs with proper company/product metadata
+- ✅ Changed mutex name from `DEADMOON...` to `AITOOLS-OPTIMIZER...`
+- ✅ Updated app.manifest to `requireAdministrator` (proper UAC elevation)
+- ✅ Updated AssemblyInfo.cs with proper company/product metadata
+- ✅ Version set to 1.0.0.0 (not 0.0.0.0)
+
+#### **4. Submit to Microsoft SmartScreen (Time-based, Free):**
+- Keep same filename/hash across releases
+- Encourage downloads from GitHub Releases
+- Reputation builds automatically over time (1-2 months)
+
+### **Expected Timeline:**
+| Time | Expectation |
+|------|-------------|
+| 0-72h | Microsoft Defender, Kaspersky, Bitdefender clear |
+| 1-2 weeks | Most vendors clear |
+| 1-2 months | SmartScreen reputation established, no warnings |
+
+---
+
 ## 🏗️ Architecture
 ```
 Optimizer/
