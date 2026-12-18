@@ -219,8 +219,9 @@ namespace Optimizer {
                 }
                 else
                 {
-                    // DEFAULT OPTIONS
-                    CurrentOptions.Theme = Color.FromArgb(153, 102, 204);
+                    // DEFAULT OPTIONS (Pro Dark Mode + English default)
+                    CurrentOptions.Theme = Palette.DefaultAccent;
+                    CurrentOptions.ThemeMode = ThemeMode.Dark;
                     CurrentOptions.AppsFolder = string.Empty;
                     CurrentOptions.EnableTray = false;
                     CurrentOptions.AutoStart = false;

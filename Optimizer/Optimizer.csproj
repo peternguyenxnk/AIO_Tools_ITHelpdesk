@@ -110,6 +110,14 @@
     <Compile Include="Controls\NetworkMonitorPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\CisBenchmarkPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\DeviceDriverPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="CisBenchmarkHelper.cs" />
+    <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="ReportDeliveryService.cs" />
     <Compile Include="Models\ReportAppConfig.cs" />

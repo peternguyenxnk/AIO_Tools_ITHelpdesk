@@ -262,6 +262,9 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Local reference backup (do not push duplicate upstream repo)
+01_OriginalSourceCode/
 **/.DS_Store
 
 # Local runtime report/channel secrets (never commit real webhooks, bot tokens, or SMTP credentials)

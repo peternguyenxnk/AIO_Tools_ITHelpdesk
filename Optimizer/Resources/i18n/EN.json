@@ -299,6 +299,8 @@
 	"btnCopyHW": "Copy",
 	"btnSaveHW": "Save",
 	"indiciumTab": "Hardware",
+	"cisBenchmarkTab": "CIS Benchmark Win11",
+	"deviceDriverTab": "Devices & Drivers",
 	"networkMonitorTab": "Network Monitor",
 	"applicationConfigTab": "Application Config",
 	"toolHWCopy": "Copy",

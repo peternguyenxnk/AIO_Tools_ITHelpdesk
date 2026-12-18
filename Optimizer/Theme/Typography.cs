@@ -14,6 +14,8 @@ namespace Optimizer {
 
         static readonly Dictionary<string, Font> _cache = new Dictionary<string, Font>(StringComparer.Ordinal);
         static readonly bool _variable = IsInstalled("Segoe UI Variable Text");
+        static readonly bool _inter = IsInstalled("Inter");
+        static readonly string _monoFamily = IsInstalled("Cascadia Mono") ? "Cascadia Mono" : (IsInstalled("JetBrains Mono") ? "JetBrains Mono" : "Consolas");
 
         const string VarText = "Segoe UI Variable Text";
         const string VarTextSemibold = "Segoe UI Variable Text Semibold";
@@ -50,10 +52,22 @@ namespace Optimizer {
         {
             switch (weight)
             {
-                case Weight.Display: return _variable ? VarDisplaySemibold : "Segoe UI Semibold";
-                case Weight.Semibold: return _variable ? VarTextSemibold : "Segoe UI Semibold";
-                default: return _variable ? VarText : "Segoe UI";
+                case Weight.Display: return _variable ? VarDisplaySemibold : (_inter ? "Inter SemiBold" : "Segoe UI Semibold");
+                case Weight.Semibold: return _variable ? VarTextSemibold : (_inter ? "Inter SemiBold" : "Segoe UI Semibold");
+                default: return _variable ? VarText : (_inter ? "Inter" : "Segoe UI");
             }
+        }
+
+        internal static Font GetMono(float sizeInPoints, FontStyle style = FontStyle.Regular)
+        {
+            string key = "M|" + _monoFamily + "|" + sizeInPoints.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + (int)style;
+            Font font;
+            if (!_cache.TryGetValue(key, out font))
+            {
+                font = new Font(_monoFamily, sizeInPoints, style, GraphicsUnit.Point);
+                _cache[key] = font;
+            }
+            return font;
         }
 
         internal static Font Get(float sizeInPoints, Weight weight, FontStyle extra = FontStyle.Regular)

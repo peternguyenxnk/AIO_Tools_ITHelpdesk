@@ -6,7 +6,7 @@ namespace Optimizer {
     /// Semantic color tokens modelled after the Windows 11 (Fluent) design language.
     /// </summary>
     public sealed class Palette {
-        internal static readonly Color DefaultAccent = Color.FromArgb(153, 102, 204);
+        internal static readonly Color DefaultAccent = Color.FromArgb(56, 189, 248);
 
         public ThemeMode Mode { get; private set; }
         public bool IsDark { get { return Mode == ThemeMode.Dark; } }
@@ -68,25 +68,26 @@ namespace Optimizer {
             }
             else
             {
-                p.WindowBg = Color.FromArgb(32, 32, 32);
-                p.Sidebar = Color.FromArgb(24, 24, 24);
-                p.Layer1 = Color.FromArgb(46, 46, 46);
-                p.Layer1Hover = Color.FromArgb(58, 58, 58);
-                p.Layer2 = Color.FromArgb(42, 42, 42);
-                p.ControlFill = Color.FromArgb(58, 58, 58);
-                p.ControlHover = Color.FromArgb(74, 74, 74);
-                p.ControlPressed = Color.FromArgb(48, 48, 48);
-                p.InputFill = Color.FromArgb(34, 34, 34);
-                p.Stroke = Color.FromArgb(120, 120, 120);
-                p.StrokeStrong = Color.FromArgb(150, 150, 150);
-                p.TextPrimary = Color.FromArgb(255, 255, 255);
-                p.TextSecondary = Color.FromArgb(190, 190, 190);
-                p.TextDisabled = Color.FromArgb(148, 148, 148);
-                p.Selection = Color.FromArgb(72, 72, 72);
-                p.ToggleOff = Color.FromArgb(160, 160, 160);
-                p.Danger = Color.FromArgb(255, 153, 164);
-                p.AccentHover = ColorMath.Blend(accent, accentStateTarget, 0.10);
-                p.AccentPressed = ColorMath.Blend(accent, accentStateTarget, 0.20);
+                // Pro Obsidian / Slate Dark Theme for IT Helpdesk & Engineering UI
+                p.WindowBg = Color.FromArgb(20, 23, 31);        // #14171F
+                p.Sidebar = Color.FromArgb(15, 18, 25);         // #0F1219
+                p.Layer1 = Color.FromArgb(27, 32, 44);          // #1B202C
+                p.Layer1Hover = Color.FromArgb(35, 42, 57);     // #232A39
+                p.Layer2 = Color.FromArgb(23, 27, 38);          // #171B26
+                p.ControlFill = Color.FromArgb(35, 42, 57);     // #232A39
+                p.ControlHover = Color.FromArgb(45, 54, 72);    // #2D3648
+                p.ControlPressed = Color.FromArgb(27, 33, 46);  // #1B212E
+                p.InputFill = Color.FromArgb(17, 21, 30);       // #11151E
+                p.Stroke = Color.FromArgb(45, 54, 72);          // #2D3648
+                p.StrokeStrong = Color.FromArgb(71, 85, 105);   // #475569
+                p.TextPrimary = Color.FromArgb(241, 245, 249);  // #F1F5F9
+                p.TextSecondary = Color.FromArgb(148, 163, 184);// #94A3B8
+                p.TextDisabled = Color.FromArgb(100, 116, 139); // #64748B
+                p.Selection = Color.FromArgb(38, 53, 77);       // #26354D
+                p.ToggleOff = Color.FromArgb(71, 85, 105);      // #475569
+                p.Danger = Color.FromArgb(248, 113, 113);       // #F87171
+                p.AccentHover = ColorMath.Blend(accent, accentStateTarget, 0.12);
+                p.AccentPressed = ColorMath.Blend(accent, accentStateTarget, 0.22);
                 p.AccentText = ColorMath.EnsureContrast(accent, p.Layer1, 4.5, Color.White);
             }
 

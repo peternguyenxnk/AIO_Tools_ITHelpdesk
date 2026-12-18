@@ -285,7 +285,7 @@ namespace Optimizer {
                 ReadOnly = true,
                 BorderStyle = BorderStyle.None,
                 ScrollBars = RichTextBoxScrollBars.Vertical,
-                Font = new Font("Consolas", 10f, FontStyle.Regular),
+                Font = Typography.GetMono(10f, FontStyle.Regular),
                 DetectUrls = false
             };
             _inspectorCard.Controls.Add(_previewBox);
@@ -911,7 +911,7 @@ namespace Optimizer {
             _previewBox.AppendText(text);
             _previewBox.Select(start, text.Length);
             _previewBox.SelectionColor = color;
-            _previewBox.SelectionFont = new Font("Consolas", 10f, bold ? FontStyle.Bold : FontStyle.Regular);
+            _previewBox.SelectionFont = Typography.GetMono(10f, bold ? FontStyle.Bold : FontStyle.Regular);
             _previewBox.Select(_previewBox.TextLength, 0);
         }
 

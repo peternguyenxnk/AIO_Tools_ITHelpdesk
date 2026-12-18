@@ -300,6 +300,8 @@
   "btnCopyHW": "Sao chép",
   "btnSaveHW": "Lưu",
   "indiciumTab": "Phần cứng",
+  "cisBenchmarkTab": "CIS Benchmark Win11",
+  "deviceDriverTab": "Thiết bị & Driver",
   "networkMonitorTab": "Giám sát mạng",
   "applicationConfigTab": "Cấu hình ứng dụng",
   "toolHWCopy": "Sao chép",
