@@ -125,3 +125,17 @@ ITHelpdesk-Toolkit/                 # or AIO-Helpdesk-Suite / HelpdeskOps-Toolki
 - [ ] **System History:** Timeline of unexpected shutdowns (`41`/`6008`), app crashes (`Win32_ReliabilityRecords`), Restore Points, and hardware/software changes.
 - [ ] **Core Hardware Diagnostics:** Quick & Stress tests for CPU, RAM, Disk SMART & speed, Network, Battery wear, and Audio.
 - [ ] **Windows Tools Launcher:** Quick shortcuts to native Windows administrative consoles.
+
+---
+
+## 5. Owner Waiting List (2026-12-19) — see WAITING_LIST.md
+
+The authoritative, owner-filtered queue of **remainders only** is **[WAITING_LIST.md](WAITING_LIST.md)** (linked from the README Documentation Index). It supersedes the screened list in §4 above wherever they overlap: work integrated locally (Batches 0/B/C/G/D/E/F + CS0219, pending CI + Windows smoke test) is marked **DONE/PARTIAL** there and is not re-queued; only the missing remainder is listed, each with a priority suggestion, risk/effort note, and dependency.
+
+- **§1 Local core remainders:** GPU + peripherals test + Quick/Full/Stress profiles; browser inventory/extensions + local-account policy UI; restore-point list/create UI + scan-history timeline; Dashboard GPU/temperature/fan/battery tiles (honest N/A); notification center + opt-in threshold alerts; browser-extension audit + MFA/account posture; signed append-only local audit log; Secure Erase / Media Sanitization (NIST SP 800-88, design-first, high risk, never one-click); license-key display where legally/technically readable + unused-software hints + UI tab; PDF export (guidance-or-library decision); guided remediation playbooks with rollback.
+- **§2 Future cloud plan only:** Fleet Inventory Sync; Remote Policy/Script Push (signed, admin approval, audit); Alert Forwarding; Device Grouping + basic RBAC; Central Audit Log. Planning only — the standalone `.exe` stays fully offline until a separate design is owner-approved.
+- **§3 CIS Windows 11 remainder:** full in-app checklist, CIS score/level, plain-language meaning comment per item, blind-tick risk warning, expected vs actual, safe-apply, per-item restore (current 19 controls + score + restore = PARTIAL).
+- **§4 Restore Defaults remainder:** global tweak undo, settings snapshot before change, one-click rollback, restore-point integration (CIS restore exists = PARTIAL).
+- **§5 Drivers remainder:** per-device versioned backup/restore polish, encrypted Wi-Fi profile export/restore, basic driver install for audio/Wi-Fi/LAN/display (bundle small only if license/size allow, else official links; install/remove buttons; signature verification; existing tabs = PARTIAL).
+
+Nothing in WAITING_LIST.md is implemented by being listed; each item still needs an owner-approved batch. EN primary + VN summary in that file.
