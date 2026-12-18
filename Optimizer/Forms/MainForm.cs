@@ -27,6 +27,10 @@ namespace Optimizer {
         TabPage applicationConfigTab;
         ApplicationConfigPanel _applicationConfigPanel;
 
+        // Network Monitor & Diagnostics tab
+        TabPage networkMonitorTab;
+        NetworkMonitorPanel _networkMonitorPanel;
+
         List<StartupItem> _startUpItems = new List<StartupItem>();
         List<BackupStartupItem> _backupItems = new List<BackupStartupItem>();
 
@@ -1208,6 +1212,7 @@ namespace Optimizer {
             };
             InitModernTabs();
             InitExecutionControlTab();
+            InitNetworkMonitorTab();
             InitApplicationConfigTab();
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
@@ -2971,6 +2976,7 @@ namespace Optimizer {
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
+            sidebarNav.SetGlyph(networkMonitorTab, SidebarNav.Glyph.Pulse);
             sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
 
             foreach (TabPage page in tabCollection.TabPages)
@@ -6248,6 +6254,22 @@ namespace Optimizer {
             applicationConfigTab.Text = Translate("applicationConfigTab");
         }
 
+        void InitNetworkMonitorTab()
+        {
+            networkMonitorTab = new TabPage();
+            networkMonitorTab.Name = "networkMonitorTab";
+            networkMonitorTab.SuspendLayout();
+            networkMonitorTab.AutoScroll = true;
+
+            _networkMonitorPanel = new NetworkMonitorPanel();
+            networkMonitorTab.Controls.Add(_networkMonitorPanel);
+
+            networkMonitorTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(networkMonitorTab);
+            networkMonitorTab.Text = Translate("networkMonitorTab");
+        }
+
         string Translate(string key)
         {
             string value;
@@ -6255,6 +6277,8 @@ namespace Optimizer {
                 return value;
             if (key == "executionControlTab")
                 return "Execution Control";
+            if (key == "networkMonitorTab")
+                return "Network Monitor";
             if (key == "applicationConfigTab")
                 return "Application Config";
             return key;

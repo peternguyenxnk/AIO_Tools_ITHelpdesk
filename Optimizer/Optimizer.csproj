@@ -107,6 +107,9 @@
     <Compile Include="Controls\ApplicationConfigPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\NetworkMonitorPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="ReportDeliveryService.cs" />
     <Compile Include="Models\ReportAppConfig.cs" />
@@ -274,6 +277,7 @@
     <Compile Include="Models\WorkEventArgs.cs" />
     <Compile Include="NetworkAdapter.cs" />
     <Compile Include="NetworkMonitor.cs" />
+    <Compile Include="NetworkScanner.cs" />
     <Compile Include="OptimizeHelper.cs" />
     <Compile Include="OptionsHelper.cs" />
     <Compile Include="Theme\Palette.cs" />
