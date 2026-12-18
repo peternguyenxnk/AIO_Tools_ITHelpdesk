@@ -11,13 +11,16 @@ using System.Windows.Forms;
 namespace Optimizer {
     /// <summary>
     /// DashboardPanel — Monitoring / Observability category.
-    /// Tab 1: live CPU / RAM / Disk / Network gauges (SystemDashboardHelper.LiveMonitor).
+    /// Tab 1: live CPU / RAM / Disk / Network gauges (SystemDashboardHelper.LiveMonitor)
+    ///        plus an honest sensor strip (GPU/battery probed; fan/GPU-util N/A with reasons).
     /// Tab 2: system history timeline (reliability records, crashes, unexpected shutdowns).
+    /// Tab 3: unified scan-history timeline (diagnostic runs, YARA scans, report
+    ///        generations recorded locally by ScanHistoryStore; filter + CSV export).
     /// UI only: all data access lives in SystemDashboardHelper.
     /// </summary>
     public sealed class DashboardPanel : UserControl, IThemeable {
         MoonTabs _tabs;
-        TabPage _tabLive, _tabHistory;
+        TabPage _tabLive, _tabHistory, _tabScanHistory;
 
         // Live tab
         TableLayoutPanel _liveRoot, _gauges;
@@ -27,6 +30,7 @@ namespace Optimizer {
         FluentButton _pauseBtn;
         ComboBox _intervalCombo;
         Label _liveStatus;
+        Label _sensorStrip;
         TextBox _liveLog;
         readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer();
         SystemDashboardHelper.LiveMonitor _monitor;
@@ -44,6 +48,12 @@ namespace Optimizer {
         PanelUi.BufferedListView _lvHistory;
         Label _historyStatus;
         List<SystemDashboardHelper.HistoryEvent> _history = new List<SystemDashboardHelper.HistoryEvent>();
+
+        // Scan-history tab
+        ComboBox _scanKindCombo, _scanDaysCombo;
+        PanelUi.BufferedListView _lvScanHistory;
+        Label _scanHistoryStatus;
+        List<ScanHistoryEntry> _scanHistory = new List<ScanHistoryEntry>();
 
         public DashboardPanel()
         {
@@ -66,7 +76,7 @@ namespace Optimizer {
             // Sampling actually starts as soon as the tab can be seen, whichever
             // lifecycle event fires first; SampleLive() itself re-checks handle,
             // visibility, selected tab and pause state, so extra calls are safe.
-            HandleCreated += (s, e) => { UpdateGaugeLayout(); SampleLive(); };
+            HandleCreated += (s, e) => { UpdateGaugeLayout(); SampleLive(); LoadSensorStrip(); };
             VisibleChanged += (s, e) =>
             {
                 if (Visible) SampleLive();
@@ -81,13 +91,16 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             _tabLive = BuildLiveTab();
             _tabHistory = BuildHistoryTab();
-            _tabs = PanelUi.Tabs(_tabLive, _tabHistory);
+            _tabScanHistory = BuildScanHistoryTab();
+            _tabs = PanelUi.Tabs(_tabLive, _tabHistory, _tabScanHistory);
             _tabs.SelectedIndexChanged += (s, e) =>
             {
                 if (_tabs.SelectedTab == _tabLive) SampleLive();
                 else _needsWarmup = true;
                 if (_tabs.SelectedTab == _tabHistory && _history.Count == 0)
                     RefreshHistory();
+                if (_tabs.SelectedTab == _tabScanHistory)
+                    RefreshScanHistory();
             };
             Controls.Add(_tabs);
         }
@@ -98,7 +111,7 @@ namespace Optimizer {
             // Gauge row is BOUNDED (~300 px cards); the guidance log takes the
             // remaining height. A percent gauge row stretched the cards to the
             // full window height and the rings filled them (owner screenshot).
-            TableLayoutPanel root = PanelUi.Rows(74, 42, 302, 0);
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 302, 58, 0);
             _liveRoot = root;
             root.MinimumSize = new Size(0, Draw.SI(540));
             root.Controls.Add(PanelUi.Header(
@@ -123,9 +136,9 @@ namespace Optimizer {
                     SampleLive();
                 }
             };
-            _tips.SetToolTip(_pauseBtn,
+            FeatureDescriptions.AttachTip(_pauseBtn,
                 "Pause freezes the gauges (sampling stops). Resume re-baselines and takes a fresh sample immediately.");
-            _tips.SetToolTip(_intervalCombo,
+            FeatureDescriptions.AttachTip(_intervalCombo,
                 "How often CPU / RAM / Disk / Network are sampled. 1 s is best while watching a problem; 5 s is gentler for leaving the dashboard open.");
             _liveStatus = PanelUi.Label("Warming up \u2014 taking first sample\u2026", 9.5f, Typography.Weight.Regular, true);
             bar.Controls.AddRange(new Control[]
@@ -155,13 +168,13 @@ namespace Optimizer {
             _ramGauge = new MetricGauge("Memory (RAM)", Color.FromArgb(34, 211, 238)) { Dock = DockStyle.Fill };
             _diskGauge = new MetricGauge("Disk", Color.FromArgb(251, 146, 60)) { Dock = DockStyle.Fill };
             _netGauge = new MetricGauge("Network", Color.FromArgb(74, 222, 128)) { Dock = DockStyle.Fill };
-            _tips.SetToolTip(_cpuGauge,
+            FeatureDescriptions.AttachTip(_cpuGauge,
                 "CPU: how busy all logical processors are. Brief spikes are normal; sustained 90%+ means something is saturating the machine \u2014 check Task Manager > Processes.");
-            _tips.SetToolTip(_ramGauge,
+            FeatureDescriptions.AttachTip(_ramGauge,
                 "Memory (RAM): physical memory in use. Sustained 90%+ causes paging to disk and general slowness; close apps or add RAM.");
-            _tips.SetToolTip(_diskGauge,
+            FeatureDescriptions.AttachTip(_diskGauge,
                 "Disk: busy % plus total read+write throughput. Sustained 90%+ busy with low throughput can mean a failing/slow drive or heavy antivirus scanning.");
-            _tips.SetToolTip(_netGauge,
+            FeatureDescriptions.AttachTip(_netGauge,
                 "Network: link utilization plus download (\u2193) / upload (\u2191) rates across active adapters. Near 100% means the link itself is the bottleneck.");
             _gauges.Controls.Add(_cpuGauge, 0, 0);
             _gauges.Controls.Add(_ramGauge, 1, 0);
@@ -169,10 +182,18 @@ namespace Optimizer {
             _gauges.Controls.Add(_netGauge, 3, 0);
             root.Controls.Add(_gauges, 0, 2);
 
+            _sensorStrip = PanelUi.Label(
+                "Sensors: loading GPU / battery summary (fan and GPU utilization are N/A - no documented interface, never estimated)...",
+                9f, Typography.Weight.Regular, true);
+            _sensorStrip.AutoSize = false;
+            _sensorStrip.Dock = DockStyle.Fill;
+            root.Controls.Add(_sensorStrip, 0, 3);
+            LoadSensorStrip();
+
             _liveLog = PanelUi.LogBox(
                 "How to read this tab: CPU/RAM gauges show utilization; Disk shows busy % plus throughput; " +
                 "Network shows link utilization plus download/upload rates. Sustained values above 90% deserve investigation.");
-            root.Controls.Add(_liveLog, 0, 3);
+            root.Controls.Add(_liveLog, 0, 4);
 
             page.Controls.Add(root);
             return page;
@@ -409,6 +430,169 @@ namespace Optimizer {
         static string Percent(double value)
         {
             return value.ToString("0", CultureInfo.InvariantCulture) + "%";
+        }
+
+        void LoadSensorStrip()
+        {
+            // WMI probes off the UI thread; strip is informational only and
+            // a failure leaves the honest N/A wording in place.
+            Task.Run(() =>
+            {
+                string summary;
+                try { summary = GpuPeripheralDiagnosticsHelper.SensorSummary(); }
+                catch { summary = "Sensors: GPU/battery query failed; fan/GPU utilization N/A (no documented interface)."; }
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed || _sensorStrip == null) return;
+                    _sensorStrip.Text = summary;
+                });
+            });
+        }
+
+        // ------------------------------------------------------------------ scan history
+
+        TabPage BuildScanHistoryTab()
+        {
+            TabPage page = new TabPage("3 · Scan History Timeline");
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
+            root.Controls.Add(PanelUi.Header(
+                "MONITORING / OBSERVABILITY",
+                "Scan History Timeline",
+                "Diagnostic runs, YARA scans and report generations recorded locally on this machine " +
+                "(%APPDATA%\\AIO_Tools_ITHelpdesk\\scan-history.json). Titles and counts only - no file contents or secrets."),
+                0, 0);
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            _scanKindCombo = PanelUi.Combo(
+                new[] { "All types", "Diagnostic", "YARA", "Report" }, 0, 140);
+            _scanDaysCombo = PanelUi.Combo(
+                new[] { "Last 7 days", "Last 30 days", "Last 90 days", "All time" }, 3, 120);
+            _scanKindCombo.SelectedIndexChanged += (sender, e) => RenderScanHistory();
+            _scanDaysCombo.SelectedIndexChanged += (sender, e) => RenderScanHistory();
+            bar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Label("Type", 9.5f, Typography.Weight.Regular, true), _scanKindCombo,
+                PanelUi.Label("Range", 9.5f, Typography.Weight.Regular, true), _scanDaysCombo,
+                PanelUi.Button("Refresh Timeline", 155, ButtonKind.Primary, RefreshScanHistory),
+                PanelUi.Button("Export CSV", 110, ButtonKind.Standard, ExportScanHistoryCsv)
+            });
+            root.Controls.Add(bar, 0, 1);
+            _lvScanHistory = PanelUi.ListView(
+                new[] { "Time (local)", "Type", "Title", "Status", "Detail" },
+                new[] { 145, 110, 240, 220, 520 });
+            root.Controls.Add(_lvScanHistory, 0, 2);
+            _scanHistoryStatus = PanelUi.Label(
+                "Open this tab or press Refresh Timeline. New diagnostic/YARA/report events appear here after they finish.",
+                9f, Typography.Weight.Regular, true);
+            root.Controls.Add(_scanHistoryStatus, 0, 3);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        void RefreshScanHistory()
+        {
+            Task.Run(() =>
+            {
+                List<ScanHistoryEntry> entries = ScanHistoryStore.LoadAll();
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    _scanHistory = entries;
+                    RenderScanHistory();
+                });
+            });
+        }
+
+        List<ScanHistoryEntry> FilteredScanHistory()
+        {
+            string kind = _scanKindCombo.SelectedIndex <= 0
+                ? null
+                : _scanKindCombo.Items[_scanKindCombo.SelectedIndex].ToString();
+            int days = _scanDaysCombo.SelectedIndex == 0 ? 7
+                : _scanDaysCombo.SelectedIndex == 1 ? 30
+                : _scanDaysCombo.SelectedIndex == 2 ? 90 : 0;
+            DateTime cutoffUtc = days > 0 ? DateTime.UtcNow.AddDays(-days) : DateTime.MinValue;
+            List<ScanHistoryEntry> filtered = new List<ScanHistoryEntry>();
+            foreach (ScanHistoryEntry entry in _scanHistory)
+            {
+                if (kind != null &&
+                    !entry.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (entry.CreatedUtc < cutoffUtc) continue;
+                filtered.Add(entry);
+            }
+            return filtered;
+        }
+
+        void RenderScanHistory()
+        {
+            if (_lvScanHistory == null) return;
+            List<ScanHistoryEntry> filtered = FilteredScanHistory();
+            _lvScanHistory.BeginUpdate();
+            try
+            {
+                _lvScanHistory.Items.Clear();
+                foreach (ScanHistoryEntry entry in filtered)
+                {
+                    ListViewItem item = new ListViewItem(
+                        entry.CreatedUtc.ToLocalTime().ToString(
+                            "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)) { Tag = entry };
+                    item.SubItems.Add(entry.Kind);
+                    item.SubItems.Add(entry.Title);
+                    item.SubItems.Add(entry.Status);
+                    item.SubItems.Add(entry.Detail);
+                    _lvScanHistory.Items.Add(item);
+                }
+            }
+            finally { _lvScanHistory.EndUpdate(); }
+            _scanHistoryStatus.Text = filtered.Count + " event(s) shown of " +
+                _scanHistory.Count + " recorded. Store: " + ScanHistoryStore.StorePath;
+        }
+
+        void ExportScanHistoryCsv()
+        {
+            List<ScanHistoryEntry> filtered = FilteredScanHistory();
+            if (filtered.Count == 0)
+            {
+                MessageBox.Show(this, "No scan-history events match the current filter.",
+                    "Scan History", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "CSV file (*.csv)|*.csv",
+                FileName = "scan-history-" + Environment.MachineName + "-" +
+                           DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".csv"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("TimeLocal,TimeUtc,Kind,Title,Status,Detail");
+                foreach (ScanHistoryEntry entry in filtered)
+                {
+                    sb.AppendLine(string.Join(",", new[]
+                    {
+                        PanelUi.CsvEscape(entry.CreatedUtc.ToLocalTime().ToString(
+                            "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)),
+                        PanelUi.CsvEscape(entry.CreatedUtc.ToString(
+                            "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)),
+                        PanelUi.CsvEscape(entry.Kind),
+                        PanelUi.CsvEscape(entry.Title),
+                        PanelUi.CsvEscape(entry.Status),
+                        PanelUi.CsvEscape(entry.Detail)
+                    }));
+                }
+                try
+                {
+                    File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
+                    _scanHistoryStatus.Text = "Exported " + filtered.Count +
+                        " event(s) to " + dialog.FileName;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Export failed: " + ex.Message, "Scan History",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         // ------------------------------------------------------------------ history
