@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -55,7 +55,7 @@ namespace Optimizer {
                 group.Dock = DockStyle.None;
                 group.Anchor = AnchorStyles.Top | AnchorStyles.Left;
 
-                _appsCatCaps[i] = Mirror(sources[i], card, 11f, Typography.Weight.Semibold, LabelTone.Primary, LayoutAppsTab);
+                _appsCatCaps[i] = Mirror(sources[i], card, 12f, Typography.Weight.Semibold, LabelTone.Primary, LayoutAppsTab);
                 _appsCatCounts[i] = NewLabel(card, 9f, Typography.Weight.Regular, LabelTone.Secondary);
                 _appsCatToggles[i] = NewLink(card);
                 _appsCatToggles[i].LinkClicked += (s, e) => ToggleAppsCategory(index);
@@ -65,9 +65,9 @@ namespace Optimizer {
             Reparent(appsTitle, appsTab);
             Reparent(btnGetFeed, appsTab);
 
-            _appsSearch = new TextBox { Font = Typography.Get(10f, Typography.Weight.Regular) };
+            _appsSearch = new TextBox { Font = Typography.Get(11f, Typography.Weight.Regular) };
             appsTab.Controls.Add(_appsSearch);
-            _appsSelected = NewLabel(appsTab, 9.5f, Typography.Weight.Semibold, LabelTone.Secondary);
+            _appsSelected = NewLabel(appsTab, 10.5f, Typography.Weight.Semibold, LabelTone.Secondary);
             _appsClear = NewLink(appsTab);
             _appsClear.LinkClicked += (s, e) => SetAppsChecked(AllAppTiles(), false);
 
@@ -95,7 +95,7 @@ namespace Optimizer {
             txtDownloadStatus.Font = Typography.Get(9.5f, Typography.Weight.Regular);
             linkWarnings.AutoSize = true;
             linkWarnings.Font = Typography.Get(9.5f, Typography.Weight.Regular);
-            txtDownloadFolder.Font = Typography.Get(10f, Typography.Weight.Regular);
+            txtDownloadFolder.Font = Typography.Get(11f, Typography.Weight.Regular);
 
             tableApps.Visible = false;
             panel10.Visible = false;

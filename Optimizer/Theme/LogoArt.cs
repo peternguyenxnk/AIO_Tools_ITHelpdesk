@@ -1,14 +1,15 @@
 using System;
 using System.Drawing;
-using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// The bundled logo is an opaque square with a transparent checkmark cut-out.
-    /// This turns it into an accent-colored checkmark on a transparent background.
+    /// App logo drawn in code: an original stylized white mask with red accents
+    /// on a dark rounded square (no downloaded/trademarked artwork). Replaces
+    /// the old purple checkmark. The exe/taskbar icon (optimizer.ico) is a
+    /// separate resource and is not changed by this class.
     /// </summary>
     internal static class LogoArt {
         sealed class State {
@@ -17,35 +18,24 @@ namespace Optimizer {
         }
 
         static Bitmap _cached;
-        static Color _cachedAccent;
         static readonly object _sync = new object();
         static readonly ConditionalWeakTable<PictureBox, State> _states = new ConditionalWeakTable<PictureBox, State>();
 
         internal static void Apply(PictureBox box)
         {
             if (box == null || box.IsDisposed) return;
-
             State state = _states.GetValue(box, key => new State());
             if (!state.Hooked)
             {
                 state.Hooked = true;
                 box.Disposed += Box_Disposed;
             }
-
-            Color accent = ThemeManager.Current.Accent;
             Bitmap copy;
             lock (_sync)
             {
-                if (_cached == null || _cachedAccent != accent)
-                {
-                    Bitmap old = _cached;
-                    _cached = Create(Properties.Resources.logo, accent);
-                    _cachedAccent = accent;
-                    if (old != null) old.Dispose();
-                }
+                if (_cached == null) _cached = Create(256);
                 copy = new Bitmap(_cached);
             }
-
             Image previous = state.OwnedImage;
             box.Image = copy;
             box.BackColor = Color.Transparent;
@@ -53,7 +43,7 @@ namespace Optimizer {
             if (previous != null) previous.Dispose();
         }
 
-        static void Box_Disposed(object sender, System.EventArgs e)
+        static void Box_Disposed(object sender, EventArgs e)
         {
             State state;
             if (!_states.TryGetValue((PictureBox)sender, out state)) return;
@@ -64,57 +54,59 @@ namespace Optimizer {
             }
         }
 
-        static Bitmap Create(Image source, Color accent)
+        static GraphicsPath Rounded(RectangleF r, float radius)
         {
-            using (Bitmap src = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb))
-            using (Graphics graphics = Graphics.FromImage(src))
+            GraphicsPath p = new GraphicsPath();
+            float d = radius * 2;
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        static Bitmap Create(int size)
+        {
+            Bitmap bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bmp))
             {
-                graphics.DrawImageUnscaled(source, 0, 0);
-                Bitmap result = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
-                BitmapData sourceData = null;
-                BitmapData resultData = null;
-
-                try
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                float s = size;
+                using (GraphicsPath badge = Rounded(new RectangleF(s * 0.03f, s * 0.03f, s * 0.94f, s * 0.94f), s * 0.20f))
+                using (SolidBrush bg = new SolidBrush(Color.FromArgb(255, 24, 24, 32)))
+                using (Pen rim = new Pen(Color.FromArgb(255, 220, 38, 38), s * 0.022f))
                 {
-                    try
-                    {
-                        Rectangle bounds = new Rectangle(0, 0, src.Width, src.Height);
-                        sourceData = src.LockBits(bounds, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-                        resultData = result.LockBits(bounds, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-
-                        int[] row = new int[src.Width];
-                        int rgb = (accent.R << 16) | (accent.G << 8) | accent.B;
-                        for (int y = 0; y < src.Height; y++)
-                        {
-                            Marshal.Copy(IntPtr.Add(sourceData.Scan0, y * sourceData.Stride), row, 0, row.Length);
-                            for (int x = 0; x < row.Length; x++)
-                            {
-                                int alpha = 255 - ((row[x] >> 24) & 0xFF);
-                                row[x] = (alpha << 24) | rgb;
-                            }
-                            Marshal.Copy(row, 0, IntPtr.Add(resultData.Scan0, y * resultData.Stride), row.Length);
-                        }
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            if (resultData != null) result.UnlockBits(resultData);
-                        }
-                        finally
-                        {
-                            if (sourceData != null) src.UnlockBits(sourceData);
-                        }
-                    }
+                    g.FillPath(bg, badge);
+                    g.DrawPath(rim, badge);
                 }
-                catch
+                using (GraphicsPath mask = new GraphicsPath())
                 {
-                    result.Dispose();
-                    throw;
+                    mask.AddBezier(s * 0.50f, s * 0.14f, s * 0.72f, s * 0.16f, s * 0.80f, s * 0.30f, s * 0.78f, s * 0.48f);
+                    mask.AddBezier(s * 0.78f, s * 0.48f, s * 0.76f, s * 0.68f, s * 0.64f, s * 0.84f, s * 0.50f, s * 0.88f);
+                    mask.AddBezier(s * 0.50f, s * 0.88f, s * 0.36f, s * 0.84f, s * 0.24f, s * 0.68f, s * 0.22f, s * 0.48f);
+                    mask.AddBezier(s * 0.22f, s * 0.48f, s * 0.20f, s * 0.30f, s * 0.28f, s * 0.16f, s * 0.50f, s * 0.14f);
+                    mask.CloseFigure();
+                    using (SolidBrush white = new SolidBrush(Color.FromArgb(255, 245, 245, 248)))
+                        g.FillPath(white, mask);
                 }
-
-                return result;
+                Color dark = Color.FromArgb(255, 28, 28, 36);
+                Color red = Color.FromArgb(255, 220, 38, 38);
+                using (SolidBrush darkBrush = new SolidBrush(dark))
+                using (Pen redPen = new Pen(red, s * 0.030f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (Pen nosePen = new Pen(Color.FromArgb(255, 190, 190, 200), s * 0.018f))
+                {
+                    g.FillEllipse(darkBrush, s * 0.32f, s * 0.40f, s * 0.13f, s * 0.055f);
+                    g.FillEllipse(darkBrush, s * 0.55f, s * 0.40f, s * 0.13f, s * 0.055f);
+                    g.DrawArc(redPen, s * 0.30f, s * 0.33f, s * 0.17f, s * 0.10f, 200, 140);
+                    g.DrawArc(redPen, s * 0.53f, s * 0.33f, s * 0.17f, s * 0.10f, 200, 140);
+                    g.DrawLine(nosePen, s * 0.50f, s * 0.47f, s * 0.47f, s * 0.60f);
+                    g.DrawArc(redPen, s * 0.34f, s * 0.56f, s * 0.32f, s * 0.20f, 15, 150);
+                    g.DrawLine(redPen, s * 0.28f, s * 0.58f, s * 0.33f, s * 0.66f);
+                    g.DrawLine(redPen, s * 0.72f, s * 0.58f, s * 0.67f, s * 0.66f);
+                }
             }
+            return bmp;
         }
     }
 }

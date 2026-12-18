@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -53,7 +53,7 @@ namespace Optimizer {
             lblFootprint.AutoSize = false;
             lblFootprint.AutoEllipsis = true;
             lblFootprint.Font = Typography.Get(22f, Typography.Weight.Display);
-            _cleanStatus = NewLabel(_cleanSummary, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _cleanStatus = NewLabel(_cleanSummary, 10f, Typography.Weight.Regular, LabelTone.Secondary);
             _cleanStatus.AutoSize = false;
             _cleanStatus.AutoEllipsis = true;
             _cleanBusyBar = new BusyBar();
@@ -107,7 +107,7 @@ namespace Optimizer {
             title.AutoSize = false;
             title.AutoEllipsis = true;
             title.TextAlign = ContentAlignment.MiddleLeft;
-            title.Font = Typography.Get(10.5f, Typography.Weight.Semibold);
+            title.Font = Typography.Get(11.5f, Typography.Weight.Semibold);
             title.Cursor = Cursors.Hand;
             cat.Title = title;
 
@@ -121,7 +121,8 @@ namespace Optimizer {
             {
                 Reparent(b, cat.Card);
                 b.AutoSize = false;
-                b.CheckedChanged += (s, e) => SyncCleanCategory(cat);
+                b.Font = Typography.Get(10.5f, Typography.Weight.Regular);
+                b.CheckedChanged += (s, e) => { SyncCleanCategory(cat); RefreshCleanerStrings(); };
             }
 
             cat.Header.Click += (s, e) =>
@@ -168,6 +169,13 @@ namespace Optimizer {
                 _modernTips.SetToolTip(cat.Chevron, T("cleanerCollapse", "Expand or collapse"));
             }
             UpdateCleanSelection();
+            if (listCleanPreview.Items.Count == 0)
+            {
+                int picked = CleanerBoxes().Count(b => b.Checked);
+                _cleanStatus.Text = picked == 0
+                    ? T("cleanerGuide", "Tick categories on the left, then Analyze to preview exactly what will be removed. Nothing is deleted before you press Clean.")
+                    : string.Format(T("cleanerPicked", "{0} categor{1} selected. Press Analyze to preview files and size before cleaning."), picked, picked == 1 ? "y" : "ies");
+            }
             LayoutCleanerTab();
         }
 
@@ -181,7 +189,7 @@ namespace Optimizer {
             {
                 int margin = Draw.SI(16), gap = Draw.SI(12);
                 int innerW = area.Width - margin * 2, innerH = area.Height - margin * 2;
-                int leftW = Math.Max(Draw.SI(310), Math.Min(Draw.SI(440), innerW * 38 / 100));
+                int leftW = Math.Max(Draw.SI(340), Math.Min(Draw.SI(560), innerW * 44 / 100));
                 Place(_cleanCatHost, margin, margin, leftW, innerH);
 
                 int rx = margin + leftW + gap, rw = area.Width - margin - rx, y = margin;

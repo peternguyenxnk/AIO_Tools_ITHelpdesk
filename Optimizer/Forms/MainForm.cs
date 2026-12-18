@@ -6338,6 +6338,10 @@ namespace Optimizer {
             foreach (Control control in indiciumTab.Controls)
                 control.Visible = false;
             HardwarePanel panel = new HardwarePanel();
+            panel.NavigateRequested += target =>
+            {
+                if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab;
+            };
             indiciumTab.Controls.Add(panel);
             panel.BringToFront();
         }

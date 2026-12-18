@@ -219,8 +219,8 @@ namespace Optimizer {
                                 : health == 2 ? "Unhealthy" : "Unknown (" + health + ")";
                             results.Add(Make("Disk", "Physical disk health", status, healthText,
                                 SafeString(disk["FriendlyName"]) + " · " + MediaTypeText(SafeInt(disk["MediaType"], 0)) +
-                                " · bus " + SafeInt(disk["BusType"], 0) + " · " +
-                                PanelUi.FormatBytes(SafeLong(disk["Size"], -1)), watch));
+                                " · " + BusTypeText(SafeInt(disk["BusType"], 0)) + " · " +
+                                GiB(SafeLong(disk["Size"], -1)), watch));
                         }
                     }
                 }
@@ -254,16 +254,19 @@ namespace Optimizer {
                                            ". Back up immediately and replace the drive." : string.Empty), watch));
                         }
                     }
-                    if (!any && !storageFound)
-                        results.Add(Make("Disk", "SMART failure prediction", Status.Info, "not exposed",
-                            "Firmware/driver does not expose SMART prediction (common on NVMe and USB enclosures). " +
-                            "Use the vendor diagnostic tool for attribute-level SMART data.", watch));
+                    if (!any)
+                        results.Add(Make("Disk", "SMART failure prediction", Status.Info, "not exposed by this disk/bus",
+                            "This disk does not report classic SMART prediction through Windows - normal for virtual disks in a VM, " +
+                            "USB enclosures and many NVMe drives, and not a sign of failure by itself. The Physical disk health " +
+                            "result above is the main signal; use the vendor tool for attribute-level SMART data.", watch));
                 }
             }
             catch (Exception ex)
             {
-                results.Add(Make("Disk", "SMART failure prediction", Status.Info, "not available",
-                    "SMART query failed: " + ex.Message, watch));
+                results.Add(Make("Disk", "SMART failure prediction", Status.Info, "not exposed by this disk/bus",
+                    "Windows could not read SMART prediction from this disk (" + ex.Message + "). This is expected on " +
+                    "virtual disks in a VM and some bus/driver combinations and does not mean the disk is failing; " +
+                    "rely on Physical disk health above and the vendor diagnostic tool.", watch));
             }
 
             // Win32_DiskDrive inventory + status as a cross-check.
@@ -282,7 +285,7 @@ namespace Optimizer {
                                 statusText.Equals("OK", StringComparison.OrdinalIgnoreCase) ? Status.Pass : Status.Warn,
                                 string.IsNullOrEmpty(statusText) ? "unknown" : statusText,
                                 SafeString(drive["Model"]) + " · " + SafeString(drive["InterfaceType"]) +
-                                " · " + PanelUi.FormatBytes(SafeLong(drive["Size"], -1)), watch));
+                                " · " + GiB(SafeLong(drive["Size"], -1)), watch));
                         }
                     }
                 }
@@ -294,6 +297,40 @@ namespace Optimizer {
 
             watch.Stop();
             return results;
+        }
+
+        // MSFT_PhysicalDisk BusType values (Microsoft storage WMI documentation).
+        internal static string BusTypeText(int busType)
+        {
+            switch (busType)
+            {
+                case 1: return "SCSI";
+                case 2: return "ATAPI";
+                case 3: return "ATA";
+                case 7: return "USB";
+                case 8: return "RAID";
+                case 9: return "iSCSI";
+                case 10: return "SAS";
+                case 11: return "SATA";
+                case 12: return "SD";
+                case 13: return "MMC";
+                case 14: return "Virtual disk (VM)";
+                case 15: return "File-backed virtual disk (VM)";
+                case 16: return "Storage Spaces";
+                case 17: return "NVMe";
+                default: return "bus type " + busType;
+            }
+        }
+
+        // Consistent binary units everywhere: GiB = 2^30 bytes (a "256 GB" SSD is 238.5 GiB;
+        // mixing decimal GB with binary values made capacities look contradictory).
+        internal static string GiB(long bytes)
+        {
+            if (bytes < 0) return "N/A";
+            double gib = bytes / 1073741824.0;
+            if (gib >= 1) return gib.ToString("0.0", CultureInfo.InvariantCulture) + " GiB";
+            double mib = bytes / 1048576.0;
+            return mib.ToString("0.0", CultureInfo.InvariantCulture) + " MiB";
         }
 
         static string MediaTypeText(int mediaType)

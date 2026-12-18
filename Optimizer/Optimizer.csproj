@@ -132,6 +132,10 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="TweakDescriptions.cs" />
+    <Compile Include="NetworkToolsHelper.cs" />
+    <Compile Include="Controls\NetworkToolsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="CisBenchmarkHelper.cs" />
     <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="SystemDashboardHelper.cs" />
