@@ -4,7 +4,7 @@
 - **Release ZIP Packaging** - CI now packages `Optimizer.exe` with bundled `tools/yara64.exe`, `rules/`, `LICENSES/YARA-COPYING.txt`, `tools/yara-release.json`, and `SHA256SUMS.txt`; the pinned official YARA 4.5.5 win64 asset is SHA-256 verified in CI and the binary is not committed to git
 - **DiagnosticsPanel (Hardware / Core Diagnostics)** - Quick Test sweep plus classified CPU/RAM stress (verified workloads), disk SMART/health (`MSFT_PhysicalDisk`, `MSStorageDriver_FailurePredictStatus`) and sequential speed test, network latency/DNS timing, and battery wear %; shared classified results table with CSV export
 - **Architecture** - Phase 2 code is separated per module (helper = data/tests, panel = UI only, shared `PanelUi` factory/gauge) so each feature can be troubleshot independently
-- **Status** - Implemented locally on top of the v1.0.2 baseline; pending GitHub Actions Windows build and Windows 10/11 smoke test before any version is confirmed
+- **Status** - Implemented on top of the v1.0.2 baseline; owner confirmed the feature set temporarily stable on 2026-12-18 (CI errors CS0160 and YARA template validation fixed and logged in PROJECT_INSTRUCTIONS.md); pending Windows 10/11 smoke test from the packaged ZIP before any version is confirmed
 
 ## [1.0.2] - 2025-12-18
 - **Network Scanner & Monitoring** - Local IP range scan, device discovery, ARP table monitoring, DNS cache viewer/flusher, port scanner per device, service detection, vulnerability hints, network topology map
