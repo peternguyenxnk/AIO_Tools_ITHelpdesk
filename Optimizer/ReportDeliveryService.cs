@@ -38,10 +38,10 @@ namespace Optimizer {
 
         internal static async Task<ChannelDeliveryResult> SendTeamsAsync(TeamsChannelConfig cfg, GeneratedAuditReport report)
         {
-            string reason;
+            string reason = "Invalid MS Teams configuration.";
             if (cfg == null || !cfg.IsValid(out reason))
             {
-                return Fail("MS Teams", reason ?? "Invalid MS Teams configuration.");
+                return Fail("MS Teams", reason);
             }
 
             try
@@ -95,10 +95,10 @@ namespace Optimizer {
 
         internal static async Task<ChannelDeliveryResult> SendSlackAsync(SlackChannelConfig cfg, GeneratedAuditReport report)
         {
-            string reason;
+            string reason = "Invalid Slack configuration.";
             if (cfg == null || !cfg.IsValid(out reason))
             {
-                return Fail("Slack", reason ?? "Invalid Slack configuration.");
+                return Fail("Slack", reason);
             }
 
             List<string> outcomes = new List<string>();
@@ -120,8 +120,8 @@ namespace Optimizer {
                             new KeyValuePair<string, string>("length", fileBytes.Length.ToString(CultureInfo.InvariantCulture))
                         });
 
-                        string uploadUrl;
-                        string fileId;
+                        string uploadUrl = null;
+                        string fileId = null;
                         using (HttpResponseMessage res1 = await _http.SendAsync(req1).ConfigureAwait(false))
                         {
                             string body1 = await res1.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -199,10 +199,10 @@ namespace Optimizer {
 
         internal static async Task<ChannelDeliveryResult> SendDiscordAsync(DiscordChannelConfig cfg, GeneratedAuditReport report)
         {
-            string reason;
+            string reason = "Invalid Discord configuration.";
             if (cfg == null || !cfg.IsValid(out reason))
             {
-                return Fail("Discord", reason ?? "Invalid Discord configuration.");
+                return Fail("Discord", reason);
             }
 
             try
@@ -245,10 +245,10 @@ namespace Optimizer {
 
         internal static async Task<ChannelDeliveryResult> SendTelegramAsync(TelegramChannelConfig cfg, GeneratedAuditReport report)
         {
-            string reason;
+            string reason = "Invalid Telegram configuration.";
             if (cfg == null || !cfg.IsValid(out reason))
             {
-                return Fail("Telegram", reason ?? "Invalid Telegram configuration.");
+                return Fail("Telegram", reason);
             }
 
             try
@@ -292,10 +292,10 @@ namespace Optimizer {
         {
             return Task.Run(() =>
             {
-                string reason;
+                string reason = "Invalid SMTP configuration.";
                 if (cfg == null || !cfg.IsValid(out reason))
                 {
-                    return Fail("Email (SMTP)", reason ?? "Invalid SMTP configuration.");
+                    return Fail("Email (SMTP)", reason);
                 }
 
                 try

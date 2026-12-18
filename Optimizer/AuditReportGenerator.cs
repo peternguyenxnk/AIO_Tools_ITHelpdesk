@@ -245,7 +245,7 @@ namespace Optimizer {
             sb.AppendLine("<table><thead><tr><th>Domain</th><th>Control / Policy</th><th>State</th><th>ISO 27001</th><th>CIS Ref</th></tr></thead><tbody>");
             foreach (PolicyAuditRow r in rows)
             {
-                string stateHtml;
+                string stateHtml = string.Empty;
                 if (!r.IsApplied)
                 {
                     stateHtml = "<span class=\"badge badge-off\">OS Default</span>";
