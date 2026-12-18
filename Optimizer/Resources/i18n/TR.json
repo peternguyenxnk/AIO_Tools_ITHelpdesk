@@ -247,7 +247,7 @@
 	"confInvalidVersionMsg": "Windows sürümü eşleşmiyor!",
 	"confInvalidFormatMsg": "Yapılandırma(Config) dosyası geçersiz biçimde!",
 	"confNotFoundMsg": "Yapılandırma(Config) dosyası mevcut değil!",
-	"argInvalidMsg": "Geçersiz argüman! Örnek: Optimizer.exe /template.json",
+	"argInvalidMsg": "Geçersiz argüman! Örnek: AIOToolsITHelpdesk.exe /template.json",
 	"StartupPreviewForm": "Başlangıç Öğeleri Önizlemesi",
 	"StartupRestoreForm": "Başlangıç Öğelerini Geri Yükle",
 	"backupL": "Başlangıç Öğelerinizi Kurtarın",

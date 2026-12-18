@@ -247,7 +247,7 @@
    "confInvalidVersionMsg":"Windows-versie komt niet overeen!",
    "confInvalidFormatMsg":"Config-bestand heeft een ongeldig formaat!",
    "confNotFoundMsg":"Config-bestand bestaat niet!",
-   "argInvalidMsg":"Ongeldig argument! Voorbeeld: Optimizer.exe /template.json",
+   "argInvalidMsg":"Ongeldig argument! Voorbeeld: AIOToolsITHelpdesk.exe /template.json",
    "StartupPreviewForm":"Opstartitems voorbeeld",
    "StartupRestoreForm":"Opstartitems herstellen",
    "backupL":"Opstartitems herstellen",

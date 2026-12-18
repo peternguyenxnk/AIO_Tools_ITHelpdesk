@@ -244,7 +244,7 @@
 	"confInvalidVersionMsg": "Versiunea Windows este invalida",
 	"confInvalidFormatMsg": "Fișierul de configurare este în format invalid!",
 	"confNotFoundMsg": "Fișierul de configurare nu există!",
-	"argInvalidMsg": "Argument invalid! Exemplu: Optimizer.exe /template.json",
+	"argInvalidMsg": "Argument invalid! Exemplu: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizer rulează deja în fundal!",
 	"StartupPreviewForm": "Previzualizare programele de pornire",
 	"StartupRestoreForm": "Restaurați programele de pornire",

@@ -245,7 +245,7 @@
 	"confInvalidVersionMsg": "وەشانی ویندۆزەکەت لەگەڵی نتگونجێ!",
 	"confInvalidFormatMsg": "فایلی کۆنفیگ لە فۆرماتی نادروستدایە!",
 	"confNotFoundMsg": "فایلی کۆنفیگ بوونی نییە!",
-	"argInvalidMsg": "ئارگیومێنتی نادروست! نموونە: Optimizer.exe /template.json",
+	"argInvalidMsg": "ئارگیومێنتی نادروست! نموونە: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizer ئێستا لە باکگراونددا ئیش دەکات!",
 	"StartupPreviewForm": "پێشبینی دەستپێکەری شتێک",
 	"StartupRestoreForm": "گەڕاندنەوەی دەستپێکەری شتێک",

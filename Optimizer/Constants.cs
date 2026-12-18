@@ -1,5 +1,12 @@
 ﻿namespace Optimizer {
     internal static class Constants {
+        // ===== BRANDING (AIO Tools IT Helpdesk) =====
+        internal static string APP_NAME = "AIO Tools IT Helpdesk";
+        internal static string AUTHOR = "Nguyen The Phuong";
+        internal static string GITHUB_REPO = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk";
+        internal static string CONTACT_EMAIL = "phuong.nguyenxnk@gmail.com";
+        internal static string CONTACT_WHATSAPP = "0968677889";
+
         internal static string INTERNAL_DNS = "1.1.1.1";
         internal static string THEME_FLAG = "themeable";
         internal static int CONTRAST_THRESHOLD = 149;

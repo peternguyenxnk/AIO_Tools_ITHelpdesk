@@ -243,7 +243,7 @@
 	"confInvalidVersionMsg": "Windows version does not match!",
 	"confInvalidFormatMsg": "Config file is in invalid format!",
 	"confNotFoundMsg": "Config file does not exist!",
-	"argInvalidMsg": "Invalid argument! Example: Optimizer.exe /template.json",
+	"argInvalidMsg": "Invalid argument! Example: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizer is already running in the background!",
 	"StartupPreviewForm": "Startup Items Preview",
 	"StartupRestoreForm": "Restore Startup Items",

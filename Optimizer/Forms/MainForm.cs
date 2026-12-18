@@ -55,20 +55,20 @@ namespace Optimizer {
         DesktopTypePosition _desktopItemPosition = DesktopTypePosition.Top;
 
         public List<AppInfo> AppsFromFeed = new List<AppInfo>();
-        readonly string _feedLink = "https://raw.githubusercontent.com/hellzerg/optimizer/master/feed.json";
-        readonly string _feedImages = "https://raw.githubusercontent.com/hellzerg/optimizer/master/images/feed.zip";
+        readonly string _feedLink = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/feed.json";
+        readonly string _feedImages = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/images/feed.zip";
 
         readonly string _licenseLink = "https://www.gnu.org/licenses/gpl-3.0.en.html";
         readonly string _discordLink = "https://discord.gg/RmHYWMxWfJ";
-        readonly string _githubProjectLink = "https://github.com/hellzerg/optimizer";
-        readonly string _paypalSupportLink = "https://www.paypal.com/paypalme/supportoptimizer";
+        readonly string _githubProjectLink = Constants.GITHUB_REPO;
+        readonly string _paypalSupportLink = "https://www.paypal.com/paypalme/nguyenthephuong";
 
-        readonly string _latestVersionLink = "https://raw.githubusercontent.com/hellzerg/optimizer/master/version.txt";
-        readonly string _changelogRawLink = "https://raw.githubusercontent.com/hellzerg/optimizer/master/CHANGELOG.md";
-        readonly string _faqSectionLink = "https://github.com/hellzerg/optimizer/blob/master/FAQ.md";
+        readonly string _latestVersionLink = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/version.txt";
+        readonly string _changelogRawLink = "https://raw.githubusercontent.com/nguyenthephuong/AIO_Tools_ITHelpdesk/master/CHANGELOG.md";
+        readonly string _faqSectionLink = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/blob/master/FAQ.md";
 
-        readonly string _bugReportLink = "https://github.com/hellzerg/optimizer/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
-        readonly string _featureRequestLink = "https://github.com/hellzerg/optimizer/issues/new?assignees=&labels=&projects=&template=feature_request.md&title=";
+        readonly string _bugReportLink = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
+        readonly string _featureRequestLink = "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=feature_request.md&title=";
 
         string _noNewVersionMessage = "You already have the latest version!";
         string _betaVersionMessage = "You are using an experimental version!";
@@ -124,7 +124,7 @@ namespace Optimizer {
         private string NewDownloadLink(string latestVersion, string executableName)
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "https://github.com/hellzerg/optimizer/releases/download/{0}/{1}",
+                "https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/releases/download/{0}/{1}",
                 Uri.EscapeDataString(latestVersion), Uri.EscapeDataString(executableName));
         }
 
@@ -292,8 +292,8 @@ namespace Optimizer {
 
         private void DownloadUpdateExecutable(string latestVersion, string destination)
         {
-            string preferredName = "Optimizer.exe";
-            string fallbackName = "Optimizer-" + latestVersion + ".exe";
+            string preferredName = "AIOToolsITHelpdesk.exe";
+            string fallbackName = "AIOToolsITHelpdesk-" + latestVersion + ".exe";
 
             try
             {
@@ -320,7 +320,7 @@ namespace Optimizer {
                     {
                         throw new FileNotFoundException(
                             string.Format(CultureInfo.InvariantCulture,
-                                "The {0} release contains neither Optimizer.exe nor {1}.", latestVersion, fallbackName), ex);
+                                "The {0} release contains neither AIOToolsITHelpdesk.exe nor {1}.", latestVersion, fallbackName), ex);
                     }
                     throw;
                 }

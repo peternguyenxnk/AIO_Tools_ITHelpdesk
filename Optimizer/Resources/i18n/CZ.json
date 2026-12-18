@@ -246,7 +246,7 @@
 	"confInvalidVersionMsg": "Verze Windows neodpovídá!",
 	"confInvalidFormatMsg": "Konfigurační soubor je v neplatném formátu!",
 	"confNotFoundMsg": "Konfigurační soubor neexistuje!",
-	"argInvalidMsg": "Neplatný argument! Příklad: Optimizer.exe /template.json",
+	"argInvalidMsg": "Neplatný argument! Příklad: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimalizátor již běží na pozadí!",
 	"StartupPreviewForm": "Náhled položek po spuštění",
 	"StartupRestoreForm": "Obnovit položky po spuštění",

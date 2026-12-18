@@ -243,7 +243,7 @@
 	"confInvalidVersionMsg": "نسخة ويندوز غير متطابقة!",
 	"confInvalidFormatMsg": "ملف إعداد بتنسيق غير صالح!",
 	"confNotFoundMsg": "ملف الإعداد غير موجود!",
-	"argInvalidMsg": "معلمة غير صحيحة! مثال: Optimizer.exe /template.json",
+	"argInvalidMsg": "معلمة غير صحيحة! مثال: AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "Optimizer تعمل بالفعل في الخلفية!",
 	"StartupPreviewForm": "معاينة عناصر بدء التشغيل",
 	"StartupRestoreForm": "استعادة عناصر بدء التشغيل",

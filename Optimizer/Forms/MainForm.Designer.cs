@@ -6886,7 +6886,7 @@ namespace Optimizer
             this.l2.TabIndex = 59;
             this.l2.TabStop = true;
             this.l2.Tag = "themeable";
-            this.l2.Text = "deadmoon © ∞";
+            this.l2.Text = "Nguyen The Phuong";
             this.l2.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.l2_LinkClicked);
             // 
             // tpanel
@@ -7059,7 +7059,7 @@ namespace Optimizer
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(97, 25);
             this.label2.TabIndex = 2;
-            this.label2.Text = "Optimizer";
+            this.label2.Text = "AIO Tools IT Helpdesk";
             // 
             // bpanel
             // 
@@ -7297,7 +7297,7 @@ namespace Optimizer
             // 
             this.launcherIcon.ContextMenuStrip = this.launcherMenu;
             this.launcherIcon.Icon = ((System.Drawing.Icon)(resources.GetObject("launcherIcon.Icon")));
-            this.launcherIcon.Text = "Optimizer";
+            this.launcherIcon.Text = "AIO Tools IT Helpdesk";
             this.launcherIcon.MouseDoubleClick += new System.Windows.Forms.MouseEventHandler(this.launcherIcon_MouseDoubleClick);
             // 
             // MainForm
@@ -7316,7 +7316,7 @@ namespace Optimizer
             this.MinimumSize = new System.Drawing.Size(1123, 728);
             this.Name = "MainForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Optimizer";
+            this.Text = "AIO Tools IT Helpdesk";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Main_FormClosing);
             this.Load += new System.EventHandler(this.Main_Load);
             this.ResizeBegin += new System.EventHandler(this.MainForm_ResizeBegin);

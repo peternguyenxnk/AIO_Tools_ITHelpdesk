@@ -3,10 +3,10 @@
 To automate a range of operations using a provided template, follow these steps:
 
 1. **Download the Template**: Obtain the template file for your Windows version:
-- [Windows 7](https://github.com/hellzerg/optimizer/blob/master/templates/template-windows7.json)
-- [Windows 8.1](https://github.com/hellzerg/optimizer/blob/master/templates/template-windows8.json)
-- [Windows 10](https://github.com/hellzerg/optimizer/blob/master/templates/template-windows10.json)
-- [Windows 11](https://github.com/hellzerg/optimizer/blob/master/templates/template-windows11.json)
+- [Windows 7](https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/blob/master/templates/template-windows7.json)
+- [Windows 8.1](https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/blob/master/templates/template-windows8.json)
+- [Windows 10](https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/blob/master/templates/template-windows10.json)
+- [Windows 11](https://github.com/nguyenthephuong/AIO_Tools_ITHelpdesk/blob/master/templates/template-windows11.json)
 
 2. **Edit the Template**: Customize the template configuration according to your needs.
 

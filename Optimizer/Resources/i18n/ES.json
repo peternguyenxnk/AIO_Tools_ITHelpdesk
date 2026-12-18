@@ -247,7 +247,7 @@
 	"confInvalidVersionMsg": "¡La versión de Windows no coincide!",
 	"confInvalidFormatMsg": "El archivo de configuración tiene un formato no válido.",
 	"confNotFoundMsg": "¡El archivo de configuración no existe!",
-	"argInvalidMsg": "¡Argumento no válido! Ejemplo: Optimizer.exe /template.json",
+	"argInvalidMsg": "¡Argumento no válido! Ejemplo: AIOToolsITHelpdesk.exe /template.json",
 	"StartupPreviewForm": "Vista previa de elementos de inicio",
 	"StartupRestoreForm": "Restaurar elementos de inicio",
 	"backupL": "Recupera tus elementos de inicio",

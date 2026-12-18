@@ -244,7 +244,7 @@
 "confInvalidVersionMsg": "ونڈوز ورژن مماثل نہیں ہے!",
 "confInvalidFormatMsg": "کنفیگ فائل غلط فارمیٹ میں ہے!",
 "confNotFoundMsg": "کنفیگ فائل موجود نہیں ہے!",
-"argInvalidMsg": "غلط دلیل! مثال: Optimizer.exe /template.json",
+"argInvalidMsg": "غلط دلیل! مثال: AIOToolsITHelpdesk.exe /template.json",
 "alreadyRunningMsg": "آپٹمائزر پہلے ہی پس منظر میں چل رہا ہے!",
 "StartupPreviewForm": "اسٹارٹ اپ آئٹمز کا پیش نظارہ",
 "StartupRestoreForm": "اسٹارٹ اپ اشیاء کو بحال کریں",

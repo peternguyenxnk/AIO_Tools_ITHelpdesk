@@ -247,7 +247,7 @@
 	"confInvalidVersionMsg": "系統版本不符！",
 	"confInvalidFormatMsg": "設定檔案格式無效！",
 	"confNotFoundMsg": "找不到設定檔案！",
-	"argInvalidMsg": "無效的參數！範例：Optimizer.exe /template.json",
+	"argInvalidMsg": "無效的參數！範例：AIOToolsITHelpdesk.exe /template.json",
 	"alreadyRunningMsg": "最佳化器已在背景執行！",
 	"StartupPreviewForm": "啟動項目預覽",
 	"StartupRestoreForm": "還原啟動項目",
