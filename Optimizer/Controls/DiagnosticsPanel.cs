@@ -48,7 +48,7 @@ namespace Optimizer {
         void BuildUi()
         {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
-            TableLayoutPanel root = PanelUi.Rows(64, 0, 34, 0, 84);
+            TableLayoutPanel root = PanelUi.Rows(74, 0, 38, 0, 84);
             root.Controls.Add(PanelUi.Header(
                 "HARDWARE / CORE DIAGNOSTICS",
                 "Core Hardware Diagnostics",

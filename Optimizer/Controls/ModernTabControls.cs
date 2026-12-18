@@ -249,7 +249,7 @@ namespace Optimizer {
         public PivotStrip()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Font = Typography.Get(10f, Typography.Weight.Semibold);
+            Font = Typography.Get(10.5f, Typography.Weight.Semibold);
         }
 
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -311,7 +311,7 @@ namespace Optimizer {
             _subscribedPages.Clear();
         }
 
-        int ItemHeight { get { return Draw.SI(34); } }
+        int ItemHeight { get { return Draw.SI(38); } }
 
         /// <summary>Recomputes the header rectangles; returns the height needed for the given width.</summary>
         public int Measure(int width)
@@ -423,7 +423,7 @@ namespace Optimizer {
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     using (GraphicsPath path = Draw.RoundedRect(new RectangleF(r.X, r.Y + Draw.S(2), r.Width, r.Height - Draw.S(4)), Draw.S(5)))
-                    using (SolidBrush b = new SolidBrush(selected ? ColorMath.Blend(back, p.TextPrimary, 0.07) : p.ControlHover))
+                    using (SolidBrush b = new SolidBrush(selected ? ColorMath.Blend(back, p.Accent, p.IsDark ? 0.22 : 0.14) : p.ControlHover))
                     {
                         g.FillPath(b, path);
                     }

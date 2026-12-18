@@ -141,7 +141,7 @@ namespace Optimizer {
                 OwnerDraw = true,
                 BorderStyle = BorderStyle.FixedSingle,
                 Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(8)),
-                Font = Typography.Get(9F, Typography.Weight.Regular)
+                Font = Typography.Get(10F, Typography.Weight.Regular)
             };
             _table.Columns.Add("[✓] CIS ID", Draw.SI(105));
             _table.Columns.Add("Lvl", Draw.SI(48));
@@ -150,6 +150,8 @@ namespace Optimizer {
             _table.Columns.Add("CIS Control Setting", Draw.SI(320));
             _table.Columns.Add("Current Value", Draw.SI(135));
             _table.Columns.Add("Impact Summary (Read Before Checking!)", Draw.SI(280));
+            _table.Resize += (s, e) => StretchLastColumn(_table);
+            _table.HandleCreated += (s, e) => StretchLastColumn(_table);
 
             _table.DrawColumnHeader += Table_DrawColumnHeader;
             _table.DrawItem += (s, e) => { };
@@ -200,6 +202,15 @@ namespace Optimizer {
             return btn;
         }
 
+        static void StretchLastColumn(ListView lv)
+        {
+            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
+            int used = 0;
+            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
+            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
+            if (last > Draw.SI(120)) lv.Columns[lv.Columns.Count - 1].Width = last;
+        }
+
         void Table_DrawColumnHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
             Palette p = ThemeManager.Current;
@@ -210,7 +221,7 @@ namespace Optimizer {
                 e.Graphics.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             }
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(6), e.Bounds.Y, Math.Max(0, e.Bounds.Width - Draw.SI(8)), e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Typography.Get(8.5f, Typography.Weight.Semibold), r, p.TextSecondary,
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Typography.Get(9.5f, Typography.Weight.Semibold), r, p.TextSecondary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

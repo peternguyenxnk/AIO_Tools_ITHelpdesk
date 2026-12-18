@@ -40,8 +40,8 @@ namespace Optimizer {
         Label _orgLabel;
         Label _auditorEmailLabel;
 
-        // Platform sub-tabs under Application Config
-        TabControl _platformTabs;
+        // Platform sub-tabs under Report & Dispatch (MoonTabs: auto-sized, highlighted headers)
+        MoonTabs _platformTabs;
 
         // 1. MS Teams
         CheckBox _teamsEnabledChk;
@@ -110,9 +110,9 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(12))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(196)));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(212)));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(88)));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(96))); 
             Controls.Add(root);
 
             // Row 0: ISO 27001 Report Dispatch & Global Config Toolbar
@@ -125,12 +125,12 @@ namespace Optimizer {
             root.Controls.Add(_dispatchPanel, 0, 0);
             BuildDispatchSection(_dispatchPanel);
 
-            // Row 1: Platform Sub-Tabs under Application Config
-            _platformTabs = new TabControl
+            // Row 1: Platform sub-tabs under Report & Dispatch
+            _platformTabs = new MoonTabs
             {
                 Dock = DockStyle.Fill,
-                Font = Typography.Get(9.5f, Typography.Weight.Semibold),
-                Padding = new Point(Draw.SI(12), Draw.SI(5))
+                Alignment = TabAlignment.Top,
+                Font = Typography.Get(10.5f, Typography.Weight.Semibold)
             };
             _platformTabs.TabPages.Add(BuildTeamsTab());
             _platformTabs.TabPages.Add(BuildSlackTab());
@@ -146,7 +146,7 @@ namespace Optimizer {
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
-                Font = new Font("Consolas", 8.5f, FontStyle.Regular),
+                Font = Typography.GetMono(9.5f, FontStyle.Regular),
                 BorderStyle = BorderStyle.FixedSingle
             };
             root.Controls.Add(_statusLogBox, 0, 2);
@@ -160,14 +160,14 @@ namespace Optimizer {
                 ColumnCount = 4,
                 RowCount = 4
             };
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(140)));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(165)));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(140)));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(165)));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(30)));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(34)));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(40)));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(48)));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(46)));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(52))); 
             host.Controls.Add(grid);
 
             _dispatchTitleLabel = MakeLabel("ISO/IEC 27001 HTML Audit Report & Channel Dispatch", true);
@@ -204,11 +204,11 @@ namespace Optimizer {
                 WrapContents = false,
                 AutoScroll = true
             };
-            _sendTeamsChk = MakeCheck("MS Teams", true);
-            _sendSlackChk = MakeCheck("Slack", true);
-            _sendDiscordChk = MakeCheck("Discord", true);
-            _sendTelegramChk = MakeCheck("Telegram", true);
-            _sendEmailChk = MakeCheck("Email (SMTP)", true);
+            _sendTeamsChk = MakeCheck("\u25A6 MS Teams", true);
+            _sendSlackChk = MakeCheck("# Slack", true);
+            _sendDiscordChk = MakeCheck("\u25C6 Discord", true);
+            _sendTelegramChk = MakeCheck("\u2708 Telegram", true);
+            _sendEmailChk = MakeCheck("\u2709 Email (SMTP)", true);
             _noValidChannelHint = MakeLabel("No valid channel configured in config.js yet (unconfigured channels are hidden).", false);
             _noValidChannelHint.Margin = new Padding(0, Draw.SI(6), 0, 0);
 
@@ -251,7 +251,7 @@ namespace Optimizer {
 
         TabPage BuildTeamsTab()
         {
-            TabPage tab = new TabPage("MS Teams") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TabPage tab = new TabPage("\u25A6  MS Teams") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
             TableLayoutPanel g = CreateFormGrid(4);
 
             _teamsEnabledChk = MakeCheck("Enable Microsoft Teams Webhook Reporting", false);
@@ -272,7 +272,7 @@ namespace Optimizer {
 
         TabPage BuildSlackTab()
         {
-            TabPage tab = new TabPage("Slack") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TabPage tab = new TabPage("#  Slack") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
             TableLayoutPanel g = CreateFormGrid(6);
 
             _slackEnabledChk = MakeCheck("Enable Slack Reporting (Webhook and/or Bot File Upload)", false);
@@ -299,7 +299,7 @@ namespace Optimizer {
 
         TabPage BuildDiscordTab()
         {
-            TabPage tab = new TabPage("Discord") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TabPage tab = new TabPage("\u25C6  Discord") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
             TableLayoutPanel g = CreateFormGrid(5);
 
             _discordEnabledChk = MakeCheck("Enable Discord Bot HTML Report Upload", false);
@@ -323,7 +323,7 @@ namespace Optimizer {
 
         TabPage BuildTelegramTab()
         {
-            TabPage tab = new TabPage("Telegram") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TabPage tab = new TabPage("\u2708  Telegram") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
             TableLayoutPanel g = CreateFormGrid(5);
 
             _telegramEnabledChk = MakeCheck("Enable Telegram Bot HTML Report Upload (sendDocument)", false);
@@ -347,7 +347,7 @@ namespace Optimizer {
 
         TabPage BuildEmailTab()
         {
-            TabPage tab = new TabPage("Email") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)), AutoScroll = true };
+            TabPage tab = new TabPage("\u2709  Email (SMTP)")  { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)), AutoScroll = true };
             TableLayoutPanel g = CreateFormGrid(9);
 
             _emailEnabledChk = MakeCheck("Enable SMTP Email HTML Report Attachment", false);
@@ -403,16 +403,18 @@ namespace Optimizer {
         {
             TableLayoutPanel g = new TableLayoutPanel
             {
-                Dock = DockStyle.Top,
-                AutoSize = true,
+                // Fill (not Top+AutoSize): percent editor column must use the full tab width
+                // instead of hugging the left with empty space on the right.
+                Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = rows
+                RowCount = rows,
+                Padding = new Padding(Draw.SI(6), Draw.SI(6), Draw.SI(18), Draw.SI(6))
             };
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(195)));
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(235)));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             for (int i = 0; i < rows; i++)
             {
-                g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(36)));
+                g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(42)));
             }
             return g;
         }
@@ -433,7 +435,7 @@ namespace Optimizer {
             {
                 Text = text,
                 AutoSize = true,
-                Font = Typography.Get(bold ? 10f : 9.2f, bold ? Typography.Weight.Semibold : Typography.Weight.Regular)
+                Font = Typography.Get(bold ? 12f : 10.2f, bold ? Typography.Weight.Semibold : Typography.Weight.Regular)
             };
             _allLabels.Add(lbl);
             return lbl;
@@ -443,7 +445,8 @@ namespace Optimizer {
         {
             TextBox tb = new TextBox
             {
-                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Font = Typography.Get(10.5f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4)),
                 BorderStyle = BorderStyle.FixedSingle
             };
             if (isSecret)
@@ -462,7 +465,7 @@ namespace Optimizer {
                 Text = text,
                 AutoSize = true,
                 Checked = defaultChecked,
-                Font = Typography.Get(9.2f, Typography.Weight.Regular)
+                Font = Typography.Get(10.2f, Typography.Weight.Regular)
             };
             _allChecks.Add(chk);
             return chk;
@@ -474,9 +477,9 @@ namespace Optimizer {
             {
                 Text = text,
                 Kind = kind,
-                Width = Draw.SI(width),
-                Height = Draw.SI(32),
-                Font = Typography.Get(9.2f, Typography.Weight.Semibold),
+                Width = Draw.SI(width + 18),
+                Height = Draw.SI(36),
+                Font = Typography.Get(10f, Typography.Weight.Semibold),
                 Margin = new Padding(0, 0, Draw.SI(8), 0)
             };
             btn.Click += (s, e) => { if (!_isBusy) onClick(); };
