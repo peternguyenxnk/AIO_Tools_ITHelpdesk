@@ -94,21 +94,23 @@
 
 ### 🔍 Local Network Scanner (v1.0.2 - Advanced Network Scan)
 
-| Feature | Description | Implementation |
-|---------|-------------|----------------|
-| **Local IP Range Scan** | Scan local subnet (e.g., 192.168.1.0/24) for active hosts | `Ping` + `ARP` + parallel async |
-| **Device Discovery** | Discover all devices on network (IoT, printers, phones, PCs) | ARP + NetBIOS + mDNS + UPnP + SNMP |
-| **Device Identification** | Show device name, manufacturer (via MAC OUI), OS fingerprint | MAC OUI lookup + NetBIOS + MDNS + SNMP |
-| **Online Duration Tracking** | Track how long each device has been online | Periodic ARP/Ping + timestamp logging |
-| **Device Details Panel** | IP, MAC, Hostname, Vendor, OS, Open Ports, Services, Response Time | Aggregated from scan results |
-| **Network Topology Map** | Visual map of network connections | Graph visualization |
-| **New Device Alert** | Notify when unknown device joins network | MAC tracking + notification |
-| **Offline Device Detection** | Detect when known device goes offline | Periodic polling + alert |
-| **Bandwidth per Device** | Per-device bandwidth usage (if router supports) | SNMP / Router API / NetFlow |
-| **Port Scanner per Device** | Quick port scan on discovered devices | Parallel TCP SYN scan (top 1000 ports) |
-| **Service Detection** | Identify services running on open ports | Banner grabbing + service fingerprinting |
-| **Vulnerability Hints** | Flag devices with known vulnerable services/ports | CVE database cross-reference |
-| **Export Reports** | CSV/JSON/HTML export for documentation | Export functionality |
+> ⚠️ **Status**: Core scan functionality implemented. Full device identification requires additional implementation.
+
+| Feature | Description | Implementation | Status |
+|---------|-------------|----------------|--------|
+| **Local IP Range Scan** | Scan local subnet (e.g., 192.168.1.0/24) for active hosts | `Ping` + `ARP` + parallel async | ✅ Implemented |
+| **Device Discovery** | Discover all devices on network (IoT, printers, phones, PCs) | ARP + NetBIOS + mDNS + UPnP + SNMP | ⚠️ Partial - ARP only |
+| **Device Identification** | Show device name, manufacturer (via MAC OUI), OS fingerprint | MAC OUI lookup + NetBIOS + MDNS + SNMP | ⚠️ Partial - Basic OUI lookup |
+| **Online Duration Tracking** | Track how long each device has been online | Periodic ARP/Ping + timestamp logging | ⚠️ Not implemented |
+| **Device Details Panel** | IP, MAC, Hostname, Vendor, OS, Open Ports, Services, Response Time | Aggregated from scan results | ⚠️ Partial - No UI yet |
+| **Network Topology Map** | Visual map of network connections | Graph visualization | ⚠️ Not implemented |
+| **New Device Alert** | Notify when unknown device joins network | MAC tracking + notification | ⚠️ Not implemented |
+| **Offline Device Detection** | Detect when known device goes offline | Periodic polling + alert | ⚠️ Not implemented |
+| **Bandwidth per Device** | Per-device bandwidth usage (if router supports) | SNMP / Router API / NetFlow | ⚠️ Not implemented |
+| **Port Scanner per Device** | Quick port scan on discovered devices | Parallel TCP SYN scan (top 1000 ports) | ⚠️ Not implemented |
+| **Service Detection** | Identify services running on open ports | Banner grabbing + service fingerprinting | ⚠️ Not implemented |
+| **Vulnerability Hints** | Flag devices with known vulnerable services/ports | CVE database cross-reference | ⚠️ Not implemented |
+| **Export Reports** | CSV/JSON/HTML export for documentation | Export functionality | ⚠️ Not implemented |
 
 ### 📊 Admin-Focused Device Information
 

@@ -348,7 +348,7 @@ namespace Optimizer {
                 Logger.LogError("MainForm.CheckForUpdate", message, ex.StackTrace);
                 if (!silentCheck)
                 {
-                    FluentMessageBox.Show(message, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    FluentMessageBox.Show(message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 return;
             }
@@ -357,7 +357,7 @@ namespace Optimizer {
                 Logger.LogError("MainForm.CheckForUpdate", ex.Message, ex.StackTrace);
                 if (!silentCheck)
                 {
-                    FluentMessageBox.Show(ex.Message, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    FluentMessageBox.Show(ex.Message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 return;
             }
@@ -371,7 +371,7 @@ namespace Optimizer {
                 Logger.LogError("MainForm.CheckForUpdate", message + " Value: " + latestVersion, string.Empty);
                 if (!silentCheck)
                 {
-                    FluentMessageBox.Show(message, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    FluentMessageBox.Show(message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 return;
             }
@@ -394,14 +394,14 @@ namespace Optimizer {
                         Assembly currentAssembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
                         if (currentAssembly == null || string.IsNullOrWhiteSpace(currentAssembly.Location))
                         {
-                            throw new InvalidOperationException("Could not determine the current Optimizer executable path.");
+                            throw new InvalidOperationException("Could not determine the current executable path.");
                         }
 
                         string appFile = currentAssembly.Location;
                         string appFolder = Path.GetDirectoryName(appFile);
                         string appExtension = Path.GetExtension(appFile);
-                        string archiveFile = Path.Combine(appFolder, "Optimizer_old" + appExtension);
-                        tempFile = Path.Combine(appFolder, "Optimizer_tmp" + appExtension);
+                        string archiveFile = Path.Combine(appFolder, "AIOTools_old" + appExtension);
+                        tempFile = Path.Combine(appFolder, "AIOTools_tmp" + appExtension);
 
                         // Download before moving the running executable. Prefer the stable name,
                         // and only use the legacy versioned name when the preferred asset is 404.
