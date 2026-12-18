@@ -143,6 +143,31 @@ Based on MyLabs monitoring requirements, prioritize:
 - **No secrets** in code/config - use config.js pattern
 - **Evidence-based** - cite docs, record test scope
 - **Single responsibility** per method/class
+- **Clearly separated code + clearly classified UI** for every new feature (helper = data/tests/process logic, panel = UI only), so troubleshooting stays easy
+- **Conservative C#** for .NET Framework 4.8 / older MSBuild: no records, switch expressions, target-typed `new`, or nullable reference types unless the toolchain is verified to support them
+
+---
+
+## 🐞 Build Issues Log & Prevention Rules
+
+**Rule: every build/CI/runtime error encountered gets logged here with root cause + fix + prevention, so no agent repeats it. Read this section before writing code.**
+
+| Date | Issue | Root cause | Fix | Prevention |
+|------|-------|-----------|-----|------------|
+| 2026-12-18 | CI MSBuild `CS0160` in `Optimizer/Controls/PanelUi.cs`: previous catch already catches `InvalidOperationException` | `catch (InvalidOperationException)` was placed before `catch (ObjectDisposedException)`, but `ObjectDisposedException` **derives from** `InvalidOperationException`, making the second clause unreachable | Reordered: specific `ObjectDisposedException` first, then base `InvalidOperationException`, with an explanatory comment | **Catch clauses always go specific → base.** Know the hierarchy before writing multi-catch blocks (e.g. `ObjectDisposedException : InvalidOperationException`). After fixing one occurrence, scan all new files for the same pattern |
+| 2026-12-18 | Missing `using System.Drawing;` in new panels (caught in static review, would fail CI) | New panel files used `Color`/`Font` without the import | Added the using to `YaraScannerPanel.cs` and `DiagnosticsPanel.cs` | For every new file, check: namespace, all usings for types used, and the `Optimizer.csproj` `<Compile Include>` entry |
+| 2026-12-18 | Roadmap claimed YARA rules validate with `yara64.exe -C` | Assumed flag meaning instead of checking docs; `-C` actually means **compiled rules**, not validation | Validate by scanning an empty probe file; corrected ROADMAP/docs | **Never assume CLI flags/APIs.** Verify every external flag, WMI class/property, and API against primary documentation before coding (Evidence Rule R18) |
+| 2026-12-18 | `rules/` folder was not in CI artifact or GitHub Release | Workflows uploaded only `Optimizer.exe` (+config); csproj had no `rules/` copy rule | `scripts/package-release.ps1` stages `tools/yara64.exe` + `rules/` + license into the release ZIP; csproj copies starter rules to local output | **Build success ≠ package correctness.** Verify artifact/ZIP contents against runtime-relative paths the app expects (`tools\yara64.exe`, `rules\*.yar`) |
+
+### Pre-push checklist (all agents)
+
+1. Re-read `README.md`, this file, `CHECKPOINT.md`, `ROADMAP.md`, top of `CHANGELOG.md` — multiple agents work here, state changes between sessions.
+2. Catch order specific → base; no unreachable clauses (`CS0160`). Remember `TreatWarningsAsErrors` is on: warnings fail the build.
+3. New files: namespace + usings + csproj include; conservative C# syntax only.
+4. WinForms: marshal to UI thread, guard `IsHandleCreated`/`IsDisposed`, dispose timers/handles, keep sampling off the UI thread.
+5. External tools/APIs: flags and properties verified from primary docs; child processes without shell, quoted arguments, timeout + cancellation, no orphan processes.
+6. Packaging: confirm ZIP/artifact contains everything the app loads at runtime; pinned third-party binaries are hash-verified and never committed.
+7. Honest status: code is **not built** until GitHub Actions MSBuild is green, and **not verified** until Windows smoke test passes. Paste the first full CI error when reporting a failure.
 
 ---
 
