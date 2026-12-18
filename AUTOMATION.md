@@ -115,3 +115,51 @@ To automate a range of operations using a provided template, follow these steps:
 - Configure `RestartType` for different restart types (`Normal` or `SafeMode`).
 
 **Note**: Review and customize the template configuration carefully before executing.
+
+## Silent Weekly Report (`/sendreport`)
+
+```powershell
+Optimizer.exe /sendreport
+```
+
+Generates the ISO/IEC 27001 audit report with no UI and dispatches it to
+every enabled + valid Report & Dispatch channel (delivery-logged; failures
+queue for offline retry, due retries are also attempted). It also notes the
+asset change-diff count and refreshes the local asset baseline snapshot.
+Handled before the single-instance check, so it works while the GUI is open.
+This is the command the **Asset & Schedule > Weekly Schedule** tab registers
+in Windows Task Scheduler (`schtasks.exe /create /sc WEEKLY /d <day> /st
+<HH:mm> /it /rl HIGHEST /f`): no password is stored, it runs only while the
+user is logged on (off/logged-out weeks are skipped), and highest privileges
+are required by the app's `requireAdministrator` manifest.
+
+Exit codes: `0` sent to all attempted channels, `3` generated but at least
+one channel failed (queued for retry), `2` generated locally but no
+enabled+valid channel configured, `1` report generation failed.
+
+## Silent Weekly YARA Scan (`/yarascan`)
+
+```powershell
+Optimizer.exe /yarascan
+```
+
+Runs a silent recursive YARA scan of the Downloads folder and the Startup
+folders with every rule in `rules\` and the bundled `tools\yara64.exe`
+(no UI; handled before the single-instance check, so it works while the GUI
+is open). Results are saved as JSON + HTML under
+`%APPDATA%\AIO_Tools_ITHelpdesk\yara-scans\` (plus a `latest.json`
+pointer). A summary is dispatched to every enabled + valid Report &
+Dispatch channel through the delivery log / offline retry queue **only when
+there are matches or scan errors**; a clean scan stays local. Matches are
+never quarantined automatically - quarantine is a manual, confirmed action
+in the YARA Scanner tab. This is the command the **YARA Scanner > Rule Pack
+& Weekly Scan** tab registers in Windows Task Scheduler
+(`schtasks.exe /create /sc WEEKLY /d <day> /st <HH:mm> /it /rl HIGHEST /f`):
+no password is stored, it runs only while the user is logged on
+(off/logged-out weeks are skipped), and highest privileges are required by
+the app's `requireAdministrator` manifest.
+
+Exit codes: `0` scan completed with no matches, `4` matches found, `3` scan
+completed but at least one dispatch failed (queued for retry), `1` scan
+could not run (engine, rules or targets missing, or results could not be
+saved).

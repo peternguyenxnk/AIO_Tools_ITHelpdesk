@@ -70,6 +70,56 @@ namespace Optimizer {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            // Batch C item 10: silent scheduled report. Handled BEFORE the
+            // single-instance mutex and before any UI so the weekly Task
+            // Scheduler run works while the GUI is open and never shows a
+            // window. The task runs elevated (/rl HIGHEST, /it logged-on
+            // only, no stored password - see ScheduledReportHelper), which
+            // satisfies the requireAdministrator manifest without a UAC
+            // prompt. Exit codes: 0 sent, 3 some channels failed (queued),
+            // 2 no enabled+valid channel, 1 generation failed.
+            if (switches.Length == 1 &&
+                string.Equals(switches[0].Trim(), ScheduledReportHelper.SilentSwitch,
+                              StringComparison.OrdinalIgnoreCase))
+            {
+                SILENT_MODE = true;
+                if (!Utilities.IsCompatible())
+                {
+                    Environment.Exit(1);
+                    return;
+                }
+                CoreHelper.Deploy();
+                LoadSettings();
+                int exitCode = ScheduledReportHelper.RunSilentReportAsync()
+                    .GetAwaiter().GetResult();
+                Environment.Exit(exitCode);
+                return;
+            }
+
+            // Batch D item 13: silent weekly YARA scan. Same placement as
+            // /sendreport: before the single-instance mutex and before any
+            // UI, so it works while the GUI is open and never shows a
+            // window. Exit codes: 0 no matches, 4 matches found, 3 dispatch
+            // failed (queued), 1 scan could not run. See
+            // ScheduledYaraScanHelper.
+            if (switches.Length == 1 &&
+                string.Equals(switches[0].Trim(), ScheduledYaraScanHelper.SilentSwitch,
+                              StringComparison.OrdinalIgnoreCase))
+            {
+                SILENT_MODE = true;
+                if (!Utilities.IsCompatible())
+                {
+                    Environment.Exit(1);
+                    return;
+                }
+                CoreHelper.Deploy();
+                LoadSettings();
+                int yaraExitCode = ScheduledYaraScanHelper.RunSilentScanAsync()
+                    .GetAwaiter().GetResult();
+                Environment.Exit(yaraExitCode);
+                return;
+            }
+
             // single-instance mechanism
             MUTEX = new Mutex(true, MUTEX_GUID, out _notRunning);
 
