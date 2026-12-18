@@ -60,9 +60,10 @@
 - **Wi-Fi Profiles & Passwords:** View saved SSIDs (mask/reveal WPA2/WPA3 keys), export XML profiles (`netsh wlan export profile key=clear`), and restore profiles on new machines.
 - **System Health & Admin Tools:** Disk space, Antivirus (`root\SecurityCenter2`), PnP errors, 7-day unexpected shutdowns (`Event ID 41/6008`), Battery status, and one-click launchers (`devmgmt.msc`, `services.msc`, `eventvwr.msc`, `sfc /scannow`, `DISM`, Winsock reset).
 
-### 6. ISO/IEC 27001 Audit Reporting & Multi-Channel Dispatch (`ApplicationConfigPanel`)
-- Generates self-contained dark-mode **HTML Audit Reports** with SHA-256 integrity digest covering asset baseline (`A.5.9`/`A.8.1`), hardening posture (`A.8.9`), execution control (`A.8.7`), network/HOSTS (`A.8.20`), and security exceptions.
-- Dispatches reports to **MS Teams**, **Slack**, **Discord**, **Telegram**, and **SMTP Email** via `config.js`.
+### 6. Report & Dispatch — ISO/IEC 27001 Audit Reporting (`ApplicationConfigPanel`)
+- Sidebar menu **Report & Dispatch** (renamed from Application Config). Generates self-contained dark-mode **HTML Audit Reports** with SHA-256 integrity digest covering asset baseline (`A.5.9`/`A.8.1`), hardening posture (`A.8.9`), execution control (`A.8.7`), network/HOSTS (`A.8.20`), and security exceptions.
+- Dispatches reports to **MS Teams**, **Slack**, **Discord**, **Telegram**, and **SMTP Email** via `config.js`, with per-channel icon tabs and full-width balanced layout.
+- **Hardware** inventory is grouped into classified tabs (Overview / CPU / RAM / Storage health / Graphics & Board / Network & Devices / Battery & Power) with boot time + uptime and Save/Copy export; tab headers auto-size to full titles with a clear selected highlight across the app.
 
 ### 7. Classic Helpdesk Utilities
 - **Drive & Browser Cleaner** (Temp, BSOD dumps, Chrome/Edge/Firefox/Brave)
@@ -117,6 +118,20 @@ nuget restore .\Optimizer.sln -NonInteractive
 msbuild .\Optimizer.sln /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
 # Output: bin\release\Optimizer.exe and bin\release\Optimizer.exe.config
 ```
+
+### Commit Naming Convention (all agents, before every push)
+
+After each change, before pushing, the agent must give the owner a ready-to-copy commit name in this structure:
+
+```text
+Preview_<Version>_<Short change or error name>
+```
+
+- `<Version>` is the current confirmed baseline version (currently `1.0.2`) until the owner confirms a new version — do not invent a bump.
+- `<Short change or error name>` is a concise English summary of the fix/feature in that commit.
+- Example: `Preview_1.0.2_Fix YARA template unreferenced string`
+- Example: `Preview_1.0.2_Fix CS0160 catch ordering in PanelUi`
+- One commit = one logical change; if a push contains several unrelated changes, propose one commit name per change.
 
 ---
 

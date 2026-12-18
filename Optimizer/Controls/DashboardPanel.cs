@@ -74,7 +74,7 @@ namespace Optimizer {
         TabPage BuildLiveTab()
         {
             TabPage page = new TabPage("1 · Live Monitor");
-            TableLayoutPanel root = PanelUi.Rows(64, 40, 0, 92);
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 92);
             root.Controls.Add(PanelUi.Header(
                 "MONITORING / OBSERVABILITY",
                 "Real-Time System Dashboard",
@@ -131,7 +131,7 @@ namespace Optimizer {
         TabPage BuildHistoryTab()
         {
             TabPage page = new TabPage("2 · System History");
-            TableLayoutPanel root = PanelUi.Rows(64, 40, 0, 28);
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
             root.Controls.Add(PanelUi.Header(
                 "MONITORING / OBSERVABILITY",
                 "System History & Reliability Timeline",

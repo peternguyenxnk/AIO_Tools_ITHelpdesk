@@ -27,7 +27,8 @@ namespace Optimizer {
                 Text = text,
                 Kind = kind,
                 Width = Draw.SI(width),
-                Height = Draw.SI(31),
+                Height = Draw.SI(34),
+                Font = Typography.Get(10f, Typography.Weight.Semibold),
                 Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4))
             };
             if (onClick != null) btn.Click += (s, e) => onClick();
@@ -36,6 +37,8 @@ namespace Optimizer {
 
         internal static Label Label(string text, float size, Typography.Weight weight, bool secondary)
         {
+            // Owner feedback 2026-12-18: body text read small; lift small labels by 0.5pt centrally.
+            if (size < 11f) size += 0.5f;
             return new Label
             {
                 Text = text,
@@ -58,16 +61,16 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(16)));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(26)));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(18)));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(30)));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(20)));
 
-            Label chip = Label(category, 8f, Typography.Weight.Semibold, false);
+            Label chip = Label(category, 8.5f, Typography.Weight.Semibold, false);
             chip.Tag = "accent";
             chip.Margin = new Padding(0);
-            Label head = Label(title, 15f, Typography.Weight.Display, false);
+            Label head = Label(title, 17f, Typography.Weight.Display, false);
             head.Margin = new Padding(0);
-            Label sub = Label(subtitle, 9f, Typography.Weight.Regular, true);
+            Label sub = Label(subtitle, 10f, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
 
             root.Controls.Add(chip, 0, 0);
@@ -86,14 +89,27 @@ namespace Optimizer {
                 HideSelection = false,
                 OwnerDraw = true,
                 BorderStyle = BorderStyle.FixedSingle,
-                Font = Typography.Get(9f, Typography.Weight.Regular)
+                Font = Typography.Get(10f, Typography.Weight.Regular)
             };
             for (int i = 0; i < headers.Length; i++)
                 lv.Columns.Add(headers[i], Draw.SI(widths[i]));
+            // Stretch the last column to the full list width: fixed column sums left an
+            // unthemed white strip on wide windows (owner screenshot, YARA process list).
+            lv.Resize += (s, e) => StretchLastColumn(lv);
+            lv.HandleCreated += (s, e) => StretchLastColumn(lv);
             lv.DrawColumnHeader += DrawHeader;
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += DrawSubItem;
             return lv;
+        }
+
+        static void StretchLastColumn(ListView lv)
+        {
+            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
+            int used = 0;
+            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
+            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
+            if (last > Draw.SI(80)) lv.Columns[lv.Columns.Count - 1].Width = last;
         }
 
         static void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
@@ -108,7 +124,7 @@ namespace Optimizer {
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y,
                 Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, e.Header.Text,
-                Typography.Get(8.5f, Typography.Weight.Semibold), r, p.TextSecondary,
+                Typography.Get(9.5f, Typography.Weight.Semibold), r, p.TextSecondary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
@@ -123,7 +139,7 @@ namespace Optimizer {
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y,
                 Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text,
-                Typography.Get(9f, Typography.Weight.Regular), r, fg,
+                Typography.Get(10f, Typography.Weight.Regular), r, fg,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
@@ -151,7 +167,7 @@ namespace Optimizer {
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
-                Font = Typography.GetMono(8.5f, FontStyle.Regular),
+                Font = Typography.GetMono(9.5f, FontStyle.Regular),
                 BorderStyle = BorderStyle.FixedSingle,
                 Text = initialText ?? string.Empty
             };
@@ -223,7 +239,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 Alignment = TabAlignment.Top,
-                Font = Typography.Get(9.5f, Typography.Weight.Semibold)
+                Font = Typography.Get(10.5f, Typography.Weight.Semibold)
             };
             tabs.TabPages.AddRange(pages);
             return tabs;

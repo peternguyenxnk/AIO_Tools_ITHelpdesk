@@ -73,7 +73,7 @@ namespace Optimizer {
         TabPage BuildScanTab()
         {
             TabPage page = new TabPage("1 · Scan Targets");
-            TableLayoutPanel root = PanelUi.Rows(64, 76, 34, 0, 104);
+            TableLayoutPanel root = PanelUi.Rows(74, 80, 38, 0, 104);
             root.Controls.Add(PanelUi.Header(
                 "SECURITY / THREAT TRIAGE",
                 "YARA Malware & IOC Scanner",
@@ -150,7 +150,7 @@ namespace Optimizer {
         TabPage BuildRulesTab()
         {
             TabPage page = new TabPage("2 · Rules & Engine");
-            TableLayoutPanel root = PanelUi.Rows(64, 76, 40, 0, 104);
+            TableLayoutPanel root = PanelUi.Rows(74, 80, 42, 0, 104);
             root.Controls.Add(PanelUi.Header(
                 "SECURITY / THREAT TRIAGE",
                 "YARA Engine & Rule Pack",
@@ -209,7 +209,7 @@ namespace Optimizer {
         TabPage BuildFindingsTab()
         {
             TabPage page = new TabPage("3 · Findings & Report");
-            TableLayoutPanel root = PanelUi.Rows(64, 40, 0, 28);
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
             root.Controls.Add(PanelUi.Header(
                 "SECURITY / THREAT TRIAGE",
                 "Findings & ISO/IEC 27001 Report",

@@ -1,4 +1,4 @@
-﻿{
+{
 	"subSystem": "System",
 	"subPrivacy": "Privacy",
 	"subGaming": "Gaming",
@@ -302,7 +302,7 @@
 	"cisBenchmarkTab": "CIS Benchmark Win11",
 	"deviceDriverTab": "Devices & Drivers",
 	"networkMonitorTab": "Network Monitor",
-	"applicationConfigTab": "Application Config",
+	"applicationConfigTab": "Report & Dispatch",
 	"toolHWCopy": "Copy",
 	"toolHWGoogle": "Search with Google",
 	"toolHWDuck": "Search with DuckDuckGo",

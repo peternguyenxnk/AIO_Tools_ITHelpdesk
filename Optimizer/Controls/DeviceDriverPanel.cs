@@ -64,7 +64,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 Alignment = TabAlignment.Top,
-                Font = Typography.Get(9.5f, Typography.Weight.Semibold)
+                Font = Typography.Get(10.5f, Typography.Weight.Semibold)
             };
 
             _tabDevices = BuildDevicesTab();
@@ -310,13 +310,24 @@ namespace Optimizer {
                 HideSelection = false,
                 OwnerDraw = true,
                 BorderStyle = BorderStyle.FixedSingle,
-                Font = Typography.Get(9F, Typography.Weight.Regular)
+                Font = Typography.Get(10F, Typography.Weight.Regular)
             };
             for (int i = 0; i < headers.Length; i++) lv.Columns.Add(headers[i], Draw.SI(widths[i]));
+            lv.Resize += (s, e) => StretchLastColumn(lv);
+            lv.HandleCreated += (s, e) => StretchLastColumn(lv);
             lv.DrawColumnHeader += DrawHeader;
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += DrawSubItem;
             return lv;
+        }
+
+        static void StretchLastColumn(ListView lv)
+        {
+            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
+            int used = 0;
+            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
+            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
+            if (last > Draw.SI(80)) lv.Columns[lv.Columns.Count - 1].Width = last;
         }
 
         void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
@@ -329,7 +340,7 @@ namespace Optimizer {
                 e.Graphics.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             }
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y, Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Typography.Get(8.5f, Typography.Weight.Semibold), r, p.TextSecondary,
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Typography.Get(9.5f, Typography.Weight.Semibold), r, p.TextSecondary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
@@ -347,7 +358,7 @@ namespace Optimizer {
 
             Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y, Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, text,
-                e.ColumnIndex == 0 ? Typography.Get(9F, Typography.Weight.Semibold) : Typography.Get(9F, Typography.Weight.Regular),
+                e.ColumnIndex == 0 ? Typography.Get(10F, Typography.Weight.Semibold) : Typography.Get(10F, Typography.Weight.Regular),
                 r, fg, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 

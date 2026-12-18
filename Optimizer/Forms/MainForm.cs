@@ -1296,6 +1296,7 @@ namespace Optimizer {
             InitYaraScannerTab();
             InitDiagnosticsTab();
             InitApplicationConfigTab();
+            InitHardwarePanel(); 
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -6326,6 +6327,19 @@ namespace Optimizer {
             executionControlTab.Text = Translate("executionControlTab");
         }
 
+        // Grouped Hardware inventory replaces the single long designer tree (owner feedback
+        // 2026-12-18). Designer controls stay in place (hidden) so existing tree/save/copy
+        // handlers and translations keep compiling; HardwarePanel provides its own Save/Copy.
+        void InitHardwarePanel()
+        {
+            if (indiciumTab == null) return;
+            foreach (Control control in indiciumTab.Controls)
+                control.Visible = false;
+            HardwarePanel panel = new HardwarePanel();
+            indiciumTab.Controls.Add(panel);
+            panel.BringToFront();
+        }
+
         void InitApplicationConfigTab()
         {
             applicationConfigTab = new TabPage();
@@ -6488,7 +6502,7 @@ namespace Optimizer {
             if (key == "diagnosticsTab")
                 return "Hardware Diagnostics";
             if (key == "applicationConfigTab")
-                return "Application Config";
+                return "Report & Dispatch";
             return key;
         }
     }

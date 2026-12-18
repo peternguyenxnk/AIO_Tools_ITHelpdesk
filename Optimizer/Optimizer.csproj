@@ -128,6 +128,9 @@
     <Compile Include="Controls\DiagnosticsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\HardwarePanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="CisBenchmarkHelper.cs" />
     <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="SystemDashboardHelper.cs" />

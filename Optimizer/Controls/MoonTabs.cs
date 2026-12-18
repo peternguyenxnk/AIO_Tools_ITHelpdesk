@@ -75,7 +75,7 @@ namespace Optimizer {
             }
             Size textSize = TextRenderer.MeasureText(maxTitle, this.Font);
 
-            SendMessage(this.Handle, 0x1300 + 49, IntPtr.Zero, (IntPtr)textSize.Width);
+            SendMessage(this.Handle, 0x1300 + 49, IntPtr.Zero, (IntPtr)(textSize.Width + Draw.SI(32)));
         }
 
         protected override void Dispose(bool disposing)
@@ -97,9 +97,12 @@ namespace Optimizer {
             Alignment = TabAlignment.Top;
 
             Margin = new Padding(0);
-            Padding = new Point(0, 0);
+            // Generous header padding + Normal size mode: each header sizes to its
+            // full title text. Fixed mode truncated titles ("Scan Targe...", "Device Healt...").
+            Padding = new Point(Draw.SI(16), Draw.SI(7));
+            ItemSize = new Size(Draw.SI(120), Draw.SI(36));
 
-            this.SizeMode = TabSizeMode.Fixed;
+            this.SizeMode = TabSizeMode.Normal;
         }
 
         private void SetDragState()
@@ -352,11 +355,13 @@ namespace Optimizer {
                 Rectangle head = GetTabRect(i);
                 bool selected = i == SelectedIndex;
 
-                if (!selected && i == _hoverIndex)
+                if (selected || i == _hoverIndex)
                 {
+                    // Selected tab gets a clear filled highlight (accent blend), hover a subtle one.
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    using (GraphicsPath path = Draw.RoundedRect(RectangleF.Inflate(head, -2, -3), Draw.S(4)))
-                    using (SolidBrush b = new SolidBrush(p.ControlHover))
+                    Color fill = selected ? ColorMath.Blend(p.WindowBg, p.Accent, p.IsDark ? 0.22 : 0.14) : p.ControlHover;
+                    using (GraphicsPath path = Draw.RoundedRect(RectangleF.Inflate(head, -2, -3), Draw.S(5)))
+                    using (SolidBrush b = new SolidBrush(fill))
                     {
                         g.FillPath(b, path);
                     }
