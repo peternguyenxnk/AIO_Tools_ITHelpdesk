@@ -83,6 +83,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
   </ItemGroup>
@@ -133,6 +134,7 @@
     </Compile>
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="NetworkToolsHelper.cs" />
+    <Compile Include="NetworkExtrasHelper.cs" />
     <Compile Include="Controls\NetworkToolsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -140,9 +142,24 @@
     <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="SystemDashboardHelper.cs" />
     <Compile Include="YaraScannerHelper.cs" />
+    <Compile Include="YaraQuarantineHelper.cs" />
+    <Compile Include="YaraRulePackHelper.cs" />
+    <Compile Include="ScheduledYaraScanHelper.cs" />
     <Compile Include="HardwareDiagnosticsHelper.cs" />
     <Compile Include="AuditReportGenerator.cs" />
+    <Compile Include="SystemReportCollectors.cs" />
+    <Compile Include="SystemReportAssessment.cs" />
+    <Compile Include="SystemReportHtmlRenderer.cs" />
     <Compile Include="ReportDeliveryService.cs" />
+    <Compile Include="ChannelValidationHelper.cs" />
+    <Compile Include="DeliveryLogStore.cs" />
+    <Compile Include="SecretProtectionHelper.cs" />
+    <Compile Include="ReportRedactionHelper.cs" />
+    <Compile Include="AssetInventoryHelper.cs" />
+    <Compile Include="ScheduledReportHelper.cs" />
+    <Compile Include="Controls\AssetSchedulePanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Models\ReportAppConfig.cs" />
     <Compile Include="Controls\MoonToggle.cs">
       <SubType>Component</SubType>

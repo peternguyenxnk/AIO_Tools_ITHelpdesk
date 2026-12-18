@@ -17,6 +17,9 @@ namespace Optimizer {
         ReportAppConfig _config = new ReportAppConfig();
         string _configPath = string.Empty;
         bool _isBusy;
+        readonly ToolTip _toolTip = new ToolTip();
+        readonly Timer _retryTimer = new Timer();
+        ReportRedactionOptions _redaction = new ReportRedactionOptions();
 
         // Top dispatch card (Send ISO 27001 Audit Report)
         Panel _dispatchPanel;
@@ -47,6 +50,9 @@ namespace Optimizer {
         CheckBox _teamsEnabledChk;
         TextBox _teamsWebhookBox;
         Label _teamsValidationLbl;
+        Label _teamsBadgeLbl;
+        Label _teamsResultLbl;
+        FluentButton _validateTeamsBtn;
         FluentButton _testTeamsBtn;
 
         // 2. Slack
@@ -55,6 +61,9 @@ namespace Optimizer {
         TextBox _slackBotTokenBox;
         TextBox _slackChannelIdBox;
         Label _slackValidationLbl;
+        Label _slackBadgeLbl;
+        Label _slackResultLbl;
+        FluentButton _validateSlackBtn;
         FluentButton _testSlackBtn;
 
         // 3. Discord
@@ -62,6 +71,9 @@ namespace Optimizer {
         TextBox _discordBotTokenBox;
         TextBox _discordChannelIdBox;
         Label _discordValidationLbl;
+        Label _discordBadgeLbl;
+        Label _discordResultLbl;
+        FluentButton _validateDiscordBtn;
         FluentButton _testDiscordBtn;
 
         // 4. Telegram
@@ -69,6 +81,9 @@ namespace Optimizer {
         TextBox _telegramBotTokenBox;
         TextBox _telegramChatIdBox;
         Label _telegramValidationLbl;
+        Label _telegramBadgeLbl;
+        Label _telegramResultLbl;
+        FluentButton _validateTelegramBtn;
         FluentButton _testTelegramBtn;
 
         // 5. Email (SMTP)
@@ -82,13 +97,37 @@ namespace Optimizer {
         TextBox _emailToBox;
         TextBox _emailReplyToBox;
         Label _emailValidationLbl;
+        Label _emailBadgeLbl;
+        Label _emailResultLbl;
+        FluentButton _validateEmailBtn;
         FluentButton _testEmailBtn;
+
+        // 6. Delivery log & offline retry queue (Batch B item 5)
+        PanelUi.BufferedListView _deliveryList;
+        FluentButton _retrySelectedBtn;
+        FluentButton _retryDueBtn;
+        FluentButton _clearFinishedBtn;
+        FluentButton _clearAllBtn;
+        Label _deliveryHintLbl;
+
+        // 8. Asset inventory / diff / weekly schedule (Batch C items 8-10)
+        AssetSchedulePanel _assetPanel;
+
+        // 7. Privacy (redaction) & secret protection (Batch B items 6-7)
+        CheckBox _maskIpsChk;
+        CheckBox _maskUsernamesChk;
+        CheckBox _maskWifiChk;
+        CheckBox _maskSerialsChk;
+        Label _secretStatusLbl;
+        FluentButton _protectSecretsBtn;
+        FluentButton _restorePlaintextBtn;
 
         readonly List<Label> _allLabels = new List<Label>();
         readonly List<TextBox> _allInputs = new List<TextBox>();
         readonly List<TextBox> _secretInputs = new List<TextBox>();
         readonly List<CheckBox> _allChecks = new List<CheckBox>();
         readonly List<FluentButton> _allButtons = new List<FluentButton>();
+        readonly List<Label> _badgeLabels = new List<Label>();
 
         public ApplicationConfigPanel()
         {
@@ -96,7 +135,23 @@ namespace Optimizer {
             Dock = DockStyle.Fill;
 
             BuildUi();
+            _redaction = ReportRedactionHelper.Load();
+            LoadRedactionIntoUi();
             ReloadFromConfigJs(false);
+            RefreshDeliveryList();
+            RefreshSecretStatus();
+            int queued = DeliveryLogStore.QueuedCount();
+            if (queued > 0)
+            {
+                AppendLog("[INFO] " + queued + " report deliver(ies) queued for offline retry. " +
+                          "They retry automatically when due while this panel is open, or use Delivery Log tab > Retry due now.");
+            }
+            // Offline retry: check once a minute while the panel exists.
+            // Started on HandleCreated (never sample/send before the handle
+            // exists - Dashboard Batch 0 lesson).
+            _retryTimer.Interval = 60000;
+            _retryTimer.Tick += (s, e) => RetryDueAsync(false);
+            HandleCreated += (s, e) => { if (!_retryTimer.Enabled) _retryTimer.Start(); };
             ApplyTheme(ThemeManager.Current);
         }
 
@@ -137,6 +192,9 @@ namespace Optimizer {
             _platformTabs.TabPages.Add(BuildDiscordTab());
             _platformTabs.TabPages.Add(BuildTelegramTab());
             _platformTabs.TabPages.Add(BuildEmailTab());
+            _platformTabs.TabPages.Add(BuildDeliveryTab());
+            _platformTabs.TabPages.Add(BuildPrivacyTab());
+            _platformTabs.TabPages.Add(BuildAssetTab());
             root.Controls.Add(_platformTabs, 0, 1);
 
             // Row 2: Activity / Audit Delivery Log
@@ -252,19 +310,25 @@ namespace Optimizer {
         TabPage BuildTeamsTab()
         {
             TabPage tab = new TabPage("\u25A6  MS Teams") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
-            TableLayoutPanel g = CreateFormGrid(4);
+            TableLayoutPanel g = CreateFormGrid(5);
 
             _teamsEnabledChk = MakeCheck("Enable Microsoft Teams Webhook Reporting", false);
             _teamsEnabledChk.CheckedChanged += (s, e) => OnEditorChanged();
             _teamsWebhookBox = MakeInput(true);
             _teamsWebhookBox.TextChanged += (s, e) => OnEditorChanged();
             _teamsValidationLbl = MakeLabel("", false);
-            _testTeamsBtn = MakeButton("Test MS Teams Delivery", ButtonKind.Standard, 190, () => RunSingleTestAsync("msteams"));
+            _teamsBadgeLbl = MakeBadge();
+            _teamsResultLbl = MakeLabel("No test sent yet.", false);
+            _validateTeamsBtn = MakeButton("Validate (no send)", ButtonKind.Standard, 160, () => ValidateChannel("msteams", true));
+            _testTeamsBtn = MakeButton("Test Send", ButtonKind.Standard, 130, () => RunSingleTestAsync("msteams"));
+            SetTip(_validateTeamsBtn, "Checks the webhook URL shape only. Nothing is sent and the URL stays masked.");
+            SetTip(_testTeamsBtn, "Sends one clearly labeled [TEST] message to this Teams channel. No audit data is included.");
 
             AddFormRow(g, 0, "Status:", _teamsEnabledChk);
             AddFormRow(g, 1, "Webhook URL (HTTPS):", _teamsWebhookBox);
             AddFormRow(g, 2, "Validation:", _teamsValidationLbl);
-            AddFormRow(g, 3, "Action:", _testTeamsBtn);
+            AddFormRow(g, 3, "Action:", MakeActionFlow(_teamsBadgeLbl, _validateTeamsBtn, _testTeamsBtn));
+            AddFormRow(g, 4, "Last result:", _teamsResultLbl);
 
             tab.Controls.Add(g);
             return tab;
@@ -273,7 +337,7 @@ namespace Optimizer {
         TabPage BuildSlackTab()
         {
             TabPage tab = new TabPage("#  Slack") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
-            TableLayoutPanel g = CreateFormGrid(6);
+            TableLayoutPanel g = CreateFormGrid(7);
 
             _slackEnabledChk = MakeCheck("Enable Slack Reporting (Webhook and/or Bot File Upload)", false);
             _slackEnabledChk.CheckedChanged += (s, e) => OnEditorChanged();
@@ -284,14 +348,20 @@ namespace Optimizer {
             _slackChannelIdBox = MakeInput(false);
             _slackChannelIdBox.TextChanged += (s, e) => OnEditorChanged();
             _slackValidationLbl = MakeLabel("", false);
-            _testSlackBtn = MakeButton("Test Slack Delivery", ButtonKind.Standard, 190, () => RunSingleTestAsync("slack"));
+            _slackBadgeLbl = MakeBadge();
+            _slackResultLbl = MakeLabel("No test sent yet.", false);
+            _validateSlackBtn = MakeButton("Validate (no send)", ButtonKind.Standard, 160, () => ValidateChannel("slack", true));
+            _testSlackBtn = MakeButton("Test Send", ButtonKind.Standard, 130, () => RunSingleTestAsync("slack"));
+            SetTip(_validateSlackBtn, "Checks webhook/token/channel shape only. Nothing is sent and secrets stay masked.");
+            SetTip(_testSlackBtn, "Sends one clearly labeled [TEST] message/file to Slack. No audit data is included.");
 
             AddFormRow(g, 0, "Status:", _slackEnabledChk);
             AddFormRow(g, 1, "Webhook URL (optional):", _slackWebhookBox);
             AddFormRow(g, 2, "Bot Token (xoxb-...):", _slackBotTokenBox);
             AddFormRow(g, 3, "Channel ID (e.g. C012345):", _slackChannelIdBox);
             AddFormRow(g, 4, "Validation:", _slackValidationLbl);
-            AddFormRow(g, 5, "Action:", _testSlackBtn);
+            AddFormRow(g, 5, "Action:", MakeActionFlow(_slackBadgeLbl, _validateSlackBtn, _testSlackBtn));
+            AddFormRow(g, 6, "Last result:", _slackResultLbl);
 
             tab.Controls.Add(g);
             return tab;
@@ -300,7 +370,7 @@ namespace Optimizer {
         TabPage BuildDiscordTab()
         {
             TabPage tab = new TabPage("\u25C6  Discord") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
-            TableLayoutPanel g = CreateFormGrid(5);
+            TableLayoutPanel g = CreateFormGrid(6);
 
             _discordEnabledChk = MakeCheck("Enable Discord Bot HTML Report Upload", false);
             _discordEnabledChk.CheckedChanged += (s, e) => OnEditorChanged();
@@ -309,13 +379,19 @@ namespace Optimizer {
             _discordChannelIdBox = MakeInput(false);
             _discordChannelIdBox.TextChanged += (s, e) => OnEditorChanged();
             _discordValidationLbl = MakeLabel("", false);
-            _testDiscordBtn = MakeButton("Test Discord Bot", ButtonKind.Standard, 190, () => RunSingleTestAsync("discord"));
+            _discordBadgeLbl = MakeBadge();
+            _discordResultLbl = MakeLabel("No test sent yet.", false);
+            _validateDiscordBtn = MakeButton("Validate (no send)", ButtonKind.Standard, 160, () => ValidateChannel("discord", true));
+            _testDiscordBtn = MakeButton("Test Send", ButtonKind.Standard, 130, () => RunSingleTestAsync("discord"));
+            SetTip(_validateDiscordBtn, "Checks bot token presence and channel ID shape only. Nothing is sent and the token stays masked.");
+            SetTip(_testDiscordBtn, "Sends one clearly labeled [TEST] message/file to this Discord channel. No audit data is included.");
 
             AddFormRow(g, 0, "Status:", _discordEnabledChk);
             AddFormRow(g, 1, "Bot Token", _discordBotTokenBox);
             AddFormRow(g, 2, "Channel ID (15-22 digits):", _discordChannelIdBox);
             AddFormRow(g, 3, "Validation:", _discordValidationLbl);
-            AddFormRow(g, 4, "Action:", _testDiscordBtn);
+            AddFormRow(g, 4, "Action:", MakeActionFlow(_discordBadgeLbl, _validateDiscordBtn, _testDiscordBtn));
+            AddFormRow(g, 5, "Last result:", _discordResultLbl);
 
             tab.Controls.Add(g);
             return tab;
@@ -324,7 +400,7 @@ namespace Optimizer {
         TabPage BuildTelegramTab()
         {
             TabPage tab = new TabPage("\u2708  Telegram") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
-            TableLayoutPanel g = CreateFormGrid(5);
+            TableLayoutPanel g = CreateFormGrid(6);
 
             _telegramEnabledChk = MakeCheck("Enable Telegram Bot HTML Report Upload (sendDocument)", false);
             _telegramEnabledChk.CheckedChanged += (s, e) => OnEditorChanged();
@@ -333,13 +409,19 @@ namespace Optimizer {
             _telegramChatIdBox = MakeInput(false);
             _telegramChatIdBox.TextChanged += (s, e) => OnEditorChanged();
             _telegramValidationLbl = MakeLabel("", false);
-            _testTelegramBtn = MakeButton("Test Telegram Bot", ButtonKind.Standard, 190, () => RunSingleTestAsync("telegram"));
+            _telegramBadgeLbl = MakeBadge();
+            _telegramResultLbl = MakeLabel("No test sent yet.", false);
+            _validateTelegramBtn = MakeButton("Validate (no send)", ButtonKind.Standard, 160, () => ValidateChannel("telegram", true));
+            _testTelegramBtn = MakeButton("Test Send", ButtonKind.Standard, 130, () => RunSingleTestAsync("telegram"));
+            SetTip(_validateTelegramBtn, "Checks bot token format (<id>:<secret>) and chat ID shape only. Nothing is sent and the token stays masked.");
+            SetTip(_testTelegramBtn, "Sends one clearly labeled [TEST] document to this Telegram chat. No audit data is included.");
 
             AddFormRow(g, 0, "Status:", _telegramEnabledChk);
             AddFormRow(g, 1, "Bot Token (<id>:<secret>):", _telegramBotTokenBox);
             AddFormRow(g, 2, "Chat ID (-100... or @chan):", _telegramChatIdBox);
             AddFormRow(g, 3, "Validation:", _telegramValidationLbl);
-            AddFormRow(g, 4, "Action:", _testTelegramBtn);
+            AddFormRow(g, 4, "Action:", MakeActionFlow(_telegramBadgeLbl, _validateTelegramBtn, _testTelegramBtn));
+            AddFormRow(g, 5, "Last result:", _telegramResultLbl);
 
             tab.Controls.Add(g);
             return tab;
@@ -348,7 +430,7 @@ namespace Optimizer {
         TabPage BuildEmailTab()
         {
             TabPage tab = new TabPage("\u2709  Email (SMTP)")  { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)), AutoScroll = true };
-            TableLayoutPanel g = CreateFormGrid(9);
+            TableLayoutPanel g = CreateFormGrid(10);
 
             _emailEnabledChk = MakeCheck("Enable SMTP Email HTML Report Attachment", false);
             _emailEnabledChk.CheckedChanged += (s, e) => OnEditorChanged();
@@ -383,7 +465,12 @@ namespace Optimizer {
             _emailReplyToBox = MakeInput(false);
             _emailReplyToBox.TextChanged += (s, e) => OnEditorChanged();
             _emailValidationLbl = MakeLabel("", false);
-            _testEmailBtn = MakeButton("Test Email Delivery", ButtonKind.Standard, 190, () => RunSingleTestAsync("email"));
+            _emailBadgeLbl = MakeBadge();
+            _emailResultLbl = MakeLabel("No test sent yet.", false);
+            _validateEmailBtn = MakeButton("Validate (no send)", ButtonKind.Standard, 160, () => ValidateChannel("email", true));
+            _testEmailBtn = MakeButton("Test Send", ButtonKind.Standard, 130, () => RunSingleTestAsync("email"));
+            SetTip(_validateEmailBtn, "Checks SMTP host/port and address formats only. No email is sent and the password stays masked.");
+            SetTip(_testEmailBtn, "Sends one clearly labeled [TEST] email with a small test attachment. No audit data is included.");
 
             AddFormRow(g, 0, "Status:", _emailEnabledChk);
             AddFormRow(g, 1, "SMTP Host & Port:", hostPortFlow);
@@ -393,10 +480,176 @@ namespace Optimizer {
             AddFormRow(g, 5, "To Emails (, or ;):", _emailToBox);
             AddFormRow(g, 6, "Reply-To Application:", _emailReplyToBox);
             AddFormRow(g, 7, "Validation:", _emailValidationLbl);
-            AddFormRow(g, 8, "Action:", _testEmailBtn);
+            AddFormRow(g, 8, "Action:", MakeActionFlow(_emailBadgeLbl, _validateEmailBtn, _testEmailBtn));
+            AddFormRow(g, 9, "Last result:", _emailResultLbl);
 
             tab.Controls.Add(g);
             return tab;
+        }
+
+        TabPage BuildDeliveryTab()
+        {
+            TabPage tab = new TabPage("Delivery Log & Retry") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TableLayoutPanel g = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(Draw.SI(6))
+            };
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(48)));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(34)));
+
+            _deliveryList = PanelUi.ListView(
+                new[] { "Time (local)", "Channel", "Kind", "Status", "Attempts", "Next retry", "Detail (no secrets, no report body)" },
+                new[] { 150, 130, 80, 90, 80, 150, 420 });
+            g.Controls.Add(_deliveryList, 0, 0);
+
+            FlowLayoutPanel actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Padding = new Padding(0, Draw.SI(6), 0, 0)
+            };
+            _retrySelectedBtn = MakeButton("Retry selected", ButtonKind.Primary, 150, () => RetrySelectedAsync());
+            _retryDueBtn = MakeButton("Retry due now", ButtonKind.Standard, 150, () => RetryDueAsync(true));
+            _clearFinishedBtn = MakeButton("Clear finished", ButtonKind.Standard, 150, () => ClearFinishedDeliveries());
+            _clearAllBtn = MakeButton("Clear all", ButtonKind.Standard, 120, () => ClearAllDeliveries());
+            SetTip(_retrySelectedBtn, "Retries the selected queued/failed report delivery now, ignoring its backoff time. The HTML file must still exist locally.");
+            SetTip(_retryDueBtn, "Retries every queued delivery whose backoff time has passed.");
+            SetTip(_clearFinishedBtn, "Removes succeeded/failed log rows. Queued retries are kept.");
+            SetTip(_clearAllBtn, "Removes the whole delivery log, including queued retries that have not been sent yet.");
+            actions.Controls.AddRange(new Control[] { _retrySelectedBtn, _retryDueBtn, _clearFinishedBtn, _clearAllBtn });
+            g.Controls.Add(actions, 0, 1);
+
+            _deliveryHintLbl = MakeLabel(
+                "Failed report sends queue here with backoff (1, 2, 4, 8 min, max 5 attempts) and survive restart. " +
+                "The log stores no secrets and no report body; retry re-reads the local HTML file.", false);
+            g.Controls.Add(_deliveryHintLbl, 0, 2);
+
+            tab.Controls.Add(g);
+            return tab;
+        }
+
+        TabPage BuildPrivacyTab()
+        {
+            TabPage tab = new TabPage("Privacy & Secrets") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)), AutoScroll = true };
+            TableLayoutPanel g = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 6,
+                Padding = new Padding(Draw.SI(6))
+            };
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(36)));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(150)));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(36)));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(44)));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(52)));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            Label redactTitle = MakeLabel("Report redaction (applied before the SHA-256 digest, state printed in the report)", true);
+            g.Controls.Add(redactTitle, 0, 0);
+
+            FlowLayoutPanel checks = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false
+            };
+            _maskIpsChk = MakeCheck("Mask IP addresses (NIC DNS servers, HOSTS entries)", true);
+            _maskUsernamesChk = MakeCheck("Mask usernames (operator account, C:\\Users\\... paths)", true);
+            _maskWifiChk = MakeCheck("Mask Wi-Fi SSID / passwords if present in report text", true);
+            _maskSerialsChk = MakeCheck("Mask device serial numbers if present in report text", true);
+            SetTip(_maskIpsChk, "Beginner tip: keep ON when sending to chat channels. Turn OFF only for a full internal network audit.");
+            SetTip(_maskUsernamesChk, "Beginner tip: hides who ran the audit and profile paths. Keep ON for external sharing.");
+            SetTip(_maskWifiChk, "Beginner tip: Wi-Fi names/passwords should never travel in a chat report. Keep ON.");
+            SetTip(_maskSerialsChk, "Beginner tip: serials identify a specific machine. Keep ON unless asset tracking needs them.");
+            _maskIpsChk.CheckedChanged += (s, e) => OnRedactionChanged();
+            _maskUsernamesChk.CheckedChanged += (s, e) => OnRedactionChanged();
+            _maskWifiChk.CheckedChanged += (s, e) => OnRedactionChanged();
+            _maskSerialsChk.CheckedChanged += (s, e) => OnRedactionChanged();
+            checks.Controls.AddRange(new Control[] { _maskIpsChk, _maskUsernamesChk, _maskWifiChk, _maskSerialsChk });
+            g.Controls.Add(checks, 0, 1);
+
+            Label secretTitle = MakeLabel("Channel secret protection (Windows DPAPI, current user only)", true);
+            g.Controls.Add(secretTitle, 0, 2);
+
+            _secretStatusLbl = MakeLabel("Secret storage: checking...", false);
+            g.Controls.Add(_secretStatusLbl, 0, 3);
+
+            FlowLayoutPanel secretActions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false
+            };
+            _protectSecretsBtn = MakeButton("Protect secrets now (DPAPI)", ButtonKind.Primary, 230, () => SaveToConfigJs());
+            _restorePlaintextBtn = MakeButton("Restore plaintext to config.js", ButtonKind.Standard, 240, () => RestorePlaintextSecrets());
+            SetTip(_protectSecretsBtn, "Saves config.js with tokens/passwords encrypted by Windows DPAPI for your Windows account and blanked in config.js.");
+            SetTip(_restorePlaintextBtn, "Rollback: writes tokens/passwords back into config.js as plaintext and deletes the protected store. Only do this if you must move config.js by hand.");
+            secretActions.Controls.AddRange(new Control[] { _protectSecretsBtn, _restorePlaintextBtn });
+            g.Controls.Add(secretActions, 0, 4);
+
+            Label explain = MakeLabel(
+                "How it works: Save encrypts webhook URLs, bot tokens and the SMTP password with Windows DPAPI " +
+                "(only your Windows account on this PC can decrypt them) and blanks them in config.js. " +
+                "An old plaintext config.js still loads; the next Save migrates it. Copying config.js to another " +
+                "PC/user does not copy secrets - re-enter them there. Secrets are never written to logs.", false);
+            explain.AutoSize = false;
+            explain.Dock = DockStyle.Fill;
+            explain.TextAlign = ContentAlignment.TopLeft;
+            g.Controls.Add(explain, 0, 5);
+
+            tab.Controls.Add(g);
+            return tab;
+        }
+
+        TabPage BuildAssetTab()
+        {
+            // Batch C items 8-10 live in their own panel (classified
+            // sub-tabs: Asset Inventory / Change Diff / Weekly Schedule)
+            // so this file stays focused on channels + dispatch.
+            TabPage tab = new TabPage("Asset & Schedule") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(10)) };
+            _assetPanel = new AssetSchedulePanel();
+            tab.Controls.Add(_assetPanel);
+            return tab;
+        }
+
+        Label MakeBadge()
+        {
+            Label badge = new Label
+            {
+                Text = "MISSING",
+                AutoSize = true,
+                Font = Typography.Get(9.5f, Typography.Weight.Semibold),
+                BorderStyle = BorderStyle.FixedSingle,
+                Padding = new Padding(Draw.SI(8), Draw.SI(4), Draw.SI(8), Draw.SI(4)),
+                Margin = new Padding(0, Draw.SI(2), Draw.SI(12), 0)
+            };
+            _badgeLabels.Add(badge);
+            return badge;
+        }
+
+        FlowLayoutPanel MakeActionFlow(Label badge, FluentButton validateBtn, FluentButton testBtn)
+        {
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false
+            };
+            flow.Controls.AddRange(new Control[] { badge, validateBtn, testBtn });
+            return flow;
+        }
+
+        void SetTip(Control control, string text)
+        {
+            if (control != null) _toolTip.SetToolTip(control, text);
         }
 
         TableLayoutPanel CreateFormGrid(int rows)
@@ -545,6 +798,7 @@ namespace Optimizer {
             }
 
             RefreshValidationAndDeliveryVisibility();
+            RefreshSecretStatus();
         }
 
         void SyncUiToModel()
@@ -602,11 +856,14 @@ namespace Optimizer {
             bool vTelegram = _config.Channels.Telegram.IsValid(out rTelegram);
             bool vEmail = _config.Channels.Email.IsValid(out rEmail);
 
-            _teamsValidationLbl.Text = rTeams;
-            _slackValidationLbl.Text = rSlack;
-            _discordValidationLbl.Text = rDiscord;
-            _telegramValidationLbl.Text = rTelegram;
-            _emailValidationLbl.Text = rEmail;
+            // Badges/detail come from the format validator (item 4): they also
+            // explain a correctly filled but disabled channel, which IsValid
+            // alone would only call "disabled".
+            ApplyValidation("msteams", _teamsBadgeLbl, _teamsValidationLbl);
+            ApplyValidation("slack", _slackBadgeLbl, _slackValidationLbl);
+            ApplyValidation("discord", _discordBadgeLbl, _discordValidationLbl);
+            ApplyValidation("telegram", _telegramBadgeLbl, _telegramValidationLbl);
+            ApplyValidation("email", _emailBadgeLbl, _emailValidationLbl);
 
             // Core requirement: unconfigured or invalid channels MUST NOT appear in the delivery UI!
             _sendTeamsChk.Visible = vTeams;
@@ -620,6 +877,82 @@ namespace Optimizer {
             _sendSelectedBtn.Visible = validCount > 0;
         }
 
+        ChannelValidationResult ApplyValidation(string channelKey, Label badge, Label detail)
+        {
+            ChannelValidationResult result = ChannelValidationHelper.Validate(channelKey, _config);
+            if (badge != null)
+            {
+                badge.Text = result.BadgeText;
+                Palette palette = ThemeManager.Current;
+                Color fg = result.Status == ChannelConfigStatus.Configured
+                    ? PanelUi.StatusColor("PASS", palette)
+                    : result.Status == ChannelConfigStatus.Invalid
+                        ? PanelUi.StatusColor("FAIL", palette)
+                        : PanelUi.StatusColor("WARN", palette);
+                badge.ForeColor = fg;
+                badge.BackColor = Color.FromArgb(36, fg);
+            }
+            if (detail != null) detail.Text = result.Detail;
+            return result;
+        }
+
+        Label BadgeFor(string channelKey)
+        {
+            switch (channelKey)
+            {
+                case "msteams": return _teamsBadgeLbl;
+                case "slack": return _slackBadgeLbl;
+                case "discord": return _discordBadgeLbl;
+                case "telegram": return _telegramBadgeLbl;
+                case "email": return _emailBadgeLbl;
+                default: return null;
+            }
+        }
+
+        Label ResultLabelFor(string channelKey)
+        {
+            switch (channelKey)
+            {
+                case "msteams": return _teamsResultLbl;
+                case "slack": return _slackResultLbl;
+                case "discord": return _discordResultLbl;
+                case "telegram": return _telegramResultLbl;
+                case "email": return _emailResultLbl;
+                default: return null;
+            }
+        }
+
+        Label DetailLabelFor(string channelKey)
+        {
+            switch (channelKey)
+            {
+                case "msteams": return _teamsValidationLbl;
+                case "slack": return _slackValidationLbl;
+                case "discord": return _discordValidationLbl;
+                case "telegram": return _telegramValidationLbl;
+                case "email": return _emailValidationLbl;
+                default: return null;
+            }
+        }
+
+        // Validate button (item 4): format checks only, nothing is sent.
+        ChannelValidationResult ValidateChannel(string channelKey, bool logIt)
+        {
+            SyncUiToModel();
+            ChannelValidationResult result = ApplyValidation(
+                channelKey, BadgeFor(channelKey), DetailLabelFor(channelKey));
+            RefreshValidationAndDeliveryVisibility();
+            if (logIt)
+            {
+                AppendLog("[VALIDATE] " + result.ChannelName + ": " + result.BadgeText +
+                          " - " + result.Detail + " (nothing sent)");
+                Label resultLbl = ResultLabelFor(channelKey);
+                if (resultLbl != null)
+                    resultLbl.Text = "Validate: " + result.BadgeText + " (nothing sent).";
+            }
+            return result;
+        }
+
         void SaveToConfigJs()
         {
             try
@@ -629,11 +962,13 @@ namespace Optimizer {
                 {
                     _configPath = ConfigJsHelper.ResolveConfigJsPath();
                 }
-                ConfigJsHelper.Save(_config, _configPath);
+                string saveStatus = string.Empty;
+                ConfigJsHelper.SaveWithStatus(_config, _configPath, out saveStatus);
                 _configStatusLabel.Text = "Saved: " + Path.GetFileName(_configPath);
                 RefreshValidationAndDeliveryVisibility();
-                AppendLog("[OK] Saved configuration to " + _configPath);
-                FluentMessageBox.Show(this, "Saved channel configuration to:\n" + _configPath, "Application Config", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                RefreshSecretStatus();
+                AppendLog("[OK] " + saveStatus + " (" + _configPath + ")");
+                FluentMessageBox.Show(this, saveStatus + "\n" + _configPath, "Report & Dispatch", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -642,13 +977,40 @@ namespace Optimizer {
             }
         }
 
-        void ExportAndPreviewReport()
+        // Batch G: comprehensive report collection (WMI/registry/process
+        // probes) runs off the UI thread with progress in the status log.
+        // Progress callbacks arrive on a worker thread, so they are
+        // marshaled back before touching any control.
+        Action<string> ReportProgress()
         {
+            return delegate(string message)
+            {
+                if (IsDisposed) return;
+                try
+                {
+                    if (InvokeRequired)
+                    {
+                        BeginInvoke(new Action(delegate
+                        {
+                            if (!IsDisposed) AppendLog("[REPORT] " + message);
+                        }));
+                    }
+                    else AppendLog("[REPORT] " + message);
+                }
+                catch (ObjectDisposedException) { /* panel closed mid-report */ }
+                catch (InvalidOperationException) { /* handle not created yet */ }
+            };
+        }
+
+        async void ExportAndPreviewReport()
+        {
+            SetBusy(true);
             try
             {
                 SyncUiToModel();
-                GeneratedAuditReport report = AuditReportGenerator.BuildAndSave(_config, _operatorNoteBox.Text);
-                AppendLog("[OK] Generated ISO 27001 HTML report: " + report.FilePath + " (SHA-256: " + report.Sha256Digest.Substring(0, 16) + "...)");
+                GeneratedAuditReport report = await AuditReportGenerator
+                    .BuildAndSaveAsync(_config, _operatorNoteBox.Text, ReportProgress());
+                AppendLog("[OK] Generated ISO 27001 HTML report: " + report.FilePath + " (SHA-256: " + report.Sha256Digest.Substring(0, 16) + "...) | Redaction: " + report.RedactionSummary);
 
                 try
                 {
@@ -664,44 +1026,44 @@ namespace Optimizer {
                 AppendLog("[ERROR] Report generation failed: " + ex.Message);
                 FluentMessageBox.Show(this, "Report generation failed:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            finally
+            {
+                SetBusy(false);
+            }
         }
 
+        // Test Send (item 4): one clearly labeled [TEST] message with no
+        // audit data, result shown on the channel tab and in the delivery log.
         async void RunSingleTestAsync(string channelKey)
         {
-            SyncUiToModel();
-            RefreshValidationAndDeliveryVisibility();
+            ChannelValidationResult validation = ValidateChannel(channelKey, false);
+            Label resultLbl = ResultLabelFor(channelKey);
+            if (validation.Status != ChannelConfigStatus.Configured || !validation.Enabled)
+            {
+                string blocked = "Test not sent: " + validation.BadgeText + " - " + validation.Detail;
+                if (resultLbl != null) resultLbl.Text = blocked;
+                AppendLog("[TEST] " + validation.ChannelName + ": " + blocked);
+                return;
+            }
 
             SetBusy(true);
             try
             {
-                GeneratedAuditReport report = AuditReportGenerator.BuildAndSave(_config, "[Channel Test] " + _operatorNoteBox.Text);
-                ChannelDeliveryResult res = null;
-
-                switch (channelKey)
-                {
-                    case "msteams":
-                        res = await ReportDeliveryService.SendTeamsAsync(_config.Channels.MsTeams, report);
-                        break;
-                    case "slack":
-                        res = await ReportDeliveryService.SendSlackAsync(_config.Channels.Slack, report);
-                        break;
-                    case "discord":
-                        res = await ReportDeliveryService.SendDiscordAsync(_config.Channels.Discord, report);
-                        break;
-                    case "telegram":
-                        res = await ReportDeliveryService.SendTelegramAsync(_config.Channels.Telegram, report);
-                        break;
-                    case "email":
-                        res = await ReportDeliveryService.SendEmailAsync(_config.Channels.Email, _config, report);
-                        break;
-                    default:
-                        return;
-                }
-
-                AppendLog((res.Success ? "[OK] " : "[FAIL] ") + res.ChannelName + ": " + res.Message);
-                FluentMessageBox.Show(this, res.ChannelName + ": " + res.Message,
-                    res.Success ? "Channel Test Passed" : "Channel Test Failed",
-                    MessageBoxButtons.OK, res.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                GeneratedAuditReport testReport = ReportDeliveryService.BuildTestReport(channelKey, _config);
+                ChannelDeliveryResult res = await ReportDeliveryService.SendChannelAsync(
+                    channelKey, _config, testReport, true);
+                string line = (res.Success ? "[OK] " : "[FAIL] ") + res.ChannelName + " test: " + res.Message;
+                AppendLog(line);
+                if (resultLbl != null && !resultLbl.IsDisposed)
+                    resultLbl.Text = "Test Send " + DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
+                                     ": " + (res.Success ? "OK - " : "FAILED - ") + res.Message;
+                RefreshDeliveryList();
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[FAIL] Test send error (" + channelKey + "): " + ex.GetType().Name);
+                if (resultLbl != null && !resultLbl.IsDisposed)
+                    resultLbl.Text = "Test Send FAILED: " + ex.GetType().Name;
             }
             finally
             {
@@ -714,19 +1076,14 @@ namespace Optimizer {
             SyncUiToModel();
             RefreshValidationAndDeliveryVisibility();
 
-            List<Func<GeneratedAuditReport, Task<ChannelDeliveryResult>>> tasks = new List<Func<GeneratedAuditReport, Task<ChannelDeliveryResult>>>();
-            if (_sendTeamsChk.Visible && _sendTeamsChk.Checked)
-                tasks.Add(r => ReportDeliveryService.SendTeamsAsync(_config.Channels.MsTeams, r));
-            if (_sendSlackChk.Visible && _sendSlackChk.Checked)
-                tasks.Add(r => ReportDeliveryService.SendSlackAsync(_config.Channels.Slack, r));
-            if (_sendDiscordChk.Visible && _sendDiscordChk.Checked)
-                tasks.Add(r => ReportDeliveryService.SendDiscordAsync(_config.Channels.Discord, r));
-            if (_sendTelegramChk.Visible && _sendTelegramChk.Checked)
-                tasks.Add(r => ReportDeliveryService.SendTelegramAsync(_config.Channels.Telegram, r));
-            if (_sendEmailChk.Visible && _sendEmailChk.Checked)
-                tasks.Add(r => ReportDeliveryService.SendEmailAsync(_config.Channels.Email, _config, r));
+            List<string> channelKeys = new List<string>();
+            if (_sendTeamsChk.Visible && _sendTeamsChk.Checked) channelKeys.Add("msteams");
+            if (_sendSlackChk.Visible && _sendSlackChk.Checked) channelKeys.Add("slack");
+            if (_sendDiscordChk.Visible && _sendDiscordChk.Checked) channelKeys.Add("discord");
+            if (_sendTelegramChk.Visible && _sendTelegramChk.Checked) channelKeys.Add("telegram");
+            if (_sendEmailChk.Visible && _sendEmailChk.Checked) channelKeys.Add("email");
 
-            if (tasks.Count == 0)
+            if (channelKeys.Count == 0)
             {
                 FluentMessageBox.Show(this, "Select at least one active delivery channel.", "Send Audit Report", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -735,29 +1092,241 @@ namespace Optimizer {
             SetBusy(true);
             try
             {
-                GeneratedAuditReport report = AuditReportGenerator.BuildAndSave(_config, _operatorNoteBox.Text);
-                AppendLog("[OK] Built audit artifact " + report.ReportId + " -> " + Path.GetFileName(report.FilePath));
+                GeneratedAuditReport report = await AuditReportGenerator
+                    .BuildAndSaveAsync(_config, _operatorNoteBox.Text, ReportProgress());
+                AppendLog("[OK] Built audit artifact " + report.ReportId + " -> " + Path.GetFileName(report.FilePath) +
+                          " | Redaction: " + report.RedactionSummary);
 
                 int okCount = 0;
                 List<string> lines = new List<string>();
-                foreach (Func<GeneratedAuditReport, Task<ChannelDeliveryResult>> job in tasks)
+                foreach (string channelKey in channelKeys)
                 {
-                    ChannelDeliveryResult res = await job(report);
+                    // Real sends are delivery-logged; failures queue for
+                    // offline retry with backoff (item 5).
+                    ChannelDeliveryResult res = await ReportDeliveryService.SendChannelAsync(
+                        channelKey, _config, report, false);
                     if (res.Success) okCount++;
-                    string line = (res.Success ? "[OK] " : "[FAIL] ") + res.ChannelName + ": " + res.Message;
+                    string line = (res.Success ? "[OK] " : "[FAIL] ") + res.ChannelName + ": " + res.Message +
+                                  (res.Success ? string.Empty : " (queued in Delivery Log for retry)");
                     lines.Add(line);
                     AppendLog(line);
+                    Label resultLbl = ResultLabelFor(channelKey);
+                    if (resultLbl != null && !resultLbl.IsDisposed)
+                        resultLbl.Text = "Report send " + DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
+                                         ": " + (res.Success ? "OK - " : "FAILED (queued) - ") + res.Message;
                 }
+                RefreshDeliveryList();
 
                 FluentMessageBox.Show(this,
-                    "Report: " + report.ReportId + "\nLocal HTML: " + report.FilePath + "\n\n" + string.Join("\n", lines),
-                    string.Format(CultureInfo.InvariantCulture, "Audit Delivery ({0}/{1} succeeded)", okCount, tasks.Count),
+                    "Report: " + report.ReportId + "\nLocal HTML: " + report.FilePath +
+                    "\nRedaction: " + report.RedactionSummary + "\n\n" + string.Join("\n", lines),
+                    string.Format(CultureInfo.InvariantCulture, "Audit Delivery ({0}/{1} succeeded)", okCount, channelKeys.Count),
                     MessageBoxButtons.OK,
-                    okCount == tasks.Count ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    okCount == channelKeys.Count ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERROR] Audit delivery failed: " + ex.GetType().Name + " - " + ex.Message);
             }
             finally
             {
                 SetBusy(false);
+            }
+        }
+
+        // ---- Delivery log & retry queue UI (item 5) ----
+
+        void RefreshDeliveryList()
+        {
+            if (_deliveryList == null || _deliveryList.IsDisposed) return;
+            _deliveryList.BeginUpdate();
+            try
+            {
+                _deliveryList.Items.Clear();
+                foreach (DeliveryLogEntry entry in DeliveryLogStore.LoadAll())
+                {
+                    string chip = entry.Status == "Succeeded" ? "OK"
+                        : entry.Status == "Queued" ? "WARN" : "FAIL";
+                    string detail = entry.Status + ": " + entry.Detail +
+                        (string.IsNullOrWhiteSpace(entry.ReportId) ? string.Empty : " [" + entry.ReportId + "]");
+                    ListViewItem item = new ListViewItem(
+                        entry.LastAttemptUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                    item.SubItems.Add(entry.ChannelName);
+                    item.SubItems.Add(entry.Kind);
+                    item.SubItems.Add(chip);
+                    item.SubItems.Add(entry.Attempts.ToString(CultureInfo.InvariantCulture) +
+                                      "/" + DeliveryLogStore.MaxAttempts.ToString(CultureInfo.InvariantCulture));
+                    item.SubItems.Add(entry.NextRetryUtc.HasValue
+                        ? entry.NextRetryUtc.Value.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                        : "-");
+                    item.SubItems.Add(detail);
+                    item.Tag = entry.Id;
+                    _deliveryList.Items.Add(item);
+                }
+            }
+            finally
+            {
+                _deliveryList.EndUpdate();
+            }
+        }
+
+        async void RetrySelectedAsync()
+        {
+            if (_deliveryList == null || _deliveryList.SelectedItems.Count == 0)
+            {
+                FluentMessageBox.Show(this, "Select a queued or failed delivery row first.", "Delivery Log", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string id = _deliveryList.SelectedItems[0].Tag as string;
+            DeliveryLogEntry entry = DeliveryLogStore.Find(id);
+            if (entry == null) { RefreshDeliveryList(); return; }
+            if (entry.Status == "Succeeded")
+            {
+                FluentMessageBox.Show(this, "That delivery already succeeded; nothing to retry.", "Delivery Log", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            SyncUiToModel();
+            SetBusy(true);
+            try
+            {
+                ChannelDeliveryResult res = await ReportDeliveryService.RetryEntryAsync(entry, _config);
+                AppendLog((res.Success ? "[OK] " : "[FAIL] ") + "Retry " + res.ChannelName + ": " + res.Message);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[FAIL] Retry error: " + ex.GetType().Name);
+            }
+            finally
+            {
+                SetBusy(false);
+                RefreshDeliveryList();
+            }
+        }
+
+        async void RetryDueAsync(bool manual)
+        {
+            if (_isBusy || IsDisposed || !IsHandleCreated) return;
+            List<DeliveryLogEntry> due = DeliveryLogStore.DueEntries(DateTime.UtcNow);
+            if (due.Count == 0)
+            {
+                if (manual) AppendLog("[INFO] No queued deliveries are due for retry yet.");
+                return;
+            }
+
+            SyncUiToModel();
+            SetBusy(true);
+            try
+            {
+                foreach (DeliveryLogEntry entry in due)
+                {
+                    if (IsDisposed) break;
+                    ChannelDeliveryResult res = await ReportDeliveryService.RetryEntryAsync(entry, _config);
+                    AppendLog((res.Success ? "[OK] " : "[FAIL] ") + "Auto-retry " + res.ChannelName + ": " + res.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[FAIL] Auto-retry error: " + ex.GetType().Name);
+            }
+            finally
+            {
+                SetBusy(false);
+                RefreshDeliveryList();
+            }
+        }
+
+        void ClearFinishedDeliveries()
+        {
+            DeliveryLogStore.ClearFinished();
+            RefreshDeliveryList();
+            AppendLog("[OK] Cleared finished delivery log rows (queued retries kept).");
+        }
+
+        void ClearAllDeliveries()
+        {
+            DialogResult answer = FluentMessageBox.Show(this,
+                "Clear the whole delivery log, including queued retries that have not been sent yet?",
+                "Delivery Log", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (answer != DialogResult.Yes) return;
+            DeliveryLogStore.ClearAll();
+            RefreshDeliveryList();
+            AppendLog("[OK] Delivery log cleared.");
+        }
+
+        // ---- Redaction & secret protection UI (items 6-7) ----
+
+        void LoadRedactionIntoUi()
+        {
+            _suppressEvents = true;
+            try
+            {
+                if (_maskIpsChk != null) _maskIpsChk.Checked = _redaction.MaskIpAddresses;
+                if (_maskUsernamesChk != null) _maskUsernamesChk.Checked = _redaction.MaskUsernames;
+                if (_maskWifiChk != null) _maskWifiChk.Checked = _redaction.MaskWifi;
+                if (_maskSerialsChk != null) _maskSerialsChk.Checked = _redaction.MaskSerials;
+            }
+            finally
+            {
+                _suppressEvents = false;
+            }
+        }
+
+        void OnRedactionChanged()
+        {
+            if (_suppressEvents) return;
+            _redaction.MaskIpAddresses = _maskIpsChk.Checked;
+            _redaction.MaskUsernames = _maskUsernamesChk.Checked;
+            _redaction.MaskWifi = _maskWifiChk.Checked;
+            _redaction.MaskSerials = _maskSerialsChk.Checked;
+            ReportRedactionHelper.Save(_redaction);
+            AppendLog("[INFO] Report redaction updated: " + _redaction.Describe() +
+                      " (applies to the next generated report, before its SHA-256 digest).");
+        }
+
+        void RefreshSecretStatus()
+        {
+            if (_secretStatusLbl == null || _secretStatusLbl.IsDisposed) return;
+            int protectedCount = SecretProtectionHelper.ProtectedSecretCount();
+            bool plaintextInEditor = SecretProtectionHelper.HasPlaintextSecrets(_config);
+            if (protectedCount > 0)
+            {
+                _secretStatusLbl.Text = "Secret storage: " + protectedCount +
+                    " secret(s) DPAPI-protected for this Windows user; config.js secret fields are blank. " +
+                    "Values stay masked in this panel.";
+            }
+            else if (plaintextInEditor)
+            {
+                _secretStatusLbl.Text = "Secret storage: secrets are currently plaintext (legacy config.js or unsaved edits). " +
+                    "Click 'Protect secrets now (DPAPI)' / Save to migrate them.";
+            }
+            else
+            {
+                _secretStatusLbl.Text = "Secret storage: no channel secrets set yet. After you add tokens/passwords and Save, " +
+                    "they are DPAPI-protected and blanked in config.js.";
+            }
+        }
+
+        void RestorePlaintextSecrets()
+        {
+            DialogResult answer = FluentMessageBox.Show(this,
+                "Restore channel secrets into config.js as PLAINTEXT and delete the DPAPI protected store?\n\n" +
+                "Only do this for manual migration. Never commit config.js afterwards.",
+                "Privacy & Secrets", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (answer != DialogResult.Yes) return;
+            try
+            {
+                SyncUiToModel();
+                if (string.IsNullOrWhiteSpace(_configPath))
+                    _configPath = ConfigJsHelper.ResolveConfigJsPath();
+                ConfigJsHelper.SavePlaintextForRollback(_config, _configPath);
+                SecretProtectionHelper.ClearProtectedSecrets();
+                RefreshSecretStatus();
+                AppendLog("[WARN] Secrets restored to plaintext config.js by explicit rollback; DPAPI store cleared. Never commit config.js.");
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERROR] Plaintext rollback failed: " + ex.GetType().Name + " - " + ex.Message);
             }
         }
 
@@ -835,7 +1404,38 @@ namespace Optimizer {
                 btn.ApplyTheme(palette);
             }
 
+            if (_assetPanel != null)
+            {
+                _assetPanel.ApplyTheme(palette);
+            }
+
+            if (_deliveryList != null)
+            {
+                _deliveryList.BackColor = palette.Layer1;
+                _deliveryList.ForeColor = palette.TextPrimary;
+                _deliveryList.Invalidate();
+            }
+
+            // Badges carry semantic colors; refresh them after the generic
+            // label pass above so theme switches keep CONFIGURED/INVALID/
+            // MISSING readable in both themes.
+            if (_config != null && _teamsBadgeLbl != null)
+            {
+                RefreshValidationAndDeliveryVisibility();
+            }
+
             Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _retryTimer.Stop();
+                _retryTimer.Dispose();
+                _toolTip.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }

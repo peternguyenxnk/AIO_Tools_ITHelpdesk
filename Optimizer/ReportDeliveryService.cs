@@ -357,6 +357,153 @@ namespace Optimizer {
             });
         }
 
+        /// <summary>
+        /// Single dispatch entry point used by the panel for test sends, real
+        /// sends and queue retries (Batch B items 4-5). Every attempt is
+        /// recorded in the persistent delivery log; a failed REAL report send
+        /// is queued for offline retry with backoff, a failed TEST send is
+        /// only logged. Payload formats are exactly the existing per-channel
+        /// methods above (Teams MessageCard, Slack webhook/bot upload,
+        /// Discord bot message, Telegram sendDocument, SMTP attachment).
+        /// </summary>
+        internal static async Task<ChannelDeliveryResult> SendChannelAsync(
+            string channelKey, ReportAppConfig rootCfg, GeneratedAuditReport report, bool isTest)
+        {
+            ChannelDeliveryResult result = await DispatchAsync(channelKey, rootCfg, report).ConfigureAwait(false);
+            DeliveryLogStore.RecordAttempt(channelKey, result, report, isTest);
+            return result;
+        }
+
+        /// <summary>Retries one queued/failed delivery-log entry (manual or due).</summary>
+        internal static async Task<ChannelDeliveryResult> RetryEntryAsync(
+            DeliveryLogEntry entry, ReportAppConfig rootCfg)
+        {
+            if (entry == null) return Fail("Delivery Queue", "No delivery entry selected.");
+            if (entry.Kind != "Report")
+                return Fail(entry.ChannelName, "Test sends are not queued for retry; use Test Send again.");
+
+            GeneratedAuditReport report = null;
+            string rebuildError = string.Empty;
+            if (!TryRebuildReport(entry, out report, out rebuildError))
+            {
+                ChannelDeliveryResult missing = Fail(entry.ChannelName, rebuildError);
+                DeliveryLogStore.RecordRetryOutcome(entry.Id, missing);
+                return missing;
+            }
+
+            ChannelDeliveryResult result = await DispatchAsync(entry.ChannelKey, rootCfg, report).ConfigureAwait(false);
+            DeliveryLogStore.RecordRetryOutcome(entry.Id, result);
+            return result;
+        }
+
+        static async Task<ChannelDeliveryResult> DispatchAsync(
+            string channelKey, ReportAppConfig rootCfg, GeneratedAuditReport report)
+        {
+            if (rootCfg == null) rootCfg = new ReportAppConfig();
+            rootCfg.EnsureDefaults();
+            switch ((channelKey ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "msteams": return await SendTeamsAsync(rootCfg.Channels.MsTeams, report).ConfigureAwait(false);
+                case "slack": return await SendSlackAsync(rootCfg.Channels.Slack, report).ConfigureAwait(false);
+                case "discord": return await SendDiscordAsync(rootCfg.Channels.Discord, report).ConfigureAwait(false);
+                case "telegram": return await SendTelegramAsync(rootCfg.Channels.Telegram, report).ConfigureAwait(false);
+                case "email": return await SendEmailAsync(rootCfg.Channels.Email, rootCfg, report).ConfigureAwait(false);
+                default: return Fail(channelKey ?? "Unknown", "Unknown channel key.");
+            }
+        }
+
+        /// <summary>
+        /// Clearly labeled test payload (Batch B item 4): no audit data, no
+        /// hostname/operator/IPs. Reuses the normal channel payload shapes so
+        /// a passing test proves the real dispatch path, not a side channel.
+        /// </summary>
+        internal static GeneratedAuditReport BuildTestReport(string channelKey, ReportAppConfig rootCfg)
+        {
+            DateTime utcNow = DateTime.UtcNow;
+            string org = (rootCfg != null && !string.IsNullOrWhiteSpace(rootCfg.Organization))
+                ? rootCfg.Organization.Trim() : "MyLabs InfraOps";
+            string summary =
+                "[TEST] AIO Tools IT Helpdesk channel test (" + (channelKey ?? "channel") + "). " +
+                "This is only a connectivity test - no audit report data is included. " +
+                "UTC: " + utcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture) +
+                " | Org: " + org;
+            string html =
+                "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+                "<title>AIO Tools IT Helpdesk - Channel Test</title></head><body>" +
+                "<h1>[TEST] Channel connectivity test</h1><p>" + WebUtility.HtmlEncode(summary) + "</p>" +
+                "<p>No audit report data is included in this test message.</p></body></html>";
+            return new GeneratedAuditReport
+            {
+                ReportId = "TEST-" + utcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture),
+                GeneratedUtc = utcNow,
+                GeneratedLocal = utcNow.ToLocalTime(),
+                Organization = org,
+                HostName = "[TEST]",
+                OperatorName = "[TEST]",
+                OsSummary = "[TEST]",
+                ToolVersion = "test",
+                ActiveControlsCount = 0,
+                ExceptionsCount = 0,
+                Sha256Digest = "test-no-digest",
+                FilePath = "AIO-Tools-Channel-Test.html",
+                HtmlContent = html,
+                PlainSummary = summary,
+                RedactionSummary = "Test message: no audit data."
+            };
+        }
+
+        // Rebuilds a sendable report for a queued entry from its local HTML
+        // artifact + stored metadata. The queue itself stores no report body
+        // and no secrets (see DeliveryLogStore).
+        static bool TryRebuildReport(DeliveryLogEntry entry, out GeneratedAuditReport report, out string error)
+        {
+            report = null;
+            error = string.Empty;
+            if (string.IsNullOrWhiteSpace(entry.ReportFilePath) || !File.Exists(entry.ReportFilePath))
+            {
+                error = "Retry cannot run: the local report file is missing (" +
+                        Path.GetFileName(entry.ReportFilePath ?? string.Empty) +
+                        "). Generate and send a fresh report.";
+                return false;
+            }
+            try
+            {
+                string html = File.ReadAllText(entry.ReportFilePath, Encoding.UTF8);
+                string summary =
+                    "[ISO/IEC 27001 Endpoint Audit] " + entry.ReportId + " (retry delivery)" +
+                    Environment.NewLine +
+                    "Org: " + entry.Organization + " | Host: " + entry.HostName +
+                    " | Operator: " + entry.OperatorName + Environment.NewLine +
+                    "SHA-256: " + entry.Sha256Digest;
+                report = new GeneratedAuditReport
+                {
+                    ReportId = entry.ReportId,
+                    GeneratedUtc = entry.GeneratedUtc,
+                    GeneratedLocal = entry.GeneratedUtc.ToLocalTime(),
+                    Organization = entry.Organization,
+                    HostName = entry.HostName,
+                    OperatorName = entry.OperatorName,
+                    OsSummary = entry.OsSummary,
+                    ToolVersion = string.Empty,
+                    ActiveControlsCount = entry.ActiveControlsCount,
+                    ExceptionsCount = entry.ExceptionsCount,
+                    Sha256Digest = entry.Sha256Digest,
+                    FilePath = entry.ReportFilePath,
+                    HtmlContent = html,
+                    PlainSummary = summary,
+                    RedactionSummary = "Retry of a previously generated report; see the HTML artifact."
+                };
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("ReportDeliveryService.TryRebuildReport",
+                    "Queued report file could not be read for retry.", ex.GetType().Name);
+                error = "Retry cannot run: the local report file could not be read (" + ex.GetType().Name + ").";
+                return false;
+            }
+        }
+
         static ChannelDeliveryResult Ok(string channel, string msg)
         {
             return new ChannelDeliveryResult { ChannelName = channel, Success = true, Message = msg };
