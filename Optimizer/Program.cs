@@ -46,7 +46,7 @@ namespace Optimizer {
         static string _argInvalidMsg = "Invalid argument! Example: Optimizer.exe /config=win10.json";
         static string _alreadyRunningMsg = "Optimizer is already running in the background!";
 
-        const string MUTEX_GUID = @"{DEADMOON-0EFC7B8A-D1FC-467F-B4B1-0117C643FE19-OPTIMIZER}";
+        const string MUTEX_GUID = @"{AITOOLS-OPTIMIZER-0EFC7B8A-D1FC-467F-B4B1-0117C643FE19}";
         internal static Mutex MUTEX;
         static bool _notRunning;
 
