@@ -1,4 +1,14 @@
-## [1.0.0] - 2025-12-18
+## [1.0.2] - 2025-12-18
+- **Network Scanner & Monitoring** - Local IP range scan, device discovery, ARP table monitoring, DNS cache viewer/flusher, port scanner per device, service detection, vulnerability hints, network topology map
+- **Network Monitoring & Visibility** - Real-time network adapter monitor, active connections viewer (netstat-like), listening ports scanner, ARP table monitor, DNS cache viewer/flusher, bandwidth usage per process, wireless signal/channel analyzer
+- **Local Network Scanner** - Advanced network scan similar to Advanced IP Scanner: device identification (MAC OUI lookup, NetBIOS, mDNS, SNMP), online duration tracking, device details panel (IP, MAC, hostname, vendor, OS, open ports), network topology map, new device alerts, offline device detection
+- **Admin Device Information** - Device name/hostname, manufacturer/vendor (MAC OUI lookup), MAC address, IP address (IPv4/IPv6), OS fingerprinting, open ports & services, uptime/online since, last seen, RTT, WiFi signal strength, channel/frequency, SSID/BSSID, DHCP lease info
+- **Language Support** - English default, Vietnamese (Tiếng Việt) switchable in Options
+- **Personalized Branding** - AIO Tools IT Helpdesk branding, custom logo placeholder, contact info (Nguyen The Phuong, phuong.nguyenxnk@gmail.com, WhatsApp: 0968677889), crypto donation section
+- **Antivirus False Positive Solutions** - Added comprehensive free solutions section to README
+- **Network Scanner Documentation** - Added detailed documentation for v1.0.2 network features
+
+## [1.0.1] - 2025-12-15
 - **Baseline release** - AIO_Tools_ITHelpdesk rebranded from Optimizer
 - **Execution Control** - Block extensions (.ps1, .vbs, .js, .bat, .cmd...), interpreters (powershell, cmd, wscript, cscript, mshta), LOLBins (certutil, bitsadmin, msbuild, installutil, regsvr32, rundll32)
 - **Multi-channel Report Delivery** - Teams, Slack, Discord, Telegram, Email (SMTP) with capability-gated UI
