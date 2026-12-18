@@ -491,7 +491,7 @@ namespace Optimizer {
             _suppressEvents = true;
             try
             {
-                string warn;
+                string warn = string.Empty;
                 _config = ConfigJsHelper.Load(out _configPath, out warn);
 
                 _orgBox.Text = _config.Organization;
@@ -569,7 +569,7 @@ namespace Optimizer {
 
             _config.Channels.Email.Enabled = _emailEnabledChk.Checked;
             _config.Channels.Email.SmtpHost = (_emailSmtpHostBox.Text ?? string.Empty).Trim();
-            int port;
+            int port = 0;
             _config.Channels.Email.SmtpPort = int.TryParse((_emailSmtpPortBox.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port) ? port : 0;
             _config.Channels.Email.EnableSsl = _emailSslChk.Checked;
             _config.Channels.Email.Username = (_emailUserBox.Text ?? string.Empty).Trim();
@@ -588,7 +588,11 @@ namespace Optimizer {
 
         void RefreshValidationAndDeliveryVisibility()
         {
-            string rTeams, rSlack, rDiscord, rTelegram, rEmail;
+            string rTeams = string.Empty;
+            string rSlack = string.Empty;
+            string rDiscord = string.Empty;
+            string rTelegram = string.Empty;
+            string rEmail = string.Empty;
             bool vTeams = _config.Channels.MsTeams.IsValid(out rTeams);
             bool vSlack = _config.Channels.Slack.IsValid(out rSlack);
             bool vDiscord = _config.Channels.Discord.IsValid(out rDiscord);
@@ -668,7 +672,7 @@ namespace Optimizer {
             try
             {
                 GeneratedAuditReport report = AuditReportGenerator.BuildAndSave(_config, "[Channel Test] " + _operatorNoteBox.Text);
-                ChannelDeliveryResult res;
+                ChannelDeliveryResult res = null;
 
                 switch (channelKey)
                 {

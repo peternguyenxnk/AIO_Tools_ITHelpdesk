@@ -463,7 +463,7 @@ namespace Optimizer {
         internal static bool IsValidHttpsUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return false;
-            Uri parsed;
+            Uri parsed = null;
             if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out parsed)) return false;
             return string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
                    !string.IsNullOrWhiteSpace(parsed.Host);
