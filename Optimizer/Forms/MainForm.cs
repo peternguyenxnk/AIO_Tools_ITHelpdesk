@@ -47,6 +47,44 @@ namespace Optimizer {
         TabPage diagnosticsTab;
         DiagnosticsPanel _diagnosticsPanel;
 
+        // Safety: Global Restore Default / undo + restore points (v1.0.3 Batch 1)
+        TabPage restoreUndoTab;
+        RestoreUndoPanel _restoreUndoPanel;
+
+        // Security: Browser-extension audit + MFA/account posture (v1.0.3 Batch 3)
+        TabPage browserAccountTab;
+        BrowserAccountSecurityPanel _browserAccountPanel;
+
+        // Security: Secure Erase / Media Sanitization NIST SP 800-88 (v1.0.3 Batch 4)
+        TabPage secureEraseTab;
+        SecureErasePanel _secureErasePanel;
+
+        // Home: Modern Overview dashboard (v1.0.3 Batch 5) - first tab
+        TabPage overviewTab;
+        OverviewPanel _overviewPanel;
+
+        // Remaining R2: alerts/audit, software/license, playbooks
+        TabPage alertsAuditTab;
+        NotificationAuditPanel _alertsAuditPanel;
+        TabPage softwareLicenseTab;
+        SoftwareLicensePanel _softwareLicensePanel;
+        TabPage playbooksTab;
+        PlaybooksPanel _playbooksPanel;
+
+        // Remaining R3: cloud readiness (local only, no server, disabled default)
+        TabPage cloudTab;
+        CloudReadinessPanel _cloudPanel;
+
+        // Utilities: PDF Tools / Screenshot / File Compression (amber module)
+        TabPage utilitiesTab;
+        UtilitiesPanel _utilitiesPanel;
+        System.Windows.Forms.Timer _alertTimer;
+        bool _alertChecksStarted;
+        DateTime _lastAlertCheckUtc = DateTime.MinValue;
+        readonly Dictionary<string, ToggleCard> _tweakCardsById = new Dictionary<string, ToggleCard>();
+        readonly Dictionary<string, bool> _tweakLastKnownState = new Dictionary<string, bool>();
+        bool _suppressTweakUndoRecording;
+
         // Bottom single-line system status bar
         BottomStatusBar _bottomStatusBar;
 
@@ -66,7 +104,7 @@ namespace Optimizer {
                     Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleLeft,
                     AutoEllipsis = true,
-                    Font = Typography.Get(8.5f, Typography.Weight.Regular)
+                    Font = Typography.Get(9.5f, Typography.Weight.Regular)
                 };
 
                 _right = new Label
@@ -75,7 +113,7 @@ namespace Optimizer {
                     Width = Draw.SI(260),
                     TextAlign = ContentAlignment.MiddleRight,
                     AutoEllipsis = true,
-                    Font = Typography.Get(8.5f, Typography.Weight.Semibold)
+                    Font = Typography.Get(9.5f, Typography.Weight.Semibold)
                 };
 
                 Controls.Add(_left);
@@ -630,6 +668,10 @@ namespace Optimizer {
             enableUtcSw.ToggleClicked += EnableUtcSw_ToggleClicked;
             regBackupSw.ToggleClicked += RegBackupSw_ToggleClicked;
 
+            // Record tweak changes for Restore & Undo (subscribed after the
+            // tweak handlers above on purpose; see RegisterTweakUndoCards).
+            RegisterTweakUndoCards();
+
             PMB.ToggleClicked += PMB_ToggleClicked;
             SSB.ToggleClicked += SSB_ToggleClicked;
             WAB.ToggleClicked += WAB_ToggleClicked;
@@ -637,6 +679,185 @@ namespace Optimizer {
             DSB.ToggleClicked += DSB_ToggleClicked;
             AddCMDB.ToggleClicked += AddCMDB_ToggleClicked;
             AddOwnerB.ToggleClicked += AddOwnerB_ToggleClicked;
+        }
+
+        // ===== Global Restore Default / undo (v1.0.3 Batch 1) =====
+        // The recorder is subscribed AFTER each tweak's own handler in
+        // EnableToggleEvents, and compares against the last known state. That
+        // ordering matters: handlers that ask first and revert the switch when
+        // the user says No (System Restore, Uninstall OneDrive) end back at the
+        // last known state, so no false change is recorded. Undo replays the
+        // existing inverse handler by setting the switch back; there is no
+        // second copy of tweak logic. Only toggle state is recorded, because
+        // that is what this mechanism exposes (see TweakUndoHelper).
+        void RegisterTweakUndoCards()
+        {
+            ToggleCard[] cards = new ToggleCard[]
+            {
+                officeTelemetrySw, telemetryTasksSw, defenderTelemetrySw, superfetchSw,
+                homegroupSw, reportingSw, mediaSharingSw, printSw,
+                systemRestoreSw, performanceSw, noMenuDelaySw, allTrayIconsSw,
+                networkSw, spellSw, inkSw, driversSw,
+                sensorSw, privacySw, telemetryServicesSw, autoUpdatesSw,
+                peopleSw, adsSw, xboxSw, cortanaSw,
+                edgeAiSw, edgeTelemetrySw, gameBarSw, uODSw,
+                oldMixerSw, disableOneDriveSw, oldExplorerSw, compatSw,
+                faxSw, insiderSw, storeUpdatesSw, smartScreenSw,
+                ccSw, stickySw, longPathsSw, castSw,
+                leftTaskbarSw, snapAssistSw, widgetsSw, chatSw,
+                stickersSw, classicContextSw, ffTelemetrySw, chromeTelemetrySw,
+                vsSw, gameModeSw, compactModeSw, tpmSw,
+                hibernateSw, smb1Sw, smb2Sw, ntfsStampSw,
+                winSearchSw, nvidiaTelemetrySw, vbsSw, hpetSw,
+                loginVerboseSw, classicPhotoViewerSw, copilotSw, hideWeatherSw,
+                hideSearchSw, modernStandbySw, newsInterestsSw, enableUtcSw,
+                regBackupSw
+            };
+            foreach (ToggleCard card in cards)
+            {
+                if (card == null || string.IsNullOrEmpty(card.Name)) continue;
+                ToggleCard captured = card;
+                _tweakCardsById[captured.Name] = captured;
+                _tweakLastKnownState[captured.Name] = captured.ToggleChecked;
+                captured.ToggleClicked += (s, e) => RecordTweakToggleChange(captured);
+            }
+        }
+
+        static string TweakCategory(ToggleCard card)
+        {
+            Control parent = card.Parent;
+            while (parent != null)
+            {
+                TabPage page = parent as TabPage;
+                if (page != null && !string.IsNullOrWhiteSpace(page.Text)) return page.Text;
+                parent = parent.Parent;
+            }
+            return "Tweaks";
+        }
+
+        void RecordTweakToggleChange(ToggleCard card)
+        {
+            if (_suppressTweakUndoRecording || card == null) return;
+            bool lastKnown;
+            if (!_tweakLastKnownState.TryGetValue(card.Name, out lastKnown)) return;
+            bool current = card.ToggleChecked;
+            if (current == lastKnown) return;
+            _tweakLastKnownState[card.Name] = current;
+            bool recorded = TweakUndoHelper.RecordChange(
+                card.Name, card.LabelText, TweakCategory(card), lastKnown, current);
+            if (!recorded)
+            {
+                Logger.LogError("MainForm.RecordTweakToggleChange",
+                    "Tweak change applied but could not be recorded for undo: " + card.Name,
+                    TweakUndoHelper.StorePath);
+            }
+        }
+
+        bool SetTweakChecked(ToggleCard card, bool state)
+        {
+            _suppressTweakUndoRecording = true;
+            try
+            {
+                card.ToggleChecked = state;
+            }
+            finally
+            {
+                _suppressTweakUndoRecording = false;
+            }
+            _tweakLastKnownState[card.Name] = card.ToggleChecked;
+            return card.ToggleChecked == state;
+        }
+
+        bool UndoTweakEntry(TweakUndoEntry entry, out string message)
+        {
+            if (entry == null || !entry.OldState.HasValue || string.IsNullOrEmpty(entry.TweakId))
+            {
+                message = "This history entry has no recorded before-state, so it cannot be undone.";
+                return false;
+            }
+            ToggleCard card;
+            if (!_tweakCardsById.TryGetValue(entry.TweakId, out card) || card == null)
+            {
+                message = "The tweak '" + entry.TweakId + "' is not available in this session " +
+                          "(it may belong to another Windows version), so it cannot be undone here. " +
+                          "The entry stays recorded.";
+                return false;
+            }
+            string name = string.IsNullOrEmpty(entry.TweakName) ? card.LabelText : entry.TweakName;
+            if (card.ToggleChecked == entry.OldState.Value)
+            {
+                _tweakLastKnownState[card.Name] = card.ToggleChecked;
+                message = "'" + name + "' is already " + TweakUndoHelper.StateText(entry.OldState) +
+                          ", so there was nothing to change.";
+                return true;
+            }
+            bool applied = SetTweakChecked(card, entry.OldState.Value);
+            OptionsHelper.SaveSettings();
+            if (!applied)
+            {
+                message = "'" + name + "' could not be set back to " +
+                          TweakUndoHelper.StateText(entry.OldState) +
+                          " (the switch stayed " + TweakUndoHelper.StateText(card.ToggleChecked) +
+                          ", for example because a confirmation was declined). The entry stays recorded.";
+                return false;
+            }
+            message = "Undone: '" + name + "' is back to " + TweakUndoHelper.StateText(entry.OldState) +
+                      ". Some tweaks need a restart to fully apply.";
+            return true;
+        }
+
+        List<string> PreviewGlobalRestoreDefaults()
+        {
+            List<string> lines = new List<string>();
+            foreach (ToggleCard card in _tweakCardsById.Values)
+            {
+                if (card.ToggleChecked)
+                    lines.Add(card.LabelText + " (" + TweakCategory(card) + ")");
+            }
+            lines.Sort(StringComparer.CurrentCultureIgnoreCase);
+            return lines;
+        }
+
+        List<string> ExecuteGlobalRestoreDefaults(bool includeCisDefaults, out int succeeded, out int failed)
+        {
+            succeeded = 0;
+            failed = 0;
+            List<string> results = new List<string>();
+            List<ToggleCard> onCards = new List<ToggleCard>();
+            foreach (ToggleCard card in _tweakCardsById.Values)
+            {
+                if (card.ToggleChecked) onCards.Add(card);
+            }
+            foreach (ToggleCard card in onCards)
+            {
+                if (SetTweakChecked(card, false))
+                {
+                    succeeded++;
+                    results.Add("Restored to OFF: " + card.LabelText);
+                }
+                else
+                {
+                    failed++;
+                    results.Add("FAILED (still ON): " + card.LabelText);
+                }
+            }
+            if (includeCisDefaults)
+            {
+                int cisRestored = 0;
+                int cisFailed = 0;
+                foreach (CisBenchmarkHelper.CisControl control in CisBenchmarkHelper.GetWindows11Controls())
+                {
+                    string error;
+                    if (CisBenchmarkHelper.RestoreControlDefault(control, out error)) cisRestored++;
+                    else cisFailed++;
+                }
+                succeeded += cisRestored;
+                failed += cisFailed;
+                results.Add(string.Format(CultureInfo.InvariantCulture,
+                    "CIS Benchmark defaults: {0} restored, {1} failed.", cisRestored, cisFailed));
+            }
+            OptionsHelper.SaveSettings();
+            return results;
         }
 
         private void RegBackupSw_ToggleClicked(object sender, EventArgs e)
@@ -1168,6 +1389,8 @@ namespace Optimizer {
                 regBackupSw.Label.Tag = OptionsHelper.TranslationList["regBackupSw"].ToString();
                 // Detailed beginner hover explanations (What / When ON / When OFF / Caution)
                 TweakDescriptions.Apply(this);
+                // Detailed beginner hovers for non-tweak feature controls on all tabs
+                FeatureDescriptions.Apply(this);
             }
             catch (Exception err)
             {
@@ -1289,15 +1512,24 @@ namespace Optimizer {
                 ReshowDelay = 100,
                 AutoPopDelay = 10000
             };
+            InitOverviewTab();
             InitModernTabs();
             InitExecutionControlTab();
             InitCisBenchmarkTab();
+            InitRestoreUndoTab();
+            InitBrowserAccountTab();
+            InitSecureEraseTab();
             InitDeviceDriverTab();
             InitNetworkMonitorTab();
             InitDashboardTab();
             InitYaraScannerTab();
             InitDiagnosticsTab();
             InitApplicationConfigTab();
+            InitAlertsAuditTab();
+            InitSoftwareLicenseTab();
+            InitPlaybooksTab();
+            InitCloudTab();
+            InitUtilitiesTab();
             InitHardwarePanel(); 
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
@@ -1360,6 +1592,8 @@ namespace Optimizer {
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
             SetupNavigation();
+            // Overview is the home tab: land on it at launch.
+            if (overviewTab != null) tabCollection.SelectedTab = overviewTab;
 
             // quick access
             _trayMenu = OptionsHelper.CurrentOptions.EnableTray;
@@ -3027,6 +3261,77 @@ namespace Optimizer {
         {
             base.OnShown(e);
             RevealAfterFirstPaint();
+            StartAlertChecks();
+        }
+
+        // R2 opt-in alerts: check on app start + periodically while the
+        // app runs. No background service; nothing runs while closed.
+        // Master switch defaults OFF, so this is a no-op until opt-in.
+        void StartAlertChecks()
+        {
+            if (_alertChecksStarted) return;
+            _alertChecksStarted = true;
+            try
+            {
+                AlertSettings settings = AlertCenterHelper.LoadSettings();
+                if (settings.Enabled)
+                {
+                    _lastAlertCheckUtc = DateTime.UtcNow;
+                    RunAlertCheckAsync();
+                }
+                // Lightweight 15-minute tick even while disabled, so
+                // opting in mid-session takes effect without a restart.
+                // The tick itself does no threshold work while disabled.
+                _alertTimer = new System.Windows.Forms.Timer();
+                _alertTimer.Interval = 15 * 60 * 1000;
+                _alertTimer.Tick += (s, e) =>
+                {
+                    AlertSettings current = AlertCenterHelper.LoadSettings();
+                    if (!current.Enabled) return;
+                    if ((DateTime.UtcNow - _lastAlertCheckUtc).TotalMinutes <
+                        Math.Max(15, current.IntervalMinutes)) return;
+                    _lastAlertCheckUtc = DateTime.UtcNow;
+                    RunAlertCheckAsync();
+                };
+                _alertTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("MainForm.StartAlertChecks", ex.Message, ex.StackTrace);
+            }
+        }
+
+        void RunAlertCheckAsync()
+        {
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                AlertCheckResult result = AlertCenterHelper.RunChecks(false);
+                if (result.NewAlerts <= 0) return;
+                AlertSettings settings = AlertCenterHelper.LoadSettings();
+                if (!settings.Balloon) return;
+                UI(() =>
+                {
+                    // Tray balloon only (verified NotifyIcon.ShowBalloonTip,
+                    // .NET Framework 4.8); in-app center is source of truth.
+                    // Balloon needs the tray icon visible.
+                    try
+                    {
+                        if (launcherIcon == null || !launcherIcon.Visible) return;
+                        string title = "AIO Tools: " + result.NewAlerts +
+                            " new alert(s)";
+                        string text = result.Raised.Count > 0
+                            ? result.Raised[0].Title
+                            : "Open Alerts & Audit to review.";
+                        if (text.Length > 180) text = text.Substring(0, 180);
+                        launcherIcon.ShowBalloonTip(10000, title, text,
+                            ToolTipIcon.Warning);
+                    }
+                    catch (Exception)
+                    {
+                        // Balloon is best-effort; center already has the alert.
+                    }
+                });
+            });
         }
 
         void RevealAfterFirstPaint()
@@ -3044,8 +3349,90 @@ namespace Optimizer {
             }
         }
 
+        static ModuleKind ModuleForTab(string name)
+        {
+            switch (name)
+            {
+                case "universalTab":
+                case "windows10Tab":
+                case "advancedTab":
+                case "executionControlTab":
+                case "cisBenchmarkTab":
+                case "restoreUndoTab":
+                case "browserAccountTab":
+                    return ModuleKind.Hardening;
+                case "yaraScannerTab":
+                case "secureEraseTab":
+                case "alertsAuditTab":
+                    return ModuleKind.Security;
+                case "networkMonitorTab":
+                case "pingerTab":
+                case "diskActivityTab":
+                case "diagnosticsTab":
+                case "indiciumTab":
+                case "deviceDriverTab":
+                    return ModuleKind.Monitoring;
+                case "applicationConfigTab":
+                case "cloudTab":
+                    return ModuleKind.Reporting;
+                case "overviewTab":
+                case "dashboardTab":
+                    return ModuleKind.Overview;
+                case "utilitiesTab":
+                    return ModuleKind.Utilities;
+                default:
+                    return ModuleKind.Utilities;
+            }
+        }
+
+        // Designer order interleaved legacy tweak tabs with the newer security/reporting
+        // modules appended at the end (after Options). Reorder once at startup by page
+        // reference (handlers use fields, never indices); unknown pages keep their
+        // relative order after the known list, Options stays last among known pages.
+        void ReorderTabsForNavigation()
+        {
+            string[] order =
+            {
+                "overviewTab", "dashboardTab",
+                "universalTab", "windows10Tab", "advancedTab", "executionControlTab",
+                "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
+                "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
+                "networkMonitorTab", "pingerTab", "diskActivityTab", "diagnosticsTab",
+                "indiciumTab", "deviceDriverTab",
+                "startupTab", "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
+                "hostsEditorTab", "registryFixerTab", "integratorTab",
+                "softwareLicenseTab", "playbooksTab", "utilitiesTab",
+                "applicationConfigTab", "cloudTab",
+                "optionsTab"
+            };
+            List<TabPage> current = new List<TabPage>();
+            foreach (TabPage page in tabCollection.TabPages) current.Add(page);
+            List<TabPage> sorted = new List<TabPage>();
+            foreach (string name in order)
+            {
+                TabPage match = current.Find(page => page.Name == name);
+                if (match != null && !sorted.Contains(match)) sorted.Add(match);
+            }
+            foreach (TabPage page in current)
+                if (!sorted.Contains(page)) sorted.Add(page);
+            if (sorted.Count != current.Count) return;
+            bool same = true;
+            for (int i = 0; i < sorted.Count; i++)
+                if (!ReferenceEquals(sorted[i], current[i])) { same = false; break; }
+            if (same) return;
+            tabCollection.SuspendLayout();
+            try
+            {
+                tabCollection.TabPages.Clear();
+                foreach (TabPage page in sorted) tabCollection.TabPages.Add(page);
+            }
+            finally { tabCollection.ResumeLayout(false); }
+            sidebarNav.RefreshItems();
+        }
+
         private void SetupNavigation()
         {
+            sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Heart);
             sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Shield);
             sidebarNav.SetGlyph(windows10Tab, SidebarNav.Glyph.Windows);
             sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Gear);
@@ -3063,12 +3450,26 @@ namespace Optimizer {
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
             sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Shield);
+            sidebarNav.SetGlyph(restoreUndoTab, SidebarNav.Glyph.Shield);
+            sidebarNav.SetGlyph(browserAccountTab, SidebarNav.Glyph.Lock);
+            sidebarNav.SetGlyph(secureEraseTab, SidebarNav.Glyph.Drive);
             sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(networkMonitorTab, SidebarNav.Glyph.Pulse);
             sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Heart);
             sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
             sidebarNav.SetGlyph(diagnosticsTab, SidebarNav.Glyph.Wrench);
             sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
+            sidebarNav.SetGlyph(alertsAuditTab, SidebarNav.Glyph.Pulse);
+            sidebarNav.SetGlyph(softwareLicenseTab, SidebarNav.Glyph.Document);
+            sidebarNav.SetGlyph(playbooksTab, SidebarNav.Glyph.Wrench);
+            sidebarNav.SetGlyph(cloudTab, SidebarNav.Glyph.Globe);
+            sidebarNav.SetGlyph(utilitiesTab, SidebarNav.Glyph.Puzzle);
+
+            // Feature-family accents (Palette.ModuleColor) + logical navigation order:
+            // Overview -> Hardening -> Security -> Monitoring -> Utilities -> Reporting -> Options.
+            ReorderTabsForNavigation();
+            foreach (TabPage page in tabCollection.TabPages)
+                sidebarNav.SetModule(page, ModuleForTab(page.Name));
 
             foreach (TabPage page in tabCollection.TabPages)
             {
@@ -6394,6 +6795,93 @@ namespace Optimizer {
             cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
         }
 
+        void InitRestoreUndoTab()
+        {
+            _restoreUndoPanel = new RestoreUndoPanel(
+                UndoTweakEntry, PreviewGlobalRestoreDefaults, ExecuteGlobalRestoreDefaults);
+            restoreUndoTab = AddPanelTab("restoreUndoTab", _restoreUndoPanel);
+        }
+
+        void InitBrowserAccountTab()
+        {
+            _browserAccountPanel = new BrowserAccountSecurityPanel();
+            browserAccountTab = AddPanelTab("browserAccountTab", _browserAccountPanel);
+        }
+
+        void InitSecureEraseTab()
+        {
+            _secureErasePanel = new SecureErasePanel();
+            secureEraseTab = AddPanelTab("secureEraseTab", _secureErasePanel);
+        }
+
+        // Modern Overview is the home tab: inserted first, before every
+        // designer tab, while Dashboard & History keeps its own tab.
+        void InitOverviewTab()
+        {
+            _overviewPanel = new OverviewPanel();
+            _overviewPanel.NavigateRequested += target =>
+            {
+                if (target == "cleaner" && cleanerTab != null &&
+                    tabCollection.TabPages.Contains(cleanerTab))
+                    tabCollection.SelectedTab = cleanerTab;
+            };
+            overviewTab = new TabPage();
+            overviewTab.Name = "overviewTab";
+            overviewTab.SuspendLayout();
+            overviewTab.AutoScroll = true;
+            overviewTab.Controls.Add(_overviewPanel);
+            overviewTab.ResumeLayout(false);
+            tabCollection.TabPages.Insert(0, overviewTab);
+            overviewTab.Text = Translate("overviewTab");
+        }
+
+        void InitAlertsAuditTab()
+        {
+            _alertsAuditPanel = new NotificationAuditPanel();
+            alertsAuditTab = AddPanelTab("alertsAuditTab", _alertsAuditPanel);
+        }
+
+        void InitSoftwareLicenseTab()
+        {
+            _softwareLicensePanel = new SoftwareLicensePanel();
+            softwareLicenseTab = AddPanelTab("softwareLicenseTab", _softwareLicensePanel);
+        }
+
+        void InitPlaybooksTab()
+        {
+            _playbooksPanel = new PlaybooksPanel();
+            _playbooksPanel.NavigateRequested += NavigateToPlaybookTarget;
+            playbooksTab = AddPanelTab("playbooksTab", _playbooksPanel);
+        }
+
+        void InitCloudTab()
+        {
+            _cloudPanel = new CloudReadinessPanel();
+            cloudTab = AddPanelTab("cloudTab", _cloudPanel);
+        }
+
+        void InitUtilitiesTab()
+        {
+            _utilitiesPanel = new UtilitiesPanel();
+            utilitiesTab = AddPanelTab("utilitiesTab", _utilitiesPanel);
+        }
+
+        // Playbook step links reuse existing tabs; no duplicated tools.
+        void NavigateToPlaybookTarget(string target)
+        {
+            TabPage page = null;
+            if (target == "overview") page = overviewTab;
+            else if (target == "cleaner") page = cleanerTab;
+            else if (target == "startup") page = startupTab;
+            else if (target == "network") page = networkMonitorTab;
+            else if (target == "diagnostics") page = diagnosticsTab;
+            else if (target == "drivers") page = deviceDriverTab;
+            else if (target == "software") page = softwareLicenseTab;
+            else if (target == "alerts") page = alertsAuditTab;
+            if (page != null && tabCollection.TabPages.Contains(page))
+                tabCollection.SelectedTab = page;
+        }
+
         void InitDeviceDriverTab()
         {
             deviceDriverTab = new TabPage();
@@ -6497,6 +6985,14 @@ namespace Optimizer {
                 return "Execution Control";
             if (key == "cisBenchmarkTab")
                 return "CIS Benchmark Win11";
+            if (key == "restoreUndoTab")
+                return "Restore & Undo";
+            if (key == "browserAccountTab")
+                return "Browser & Account Security";
+            if (key == "secureEraseTab")
+                return "Secure Erase";
+            if (key == "overviewTab")
+                return "Overview";
             if (key == "deviceDriverTab")
                 return "Devices & Drivers";
             if (key == "networkMonitorTab")
@@ -6509,6 +7005,16 @@ namespace Optimizer {
                 return "Hardware Diagnostics";
             if (key == "applicationConfigTab")
                 return "Report & Dispatch";
+            if (key == "alertsAuditTab")
+                return "Alerts & Audit";
+            if (key == "softwareLicenseTab")
+                return "Software & License";
+            if (key == "playbooksTab")
+                return "Playbooks";
+            if (key == "cloudTab")
+                return "Cloud Readiness";
+            if (key == "utilitiesTab")
+                return "Utilities";
             return key;
         }
     }

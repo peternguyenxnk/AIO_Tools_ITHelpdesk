@@ -53,7 +53,8 @@ namespace Optimizer {
             return new TextBox { Text = text, Width = Draw.SI(width), Font = Typography.Get(11f, Typography.Weight.Regular), Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4)) };
         }
 
-        void Tip(Control c, string text) { _tips.SetToolTip(c, text); }
+        // Detailed bilingual hover catalog (EN text kept as fallback)
+        void Tip(Control c, string text) { FeatureDescriptions.AttachTip(c, text); }
 
         FluentButton CancelButton()
         {

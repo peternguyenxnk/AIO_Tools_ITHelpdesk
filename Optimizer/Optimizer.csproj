@@ -25,7 +25,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
+    <ApplicationVersion>1.0.3.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <BootstrapperEnabled>true</BootstrapperEnabled>
   </PropertyGroup>
@@ -129,10 +129,27 @@
     <Compile Include="Controls\DiagnosticsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\RestoreUndoPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="TweakUndoHelper.cs" />
+    <Compile Include="Controls\BrowserAccountSecurityPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="BrowserAccountPostureHelper.cs" />
+    <Compile Include="Controls\SecureErasePanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="SecureEraseHelper.cs" />
+    <Compile Include="Controls\OverviewPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="OverviewHealthHelper.cs" />
     <Compile Include="Controls\HardwarePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="TweakDescriptions.cs" />
+    <Compile Include="FeatureDescriptions.cs" />
     <Compile Include="NetworkToolsHelper.cs" />
     <Compile Include="NetworkExtrasHelper.cs" />
     <Compile Include="Controls\NetworkToolsPanel.cs">
@@ -146,6 +163,43 @@
     <Compile Include="YaraRulePackHelper.cs" />
     <Compile Include="ScheduledYaraScanHelper.cs" />
     <Compile Include="HardwareDiagnosticsHelper.cs" />
+    <Compile Include="GpuPeripheralDiagnosticsHelper.cs" />
+    <Compile Include="ScanHistoryStore.cs" />
+    <Compile Include="AuditChainHelper.cs" />
+    <Compile Include="AlertCenterHelper.cs" />
+    <Compile Include="SoftwareLicenseHelper.cs" />
+    <Compile Include="PlaybookHelper.cs" />
+    <Compile Include="DriverInstallHelper.cs" />
+    <Compile Include="WifiEncryptedExportHelper.cs" />
+    <Compile Include="CloudReadinessHelper.cs" />
+    <Compile Include="PdfExportHelper.cs" />
+    <Compile Include="PdfToolsHelper.cs" />
+    <Compile Include="ScreenshotHelper.cs" />
+    <Compile Include="ImageCompressionHelper.cs" />
+    <Compile Include="Controls\NotificationAuditPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\SoftwareLicensePanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\PlaybooksPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\CloudReadinessPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UtilitiesPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\PdfToolsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\ScreenshotPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\ImageCompressionPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="SystemReportCollectors.cs" />
     <Compile Include="SystemReportAssessment.cs" />

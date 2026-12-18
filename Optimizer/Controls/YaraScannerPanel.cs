@@ -401,7 +401,8 @@ namespace Optimizer {
 
         Control Tip(Control control, string text)
         {
-            if (control != null) _toolTip.SetToolTip(control, text);
+            // Detailed bilingual hover catalog (EN text kept as fallback)
+            if (control != null) FeatureDescriptions.AttachTip(control, text);
             return control;
         }
 
@@ -729,6 +730,12 @@ namespace Optimizer {
                           result.Errors.Count + " note(s).";
                     PanelUi.AppendLog(_scanLog, _scanStatus.Text +
                         " Results are attached to the next ISO 27001 audit report.");
+                    ScanHistoryStore.Record("YARA", "YARA scan",
+                        result.Cancelled ? "cancelled"
+                            : result.TimedOut ? "timed out (partial)"
+                            : result.Findings.Count + " match(es), " +
+                              result.Errors.Count + " note(s)",
+                        result.TargetsDescription);
                     _tabs.SelectedTab = _tabFindings;
                 });
             });
