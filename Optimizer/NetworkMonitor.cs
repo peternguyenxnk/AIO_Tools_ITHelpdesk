@@ -53,8 +53,8 @@ namespace Optimizer {
                         MacAddress = iface.GetPhysicalAddress().ToString(),
                         BytesReceived = stats.BytesReceived,
                         BytesSent = stats.BytesSent,
-                        PacketsReceived = stats.PacketsReceived,
-                        PacketsSent = stats.PacketsSent,
+                        PacketsReceived = 0,
+                        PacketsSent = 0,
                         IsReceiveOnly = iface.IsReceiveOnly,
                         SupportsMulticast = iface.SupportsMulticast
                     };
