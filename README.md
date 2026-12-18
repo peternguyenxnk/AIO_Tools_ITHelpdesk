@@ -884,11 +884,11 @@ Optimizer.exe /unsafe
 
 # 4. Test silent mode
 Optimizer.exe /config=templates/template-windows11.json
-```:
-#    - Priority 0: Execution Control (extend SilentConfig.cs → ProcessControl)
-#    - Priority 1: Rebranding (replace Resources, update AssemblyInfo, add Palette)
-#    - Priority 1: Network tools (extend OptimizeHelper + PingerHelper)
 ```
+
+- Priority 0: Execution Control (extend `SilentConfig.cs` → `ProcessControl`)
+- Priority 1: Rebranding (replace Resources, update `AssemblyInfo`, add Palette)
+- Priority 1: Network tools (extend `OptimizeHelper` + `PingerHelper`)
 
 ---
 
@@ -918,3 +918,32 @@ Optimizer.exe /config=templates/template-windows11.json
 ---
 
 *This handoff document enables any AI agent with C#/.NET/WinForms knowledge to continue development immediately without re-analysis.*
+
+---
+
+## 📊 **ISO/IEC 27001 Audit Reporting & Multi-Channel `config.js` Delivery**
+
+The utility includes a built-in **Application Config** menu on the left sidebar with five pre-built platform sub-tabs (**MS Teams**, **Slack**, **Discord**, **Telegram**, **Email**) backed by a local `config.js` file (excluded from Git via `.gitignore`; copy from `config.example.js` or click **Save config.js** directly in the UI):
+
+- **Capability-Gated Send UI:** At startup and after every reload/save, the app validates each channel in `config.js`. Only configured and valid channels appear as active delivery targets in the **Send Audit Report** bar; unconfigured or invalid channels remain hidden from delivery UI.
+- **Supported Channels:**
+  - **MS Teams:** Incoming Webhook (`https://` MessageCard audit summary + SHA-256 digest)
+  - **Slack:** Incoming Webhook summary and/or Slack Bot (`files.getUploadURLExternal` + `files.completeUploadExternal` `.html` file upload)
+  - **Discord:** Discord Bot REST API v10 (`multipart/form-data` `.html` file upload)
+  - **Telegram:** Telegram Bot API (`sendDocument` `.html` file upload with token-redacted logging)
+  - **Email (SMTP):** TLS SMTP delivery with `.html` report attachment and configurable `Reply-To` address
+- **ISO/IEC 27001:2022 Self-Contained HTML Artifact:** Generates a single offline `.html` file (HTML-encoded, zero external CDNs, print-ready) with interactive submenus covering *Executive Summary & SHA-256 Provenance (`A.8.15`/`A.8.17`)*, *Asset Baseline (`A.5.9`/`A.8.1`)*, *Hardening Posture (`A.8.9`)*, *Execution Control (`A.8.7`)*, *Network & HOSTS (`A.8.20`)*, and *Compliance Exceptions (`A.8.7`/`A.8.8`/`A.8.13`)*.
+
+---
+
+## 📜 **MyLabs Global Rules & Governance**
+
+This mini-project lives under `MyLabs/03_MiniProJect/AIO_Tools_ITHelpdesk/` (kept in its own Git repository and excluded from the parent MyLabs Git repository via `.gitignore`). All AI assistants and contributors working on it must follow the parent MyLabs workspace policy (`../../AGENTS.md`):
+
+- **Strict Exclusions:** Never list, read, index, copy, or reference `../../02_ProjectDocuments/` or `../../00_Project_MGMT/OWNER_NOTES.md`.
+- **R01 · Communication & Artifacts:** Keep code, commits, technical docs, and this README in English. In Q&A with the owner (including progress updates, questions, and command explanations), present the **complete English section first, followed by the complete Vietnamese section** — never interleave line-by-line.
+- **R02 · Security-First & Reversibility:** Never disable Windows Defender, SmartScreen, System Restore, or Windows Update on a live/production machine without explicit authorization and a tested rollback path.
+- **R10 · Safe Test Boundaries:** Test compiled `.exe` binaries only in an **isolated Windows test VM or Windows Sandbox**, never on a company or unbacked-up daily host. Never commit real credentials, tokens, or private network data.
+- **R18 · Verified Evidence:** Never claim a build, CIS check, or `.exe` test passed unless it was actually executed and observed (e.g., via `.github/workflows/build.yml` on `windows-latest` or local MSBuild on Windows).
+- **R20 · Risk-Based Recovery:** Create a VM snapshot or restore point before running system-modifying tweaks in any Windows test environment.
+- **KFR-01 · Knowledge-First:** Ask the owner before creating or updating related knowledge notes in `../../01_Knowledge_Wiki/` prior to new feature work.

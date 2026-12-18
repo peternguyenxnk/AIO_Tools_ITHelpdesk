@@ -262,3 +262,11 @@ __pycache__/
 
 # macOS
 .DS_Store
+**/.DS_Store
+
+# Local runtime report/channel secrets (never commit real webhooks, bot tokens, or SMTP credentials)
+config.js
+**/config.js
+!config.example.js
+AuditReports/
+*.SilentReport.*.log

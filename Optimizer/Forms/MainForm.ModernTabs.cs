@@ -156,6 +156,8 @@ namespace Optimizer {
         {
             if (executionControlTab != null)
                 executionControlTab.Text = Translate("executionControlTab");
+            if (applicationConfigTab != null)
+                applicationConfigTab.Text = Translate("applicationConfigTab");
         }
     }
 }

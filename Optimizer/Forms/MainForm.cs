@@ -23,6 +23,10 @@ namespace Optimizer {
         TabPage executionControlTab;
         ExecutionControlPanel _executionControlPanel;
 
+        // Application Config & ISO 27001 Reporting tab
+        TabPage applicationConfigTab;
+        ApplicationConfigPanel _applicationConfigPanel;
+
         List<StartupItem> _startUpItems = new List<StartupItem>();
         List<BackupStartupItem> _backupItems = new List<BackupStartupItem>();
 
@@ -1204,6 +1208,7 @@ namespace Optimizer {
             };
             InitModernTabs();
             InitExecutionControlTab();
+            InitApplicationConfigTab();
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -2966,6 +2971,7 @@ namespace Optimizer {
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
+            sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
 
             foreach (TabPage page in tabCollection.TabPages)
             {
@@ -6210,6 +6216,7 @@ namespace Optimizer {
         void InitExecutionControlTab()
         {
             executionControlTab = new TabPage();
+            executionControlTab.Name = "executionControlTab";
             executionControlTab.SuspendLayout();
             executionControlTab.AutoScroll = true;
 
@@ -6225,6 +6232,22 @@ namespace Optimizer {
             executionControlTab.Text = Translate("executionControlTab");
         }
 
+        void InitApplicationConfigTab()
+        {
+            applicationConfigTab = new TabPage();
+            applicationConfigTab.Name = "applicationConfigTab";
+            applicationConfigTab.SuspendLayout();
+            applicationConfigTab.AutoScroll = true;
+
+            _applicationConfigPanel = new ApplicationConfigPanel();
+            applicationConfigTab.Controls.Add(_applicationConfigPanel);
+
+            applicationConfigTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(applicationConfigTab);
+            applicationConfigTab.Text = Translate("applicationConfigTab");
+        }
+
         string Translate(string key)
         {
             string value;
@@ -6232,6 +6255,8 @@ namespace Optimizer {
                 return value;
             if (key == "executionControlTab")
                 return "Execution Control";
+            if (key == "applicationConfigTab")
+                return "Application Config";
             return key;
         }
     }
