@@ -270,3 +270,6 @@ config.js
 !config.example.js
 AuditReports/
 *.SilentReport.*.log
+
+# Original source code backup (compiled binaries, zips - do not commit)
+01_OriginalSourceCode/
