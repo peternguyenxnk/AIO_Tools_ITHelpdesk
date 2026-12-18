@@ -13,7 +13,7 @@
       rules\persistence\*.yar     -> category "persistence"
       rules\lolbins\*.yar         -> category "lolbins"
 
-    Engine: place the official yara64.exe next to Optimizer.exe or in tools\.
+    Engine: release ZIPs bundle the official yara64.exe in tools\ beside Optimizer.exe.
     Official releases: https://github.com/VirusTotal/yara/releases
 */
 
@@ -28,5 +28,7 @@ rule Helpdesk_Template_Never_Matches
         $placeholder = "AIO_TOOLS_TEMPLATE_PLACEHOLDER" ascii
 
     condition:
-        false
+        // $placeholder must be referenced: YARA rejects unreferenced strings.
+        // "and false" keeps this template from ever matching.
+        $placeholder and false
 }
