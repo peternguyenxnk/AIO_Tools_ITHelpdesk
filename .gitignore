@@ -271,8 +271,8 @@ config.js
 AuditReports/
 *.SilentReport.*.log
 
-# Original source code backup (compiled binaries, zips - do not commit)
+# Original upstream source - not part of this project, do not touch or commit
 01_OriginalSourceCode/
 
-# Local rollback backup (not for version control)
+# Local rollback backup - local only, never commit or push to GitHub
 _backup_v1.0.0/

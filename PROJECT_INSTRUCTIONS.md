@@ -11,8 +11,8 @@
 - `00_Project_MGMT/OWNER_NOTES.md`
 - `00_Project_MGMT/change-history/`
 - `config.js` (contains secrets - in .gitignore)
-- `01_OriginalSourceCode/` (compiled binaries, zips)
-- `_backup_v1.0.0/` (local rollback backup)
+- `01_OriginalSourceCode/` — the original upstream source, kept for reference only. It is **not part of this project**. Never touch it: do not list, read, copy, modify, build from, or commit it.
+- `_backup_v1.0.0/` (local rollback backup — local only, never commit or push to GitHub)
 
 **Use explicit paths only.** Skip any tool that cannot enforce these boundaries.
 
@@ -64,7 +64,7 @@ Optimizer/
 
 ## 📦 Backup Policy (R20)
 
-**Only backup after owner verifies major milestone.**
+**Only backup after owner verifies major milestone. Backups are local only — never commit or push a backup to GitHub.**
 - ✅ v1.0.0 baseline created: `_backup_v1.0.0/` + git tag `v1.0.0`
 - ❌ No backup for routine edits, wiki updates, lesson confirmations
 - ❌ No backup for plan approvals, passing tests, handoffs
@@ -152,6 +152,8 @@ Based on MyLabs monitoring requirements, prioritize:
 - Commit secrets, real credentials, real infrastructure data
 - Deploy without evidence review + risk assessment
 - Create backups outside R20 milestones
+- Touch `01_OriginalSourceCode/` in any way (it is the original upstream source, unrelated to this project)
+- Commit or push any backup (e.g. `_backup_v1.0.0/`) to GitHub
 - Skip evidence checks for deployment proposals
 
 ---

@@ -299,6 +299,7 @@
 	"btnCopyHW": "Copy",
 	"btnSaveHW": "Save",
 	"indiciumTab": "Hardware",
+	"networkMonitorTab": "Network Monitor",
 	"applicationConfigTab": "Application Config",
 	"toolHWCopy": "Copy",
 	"toolHWGoogle": "Search with Google",
