@@ -305,8 +305,10 @@ namespace Optimizer {
                 if (control.InvokeRequired) control.BeginInvoke(action);
                 else action();
             }
-            catch (InvalidOperationException) { }
+            // ObjectDisposedException derives from InvalidOperationException, so the
+            // specific clause must come first (CS0160 otherwise).
             catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
         }
 
         internal static void AppendLog(TextBox box, string line)
