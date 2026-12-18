@@ -14,12 +14,16 @@ namespace Optimizer {
     /// YaraScannerPanel — Security / Threat Triage category.
     /// Tab 1: choose scan targets (folder, Downloads/Temp, Startup, running process).
     /// Tab 2: engine + rules\*.yar management (locate, import, validate).
-    /// Tab 3: findings, hashes, and ISO/IEC 27001 report export/attachment.
-    /// UI only: process execution and parsing live in YaraScannerHelper.
+    /// Tab 3: findings, hashes, ISO/IEC 27001 report export, quarantine action.
+    /// Tab 4: quarantine list (restore / permanent delete) - Batch D item 11.
+    /// Tab 5: versioned rule-pack update + weekly scheduled scan - items 12-13.
+    /// UI only: logic lives in YaraScannerHelper / YaraQuarantineHelper /
+    /// YaraRulePackHelper / ScheduledYaraScanHelper.
     /// </summary>
     public sealed class YaraScannerPanel : UserControl, IThemeable {
         MoonTabs _tabs;
-        TabPage _tabScan, _tabRules, _tabFindings;
+        TabPage _tabScan, _tabRules, _tabFindings, _tabQuarantine, _tabPackSchedule;
+        readonly ToolTip _toolTip = new ToolTip();
 
         // Scan tab
         TextBox _targetPathBox;
@@ -40,6 +44,18 @@ namespace Optimizer {
         PanelUi.BufferedListView _lvFindings;
         Label _findingsStatus;
 
+        // Quarantine tab (item 11)
+        PanelUi.BufferedListView _lvQuarantine;
+        Label _quarantineStatus;
+
+        // Rule pack & weekly scan tab (items 12-13)
+        Label _packStatus;
+        TextBox _packUrlBox, _packHashBox;
+        TextBox _packLog;
+        ComboBox _scanDayCombo;
+        DateTimePicker _scanTimePicker;
+        Label _scheduleStatus;
+
         string _enginePath;
         CancellationTokenSource _scanCancellation;
         YaraScannerHelper.ScanResult _lastResult;
@@ -55,7 +71,7 @@ namespace Optimizer {
             RefreshProcesses();
             // Async results that finish before the handle exists are dropped by PanelUi.Ui,
             // so refresh once the panel is actually shown.
-            HandleCreated += (s, e) => { RefreshEngine(); RefreshProcesses(); };
+            HandleCreated += (s, e) => { RefreshEngine(); RefreshProcesses(); RefreshQuarantine(); RefreshPackStatus(); };
         }
 
         void BuildUi()
@@ -64,7 +80,9 @@ namespace Optimizer {
             _tabScan = BuildScanTab();
             _tabRules = BuildRulesTab();
             _tabFindings = BuildFindingsTab();
-            _tabs = PanelUi.Tabs(_tabScan, _tabRules, _tabFindings);
+            _tabQuarantine = BuildQuarantineTab();
+            _tabPackSchedule = BuildPackScheduleTab();
+            _tabs = PanelUi.Tabs(_tabScan, _tabRules, _tabFindings, _tabQuarantine, _tabPackSchedule);
             Controls.Add(_tabs);
         }
 
@@ -220,7 +238,11 @@ namespace Optimizer {
             {
                 PanelUi.Button("Export HTML Report…", 175, ButtonKind.Primary, ExportHtmlReport),
                 PanelUi.Button("Copy SHA-256 of Selected", 205, ButtonKind.Standard, CopySelectedHash),
-                PanelUi.Button("Open Matched Folder", 170, ButtonKind.Standard, OpenSelectedFolder)
+                PanelUi.Button("Open Matched Folder", 170, ButtonKind.Standard, OpenSelectedFolder),
+                Tip(PanelUi.Button("Quarantine Selected File…", 205, ButtonKind.Standard, QuarantineSelected),
+                    "Moves the matched file into a safe quarantine folder and renames it so it cannot run. " +
+                    "A YARA match is an indicator, not proof of malware - you can restore the file later " +
+                    "from the Quarantine tab. System files are refused.")
             });
             root.Controls.Add(bar, 0, 1);
 
@@ -235,6 +257,152 @@ namespace Optimizer {
 
             page.Controls.Add(root);
             return page;
+        }
+
+
+        // ------------------------------------------------------------------ tab 4: quarantine (item 11)
+
+        TabPage BuildQuarantineTab()
+        {
+            TabPage page = new TabPage("4 · Quarantine");
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
+            root.Controls.Add(PanelUi.Header(
+                "SECURITY / THREAT TRIAGE",
+                "Quarantine - Isolated Matched Files",
+                "Matched files moved here cannot run (renamed .quarantine). Restore puts a file back exactly " +
+                "where it was; permanent delete cannot be undone. A match is an indicator, not proof."), 0, 0);
+
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            bar.Controls.AddRange(new Control[]
+            {
+                Tip(PanelUi.Button("Refresh List", 120, ButtonKind.Standard, RefreshQuarantine),
+                    "Reloads the quarantine list from disk."),
+                Tip(PanelUi.Button("Restore Selected…", 160, ButtonKind.Primary, RestoreSelectedQuarantine),
+                    "Puts the file back at its original location after verifying its SHA-256. " +
+                    "Restore never overwrites a file that is already there."),
+                Tip(PanelUi.Button("Delete Permanently…", 185, ButtonKind.Standard, DeleteSelectedQuarantine),
+                    "Permanently deletes the quarantined file. This cannot be undone - only do this " +
+                    "when you are sure the file is harmful or not needed."),
+                Tip(PanelUi.Button("Open Quarantine Folder", 195, ButtonKind.Subtle, OpenQuarantineFolder),
+                    "Opens the quarantine folder in Explorer. Do not rename or run files in there.")
+            });
+            root.Controls.Add(bar, 0, 1);
+
+            _lvQuarantine = PanelUi.ListView(
+                new[] { "Original File", "Rule", "Size", "Quarantined (UTC)", "SHA-256" },
+                new[] { 420, 200, 100, 160, 300 });
+            root.Controls.Add(_lvQuarantine, 0, 2);
+
+            _quarantineStatus = PanelUi.Label("Quarantine folder: " + YaraQuarantineHelper.QuarantineFolder,
+                9f, Typography.Weight.Regular, true);
+            root.Controls.Add(_quarantineStatus, 0, 3);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        // ------------------------------------------------------------------ tab 5: rule pack & schedule (items 12-13)
+
+        TabPage BuildPackScheduleTab()
+        {
+            TabPage page = new TabPage("5 · Rule Pack & Weekly Scan");
+            TableLayoutPanel root = PanelUi.Rows(74, 38, 42, 42, 0, 42, 28);
+            root.Controls.Add(PanelUi.Header(
+                "SECURITY / THREAT TRIAGE",
+                "Versioned Rule Pack & Weekly Scheduled Scan",
+                "Import a verified rule pack (manifest + SHA-256 + compile check, previous rules backed up) " +
+                "and schedule a weekly Downloads + Startup scan."), 0, 0);
+
+            _packStatus = PanelUi.Label(YaraRulePackHelper.CurrentPackDescription(),
+                9.5f, Typography.Weight.Regular, false);
+            root.Controls.Add(_packStatus, 0, 1);
+
+            FlowLayoutPanel packBar = PanelUi.Toolbar();
+            packBar.Controls.AddRange(new Control[]
+            {
+                Tip(PanelUi.Button("Import Pack ZIP…", 150, ButtonKind.Primary, ImportPackZip),
+                    "Imports a rule-pack ZIP with manifest.json. Every file hash is verified and the rules " +
+                    "must compile before anything is installed; the previous rules are backed up for rollback."),
+                Tip(PanelUi.Button("Import Pack Folder…", 170, ButtonKind.Standard, ImportPackFolder),
+                    "Same verified import, from a folder instead of a ZIP."),
+                Tip(PanelUi.Button("Rollback Rules…", 150, ButtonKind.Standard, RollbackPack),
+                    "Restores the rules from before the last pack install (the current rules are backed up first)."),
+                PanelUi.Label("Only import packs from sources you trust.", 9f, Typography.Weight.Regular, true)
+            });
+            root.Controls.Add(packBar, 0, 2);
+
+            FlowLayoutPanel urlBar = PanelUi.Toolbar();
+            _packUrlBox = new TextBox
+            {
+                Width = Draw.SI(360),
+                Font = Typography.GetMono(9f, FontStyle.Regular),
+                Margin = new Padding(0, Draw.SI(3), Draw.SI(8), Draw.SI(4))
+            };
+            _packHashBox = new TextBox
+            {
+                Width = Draw.SI(300),
+                Font = Typography.GetMono(9f, FontStyle.Regular),
+                Margin = new Padding(0, Draw.SI(3), Draw.SI(8), Draw.SI(4))
+            };
+            Tip(_packUrlBox, "Optional: paste an https:// link to a rule-pack ZIP from a publisher you trust. " +
+                             "Nothing is downloaded until you press Download & Import.");
+            Tip(_packHashBox, "The SHA-256 of that ZIP as published by the pack author. The download is " +
+                              "discarded if the hash does not match exactly.");
+            urlBar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Label("HTTPS ZIP URL", 9.5f, Typography.Weight.Regular, true), _packUrlBox,
+                PanelUi.Label("Expected SHA-256", 9.5f, Typography.Weight.Regular, true), _packHashBox,
+                Tip(PanelUi.Button("Download & Import…", 175, ButtonKind.Standard, DownloadPack),
+                    "Downloads the ZIP, verifies its SHA-256, then runs the same verified pack import.")
+            });
+            root.Controls.Add(urlBar, 0, 3);
+
+            _packLog = PanelUi.LogBox(
+                "A rule pack contains manifest.json (name, version, SHA-256 per rule file) plus .yar rules. " +
+                "Packs with executables, unsafe paths or hash mismatches are rejected before installing. " +
+                "Backups of previous rules stay on this PC only, under %APPDATA%.");
+            root.Controls.Add(_packLog, 0, 4);
+
+            FlowLayoutPanel scheduleBar = PanelUi.Toolbar();
+            _scanDayCombo = PanelUi.Combo(
+                new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }, 0, 130);
+            _scanTimePicker = new DateTimePicker
+            {
+                Format = DateTimePickerFormat.Time,
+                ShowUpDown = true,
+                Width = Draw.SI(110),
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4)),
+                Value = DateTime.Today.AddHours(9)
+            };
+            Tip(_scanDayCombo, "Day of the week for the automatic scan. Pick a time the PC is normally on and logged in.");
+            Tip(_scanTimePicker, "Time of day (24-hour) for the automatic scan.");
+            scheduleBar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Label("Weekly scan every", 9.5f, Typography.Weight.Regular, true),
+                _scanDayCombo, _scanTimePicker,
+                Tip(PanelUi.Button("Create Weekly Scan…", 185, ButtonKind.Primary, CreateWeeklyScan),
+                    "Registers a Windows Task Scheduler task that scans Downloads + Startup folders weekly. " +
+                    "It runs only while you are logged on and stores no password."),
+                Tip(PanelUi.Button("Remove Weekly Scan…", 185, ButtonKind.Standard, RemoveWeeklyScan),
+                    "Removes the weekly scan task. Manual scans keep working."),
+                Tip(PanelUi.Button("Check Status", 120, ButtonKind.Subtle, CheckWeeklyScanStatus),
+                    "Asks Task Scheduler whether the weekly scan task exists.")
+            });
+            root.Controls.Add(scheduleBar, 0, 5);
+
+            _scheduleStatus = PanelUi.Label(
+                "Weekly scan results are saved under %APPDATA%\\AIO_Tools_ITHelpdesk\\yara-scans; " +
+                "a summary is dispatched to enabled channels only when there are matches or errors.",
+                9f, Typography.Weight.Regular, true);
+            root.Controls.Add(_scheduleStatus, 0, 6);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        Control Tip(Control control, string text)
+        {
+            if (control != null) _toolTip.SetToolTip(control, text);
+            return control;
         }
 
         static NumericUpDown MakeNumeric(int min, int max, int value)
@@ -677,6 +845,313 @@ namespace Optimizer {
             }
         }
 
+
+        // ------------------------------------------------------------------ quarantine actions (item 11)
+
+        void QuarantineSelected()
+        {
+            YaraScannerHelper.Finding finding = SelectedFinding();
+            if (finding == null || !File.Exists(finding.Target))
+            {
+                MessageBox.Show(this, "Select a matched file first (process-memory matches cannot be quarantined).",
+                    "YARA Quarantine", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string refusal = YaraQuarantineHelper.ProtectedPathReason(finding.Target);
+            if (refusal != null)
+            {
+                MessageBox.Show(this, refusal, "YARA Quarantine",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (MessageBox.Show(this,
+                "Quarantine this matched file?\n\n" + finding.Target +
+                "\nRule: " + finding.RuleName +
+                "\nSHA-256: " + finding.Sha256 +
+                "\n\nA YARA match is an indicator for investigation, not proof of malware. " +
+                "The file will be moved to the quarantine folder and renamed so it cannot run. " +
+                "You can restore it later from the Quarantine tab.",
+                "Confirm Quarantine", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            Task.Run(() =>
+            {
+                QuarantineResult result = YaraQuarantineHelper.Quarantine(finding);
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    MessageBox.Show(this, result.Message, "YARA Quarantine",
+                        MessageBoxButtons.OK,
+                        result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    RefreshQuarantine();
+                    if (result.Success) _tabs.SelectedTab = _tabQuarantine;
+                });
+            });
+        }
+
+        void RefreshQuarantine()
+        {
+            if (_lvQuarantine == null) return;
+            Task.Run(() =>
+            {
+                List<QuarantineEntry> entries = YaraQuarantineHelper.ListEntries();
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    _lvQuarantine.BeginUpdate();
+                    try
+                    {
+                        _lvQuarantine.Items.Clear();
+                        foreach (QuarantineEntry entry in entries)
+                        {
+                            ListViewItem item = new ListViewItem(entry.OriginalPath) { Tag = entry };
+                            item.SubItems.Add(entry.MetadataMissing ? "(metadata missing)" : entry.RuleName);
+                            item.SubItems.Add(PanelUi.FormatBytes(entry.SizeBytes));
+                            item.SubItems.Add(entry.QuarantinedUtc.ToString(
+                                "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+                            item.SubItems.Add(entry.Sha256);
+                            _lvQuarantine.Items.Add(item);
+                        }
+                    }
+                    finally { _lvQuarantine.EndUpdate(); }
+                    _quarantineStatus.Text = entries.Count + " item(s) in quarantine · " +
+                                             YaraQuarantineHelper.QuarantineFolder;
+                });
+            });
+        }
+
+        QuarantineEntry SelectedQuarantineEntry()
+        {
+            if (_lvQuarantine.SelectedItems.Count == 0) return null;
+            return _lvQuarantine.SelectedItems[0].Tag as QuarantineEntry;
+        }
+
+        void RestoreSelectedQuarantine()
+        {
+            QuarantineEntry entry = SelectedQuarantineEntry();
+            if (entry == null)
+            {
+                MessageBox.Show(this, "Select a quarantine item first.", "YARA Quarantine",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this,
+                "Restore this file to its original location?\n\n" + entry.OriginalPath +
+                "\n\nOnly restore files you have investigated and believe are safe. " +
+                "Its SHA-256 will be verified, and restore never overwrites an existing file.",
+                "Confirm Restore", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            Task.Run(() =>
+            {
+                QuarantineResult result = YaraQuarantineHelper.Restore(entry);
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    MessageBox.Show(this, result.Message, "YARA Quarantine",
+                        MessageBoxButtons.OK,
+                        result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    RefreshQuarantine();
+                });
+            });
+        }
+
+        void DeleteSelectedQuarantine()
+        {
+            QuarantineEntry entry = SelectedQuarantineEntry();
+            if (entry == null)
+            {
+                MessageBox.Show(this, "Select a quarantine item first.", "YARA Quarantine",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this,
+                "PERMANENTLY delete this quarantined file?\n\n" + entry.OriginalPath +
+                "\nSHA-256: " + entry.Sha256 +
+                "\n\nThis cannot be undone. The file will not go to the Recycle Bin.",
+                "Confirm Permanent Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            if (MessageBox.Show(this,
+                "Are you absolutely sure? There is no way to recover this file afterwards.",
+                "Confirm Permanent Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            Task.Run(() =>
+            {
+                QuarantineResult result = YaraQuarantineHelper.DeletePermanently(entry);
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    MessageBox.Show(this, result.Message, "YARA Quarantine",
+                        MessageBoxButtons.OK,
+                        result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    RefreshQuarantine();
+                });
+            });
+        }
+
+        void OpenQuarantineFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(YaraQuarantineHelper.QuarantineFolder);
+                OpenExternal(YaraQuarantineHelper.QuarantineFolder);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "YARA Quarantine", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        // ------------------------------------------------------------------ rule pack & schedule actions (items 12-13)
+
+        void RefreshPackStatus()
+        {
+            if (_packStatus != null)
+                _packStatus.Text = YaraRulePackHelper.CurrentPackDescription();
+        }
+
+        void ShowPackResult(RulePackResult result)
+        {
+            PanelUi.Ui(this, () =>
+            {
+                if (IsDisposed) return;
+                PanelUi.AppendLog(_packLog, result.Message);
+                RefreshPackStatus();
+                if (result.Success) RefreshRules();
+                MessageBox.Show(this, result.Message, "YARA Rule Pack",
+                    MessageBoxButtons.OK,
+                    result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            });
+        }
+
+        void ImportPackZip()
+        {
+            if (!EnsureEngine()) return;
+            using (OpenFileDialog dialog = new OpenFileDialog
+            {
+                Filter = "Rule-pack ZIP (*.zip)|*.zip",
+                Title = "Import a versioned YARA rule pack (ZIP with manifest.json)"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string zipPath = dialog.FileName;
+                string engine = _enginePath;
+                PanelUi.AppendLog(_packLog, "Verifying rule pack " + zipPath + " (hashes + compile)…");
+                Task.Run(() => ShowPackResult(YaraRulePackHelper.ImportZip(zipPath, engine)));
+            }
+        }
+
+        void ImportPackFolder()
+        {
+            if (!EnsureEngine()) return;
+            using (FolderBrowserDialog dialog = new FolderBrowserDialog
+            {
+                Description = "Select a rule-pack folder containing manifest.json and .yar rules"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string folder = dialog.SelectedPath;
+                string engine = _enginePath;
+                PanelUi.AppendLog(_packLog, "Verifying rule pack folder " + folder + " (hashes + compile)…");
+                Task.Run(() => ShowPackResult(YaraRulePackHelper.ImportFolder(folder, engine)));
+            }
+        }
+
+        void DownloadPack()
+        {
+            if (!EnsureEngine()) return;
+            string url = (_packUrlBox.Text ?? string.Empty).Trim();
+            string hash = (_packHashBox.Text ?? string.Empty).Trim();
+            string engine = _enginePath;
+            if (MessageBox.Show(this,
+                "Download this rule pack and import it after verification?\n\n" + url +
+                "\nExpected SHA-256: " + hash +
+                "\n\nOnly continue if you trust the publisher and got the hash from them directly.",
+                "Confirm Rule-Pack Download", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            PanelUi.AppendLog(_packLog, "Downloading rule pack (hash will be verified)…");
+            Task.Run(async () =>
+            {
+                RulePackResult result = await YaraRulePackHelper
+                    .DownloadAndImportAsync(url, hash, engine).ConfigureAwait(false);
+                ShowPackResult(result);
+            });
+        }
+
+        void RollbackPack()
+        {
+            string engine = _enginePath;
+            if (MessageBox.Show(this,
+                "Roll back to the rules from before the last pack install?\n\n" +
+                YaraRulePackHelper.CurrentPackDescription() +
+                "\n\nThe current rules are backed up first, so this can be undone by rolling back again.",
+                "Confirm Rule Rollback", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            Task.Run(() => ShowPackResult(YaraRulePackHelper.Rollback(engine)));
+        }
+
+        static readonly DayOfWeek[] ScanDays =
+        {
+            DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday,
+            DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
+        };
+
+        void CreateWeeklyScan()
+        {
+            DayOfWeek day = ScanDays[Math.Max(0, _scanDayCombo.SelectedIndex)];
+            TimeSpan time = _scanTimePicker.Value.TimeOfDay;
+            string arguments = ScheduledYaraScanHelper.BuildCreateArguments(
+                day, time, ScheduledReportHelper.CurrentExePath);
+            if (MessageBox.Show(this,
+                "Create the weekly YARA scan task?\n\nEvery " + day + " at " +
+                string.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}", time.Hours, time.Minutes) +
+                " it scans Downloads + Startup folders with the rules in rules\\.\n\n" +
+                "It runs only while you are logged on, stores no password, and does not wake the PC. " +
+                "Keep the app in this folder afterwards, or recreate the task.\n\n" +
+                "Exact command:\nschtasks.exe " + arguments,
+                "Confirm Weekly YARA Scan", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            Task.Run(() =>
+            {
+                SchtasksResult result = ScheduledYaraScanHelper.CreateWeeklyTask(day, time);
+                PanelUi.Ui(this, () =>
+                {
+                    if (!IsDisposed) _scheduleStatus.Text = result.Message;
+                });
+            });
+        }
+
+        void RemoveWeeklyScan()
+        {
+            if (MessageBox.Show(this,
+                "Remove the weekly YARA scan task?\n\nNo further automatic scans will run. " +
+                "Manual scans and saved results are not affected.",
+                "Confirm Remove Weekly Scan", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            Task.Run(() =>
+            {
+                SchtasksResult result = ScheduledYaraScanHelper.DeleteTask();
+                PanelUi.Ui(this, () =>
+                {
+                    if (!IsDisposed) _scheduleStatus.Text = result.Message;
+                });
+            });
+        }
+
+        void CheckWeeklyScanStatus()
+        {
+            Task.Run(() =>
+            {
+                SchtasksResult result = ScheduledYaraScanHelper.QueryTask();
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    _scheduleStatus.Text = result.Message +
+                        (result.Success && result.Output.Length > 0
+                            ? " " + result.Output.Replace("\r", " ").Replace("\n", " | ")
+                            : string.Empty);
+                });
+            });
+        }
+
         static void OpenExternal(string target)
         {
             try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
@@ -691,10 +1166,14 @@ namespace Optimizer {
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && _scanCancellation != null)
+            if (disposing)
             {
-                _scanCancellation.Cancel();
-                _scanCancellation.Dispose();
+                _toolTip.Dispose();
+                if (_scanCancellation != null)
+                {
+                    _scanCancellation.Cancel();
+                    _scanCancellation.Dispose();
+                }
             }
             base.Dispose(disposing);
         }
