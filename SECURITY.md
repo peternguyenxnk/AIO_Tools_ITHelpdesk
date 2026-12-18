@@ -29,3 +29,30 @@ If you discover a vulnerability or have security concerns, we encourage you to r
 **Note:** We prioritize the security of our users. Therefore, security-related issues reported within the first 24 hours will receive immediate attention. Our dedicated team will work to provide an update as swiftly as possible, typically within 7-10 days.
 
 Thank you for choosing the Optimizer and being proactive about security. Your collaboration helps us maintain a secure environment for all users.
+
+## Report & Dispatch Secrets (DPAPI) & Redaction
+
+Channel secrets (Teams/Slack webhook URLs, Slack/Discord/Telegram bot tokens,
+SMTP password) are protected with Windows DPAPI via
+`System.Security.Cryptography.ProtectedData` (`DataProtectionScope.CurrentUser`,
+Microsoft Learn "ProtectedData Class", .NET Framework 4.8):
+
+- **Migration:** saving from Report & Dispatch encrypts secrets into
+  `%APPDATA%\AIO_Tools_ITHelpdesk\protected-secrets.json` and blanks the secret
+  fields in `config.js`. If DPAPI protection fails, the app keeps the legacy
+  plaintext `config.js` and says so, so a failed migration never loses a secret.
+- **Backward compatibility:** an existing plaintext `config.js` still loads;
+  the app warns until the next Save migrates it. When both exist, protected
+  values take preference.
+- **Rollback:** Report & Dispatch > Privacy & Secrets > "Restore plaintext to
+  config.js" writes the current secrets back to `config.js` and deletes the
+  protected store. Never commit `config.js` after a rollback.
+- **Portability limit:** DPAPI CurrentUser blobs decrypt only for the same
+  Windows user on the same machine. Moving to a new PC/user means re-entering
+  secrets there; copying `config.js` alone does not move them.
+- **Logs:** secret values are never written to the app log, the delivery log
+  (`delivery-log.json` stores channel/time/status/sanitized error only, no
+  report body), or git. Validate/Test UI masks secrets at all times.
+- **Redaction:** report redaction toggles (IPs, usernames, Wi-Fi SSID/passwords,
+  serials; all masked by default) are applied before the report SHA-256 digest
+  and the redaction state is printed inside the report.

@@ -195,9 +195,9 @@ namespace Optimizer {
                 reason = "Telegram Bot Token must match <bot_id>:<secret> format.";
                 return false;
             }
-            if (string.IsNullOrWhiteSpace(ChatId))
+            if (!ChannelValidationHelper.IsValidTelegramChatId(ChatId))
             {
-                reason = "Telegram Chat ID (e.g. -100123456789 or @channel) is required.";
+                reason = "Telegram Chat ID must be numeric (e.g. -100123456789) or a public @channel name.";
                 return false;
             }
             reason = "Configured & active (Bot HTML upload).";
@@ -316,7 +316,13 @@ namespace Optimizer {
             {
                 ReportAppConfig fresh = new ReportAppConfig();
                 fresh.EnsureDefaults();
-                loadWarning = "config.js not found yet. Configure channels below and click 'Save config.js'.";
+                string protectWarning = string.Empty;
+                int applied = SecretProtectionHelper.ApplyToConfig(fresh, out protectWarning);
+                loadWarning = !string.IsNullOrWhiteSpace(protectWarning)
+                    ? protectWarning
+                    : (applied > 0
+                        ? "config.js not found yet, but " + applied + " DPAPI-protected secret(s) were loaded. Configure channels and click 'Save config.js'."
+                        : "config.js not found yet. Configure channels below and click 'Save config.js'.");
                 return fresh;
             }
 
@@ -335,6 +341,25 @@ namespace Optimizer {
                 ReportAppConfig parsed = JsonConvert.DeserializeObject<ReportAppConfig>(json);
                 if (parsed == null) parsed = new ReportAppConfig();
                 parsed.EnsureDefaults();
+
+                // DPAPI (Batch B item 6): a legacy plaintext config.js still
+                // loads as before, but protected secrets (when present) take
+                // preference. Values are never logged.
+                bool plaintextSecrets = SecretProtectionHelper.HasPlaintextSecrets(parsed);
+                string protectWarning = string.Empty;
+                int applied = SecretProtectionHelper.ApplyToConfig(parsed, out protectWarning);
+                if (!string.IsNullOrWhiteSpace(protectWarning))
+                {
+                    loadWarning = protectWarning;
+                }
+                else if (applied > 0)
+                {
+                    loadWarning = "Loaded " + applied + " channel secret(s) from DPAPI protected storage (CurrentUser); config.js holds no plaintext secrets for them.";
+                }
+                else if (plaintextSecrets)
+                {
+                    loadWarning = "Plaintext channel secret(s) detected in config.js. Click 'Save config.js' to migrate them to DPAPI protected storage (they will be blanked in config.js).";
+                }
                 return parsed;
             }
             catch (Exception ex)
@@ -349,9 +374,76 @@ namespace Optimizer {
 
         internal static void Save(ReportAppConfig config, string targetPath)
         {
+            string status = string.Empty;
+            SaveWithStatus(config, targetPath, out status);
+        }
+
+        /// <summary>
+        /// Saves config.js with DPAPI migration (Batch B item 6): secret
+        /// fields are encrypted to the per-user protected store first and
+        /// blanked in config.js. If DPAPI protection fails, the previous
+        /// plaintext behaviour is kept and the status says so — a failed
+        /// migration must never lose a secret. Status never contains values.
+        /// </summary>
+        internal static void SaveWithStatus(ReportAppConfig config, string targetPath, out string status)
+        {
             if (config == null) throw new ArgumentNullException("config");
             config.EnsureDefaults();
+            status = string.Empty;
 
+            int secretCount = SecretProtectionHelper.CollectSecrets(config).Count;
+            if (secretCount == 0)
+            {
+                // No secrets to protect; also clear any stale protected values
+                // so a removed token does not come back on next load.
+                try { SecretProtectionHelper.ClearProtectedSecrets(); }
+                catch (Exception ex)
+                {
+                    Logger.LogError("ConfigJsHelper.SaveWithStatus",
+                        "Stale protected secrets could not be cleared.", ex.GetType().Name);
+                }
+                WriteConfigJs(config, targetPath,
+                    "// Channel secrets are stored DPAPI-protected per Windows user; secret fields stay blank here.");
+                status = "Saved config.js (no channel secrets set).";
+                return;
+            }
+
+            try
+            {
+                int protectedCount = SecretProtectionHelper.ProtectAndStore(config);
+                ReportAppConfig blanked = SecretProtectionHelper.CloneWithSecretsBlanked(config);
+                WriteConfigJs(blanked, targetPath,
+                    "// Channel secrets are DPAPI-protected per Windows user (see SECURITY.md); secret fields stay blank here.");
+                status = "Saved config.js; " + protectedCount +
+                         " secret(s) moved to DPAPI protected storage and blanked in config.js.";
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("ConfigJsHelper.SaveWithStatus",
+                    "DPAPI protection failed; config.js kept in legacy plaintext form so no secret is lost.",
+                    ex.GetType().Name);
+                WriteConfigJs(config, targetPath,
+                    "// WARNING: DPAPI protection failed on save; secrets remain plaintext here. Never commit this file.");
+                status = "Saved config.js in legacy plaintext form because DPAPI protection failed (" +
+                         ex.GetType().Name + "). No secret was lost; try Save again.";
+            }
+        }
+
+        /// <summary>
+        /// Explicit rollback: writes current values (including secrets) back
+        /// to config.js in plaintext. The caller clears the protected store
+        /// afterwards so the plaintext file is authoritative again.
+        /// </summary>
+        internal static void SavePlaintextForRollback(ReportAppConfig config, string targetPath)
+        {
+            if (config == null) throw new ArgumentNullException("config");
+            config.EnsureDefaults();
+            WriteConfigJs(config, targetPath,
+                "// WARNING: plaintext secrets restored by explicit rollback. Never commit this file.");
+        }
+
+        static void WriteConfigJs(ReportAppConfig config, string targetPath, string headerNote)
+        {
             string path = string.IsNullOrWhiteSpace(targetPath) ? ResolveConfigJsPath() : targetPath;
             string dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrWhiteSpace(dir) && !Directory.Exists(dir))
@@ -362,6 +454,7 @@ namespace Optimizer {
             string jsonBody = JsonConvert.SerializeObject(config, Formatting.Indented);
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("// AIO_Tools_ITHelpdesk local channel configuration (excluded from Git via .gitignore)");
+            sb.AppendLine(headerNote);
             sb.AppendLine("// Only channels with enabled=true and valid parameters appear in the Send Report UI.");
             sb.Append("module.exports = ");
             sb.Append(jsonBody);
