@@ -50,31 +50,32 @@ namespace Optimizer {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 1,
-                Padding = new Padding(Draw.SI(12))
+                Padding = new Padding(Draw.SI(16), Draw.SI(8), Draw.SI(16), Draw.SI(8))
             };
-            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(200)));
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(180)));
             mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Controls.Add(mainLayout);
 
             _categoryTabs = new TabControl {
                 Dock = DockStyle.Fill,
                 Alignment = TabAlignment.Left,
-                Multiline = true,
+                Multiline = false,
                 SizeMode = TabSizeMode.Fixed,
-                ItemSize = new Size(Draw.SI(40), Draw.SI(180)),
-                Font = Typography.Get(10F, Typography.Weight.Regular)
+                ItemSize = new Size(Draw.SI(160), Draw.SI(48)),
+                Font = Typography.Get(10F, Typography.Weight.Semibold),
+                Padding = new Point(Draw.SI(8), Draw.SI(4))
             };
             _categoryTabs.TabPages.AddRange(new[] {
-                CreateCategoryTab("Extensions", "Execution Control - File Extensions"),
-                CreateCategoryTab("Interpreters", "Execution Control - Interpreters"),
-                CreateCategoryTab("LOLBins", "Execution Control - LOLBins")
+                CreateCategoryTab("📁 Extensions", "Block file extensions (.ps1, .vbs, etc.)"),
+                CreateCategoryTab("🖥️ Interpreters", "Block interpreters (powershell, cmd, etc.)"),
+                CreateCategoryTab("⚡ LOLBins", "Block Living-Off-the-Land binaries")
             });
             _categoryTabs.SelectedIndexChanged += (s, e) => UpdateContentPanel();
             mainLayout.Controls.Add(_categoryTabs, 0, 0);
 
             var contentPanel = new Panel {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(Draw.SI(12))
+                Padding = new Padding(Draw.SI(16), Draw.SI(8), Draw.SI(8), Draw.SI(8))
             };
             mainLayout.Controls.Add(contentPanel, 1, 0);
 
@@ -88,60 +89,62 @@ namespace Optimizer {
 
             var actionPanel = new FlowLayoutPanel {
                 Dock = DockStyle.Top,
-                Height = Draw.SI(48),
+                Height = Draw.SI(56),
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
-                Padding = new Padding(0, Draw.SI(8), 0, 0)
+                Padding = new Padding(0, Draw.SI(12), 0, Draw.SI(4))
             };
             _actionLabel = new Label {
                 Text = "Block Action:",
                 AutoSize = true,
-                Font = Typography.Get(10F, Typography.Weight.Regular),
-                Margin = new Padding(0, Draw.SI(8), Draw.SI(12), 0)
+                Font = Typography.Get(10F, Typography.Weight.Semibold),
+                Margin = new Padding(0, Draw.SI(12), Draw.SI(16), 0)
             };
             actionPanel.Controls.Add(_actionLabel);
 
             _actionSelect = new MoonSelect {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = Draw.SI(200),
-                Margin = new Padding(0, Draw.SI(4), 0, 0)
+                Width = Draw.SI(220),
+                Margin = new Padding(0, Draw.SI(8), 0, 0)
             };
             _actionSelect.Items.AddRange(new object[] { "OpenWithNotepad", "DenyExecute", "OpenWithBlocker" });
             _actionSelect.SelectedIndexChanged += (s, e) => SaveSettings();
             actionPanel.Controls.Add(_actionSelect);
 
             _hkcuMode = new CheckBox {
-                Text = "Test Mode (HKCU only for extensions)",
+                Text = "Test Mode (HKCU only - safer for testing)",
                 AutoSize = true,
                 Dock = DockStyle.Top,
                 Font = Typography.Get(9F, Typography.Weight.Regular),
-                Padding = new Padding(0, Draw.SI(4), 0, Draw.SI(4)),
-                Checked = false
+                Padding = new Padding(0, Draw.SI(8), 0, Draw.SI(8)),
+                Checked = false,
+                ForeColor = ThemeManager.Current.TextSecondary
             };
             _hkcuMode.CheckedChanged += (s, e) => UpdatePreview();
 
             var btnPanel = new FlowLayoutPanel {
                 Dock = DockStyle.Bottom,
-                Height = Draw.SI(56),
+                Height = Draw.SI(64),
                 FlowDirection = FlowDirection.RightToLeft,
-                Padding = new Padding(0, Draw.SI(12), 0, 0)
+                Padding = new Padding(0, Draw.SI(16), 0, 0)
             };
-            _applyBtn = CreateActionButton("Apply", ThemeManager.Current.Accent, () => ApplyBlocks());
-            _resetBtn = CreateActionButton("Reset to Defaults", Color.FromArgb(200, 60, 60), () => ResetToDefaults());
+            _applyBtn = CreateActionButton("Apply Changes", ThemeManager.Current.Accent, () => ApplyBlocks());
+            _resetBtn = CreateActionButton("Reset All", Color.FromArgb(200, 60, 60), () => ResetToDefaults());
             _importBtn = CreateActionButton("Import JSON", ThemeManager.Current.Accent, () => ImportSettings());
             _exportBtn = CreateActionButton("Export JSON", ThemeManager.Current.Accent, () => ExportSettings());
             btnPanel.Controls.AddRange(new Control[] { _applyBtn, _resetBtn, _importBtn, _exportBtn });
 
             var previewPanel = new Panel {
                 Dock = DockStyle.Bottom,
-                Height = Draw.SI(120),
+                Height = Draw.SI(140),
                 Padding = new Padding(0, Draw.SI(12), 0, 0)
             };
             _previewLabel = new Label {
                 Text = "Current File Association / IFEO Preview:",
                 AutoSize = true,
                 Font = Typography.Get(9F, Typography.Weight.Semibold),
-                Dock = DockStyle.Top
+                Dock = DockStyle.Top,
+                ForeColor = ThemeManager.Current.TextSecondary
             };
             _previewBox = new TextBox {
                 Dock = DockStyle.Fill,
@@ -180,10 +183,12 @@ namespace Optimizer {
             var list = new MoonCheckList {
                 Dock = DockStyle.Fill,
                 CheckOnClick = true,
-                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Font = Typography.Get(10F, Typography.Weight.Regular),
                 EmptyText = $"No {name} configured.\nUse \"Add {name.TrimEnd('s')}...\" to add items.",
                 IntegralHeight = false,
-                Visible = false
+                Visible = false,
+                BackColor = ThemeManager.Current.ControlFill,
+                ForeColor = ThemeManager.Current.TextPrimary
             };
             list.ItemCheck += (s, e) => BeginInvoke(new Action(() => SaveSettings()));
             list.SelectedIndexChanged += (s, e) => UpdatePreview();
