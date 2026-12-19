@@ -10,6 +10,7 @@
 - [5. Owner Waiting List (2026-12-19) — see WAITING_LIST.md](#5-owner-waiting-list-2026-12-19--see-waitinglistmd)
 - [6. v1.0.3 Preview — In Progress (started 2026-12-19, Batch 0)](#6-v103-preview--in-progress-started-2026-12-19-batch-0)
 - [7. Next-Phase Proposal — Deployment / Implementation Options (2026-12-19, proposal only)](#7-next-phase-proposal--deployment--implementation-options-2026-12-19-proposal-only)
+- [8. Enterprise / Fleet Feature Plan (owner-approved 2026-12-19 — planned, not implemented)](#8-enterprise--fleet-feature-plan-owner-approved-2026-12-19--planned-not-implemented)
 
 <!-- toc:end -->
 
@@ -422,3 +423,76 @@ be called done.
 (unblock Utilities completeness and trust) → auto-update once signing exists → P2 polish/coverage batches as
 capacity allows → cloud only as a separate, design-approved project, read-only fleet before RBAC, signed push
 last.
+
+---
+
+## 8. Enterprise / Fleet Feature Plan (owner-approved 2026-12-19 — planned, not implemented)
+
+> **Current-state correction:** the external analysis that prompted this section described 31 tabs; the
+> current local app has **26 tabs** (History & Recovery merge, CIS Benchmark Windows 11/Windows 10
+> profiles, YARA Forge rule packs, License Copy button). Those are not re-planned here.
+> **Status of everything below: PLANNED / WAITING — nothing is implemented by being listed.** Each item
+> needs its own owner-approved batch, separated helper/UI code, self-review, CI green, and Windows smoke
+> verification. Overview remains protected: no code affecting Overview without explicit owner confirmation.
+> Architecture principle: the standalone offline-first `.exe` stays a diagnostic/collector/policy-design
+> tool; fleet aggregation and any server component are separate, read-only first.
+
+### P0 — Finish and trust the baseline
+
+- [ ] **Finish 1.0.3:** push → CI green → Windows 10/11 smoke from packaged ZIP → owner confirmation →
+  GitHub Release. Freeze new features until this gate passes (same gate as §7 P0; not duplicated work).
+- [ ] **Authenticode code signing:** certificate owner/identity, timestamping, CI secret handling,
+  signature verification in packaging; signed ZIP before any installer/MSIX (extends §7 P1).
+- [ ] **Headless audit JSON export:** extend existing CLI/report paths to write redacted, schema-validated
+  JSON (`docs/cloud/` schemas) to a specified path without GUI, with documented exit codes, so
+  GPO/SCCM/PDQ/Intune can collect fleet data before any server exists.
+
+### P1 — Safe, feasible, high ROI (read-only or review-only first)
+
+- [ ] **Incident Ticket Bundle:** one-click redacted ZIP — HTML/JSON report, last-24h Critical/Error
+  events, network summary, minidump metadata (not raw dumps by default), SHA-256 manifest; attachable to
+  Jira/GLPI/Freshservice manually; no ticket-system credentials stored in the exe.
+- [ ] **AD / Entra ID / GPO / NTP diagnostics (read-only):** domain/Hybrid Join state (`dsregcmd`), secure
+  channel, logon server, time offset vs domain, applied/resultant GPO, and conflict warnings where local
+  tweaks disagree with policy. No policy modification from the app.
+- [ ] **Infra Service Matrix + TLS + Firewall audit (read-only):** reachability chain Client → Gateway →
+  DNS/Kerberos/LDAP/SMB → VPN/SaaS, TLS certificate expiry for named internal services, inbound firewall
+  rules open to Any (RDP/SMB/WinRM/custom ports) flagged for review.
+- [ ] **Role Lock (L1 Helpdesk mode):** signed or admin-protected config; L1 hides/locks Secure Erase,
+  Execution Control/IFEO, Registry, unsafe tweaks; fail closed on invalid config; unlock audited.
+- [ ] **Policy Exporter (review-only):** export selected CIS / Execution Control settings as reviewable
+  `.reg`, Intune remediation PowerShell, or AppLocker XML. The app never applies policy to a domain;
+  an admin reviews and deploys via AD/Intune.
+
+### P2 — Fleet visibility without RMM
+
+- [ ] **Fleet Aggregator (folder/SMB, read-only):** read many redacted JSON reports from a folder or
+  write-only SMB share; dashboard for CIS compliance %, drift vs baseline, missing patches, SSD/battery/
+  RAM refresh candidates. No agent, no remote commands.
+- [ ] **Patch / EOL baseline:** maintained local catalog of minimum safe versions + OS end-of-service dates;
+  version-risk wording only, no invented CVE claims; catalog updates are data, reviewed like code.
+- [ ] **Department baselines + drift:** exported profiles per role (Accounting/Developer/Reception/Server)
+  with measured configuration drift in the aggregator; applying profiles stays Policy Exporter + AD/Intune.
+- [ ] **Hardware refresh planning report:** age, battery wear, SSD health, RAM pressure aggregated into a
+  quarterly upgrade/replace proposal export.
+
+### P3 — Separate project (design-first)
+
+- [ ] **On-prem Fleet Hub:** independent service (API + DB, Docker) receiving schema payloads over HTTPS
+  with device tokens; read-only aggregation first (extends §7 P3 / CLOUD_ROADMAP).
+- [ ] **Connectors:** GLPI / Snipe-IT (assets/lifecycle), Wazuh/Graylog/ELK (audit/YARA/CIS events),
+  Grafana dashboards — export/integration, not embedded in the exe.
+- [ ] **Signed pull policy + RBAC:** endpoints pull owner-signed profiles and verify before applying;
+  grouping/RBAC on the hub; least-privilege defaults, staged rollout, revoke/rollback.
+
+### Deferred / rejected for the exe — with reasons, alternatives, and conditions
+
+| Item | Why not in the exe now | Safer alternative | Condition to reconsider |
+|---|---|---|---|
+| Remote control / remote commands | Turns the tool into RMM; auth/encryption/audit failure = fleet compromise | Use Intune/MeshCentral/Tactical RMM; exe stays collector | Separate server, signed commands, RBAC, MFA, threat model |
+| Auto-push GPO from app | One bad policy can lock out logon/network domain-wide | Policy Exporter (review-only) + admin deploys via AD/Intune | Never direct; export-only is the design |
+| Active rogue-DHCP probing | Fake DHCP Discover can disturb addressing and looks like an attack to security tooling | Passive log/switch/DHCP-server analysis | Passive-only design with owner approval |
+| LLDP/CDP switch-port discovery | Needs L2 packet capture (Npcap/driver), admin rights, EDR conflicts; CDP is Cisco-proprietary | Switch-side lookup by MAC; optional separate module | Optional signed module, no bundled capture driver by default |
+| CVE feed inside exe | Fast-changing data; wrong version mapping = false alarms/missed risk | Inventory export + Fleet Hub/catalog matching | Maintained catalog with source + review process (P2) |
+| Becoming RMM/EDR | Needs background agent, tamper resistance, telemetry, update SLA — a different product | Integrate with existing RMM/EDR/SIEM | Separate product decision, not an exe feature |
+

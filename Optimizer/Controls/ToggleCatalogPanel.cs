@@ -33,6 +33,7 @@ namespace Optimizer
         readonly Label _header;
         readonly Label _subtitle;
         readonly FluentButton _refresh;
+        readonly HashSet<Control> _filterHidden = new HashSet<Control>();
         bool _refreshing;
         bool _sizing;
 
@@ -239,6 +240,67 @@ namespace Optimizer
             FitHeight();
         }
 
+        /// <summary>
+        /// Purely visual filter for General quick search: hides/shows cards without
+        /// modifying any toggle state, and only restores controls hidden by this filter.
+        /// </summary>
+        internal void ApplyVisualFilter(string query)
+        {
+            string q = (query ?? string.Empty).Trim();
+            SuspendLayout();
+            try
+            {
+                foreach (Control c in _filterHidden)
+                {
+                    if (c != null && !c.IsDisposed) c.Visible = true;
+                }
+                _filterHidden.Clear();
+
+                if (q.Length > 0)
+                {
+                    Dictionary<string, bool> categoryHasMatch = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                    foreach (CatalogCard card in _cards)
+                    {
+                        if (!LayoutUtil.IsShown(card)) continue;
+                        string nameEn = card.Definition.Name(false) ?? string.Empty;
+                        string nameVn = card.Definition.Name(true) ?? string.Empty;
+                        bool match = nameEn.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || nameVn.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (match)
+                        {
+                            categoryHasMatch[card.Definition.Category] = true;
+                        }
+                        else
+                        {
+                            card.Visible = false;
+                            _filterHidden.Add(card);
+                        }
+                    }
+
+                    foreach (Label catLabel in _categoryLabels)
+                    {
+                        string tag = catLabel.Tag as string;
+                        string cat = (tag != null && tag.StartsWith("catalogCategory:", StringComparison.Ordinal))
+                            ? tag.Substring("catalogCategory:".Length) : string.Empty;
+                        bool hasMatch;
+                        if (!categoryHasMatch.TryGetValue(cat, out hasMatch) || !hasMatch)
+                        {
+                            if (LayoutUtil.IsShown(catLabel))
+                            {
+                                catLabel.Visible = false;
+                                _filterHidden.Add(catLabel);
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ResumeLayout(true);
+            }
+            FitHeight();
+        }
+
         public void RefreshStates()
         {
             if (_refreshing) return;
@@ -399,9 +461,9 @@ namespace Optimizer
         // and the row minimum is exactly 52 logical at this DPI.
         void PinGeometry()
         {
-            Padding = new Padding(Draw.SI(20), Draw.SI(10), Draw.SI(16), Draw.SI(10));
-            Margin = new Padding(0, 0, 0, Draw.SI(8));
-            MinimumSize = new Size(Draw.SI(280), Draw.SI(52));
+            Padding = new Padding(Draw.SI(20), Draw.SI(8), Draw.SI(16), Draw.SI(8));
+            Margin = new Padding(0, 0, 0, Draw.SI(6));
+            MinimumSize = new Size(Draw.SI(260), Draw.SI(46));
             _toggle.Margin = new Padding(Draw.SI(8), 0, 0, 0);
             _state.Margin = new Padding(Draw.SI(8), 0, 0, 0);
             _guidance.Margin = new Padding(Draw.SI(8), 0, 0, 0);
@@ -538,17 +600,22 @@ namespace Optimizer
             _toggle.Enabled = changeable;
 
             Palette p = ThemeManager.Current;
-            string text = !known ? "—" : on ? L("ON", "BẬT") : L("OFF", "TẮT");
-            _toggle.StateText = text;
-            _state.Text = text;
+            string stateText = !known ? "—" : on ? L("ON", "BẬT") : L("OFF", "TẮT");
+            _toggle.StateText = !known ? "—" : on ? L("ON", "BẬT") : string.Empty;
+            _state.Text = stateText;
             _state.ForeColor = !known || !changeable ? p.TextDisabled
                 : on ? p.ToggleOnText : p.TextSecondary;
-            _state.BackColor = CardFill;
+            Color fill = CardFill;
+            BackColor = fill;
+            _name.BackColor = fill;
+            _state.BackColor = fill;
+            _toggle.BackColor = fill;
             // A switch that cannot be changed here is muted as a
             // whole row, not only greyed at the knob.
             bool muted = !changeable && !Definition.GuidanceOnly;
             _name.ForeColor = muted ? p.TextSecondary : p.TextPrimary;
             ThemeManager.SetRole(_name, muted ? TextRole.Secondary : TextRole.Primary);
+            Invalidate();
         }
 
         void Guidance_Click(object sender, EventArgs e)
@@ -640,7 +707,10 @@ namespace Optimizer
             get
             {
                 Palette p = ThemeManager.Current;
-                return _hover ? p.Layer1Hover : p.Layer1;
+                if (_hover) return p.Layer1Hover;
+                if (_toggle != null && _toggle.Checked && _toggle.Enabled)
+                    return ColorMath.Blend(p.Layer1, p.ToggleOn, p.IsDark ? 0.06 : 0.03);
+                return p.Layer1;
             }
         }
 
@@ -663,12 +733,23 @@ namespace Optimizer
             Graphics g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : p.WindowBg);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            bool isActive = _toggle != null && _toggle.Checked && _toggle.Enabled;
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (System.Drawing.Drawing2D.GraphicsPath path = Draw.RoundedRect(r, Draw.S(8)))
+            using (System.Drawing.Drawing2D.GraphicsPath path = Draw.RoundedRect(r, Draw.S(10)))
             {
                 using (SolidBrush b = new SolidBrush(CardFill)) g.FillPath(b, path);
                 using (Pen pen = new Pen(_hover ? p.StrokeStrong : p.Stroke,
-                    Math.Max(1f, Draw.S(1.1f)))) g.DrawPath(pen, path);
+                    Math.Max(1f, Draw.S(1f)))) g.DrawPath(pen, path);
+            }
+            if (isActive)
+            {
+                float barW = Draw.S(2.5f);
+                float barPad = Draw.S(8f);
+                float barH = Math.Max(Draw.S(14f), Height - barPad * 2f);
+                RectangleF bar = new RectangleF(Draw.S(1.5f), (Height - barH) / 2f, barW, barH);
+                using (System.Drawing.Drawing2D.GraphicsPath bp = Draw.RoundedRect(bar, barW / 2f))
+                using (SolidBrush ab = new SolidBrush(p.IsDark ? p.ToggleOnText : p.ToggleOn))
+                    g.FillPath(ab, bp);
             }
             base.OnPaint(e);
         }

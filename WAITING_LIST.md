@@ -14,6 +14,7 @@
 - [Tóm tắt tiếng Việt](#tóm-tắt-tiếng-việt)
 - [Final-review remainders (2026-12-19)](#final-review-remainders-2026-12-19)
 - [Next-phase proposal (2026-12-19) — prioritized options, proposal only](#next-phase-proposal-2026-12-19--prioritized-options-proposal-only)
+- [Enterprise / Fleet feature plan (owner-approved 2026-12-19) — WAITING, planned only](#enterprise--fleet-feature-plan-owner-approved-2026-12-19--waiting-planned-only)
 
 <!-- toc:end -->
 
@@ -574,3 +575,41 @@ needs an owner-approved batch; nothing is implemented by being listed):
   số (code signing) rồi auto-update; các mục P2 là hoàn thiện/polish; cloud/fleet/RBAC/script-push là dự án
   riêng, thiết kế và duyệt trước, script-push làm cuối cùng.
 - Chi tiết effort/risk/value/dependencies ở ROADMAP §7.
+
+## Enterprise / Fleet feature plan (owner-approved 2026-12-19) — WAITING, planned only
+
+Full plan, rationale, and deferred-item table: [ROADMAP.md](ROADMAP.md) §8. Current local app is
+**26 tabs** (not 31 as the external analysis stated); History & Recovery, CIS Win11/Win10 profiles,
+YARA Forge packs, and License Copy button already exist locally and are not re-queued. Everything below
+is **WAITING / planned, not implemented**; each item needs its own owner-approved batch + CI + Windows
+smoke. Overview stays protected (no code affecting it without explicit owner confirmation).
+
+| Priority | Item | Status | Safety shape |
+|---|---|---|---|
+| P0 | Finish 1.0.3 (push/CI/Windows smoke/owner confirm/release) | WAITING (gate) | Feature freeze until gate passes |
+| P0 | Authenticode signing (cert, timestamp, CI secrets, verify) | WAITING | Signed ZIP before installer |
+| P0 | Headless audit JSON export (redacted, schema-validated, exit codes) | WAITING | No GUI, no secrets, offline |
+| P1 | Incident Ticket Bundle (redacted ZIP + SHA-256 manifest) | WAITING | No ticket credentials in exe |
+| P1 | AD/Entra/GPO/NTP diagnostics | WAITING | Read-only, conflict warnings |
+| P1 | Infra Service Matrix + TLS expiry + inbound firewall audit | WAITING | Read-only |
+| P1 | Role Lock L1 mode (signed/admin config, fail closed) | WAITING | Hides Secure Erase/IFEO/Registry/unsafe |
+| P1 | Policy Exporter (.reg / Intune PS / AppLocker XML) | WAITING | Review-only, never auto-apply to domain |
+| P2 | Fleet Aggregator (folder/SMB JSON, read-only dashboard) | WAITING | No agent, no remote commands |
+| P2 | Patch/EOL baseline catalog + version-risk wording | WAITING | No invented CVE claims |
+| P2 | Department baselines + drift measurement | WAITING | Apply via exporter + AD/Intune only |
+| P2 | Hardware refresh planning report | WAITING | Aggregated export only |
+| P3 | On-prem Fleet Hub + GLPI/Snipe-IT/Wazuh/Grafana connectors | FUTURE PLAN ONLY | Separate project, read-only first |
+| P3 | Signed pull policy + grouping/RBAC | DESIGN-FIRST | Signing/RBAC/threat model first |
+
+**Deferred/rejected for the exe (reasons + alternatives + conditions in ROADMAP §8):** remote
+control/commands (RMM risk), auto-push GPO (domain-wide lockout risk; export-only instead), active
+rogue-DHCP probing (network disturbance; passive only), LLDP/CDP (capture driver/EDR/proprietary;
+optional module only), CVE feed in exe (stale/mapping risk; hub/catalog instead), becoming RMM/EDR
+(different product). None of these is implemented or approved by being listed.
+
+- **Tóm tắt:** P0 chốt 1.0.3 + ký số + headless JSON; P1 Ticket Bundle, AD/Entra/GPO/NTP chỉ đọc,
+  Infra Matrix/TLS/Firewall audit, Role Lock L1, Policy Exporter chỉ xuất file review; P2 Fleet
+  Aggregator đọc JSON, Patch/EOL, baseline phòng ban, báo cáo thay thiết bị; P3 Fleet Hub/connector/
+  signed pull/RBAC là project riêng. Hoãn/loại trong exe: điều khiển từ xa, tự đẩy GPO, dò rogue DHCP
+  chủ động, LLDP/CDP, CVE feed trong exe, biến app thành RMM/EDR — lý do và điều kiện xem lại ở
+  ROADMAP §8.

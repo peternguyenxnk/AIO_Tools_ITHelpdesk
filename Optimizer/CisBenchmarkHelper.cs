@@ -943,34 +943,12 @@ namespace Optimizer {
 
         internal static bool CreateSystemRestorePoint(string description, out string message)
         {
-            try
-            {
-                ManagementScope scope = new ManagementScope(@"\\localhost\root\default");
-                ManagementPath path = new ManagementPath("SystemRestore");
-                using (ManagementClass restoreClass = new ManagementClass(scope, path, new ObjectGetOptions()))
-                {
-                    ManagementBaseObject inParams = restoreClass.GetMethodParameters("CreateRestorePoint");
-                    inParams["Description"] = string.IsNullOrWhiteSpace(description) ? "AIO Tools IT Helpdesk Pre-Change Checkpoint" : description;
-                    inParams["RestorePointType"] = 12; // MODIFY_SETTINGS
-                    inParams["EventType"] = 100;       // BEGIN_SYSTEM_CHANGE
-
-                    ManagementBaseObject outParams = restoreClass.InvokeMethod("CreateRestorePoint", inParams, null);
-                    uint ret = outParams != null && outParams["ReturnValue"] != null ? Convert.ToUInt32(outParams["ReturnValue"]) : 1;
-                    if (ret == 0)
-                    {
-                        message = "Windows System Restore Point created successfully.";
-                        return true;
-                    }
-                    message = "System Restore returned code " + ret + " (ensure System Protection is enabled on C:).";
-                    return false;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("CisBenchmarkHelper.CreateSystemRestorePoint", ex.Message, ex.StackTrace);
-                message = "Could not create Restore Point: " + ex.Message;
-                return false;
-            }
+            // Single implementation in RestorePointHelper: preflight plus
+            // verification by new sequence number. No generic swallowed
+            // System Protection message and no unverified success.
+            RestorePointCreateResult result = RestorePointHelper.CreateVerified(description);
+            message = result.Message;
+            return result.Success;
         }
     }
 }
