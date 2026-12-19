@@ -20,21 +20,21 @@
 
 ## Payload contracts (v1)
 
-All payloads share an envelope: `schema`, `schemaVersion: 1`,
+All payloads share an envelope: `schema` , `schemaVersion: 1` ,
 `generatedUtc` (ISO 8601 UTC), and a minimal `device` object
-(`machineName`, plus `os`/`group`/`agentVersion` for inventory).
+(`machineName`, plus `os` /`group`/`agentVersion` for inventory).
 
 - **Fleet inventory** (`aio.fleet-inventory`): the `inventory` object is
-  deliberately a placeholder note in previews. Which collector fields
-  (hardware, software, posture, accounts) may ever leave a PC is a
-  privacy decision for the future design, field by field, with
-  redaction defaults — not something to smuggle in through a schema.
-- **Alert** (`aio.alert`): `kind`, `severity`
-  (`info|warning|critical`), `summary`, `acknowledged` — mirroring the
-  local opt-in threshold alerts from Alerts & Audit.
-- **Audit** (`aio.audit`): `seq`, `utc`, `action`, `hash`, `prevHash`
-  from the local hash-chained log. Detail text stays local by default;
-  forwarding needs a redaction decision first.
+deliberately a placeholder note in previews. Which collector fields
+(hardware, software, posture, accounts) may ever leave a PC is a
+privacy decision for the future design, field by field, with
+redaction defaults — not something to smuggle in through a schema.
+- **Alert** (`aio.alert`): `kind` , `severity`
+(`info|warning|critical`), `summary` , `acknowledged` — mirroring the
+local opt-in threshold alerts from Alerts & Audit.
+- **Audit** (`aio.audit`): `seq` , `utc` , `action` , `hash` , `prevHash`
+from the local hash-chained log. Detail text stays local by default;
+forwarding needs a redaction decision first.
 
 Schema evolution rule: additive optional fields may extend v1; removing
 or redefining a field requires `schemaVersion: 2` and a dual-read period
@@ -45,15 +45,15 @@ on any future server.
 Trust requires **all three**, checked locally today:
 
 1. **Integrity** — the script file's SHA-256 equals the manifest
-   `sha256`.
+`sha256` .
 2. **Authenticode trust** — `WinVerifyTrust`
-   (`WINTRUST_ACTION_GENERIC_VERIFY_V2`, cache-only revocation
-   retrieval, so verification itself makes no network call) returns 0
-   for the script file.
+(`WINTRUST_ACTION_GENERIC_VERIFY_V2`, cache-only revocation
+retrieval, so verification itself makes no network call) returns 0
+for the script file.
 3. **Pinned signer** — the Authenticode signer thumbprint equals a
-   value an admin pinned **out-of-band**. A thumbprint claimed inside
-   the package (`signerThumbprint`) proves nothing and is treated as a
-   hint only.
+value an admin pinned **out-of-band**. A thumbprint claimed inside
+the package (`signerThumbprint`) proves nothing and is treated as a
+hint only.
 
 The manifest `signature` field is a **documented placeholder** for a
 future detached-signature design (for example an offline signing key
@@ -68,38 +68,38 @@ is future server/RBAC scope; this build never runs the script.
 In dependency order, each needing owner approval before implementation:
 
 1. **Identity & enrolment** — how a device proves who it is (per-device
-   key pair, enrolment token, revocation), and how admins authenticate.
+key pair, enrolment token, revocation), and how admins authenticate.
 2. **Fleet inventory sync** — authenticated HTTPS ingestion of the v1
-   payload, storage, retention, and a read UI; field-level privacy
-   allow-list decided first.
+payload, storage, retention, and a read UI; field-level privacy
+allow-list decided first.
 3. **Device grouping + basic RBAC** — who may see/act on which groups;
-   least privilege by default; audit of admin actions.
+least privilege by default; audit of admin actions.
 4. **Alert forwarding** — opt-in per device, deduplication, rate
-   limits, acknowledgement flow back to the device.
+limits, acknowledgement flow back to the device.
 5. **Central audit log** — append-only ingestion preserving the local
-   hash chain so gaps/tampering are detectable server-side.
+hash chain so gaps/tampering are detectable server-side.
 6. **Signed script/policy push** — last to build, first to design:
-   signing ceremony, pinned keys, staged rollout, approval workflow,
-   kill switch, rollback, and full audit. Remote code execution is the
-   highest-risk feature a helpdesk tool can have; it does not get built
-   on a readiness tab's momentum.
+signing ceremony, pinned keys, staged rollout, approval workflow,
+kill switch, rollback, and full audit. Remote code execution is the
+highest-risk feature a helpdesk tool can have; it does not get built
+on a readiness tab's momentum.
 
 Non-goals: mandatory cloud account, telemetry by default, replacing
-Intune/RMM products, or weakening the offline standalone `.exe`.
+Intune/RMM products, or weakening the offline standalone `.exe` .
 
 ## Threat notes for the future design
 
 - The endpoint is attacker-controlled input until authenticated:
-  validate, pin, and never execute server-supplied content without the
-  signed-script flow above.
+validate, pin, and never execute server-supplied content without the
+signed-script flow above.
 - Inventory/audit data is a targeting map; encrypt in transit and at
-  rest, minimise fields, set retention, and log reads.
+rest, minimise fields, set retention, and log reads.
 - A compromised server must not become fleet-wide code execution:
-  signing keys stay offline/HSM-backed, devices verify signatures
-  locally, and rollout is staged with a kill switch.
+signing keys stay offline/HSM-backed, devices verify signatures
+locally, and rollout is staged with a kill switch.
 - Privacy: user names, file paths, and software lists need explicit
-  justification per field, visible opt-in, and a local "what would be
-  sent" preview (the readiness previews are the seed of that UI).
+justification per field, visible opt-in, and a local "what would be
+sent" preview (the readiness previews are the seed of that UI).
 
 ## Tóm tắt tiếng Việt
 
@@ -107,7 +107,7 @@ Intune/RMM products, or weakening the offline standalone `.exe`.
 server, ứng dụng không liên hệ endpoint nào, tính năng mặc định TẮT và
 chạy offline độc lập như cũ. Phần đã làm cục bộ gồm: cài đặt endpoint
 HTTPS (chỉ lưu/kiểm tra cú pháp, không gọi mạng), hợp đồng payload JSON
-(fleet inventory/alert/audit trong `docs/cloud/`), và bộ kiểm tra gói
+(fleet inventory/alert/audit trong `docs/cloud/` ), và bộ kiểm tra gói
 script ký số chạy cục bộ (hash + Authenticode + thumbprint ghim ngoài
 băng; trường `signature` chỉ là placeholder trung thực, script không
 bao giờ được chạy trong bản này). Toàn bộ thành phần server (đồng bộ

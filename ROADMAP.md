@@ -1,54 +1,121 @@
 # AIO Tools IT Helpdesk — Product Roadmap & Progress Tracker
 
-This document tracks completed modules, in-progress engineering work, and prioritized IT Helpdesk features for upcoming releases.
+<!-- toc:start -->
+## 📑 Table of Contents
+
+- [1. Completed Milestones](#1-completed-milestones)
+- [2. Priority Next Features (IT Helpdesk Toolkit)](#2-priority-next-features-it-helpdesk-toolkit)
+- [3. Recommended Repository & Folder Structure (Future Refactor)](#3-recommended-repository--folder-structure-future-refactor)
+- [4. Screened Waiting List (Feasibility & Integration Backlog)](#4-screened-waiting-list-feasibility--integration-backlog)
+- [5. Owner Waiting List (2026-12-19) — see WAITING_LIST.md](#5-owner-waiting-list-2026-12-19--see-waitinglistmd)
+- [6. v1.0.3 Preview — In Progress (started 2026-12-19, Batch 0)](#6-v103-preview--in-progress-started-2026-12-19-batch-0)
+- [7. Next-Phase Proposal — Deployment / Implementation Options (2026-12-19, proposal only)](#7-next-phase-proposal--deployment--implementation-options-2026-12-19-proposal-only)
+
+<!-- toc:end -->
+
+
+This document tracks completed modules, in-progress engineering work, and prioritized IT Helpdesk features for
+upcoming releases.
 
 ---
 
 ## 1. Completed Milestones
 
-- [x] **Core Upstream Stabilization** — Verified baseline against `01_OriginalSourceCode` (`hellzerg/optimizer` core).
-- [x] **Execution Control v2 (`ExecutionControlPanel`)** — Horizontal tabs, multi-column live Registry/IFEO status table (Red/Green/Amber), top toolbar, HKCU test mode, syntax-highlighted inspector, and pending-changes `Apply` button.
-- [x] **Network Monitor & Diagnostics (`NetworkMonitorPanel`)** — 8 tabs: Adapters + real-time GDI+ throughput chart, Connections (PID), Listening Ports (PID), Process Sockets, ARP + OUI Vendor, DNS Cache + Flush, Wi-Fi Analyzer, LAN Subnet Scanner.
-- [x] **ISO/IEC 27001 Audit Reporting (`ApplicationConfigPanel`)** — HTML audit report with SHA-256 digest + Teams/Slack/Discord/Telegram/SMTP dispatch.
-- [x] **UI/UX Modernization** — Obsidian Slate Dark theme, `Segoe UI Variable`/`Inter`/`Cascadia Mono` typography, single-line bottom system status bar (fixed top-left OS/version overlap), English default with First-Run language selector.
-- [x] **CIS Benchmark Windows 11 + Restore Defaults (`CisBenchmarkPanel`)** — 19 live-probed Windows 11 CIS L1/L2 controls, live compliance score `%`, mandatory risk & side-effect comments, one-click Windows System Restore Point (`SystemRestore` WMI), and one-click **Restore Defaults**.
-- [x] **Devices, Drivers, Wi-Fi Backup & Health (`DeviceDriverPanel`)** — 4 tabs: PnP Device Health (error filter + error code descriptions), Driver Backup/Install/Remove (`pnputil`) + Essential Driver Official Links (Audio/Wi-Fi/LAN/GPU), Wi-Fi Profiles & Password Backup/Restore (`netsh`), and System Health + Windows Admin Tools Launcher (`sfc`/`DISM`/Winsock/Event Viewer/Device Manager).
+- [x] **Core Upstream Stabilization** — Verified baseline against `01_OriginalSourceCode` (`hellzerg/optimizer`
+  core).
+- [x] **Execution Control v2 (`ExecutionControlPanel`)** — Horizontal tabs, multi-column live Registry/IFEO
+  status table (Red/Green/Amber), top toolbar, HKCU test mode, syntax-highlighted inspector, and
+  pending-changes `Apply` button.
+- [x] **Network Monitor & Diagnostics (`NetworkMonitorPanel`)** — 8 tabs: Adapters + real-time GDI+ throughput
+  chart, Connections (PID), Listening Ports (PID), Process Sockets, ARP + OUI Vendor, DNS Cache + Flush, Wi-Fi
+  Analyzer, LAN Subnet Scanner.
+- [x] **ISO/IEC 27001 Audit Reporting (`ApplicationConfigPanel`)** — HTML audit report with SHA-256 digest +
+  Teams/Slack/Discord/Telegram/SMTP dispatch.
+- [x] **UI/UX Modernization** — Obsidian Slate Dark theme, `Segoe UI Variable` /`Inter`/`Cascadia Mono`
+  typography, single-line bottom system status bar (fixed top-left OS/version overlap), English default with
+  First-Run language selector.
+- [x] **CIS Benchmark Windows 11 + Restore Defaults (`CisBenchmarkPanel`)** — 19 live-probed Windows 11 CIS
+  L1/L2 controls, live compliance score `%` , mandatory risk & side-effect comments, one-click Windows System
+  Restore Point (`SystemRestore` WMI), and one-click **Restore Defaults**.
+- [x] **Devices, Drivers, Wi-Fi Backup & Health (`DeviceDriverPanel`)** — 4 tabs: PnP Device Health (error
+  filter + error code descriptions), Driver Backup/Install/Remove (`pnputil`) + Essential Driver Official Links
+  (Audio/Wi-Fi/LAN/GPU), Wi-Fi Profiles & Password Backup/Restore (`netsh`), and System Health + Windows Admin
+  Tools Launcher (`sfc`/`DISM`/Winsock/Event Viewer/Device Manager).
 - [x] **GitHub Actions CI/CD** — Automated `windows-latest` MSBuild + `Optimizer.exe` artifact packaging.
-- [x] **Phase 2 Panels (implemented, pending CI build + Windows smoke test)** — `DashboardPanel` (live CPU/RAM/Disk/Network gauges + `Win32_ReliabilityRecords` history), `YaraScannerPanel` (`yara64.exe` CLI + `rules/*.yar` management + ISO 27001 Section 7 attachment), `DiagnosticsPanel` (CPU/RAM stress, SMART + disk speed, network latency, battery wear). Code separated per module: helper = data/tests, panel = UI only, shared `PanelUi`.
+- [x] **Phase 2 Panels (implemented, pending CI build + Windows smoke test)** — `DashboardPanel` (live
+  CPU/RAM/Disk/Network gauges + `Win32_ReliabilityRecords` history), `YaraScannerPanel` (`yara64.exe` CLI +
+  `rules/*.yar` management + ISO 27001 Section 7 attachment), `DiagnosticsPanel` (CPU/RAM stress, SMART + disk
+  speed, network latency, battery wear).
+- Code separated per module: helper = data/tests, panel = UI only, shared `PanelUi` .
 
 ---
 
 ## 2. Priority Next Features (IT Helpdesk Toolkit)
 
 ### P1 — Device Management (`DeviceManagerPanel`)
+
 *High-value daily helpdesk tool for troubleshooting hardware, drivers, and peripherals.*
-- [ ] **PnP Device Inventory & Health** (`Win32_PnPEntity` / `CM_Get_DevNode_Status`): Filter by **Error / Warning / Disabled / Unknown devices** (yellow bang `ConfigManagerErrorCode != 0`) with plain-English error explanations.
-- [ ] **Quick Device Actions:** Enable / Disable device, Restart device, Open Driver Properties, Export Driver List (`pnputil /enum-drivers`), Backup 3rd-party drivers (`pnputil /export-driver * <dir>`).
-- [ ] **USB & Peripheral History:** Inspect connected/historical USB storage devices (`HKLM\SYSTEM\CurrentControlSet\Enum\USBSTOR`), USB mass-storage block/allow toggle (`USBSTOR\Start = 4`), and Bluetooth/Audio/Camera quick check.
-- [ ] **Laptop Battery & Disk SMART Health:** Battery design vs full-charge capacity, wear %, cycle count (`powercfg /batteryreport` or WMI `BatteryFullChargedCapacity`), plus Disk SMART failure prediction (`MSStorageDriver_FailurePredictStatus`).
+- [ ] **PnP Device Inventory & Health** (`Win32_PnPEntity` / `CM_Get_DevNode_Status` ): Filter by **Error /
+  Warning / Disabled / Unknown devices** (yellow bang `ConfigManagerErrorCode != 0` ) with plain-English error
+  explanations.
+- [ ] **Quick Device Actions:** Enable / Disable device, Restart device, Open Driver Properties, Export Driver
+  List (`pnputil /enum-drivers`), Backup 3rd-party drivers (`pnputil /export-driver * <dir>`).
+- [ ] **USB & Peripheral History:** Inspect connected/historical USB storage devices
+  (`HKLM\SYSTEM\CurrentControlSet\Enum\USBSTOR`), USB mass-storage block/allow toggle (`USBSTOR\Start = 4`),
+  and Bluetooth/Audio/Camera quick check.
+- [ ] **Laptop Battery & Disk SMART Health:** Battery design vs full-charge capacity, wear %, cycle count
+  (`powercfg /batteryreport` or WMI `BatteryFullChargedCapacity` ), plus Disk SMART failure prediction
+  (`MSStorageDriver_FailurePredictStatus`).
 
 ### P2 — YARA Rule Malware & IOC Triage Scanner (`YaraScannerPanel`)
+
 *Feasible and high-value for Helpdesk incident triage — recommended architecture below.*
-- [x] **Engine Architecture:** Auto-locate official `yara64.exe` (next to exe / `tools\` / PATH / browse) as an external CLI engine via `ProcessStartInfo` — no shell, quoted arguments, `-N`/`-a`/`-z`, capped threads, timeout + cancellation, stdout parsing. Never auto-downloaded (supply-chain safety). No native `libyara.dll` P/Invoke.
-- [x] **Rule Pack Management:** Local `rules/` directory (`.yar` / `.yara`, subfolder categories), tick-to-enable, import without overwrite, syntax validation against an empty probe file. **Correction:** YARA `-C` means *compiled rules*, not validation — do not use it as a validator.
-- [x] **Targeted Helpdesk Scans:** Suspicious folder/file, Downloads, Temp, Startup folders, or running process memory (`yara64.exe <rules> <PID>`).
-- [x] **Action & Reporting:** SHA-256 + size per finding, copy-hash, open matched folder, standalone HTML export, and findings attach automatically as Section 7 (A.8.7 / A.5.24) of the ISO 27001 HTML Audit Report. (Quarantine copy intentionally not implemented — destructive action needs its own owner-approved design.)
+- [x] **Engine Architecture:** Auto-locate official `yara64.exe` (next to exe / `tools\` / PATH / browse) as an
+  external CLI engine via `ProcessStartInfo` — no shell, quoted arguments, `-N` /`-a`/`-z`, capped threads,
+  timeout + cancellation, stdout parsing.
+- Never auto-downloaded (supply-chain safety).
+- No native `libyara.dll` P/Invoke.
+- [x] **Rule Pack Management:** Local `rules/` directory (`.yar` / `.yara` , subfolder categories),
+  tick-to-enable, import without overwrite, syntax validation against an empty probe file. **Correction:** YARA
+  `-C` means *compiled rules*, not validation — do not use it as a validator.
+- [x] **Targeted Helpdesk Scans:** Suspicious folder/file, Downloads, Temp, Startup folders, or running process
+  memory (`yara64.exe <rules> <PID>`).
+- [x] **Action & Reporting:** SHA-256 + size per finding, copy-hash, open matched folder, standalone HTML
+  export, and findings attach automatically as Section 7 (A.8.7 / A.5.24) of the ISO 27001 HTML Audit Report.
+- (Quarantine copy intentionally not implemented — destructive action needs its own owner-approved design.)
 
 ### P3 — Windows Troubleshooting & Incident Triage
-- [ ] **Event Log & BSOD Crash Analyzer:** Parse `System` / `Application` Critical & Error events (last 24h/7d) + `C:\Windows\Minidump\*.dmp` summary with top error codes.
-- [ ] **One-Click System Repair Suite:** Guided progress UI for `sfc /scannow`, `DISM /Online /Cleanup-Image /RestoreHealth`, `chkdsk /scan`, Windows Update cache reset (`SoftwareDistribution`), and Print Spooler queue reset.
-- [ ] **Windows Services & Scheduled Tasks Manager:** Quick search/restart for common helpdesk services (`Spooler`, `wuauserv`, `Winmgmt`, `Dhcp`, `Dnscache`, `LanmanWorkstation`, `AudioSrv`).
-- [ ] **Network Quick-Fix Toolkit:** One-click Winsock reset (`netsh winsock reset`), TCP/IP stack reset (`netsh int ip reset`), DHCP renew (`ipconfig /release && /renew`), Proxy/WinHTTP inspector & reset, and Port/TCP connectivity tester (`Test-NetConnection` equivalent).
+
+- [ ] **Event Log & BSOD Crash Analyzer:** Parse `System` / `Application` Critical & Error events (last 24h/7d)
+  + `C:\Windows\Minidump\*.dmp` summary with top error codes.
+- [ ] **One-Click System Repair Suite:** Guided progress UI for `sfc /scannow` ,
+  `DISM /Online /Cleanup-Image /RestoreHealth` , `chkdsk /scan` , Windows Update cache reset
+  (`SoftwareDistribution`), and Print Spooler queue reset.
+- [ ] **Windows Services & Scheduled Tasks Manager:** Quick search/restart for common helpdesk services
+  (`Spooler`, `wuauserv` , `Winmgmt` , `Dhcp` , `Dnscache` , `LanmanWorkstation` , `AudioSrv` ).
+- [ ] **Network Quick-Fix Toolkit:** One-click Winsock reset (`netsh winsock reset`), TCP/IP stack reset
+  (`netsh int ip reset`), DHCP renew (`ipconfig /release && /renew`), Proxy/WinHTTP inspector & reset, and
+  Port/TCP connectivity tester (`Test-NetConnection` equivalent).
 
 ### P4 — Enterprise / Domain / Active Directory Helpdesk Utilities
-- [ ] **Domain & GPO Diagnostics:** Display AD domain join status (`dsregcmd /status` for Entra ID / Hybrid Join), logon server, `gpupdate /force`, and `gpresult /h` HTML export.
-- [ ] **User Profile & Disk Space Analyzer:** Identify bloated folders (`%TEMP%`, `WinSxS`, `SoftwareDistribution`, Outlook `.ost`/`.pst`, Downloads), large file finder (>100 MB), and safe profile cleanup.
-- [ ] **Quick Support & Remote Assistance Launcher:** Quick buttons for System Info export, Screenshot/Steps Recorder, Quick Assist, RDP status toggle, and Helpdesk Ticket Bundle (ZIP of logs + specs + network diagnostics).
+
+- [ ] **Domain & GPO Diagnostics:** Display AD domain join status (`dsregcmd /status` for Entra ID / Hybrid
+  Join), logon server, `gpupdate /force` , and `gpresult /h` HTML export.
+- [ ] **User Profile & Disk Space Analyzer:** Identify bloated folders (`%TEMP%`, `WinSxS` ,
+  `SoftwareDistribution` , Outlook `.ost` /`.pst`, Downloads), large file finder (>100 MB), and safe profile
+  cleanup.
+- [ ] **Quick Support & Remote Assistance Launcher:** Quick buttons for System Info export, Screenshot/Steps
+  Recorder, Quick Assist, RDP status toggle, and Helpdesk Ticket Bundle (ZIP of logs + specs + network
+  diagnostics).
 
 ### P5 — Security Hardening & Packaging
-- [ ] **Attack Surface Reduction (ASR) & Protocol Hardening:** Toggle LLMNR, NetBIOS over TCP/IP, WPAD, SMB signing, and Defender ASR rules.
-- [ ] **AppLocker / WDAC Policy Exporter:** Export Execution Control selections as Enterprise GPO/Intune XML policies.
-- [ ] **Code Signing & Rebranding Pipeline:** Parameterized build script (`AssemblyInfo`, icon, accent palette) and Authenticode signing in GitHub Actions.
+
+- [ ] **Attack Surface Reduction (ASR) & Protocol Hardening:** Toggle LLMNR, NetBIOS over TCP/IP, WPAD, SMB
+  signing, and Defender ASR rules.
+- [ ] **AppLocker / WDAC Policy Exporter:** Export Execution Control selections as Enterprise GPO/Intune XML
+  policies.
+- [ ] **Code Signing & Rebranding Pipeline:** Parameterized build script (`AssemblyInfo`, icon, accent palette)
+  and Authenticode signing in GitHub Actions.
 
 ---
 
@@ -73,13 +140,15 @@ ITHelpdesk-Toolkit/                 # or AIO-Helpdesk-Suite / HelpdeskOps-Toolki
 └── tests/                          # Unit tests (config parsing, OUI lookup, rule validation)
 ```
 
-*(Keep `01_OriginalSourceCode/` excluded in `.gitignore` and stored outside the published repo once upstream comparison is complete.)*
+*(Keep `01_OriginalSourceCode/` excluded in `.gitignore` and stored outside the published repo once upstream
+comparison is complete.)*
 
 ---
 
 ## 4. Screened Waiting List (Feasibility & Integration Backlog)
 
-*All items below were screened for a standalone `.NET Framework 4.8` Windows Helpdesk `.exe` (no mandatory cloud backend or proprietary kernel drivers).*
+*All items below were screened for a standalone `.NET Framework 4.8` Windows Helpdesk `.exe` (no mandatory
+cloud backend or proprietary kernel drivers).*
 
 ### Summary Feasibility Matrix
 
@@ -101,76 +170,238 @@ ITHelpdesk-Toolkit/                 # or AIO-Helpdesk-Suite / HelpdeskOps-Toolki
 ### Detailed Waiting List Checklist
 
 #### A. CIS Benchmark Windows 11 Module (`CisBenchmarkPanel`)
-- [ ] Structured JSON catalog (`cis-win11-benchmark.json`) containing CIS Level 1 & Level 2 controls for Windows 11.
-- [ ] Columns: `CIS ID` | `Control Name` | `Level (L1/L2)` | `Current State (PASS/FAIL)` | `Risk & Side-Effect Explanation`.
-- [ ] Mandatory human-readable warning comment on every control (explains what breaks if enabled, e.g., Windows Hello, Store, Print Spooler, SMBv1 legacy devices) to prevent accidental misconfiguration.
-- [ ] Live Compliance Score (`%` passed) + selective apply (never blind "select all") + export into the ISO/IEC 27001 Audit Report.
+
+- [ ] Structured JSON catalog (`cis-win11-benchmark.json`) containing CIS Level 1 & Level 2 controls for
+  Windows 11.
+- [ ] Columns: `CIS ID` | `Control Name` | `Level (L1/L2)` | `Current State (PASS/FAIL)` |
+  `Risk & Side-Effect Explanation` .
+- [ ] Mandatory human-readable warning comment on every control (explains what breaks if enabled, e.g., Windows
+  Hello, Store, Print Spooler, SMBv1 legacy devices) to prevent accidental misconfiguration.
+- [ ] Live Compliance Score (`%` passed) + selective apply (never blind "select all") + export into the ISO/IEC
+  27001 Audit Report.
 
 #### B. Restore Defaults & Safety Rollback
+
 - [ ] Pre-apply checkpoint: prompt to create a Windows System Restore Point before bulk hardening.
-- [ ] Automatic JSON/Registry snapshot (`Backups/baseline_<timestamp>.json`) capturing original values before first change.
-- [ ] One-click **Restore Windows Defaults** button (reverts all Optimizer tweaks, Execution Control blocks, and service changes safely) + per-tab reset.
+- [ ] Automatic JSON/Registry snapshot (`Backups/baseline_<timestamp>.json`) capturing original values before
+  first change.
+- [ ] One-click **Restore Windows Defaults** button (reverts all Optimizer tweaks, Execution Control blocks,
+  and service changes safely) + per-tab reset.
 
 #### C. Driver & Wi-Fi Backup / Essential Driver Manager (`DriverManagerPanel`)
-- [ ] **Backup Drivers:** One-click export of all 3rd-party drivers (`pnputil /export-driver * <folder>`) + Restore from backup folder (`pnputil /add-driver <folder>\*.inf /subdirs /install`).
-- [ ] **Backup Wi-Fi Profiles & Passwords:** Export saved SSIDs & passwords (`netsh wlan export profile folder=<folder> key=clear`) with security warning + one-click import on new machine (`netsh wlan add profile`).
+
+- [ ] **Backup Drivers:** One-click export of all 3rd-party drivers (`pnputil /export-driver * <folder>`) +
+  Restore from backup folder (`pnputil /add-driver <folder>\*.inf /subdirs /install`).
+- [ ] **Backup Wi-Fi Profiles & Passwords:** Export saved SSIDs & passwords (`netsh wlan export profile
+  folder=<folder> key=clear`) with security warning + one-click import on new machine (`netsh wlan add
+  profile`).
 - [ ] **Essential Driver Hub (Audio, Wi-Fi, LAN, Display):**
-  - Auto-detect active PCI/PnP hardware (`Win32_PnPSignedDriver` — Realtek, Intel, NVIDIA, AMD, Qualcomm, Broadcom).
-  - Lightweight drivers/utilities: direct install/remove button via `pnputil`.
-  - Heavy drivers (GPU/Chipset/OEM bundles): official vendor download links managed via `drivers-feed.json` so users download & install safely without bloating `Optimizer.exe`.
+- Auto-detect active PCI/PnP hardware (`Win32_PnPSignedDriver` — Realtek, Intel, NVIDIA, AMD, Qualcomm,
+    Broadcom).
+- Lightweight drivers/utilities: direct install/remove button via `pnputil` .
+- Heavy drivers (GPU/Chipset/OEM bundles): official vendor download links managed via `drivers-feed.json` so
+    users download & install safely without bloating `Optimizer.exe` .
 
 #### D. PC-Doctor-Style Monitoring & Diagnostics (Screened)
+
 - [ ] **Real-Time Dashboard:** Live CPU, RAM, Disk I/O, Network RX/TX, Health Score, and Alert Carousel.
-- [ ] **System Information Pro:** Add Antivirus/Firewall (`root\SecurityCenter2`), Browsers, Startup, and Windows Update status to Hardware Inspector.
-- [ ] **System History:** Timeline of unexpected shutdowns (`41`/`6008`), app crashes (`Win32_ReliabilityRecords`), Restore Points, and hardware/software changes.
-- [ ] **Core Hardware Diagnostics:** Quick & Stress tests for CPU, RAM, Disk SMART & speed, Network, Battery wear, and Audio.
+- [ ] **System Information Pro:** Add Antivirus/Firewall (`root\SecurityCenter2`), Browsers, Startup, and
+  Windows Update status to Hardware Inspector.
+- [ ] **System History:** Timeline of unexpected shutdowns (`41`/`6008`), app crashes
+  (`Win32_ReliabilityRecords`), Restore Points, and hardware/software changes.
+- [ ] **Core Hardware Diagnostics:** Quick & Stress tests for CPU, RAM, Disk SMART & speed, Network, Battery
+  wear, and Audio.
 - [ ] **Windows Tools Launcher:** Quick shortcuts to native Windows administrative consoles.
 
 ---
 
 ## 5. Owner Waiting List (2026-12-19) — see WAITING_LIST.md
 
-The authoritative, owner-filtered queue of **remainders only** is **[WAITING_LIST.md](WAITING_LIST.md)** (linked from the README Documentation Index). It supersedes the screened list in §4 above wherever they overlap: work integrated locally (Batches 0/B/C/G/D/E/F + CS0219, pending CI + Windows smoke test) is marked **DONE/PARTIAL** there and is not re-queued; only the missing remainder is listed, each with a priority suggestion, risk/effort note, and dependency.
+The authoritative, owner-filtered queue of **remainders only** is **[WAITING_LIST.md](WAITING_LIST.md)**
+(linked from the README Documentation Index).
 
-- **§1 Local core remainders:** GPU + peripherals test + Quick/Full/Stress profiles; browser inventory/extensions + local-account policy UI; restore-point list/create UI + scan-history timeline; Dashboard GPU/temperature/fan/battery tiles (honest N/A); notification center + opt-in threshold alerts; browser-extension audit + MFA/account posture; signed append-only local audit log; Secure Erase / Media Sanitization (NIST SP 800-88, design-first, high risk, never one-click); license-key display where legally/technically readable + unused-software hints + UI tab; PDF export (guidance-or-library decision); guided remediation playbooks with rollback.
-- **§2 Future cloud plan only:** Fleet Inventory Sync; Remote Policy/Script Push (signed, admin approval, audit); Alert Forwarding; Device Grouping + basic RBAC; Central Audit Log. Planning only — the standalone `.exe` stays fully offline until a separate design is owner-approved.
-- **§3 CIS Windows 11 remainder:** full in-app checklist, CIS score/level, plain-language meaning comment per item, blind-tick risk warning, expected vs actual, safe-apply, per-item restore (current 19 controls + score + restore = PARTIAL).
-- **§4 Restore Defaults remainder:** global tweak undo, settings snapshot before change, one-click rollback, restore-point integration (CIS restore exists = PARTIAL).
-- **§5 Drivers remainder:** per-device versioned backup/restore polish, encrypted Wi-Fi profile export/restore, basic driver install for audio/Wi-Fi/LAN/display (bundle small only if license/size allow, else official links; install/remove buttons; signature verification; existing tabs = PARTIAL).
+It supersedes the screened list in §4 above wherever they overlap: work integrated locally (Batches
+0/B/C/G/D/E/F + CS0219, pending CI + Windows smoke test) is marked **DONE/PARTIAL** there and is not re-queued;
+only the missing remainder is listed, each with a priority suggestion, risk/effort note, and dependency.
 
-Nothing in WAITING_LIST.md is implemented by being listed; each item still needs an owner-approved batch. EN primary + VN summary in that file.
+- **§1 Local core remainders:** GPU + peripherals test + Quick/Full/Stress profiles; browser
+  inventory/extensions + local-account policy UI; restore-point list/create UI + scan-history timeline;
+  Dashboard GPU/temperature/fan/battery tiles (honest N/A); notification center + opt-in threshold alerts;
+  browser-extension audit + MFA/account posture; signed append-only local audit log
+- Secure Erase / Media Sanitization (NIST SP 800-88, design-first, high risk, never one-click); license-key
+    display where legally/technically readable + unused-software hints + UI tab; PDF export
+    (guidance-or-library decision); guided remediation playbooks with rollback.
+- **§2 Future cloud plan only:** Fleet Inventory Sync; Remote Policy/Script Push (signed, admin approval,
+  audit); Alert Forwarding; Device Grouping + basic RBAC; Central Audit Log. Planning only — the standalone
+  `.exe` stays fully offline until a separate design is owner-approved.
+- **§3 CIS Windows 11 remainder:** full in-app checklist, CIS score/level, plain-language meaning comment per
+  item, blind-tick risk warning, expected vs actual, safe-apply, per-item restore (current 19 controls + score
+  + restore = PARTIAL).
+- **§4 Restore Defaults remainder:** global tweak undo, settings snapshot before change, one-click rollback,
+  restore-point integration (CIS restore exists = PARTIAL).
+- **§5 Drivers remainder:** per-device versioned backup/restore polish, encrypted Wi-Fi profile export/restore,
+  basic driver install for audio/Wi-Fi/LAN/display (bundle small only if license/size allow, else official
+  links; install/remove buttons; signature verification; existing tabs = PARTIAL).
+
+Nothing in WAITING_LIST.md is implemented by being listed; each item still needs an owner-approved batch. EN
+primary + VN summary in that file.
 
 ---
 
 ## 6. v1.0.3 Preview — In Progress (started 2026-12-19, Batch 0)
 
-> **Status: in-progress / Preview only — NOT released.** `version.txt` is bumped to `1.0.3` for development; v1.0.3 is not a confirmed or released version until GitHub Actions CI is green, the Windows 10/11 smoke test passes from the packaged ZIP, and the owner confirms the completed version. Last owner-confirmed baseline remains `1.0.2`, backed up locally (never committed/pushed) at `_backup_v1.0.2_2026-12-19/` before any v1.0.3 edit. Commit names during this cycle: `Preview_1.0.3_<Short change or error name>`.
+> **Status: in-progress / Preview only — NOT released.** `version.txt` is bumped to `1.0.3` for development;
+> v1.0.3 is not a confirmed or released version until GitHub Actions CI is green, the Windows 10/11 smoke test
+> passes from the packaged ZIP, and the owner confirms the completed version.
+>
+> Last owner-confirmed baseline remains `1.0.2` , backed up locally (never committed/pushed) at
+> `_backup_v1.0.2_2026-12-19/` before any v1.0.3 edit.
+>
+> Commit names during this cycle: `Preview_1.0.3_<Short change or error name>` .
 
-Owner-selected v1.0.3 scope (moved from [WAITING_LIST.md](WAITING_LIST.md); all other waiting items stay WAITING):
+Owner-selected v1.0.3 scope (moved from [WAITING_LIST.md](WAITING_LIST.md) ; all other waiting items stay
+WAITING):
 
-- [x] **(1) Global Restore Default / undo + restore point — implemented locally in Batch 1 (2026-12-19), pending CI + Windows smoke test, NOT done/released** — Restore & Undo tab: recorded tweak toggle history (before/after state snapshot in `%APPDATA%`, honest toggle-state-only limit) with Undo Selected/Undo All replaying the existing inverse handlers, Global Restore Defaults with preview + two confirmations + per-tweak results (optional CIS defaults via existing helper), restore-point list/create with post-create verification and honest 24-hour-throttle/System-Protection-off reporting, audit entries for every action (WAITING_LIST §4, plus the restore-point UI part of §1.3; the unified scan-history timeline half of §1.3 stays WAITING). Remaining verification: CI green, then Windows smoke (toggle -> history -> undo, cancelled-confirmation switches record nothing, undo-all, global preview/restore, restore-point list/create incl. throttled second create). Suggested commit name: `Preview_1.0.3_Global Restore Default undo restore point`.
-- [x] **(2) Detailed CIS checklist — implemented locally in Batch 2 (2026-12-19), pending CI + Windows smoke test, NOT done/released** — detailed in-app checklist over the existing **19 probed controls (18 L1 + 1 L2; subset, not the full CIS Benchmark — expanding the catalog beyond 19 remains future work)**: per-item category/level-profile/PASS-FAIL-N/A (N/A excluded from denominator)/risk/expected-vs-actual/weight, equal-weight score with printed methodology + L1/L2 sub-scores (scored/not-scored not recorded in app data, labelled honestly, no invented CIS IDs/scores), EN+VN meaning + blind-tick risk per item (19/19 catalog), status/level/category filters + search, bulk apply limited to safe L1+Low subset (risky checked items skipped/reported), per-item apply with risky-item confirmation + restore-point prompt + re-probe verification + audit, per-item restore to Windows default (WAITING_LIST §3). Suggested commit name: `Preview_1.0.3_Detailed CIS checklist score meaning risk restore`.
-- [x] **(3) Browser-extension audit + MFA/account posture — implemented locally in Batch 3 (2026-12-19), pending CI + Windows smoke test, NOT done/released** — Browser & Account Security tab (`BrowserAccountPostureHelper` + `BrowserAccountSecurityPanel`): read-only Chrome/Edge manifest + Firefox extensions.json audit (profiles never modified, cookies/passwords/history never read) with LOW/REVIEW/HIGH-ATTENTION EN+VN review prompts (broad host access, sensitive permissions, no update_url, MV2, stale, non-AMO source), search/filter/CSV; local accounts/admins (Win32_UserAccount/GroupUser, SID-based kind) + password/lockout policy (NetUserModalsGet, no shell parsing); honest limits — Microsoft-vs-local not reliably distinguishable, cloud MFA not verifiable locally, Windows Hello/PIN/biometric not verifiable from .NET 4.8 WinForms (WinRT probe), EN+VN guidance instead (WAITING_LIST §1.6 + the §1.2 inventory collectors it needs; Firefox permissions/Chromium enabled state not assessed). Suggested commit name: `Preview_1.0.3_Browser extension MFA account posture`.
-- [x] **(4) Secure Erase / Media Sanitization (NIST SP 800-88) — implemented locally in Batch 4 (2026-12-19), pending CI + Windows smoke test, NOT done/released** — Secure Erase tab (`SecureEraseHelper` + `Controls/SecureErasePanel`): Decide tab (Clear/Purge/Destroy EN+VN classification per NIST SP 800-88 Rev. 1 primary source, Rev. 2 supersession stated, media advice + decision helper + beginner warnings); **implemented Clear only** — file/folder overwrite (preview, 1 NIST pass/optional 3, zero/random, Flush(true), sampled verification, rename+truncate+delete, progress/cancel, locked-file reporting, protected/link/UNC/drive-root refusal) and bounded free-space wipe (non-system drive only, ≥1 GiB/5% reserve, cleanup in finally); **Purge/Destroy guidance-only** (manufacturer/BIOS Secure Erase, BitLocker crypto-erase conditions, certified Destroy; no disk/partition erase code, system-drive refusal explained) with operator-attested records; sanitization certificate JSON+TXT+HTML in `%APPDATA%` with record SHA-256 + Batch 1 audit entry; typed confirmation + acknowledgement + double confirm (WAITING_LIST §1.8). Suggested commit name: `Preview_1.0.3_Secure Erase NIST 800-88 wizard certificate`.
-- [x] **(5) Modern Overview dashboard — implemented locally in Batch 5 (2026-12-19), pending CI + Windows smoke test, NOT done/released** — new Overview/Tổng quan **first/home tab** (`OverviewHealthHelper` + `Controls/OverviewPanel`, Dashboard & History kept): admin badge, Quick Cleanup -> Cleaner, summary strip Machine/OS/CPU/RAM/Disk/GPU/Battery/System-drive (physical vs logical cores, RAM sticks/GiB, SSD model/interface/GiB-primary, GPU, battery %/wear/charging, C: free/total), health score 0-100 with printed deduction methodology (shutdowns, C: free <15/<10%, SMART/disk health, battery wear, driver problems, RAM pressure, exposed temperature, disabled TPM) + explicit not-counted list (temperature/TPM/SMART/battery/fan/GPU-utilization when not exposed), PASS/WARN/CRIT/INFO health cards, 1 s live severity bars with hatched warn/crit zones + amber-red gradients (CPU/temp/RAM/clock/disk MB/s/battery), 60 s dual charts (CPU+clock; temp+RAM+disk), Obsidian dark + light Palette, responsive wrap, EN+VN hovers (WAITING_LIST §1.4; fan/GPU-utilization remain honest not-counted - no documented interface). Suggested commit name: `Preview_1.0.3_Modern Overview health score severity dashboard`.
+- [x] **(1) Global Restore Default / undo + restore point — implemented locally in Batch 1 (2026-12-19),
+  pending CI + Windows smoke test, NOT done/released** — Restore & Undo tab: recorded tweak toggle history
+  (before/after state snapshot in `%APPDATA%` , honest toggle-state-only limit) with Undo Selected/Undo All
+  replaying the existing inverse handlers, Global Restore Defaults with preview + two confirmations + per-tweak
+  results (optional CIS defaults via existing helper), restore-point list/create with post-create verification
+  and honest 24-hour-throttle/System-Protection-off reporting, audit entries for every action (WAITING_LIST §4,
+  plus the restore-point UI part of §1.3
+- the unified scan-history timeline half of §1.3 stays WAITING).
+- Remaining verification: CI green, then Windows smoke (toggle -> history -> undo, cancelled-confirmation
+    switches record nothing, undo-all, global preview/restore, restore-point list/create incl. throttled second
+    create).
+- Suggested commit name: `Preview_1.0.3_Global Restore Default undo restore point` .
+- [x] **(2) Detailed CIS checklist — implemented locally in Batch 2 (2026-12-19), pending CI + Windows smoke
+  test, NOT done/released** — detailed in-app checklist over the existing **19 probed controls (18 L1 + 1 L2
+- subset, not the full CIS Benchmark — expanding the catalog beyond 19 remains future work)**: per-item
+    category/level-profile/PASS-FAIL-N/A (N/A excluded from denominator)/risk/expected-vs-actual/weight,
+    equal-weight score with printed methodology + L1/L2 sub-scores (scored/not-scored not recorded in app data,
+    labelled honestly, no invented CIS IDs/scores), EN+VN meaning + blind-tick risk per item (19/19 catalog),
+    status/level/category filters + search, bulk apply limited to safe L1+Low subset (risky checked items
+    skipped/reported), per-item apply with risky-item confirmation + restore-point prompt + re-probe
+    verification + audit, per-item restore to Windows default (WAITING_LIST §3).
+- Suggested commit name: `Preview_1.0.3_Detailed CIS checklist score meaning risk restore` .
+- [x] **(3) Browser-extension audit + MFA/account posture — implemented locally in Batch 3 (2026-12-19),
+  pending CI + Windows smoke test, NOT done/released** — Browser & Account Security tab
+  (`BrowserAccountPostureHelper` + `BrowserAccountSecurityPanel` ): read-only Chrome/Edge manifest + Firefox
+  extensions.json audit (profiles never modified, cookies/passwords/history never read) with
+  LOW/REVIEW/HIGH-ATTENTION EN+VN review prompts (broad host access, sensitive permissions, no update_url, MV2,
+  stale, non-AMO source), search/filter/CSV
+- local accounts/admins (Win32_UserAccount/GroupUser, SID-based kind) + password/lockout policy
+    (NetUserModalsGet, no shell parsing); honest limits — Microsoft-vs-local not reliably distinguishable,
+    cloud MFA not verifiable locally, Windows Hello/PIN/biometric not verifiable from .NET 4.8 WinForms (WinRT
+    probe), EN+VN guidance instead (WAITING_LIST §1.6 + the §1.2 inventory collectors it needs
+- Firefox permissions/Chromium enabled state not assessed).
+- Suggested commit name: `Preview_1.0.3_Browser extension MFA account posture` .
+- [x] **(4) Secure Erase / Media Sanitization (NIST SP 800-88) — implemented locally in Batch 4 (2026-12-19),
+  pending CI + Windows smoke test, NOT done/released** — Secure Erase tab (`SecureEraseHelper` +
+  `Controls/SecureErasePanel` ): Decide tab (Clear/Purge/Destroy EN+VN classification per NIST SP 800-88 Rev.
+- 1 primary source, Rev.
+- 2 supersession stated, media advice + decision helper + beginner warnings); **implemented Clear only** —
+    file/folder overwrite (preview, 1 NIST pass/optional 3, zero/random, Flush(true), sampled verification,
+    rename+truncate+delete, progress/cancel, locked-file reporting, protected/link/UNC/drive-root refusal) and
+    bounded free-space wipe (non-system drive only, ≥1 GiB/5% reserve, cleanup in finally)
+- **Purge/Destroy guidance-only** (manufacturer/BIOS Secure Erase, BitLocker crypto-erase conditions, certified
+    Destroy; no disk/partition erase code, system-drive refusal explained) with operator-attested records;
+    sanitization certificate JSON+TXT+HTML in `%APPDATA%` with record SHA-256 + Batch 1 audit entry; typed
+    confirmation + acknowledgement + double confirm (WAITING_LIST §1.8).
+- Suggested commit name: `Preview_1.0.3_Secure Erase NIST 800-88 wizard certificate` .
+- [x] **(5) Modern Overview dashboard — implemented locally in Batch 5 (2026-12-19), pending CI + Windows smoke
+  test, NOT done/released** — new Overview/Tổng quan **first/home tab** (`OverviewHealthHelper` +
+  `Controls/OverviewPanel` , Dashboard & History kept): admin badge, Quick Cleanup -> Cleaner, summary strip
+  Machine/OS/CPU/RAM/Disk/GPU/Battery/System-drive (physical vs logical cores, RAM sticks/GiB, SSD
+  model/interface/GiB-primary, GPU, battery %/wear/charging, C: free/total), health score 0-100 with printed
+  deduction methodology (shutdowns, C: free <15/<10%, SMART/disk health, battery wear, driver problems, RAM
+  pressure, exposed temperature, disabled TPM) + explicit not-counted list
+  (temperature/TPM/SMART/battery/fan/GPU-utilization when not exposed), PASS/WARN/CRIT/INFO health cards, 1 s
+  live severity bars with hatched warn/crit zones + amber-red gradients (CPU/temp/RAM/clock/disk MB/s/battery),
+  60 s dual charts (CPU+clock
+- temp+RAM+disk), Obsidian dark + light Palette, responsive wrap, EN+VN hovers (WAITING_LIST §1.4;
+    fan/GPU-utilization remain honest not-counted - no documented interface).
+- Suggested commit name: `Preview_1.0.3_Modern Overview health score severity dashboard` .
 
-- [x] **(6) Packaging — published exe rename (owner convention, implemented locally 2026-12-19, pending CI packaging run + Windows smoke test, NOT done/released)** — published names `AIO_Helpdesk_Tools_<Version>.exe` / `AIO_Helpdesk_Tools_<Version>.exe.config` / `AIO_Helpdesk_Tools_<Version>.zip` (e.g. `AIO_Helpdesk_Tools_1.0.3.exe` in `AIO_Helpdesk_Tools_1.0.3.zip`, CI artifact `AIO_Helpdesk_Tools_1.0.3`); packaging only (csproj/assembly stay `Optimizer`), config renamed with the exe per .NET Framework `<executable name>.exe.config` rule, `version.txt` single source of truth with `X.Y.Z` validation, tag leading `v` stripped and tag/`version.txt` mismatch failing packaging, `SHA256SUMS.txt` lists published names, one hard-coded `Optimizer.exe` scheduled-task fallback fixed to the running exe's actual name. Suggested commit name: `Preview_1.0.3_Rename published exe AIO_Helpdesk version`.
+- [x] **(6) Packaging — published exe rename (owner convention, implemented locally 2026-12-19, pending CI
+  packaging run + Windows smoke test, NOT done/released)** — published names `AIO_Helpdesk_Tools_<Version>.exe`
+  / `AIO_Helpdesk_Tools_<Version>.exe.config` / `AIO_Helpdesk_Tools_<Version>.zip` (e.g.
+- `AIO_Helpdesk_Tools_1.0.3.exe` in `AIO_Helpdesk_Tools_1.0.3.zip` , CI artifact `AIO_Helpdesk_Tools_1.0.3` )
+- packaging only (csproj/assembly stay `Optimizer` ), config renamed with the exe per .NET Framework
+    `<executable name>.exe.config` rule, `version.txt` single source of truth with `X.Y.Z` validation, tag
+    leading `v` stripped and tag/`version.txt` mismatch failing packaging, `SHA256SUMS.txt` lists published
+    names, one hard-coded `Optimizer.exe` scheduled-task fallback fixed to the running exe's actual name.
+- Suggested commit name: `Preview_1.0.3_Rename published exe AIO_Helpdesk version` .
 
-- [x] **(7) Remaining-features Batch R1 — diagnostics profiles + GPU/peripherals + scan-history timeline + sensor strip — implemented locally 2026-12-19, pending CI + Windows smoke test, NOT done/released** — Diagnostics Profiles Quick/Full/Stress (Stress thermal warning + cancel), GPU inventory (`Win32_VideoController`, AdapterRAM uint32 caveat) + GDI+ 2D render smoke labelled not-GPU-stress, peripheral presence (WMI/PnP, camera presence only, no capture) + guided keyboard/mouse/audio-tone confirmation (`GpuPeripheralDiagnosticsHelper`); unified scan-history timeline (`ScanHistoryStore`, local JSON cap 1000) recording diagnostic/YARA/report events, Dashboard tab 3 filter type/date + CSV; Dashboard sensor strip (GPU/battery probed, temp via Overview, fan/GPU-util N/A with reasons). WAITING_LIST §1.1/§1.3 timeline/§1.4 remainder updated. Suggested commit name: `Preview_1.0.3_Remaining diagnostics profiles scan timeline`.
-- [x] **(8) Remaining-features Batch R2 — notification center + opt-in threshold alerts, hash-chained audit log, license/unused-software UI, PDF print guidance, guided playbooks — implemented locally 2026-12-19, pending CI + Windows smoke test, NOT done/released** — Alerts & Audit tab (default-off alerts: disk/SMART/battery/temp/WU Event 20/startup baseline, snooze/dismiss/history, tray balloon opt-in; JSONL SHA-256+HMAC DPAPI audit chain with verify/export and hooks for undo/CIS/quarantine/erase/dispatch/restore/playbooks, tamper-evident limit stated); Software & License tab (Uninstall inventory + CSV no keys, Windows partial key, OA3 masked/reveal, Office info, >180d candidates observation-only); Export PDF (print) guidance with no new dependency; Playbooks tab (5 playbooks, restore point first, linked existing tools, verify/rollback, audit-logged). WAITING_LIST §1.5/§1.7/§1.9/§1.10 updated. Suggested commit: `Preview_1.0.3_Remaining alerts audit license PDF playbooks`.
-- [x] **(9) Remaining-features Batch R3 — driver install assistance, encrypted Wi-Fi export, mask ICO, hover IT/NL/ID, Wiki ≥1,500 words/entry, cloud readiness — implemented locally 2026-12-19, pending CI + Windows smoke test, NOT done/released** — Devices & Drivers per-device status/provider/version/date + official vendor/Microsoft Catalog links + Authenticode-verified installer run (signature shown, explicit confirm, restore-point prompt; no bundled drivers); encrypted Wi-Fi export/import (opt-in passwords, AES-256+HMAC/PBKDF2 or DPAPI, preview-then-confirm `netsh` import, secret-free audit); `optimizer.ico` regenerated 16–256 px from LogoArt mask (`scripts/generate-optimizer-ico.py`); detailed hovers complete for IT/NL/ID (69 each; 19 languages remain short-tip, RTL needs native review); Wiki 8 entries ≥1,500 words; Cloud Readiness tab (disabled default, HTTPS settings local-only/no network, payload schemas in `docs/cloud/`, local signed-script verifier, `CLOUD_ROADMAP.md`; server = WAITING). Suggested commit: `Preview_1.0.3_Remaining drivers wifi ico hover wiki cloud readiness`.
+- [x] **(7) Remaining-features Batch R1 — diagnostics profiles + GPU/peripherals + scan-history timeline +
+  sensor strip — implemented locally 2026-12-19, pending CI + Windows smoke test, NOT done/released** —
+  Diagnostics Profiles Quick/Full/Stress (Stress thermal warning + cancel), GPU inventory
+  (`Win32_VideoController`, AdapterRAM uint32 caveat) + GDI+ 2D render smoke labelled not-GPU-stress,
+  peripheral presence (WMI/PnP, camera presence only, no capture) + guided keyboard/mouse/audio-tone
+  confirmation (`GpuPeripheralDiagnosticsHelper`)
+- unified scan-history timeline (`ScanHistoryStore`, local JSON cap 1000) recording diagnostic/YARA/report
+    events, Dashboard tab 3 filter type/date + CSV; Dashboard sensor strip (GPU/battery probed, temp via
+    Overview, fan/GPU-util N/A with reasons).
+- WAITING_LIST §1.1/§1.3 timeline/§1.4 remainder updated.
+- Suggested commit name: `Preview_1.0.3_Remaining diagnostics profiles scan timeline` .
+- [x] **(8) Remaining-features Batch R2 — notification center + opt-in threshold alerts, hash-chained audit
+  log, license/unused-software UI, PDF print guidance, guided playbooks — implemented locally 2026-12-19,
+  pending CI + Windows smoke test, NOT done/released** — Alerts & Audit tab (default-off alerts:
+  disk/SMART/battery/temp/WU Event 20/startup baseline, snooze/dismiss/history, tray balloon opt-in
+- JSONL SHA-256+HMAC DPAPI audit chain with verify/export and hooks for
+    undo/CIS/quarantine/erase/dispatch/restore/playbooks, tamper-evident limit stated); Software & License tab
+    (Uninstall inventory + CSV no keys, Windows partial key, OA3 masked/reveal, Office info, >180d candidates
+    observation-only); Export PDF (print) guidance with no new dependency
+- Playbooks tab (5 playbooks, restore point first, linked existing tools, verify/rollback, audit-logged).
+- WAITING_LIST §1.5/§1.7/§1.9/§1.10 updated.
+- Suggested commit: `Preview_1.0.3_Remaining alerts audit license PDF playbooks` .
+- [x] **(9) Remaining-features Batch R3 — driver install assistance, encrypted Wi-Fi export, mask ICO, hover
+  IT/NL/ID, Wiki ≥1,500 words/entry, cloud readiness — implemented locally 2026-12-19, pending CI + Windows
+  smoke test, NOT done/released** — Devices & Drivers per-device status/provider/version/date + official
+  vendor/Microsoft Catalog links + Authenticode-verified installer run (signature shown, explicit confirm,
+  restore-point prompt
+- no bundled drivers); encrypted Wi-Fi export/import (opt-in passwords, AES-256+HMAC/PBKDF2 or DPAPI,
+    preview-then-confirm `netsh` import, secret-free audit); `optimizer.ico` regenerated 16–256 px from LogoArt
+    mask (`scripts/generate-optimizer-ico.py`); detailed hovers complete for IT/NL/ID (69 each; 19 languages
+    remain short-tip, RTL needs native review); Wiki 8 entries ≥1,500 words
+- Cloud Readiness tab (disabled default, HTTPS settings local-only/no network, payload schemas in `docs/cloud/`
+    , local signed-script verifier, `CLOUD_ROADMAP.md` ; server = WAITING).
+- Suggested commit: `Preview_1.0.3_Remaining drivers wifi ico hover wiki cloud readiness` .
 
-Nothing above is implemented by being listed here; each item lands in its own owner-approved batch with separated helper/UI code, beginner hover text, self-review, and CI + Windows smoke verification before it can be called done.
+Nothing above is implemented by being listed here; each item lands in its own owner-approved batch with
+separated helper/UI code, beginner hover text, self-review, and CI + Windows smoke verification before it can
+be called done.
 
-- [x] **(10) Final total review + aesthetics polish — implemented locally 2026-12-19, pending CI + Windows screenshot smoke test, NOT done/released** — static audit (csproj/catch/escaping/i18n/YAML/PowerShell), sidebar scrolling fix, logical tab order, module accents + semantic severity tokens, body fonts ≥10 pt, EN/VN tab keys, `docs/DESIGN_SYSTEM.md`. Verification matrix in CHECKPOINT §1x. Suggested commit: `Preview_1.0.3_Final review UI polish aesthetics`.
+- [x] **(10) Final total review + aesthetics polish — implemented locally 2026-12-19, pending CI + Windows
+  screenshot smoke test, NOT done/released** — static audit (csproj/catch/escaping/i18n/YAML/PowerShell),
+  sidebar scrolling fix, logical tab order, module accents + semantic severity tokens, body fonts ≥10 pt, EN/VN
+  tab keys, `docs/DESIGN_SYSTEM.md` .
+- **Verification:** matrix in CHECKPOINT §1x.
+- Suggested commit: `Preview_1.0.3_Final review UI polish aesthetics` .
 
-- [x] **(11) Utilities batch — PDF Tools / Screenshot / File Compression — implemented locally 2026-12-19, pending CI + Windows smoke test, NOT done/released** — new Utilities tab (amber, one sub-tab per feature): dependency-free PDF info/images-to-PDF/extract-JPEGs (merge/split/rotate/reorder/password/metadata/PDF-compression WAITING on pinned PDFsharp 6.2.4-MIT vs 6.5-AGPL decision, WAITING_LIST §1.11); screenshot full/window/region + annotate/pixelate/undo/clipboard/save/history/opt-in hotkey; batch image compression Light/Balanced/Strong with before/after % (WebP unsupported honestly). Suggested commit: `Preview_1.0.3_Utilities pdf screenshot compression`.
+- [x] **(11) Utilities batch — PDF Tools / Screenshot / File Compression — implemented locally 2026-12-19,
+  pending CI + Windows smoke test, NOT done/released** — new Utilities tab (amber, one sub-tab per feature):
+  dependency-free PDF info/images-to-PDF/extract-JPEGs
+  (merge/split/rotate/reorder/password/metadata/PDF-compression WAITING on pinned PDFsharp 6.2.4-MIT vs
+  6.5-AGPL decision, WAITING_LIST §1.11)
+- screenshot full/window/region + annotate/pixelate/undo/clipboard/save/history/opt-in hotkey; batch image
+    compression Light/Balanced/Strong with before/after % (WebP unsupported honestly).
+- Suggested commit: `Preview_1.0.3_Utilities pdf screenshot compression` .
 
 ---
 
 ## 7. Next-Phase Proposal — Deployment / Implementation Options (2026-12-19, proposal only)
 
-> **Proposal only — nothing here is implemented or approved by being listed.** Each option still needs its own owner-approved batch, separated helper/UI code, self-review, CI green, and Windows smoke verification. v1.0.3 itself is completed locally (Batches 0–5, rename, R1–R3, final review, Utilities — CHECKPOINT §1z) and stays **Preview / not released** until CI + Windows 10/11 smoke test + owner confirmation. Effort: S ≤1 batch, M = 2–4 batches, L = multi-week/separate project. Risk = chance of breaking users, security/privacy harm, or licence trouble if done carelessly. Value = helpdesk/user benefit if done well.
+> **Proposal only — nothing here is implemented or approved by being listed.** Each option still needs its own
+> owner-approved batch, separated helper/UI code, self-review, CI green, and Windows smoke verification. v1.0.3
+> itself is completed locally (Batches 0–5, rename, R1–R3, final review, Utilities — CHECKPOINT §1z) and stays
+> **Preview / not released** until CI + Windows 10/11 smoke test + owner confirmation.
+>
+> Effort: S ≤1 batch, M = 2–4 batches, L = multi-week/separate project.
+>
+> Risk = chance of breaking users, security/privacy harm, or licence trouble if done carelessly.
+>
+> Value = helpdesk/user benefit if done well.
 
 | Priority | Option | Effort | Risk | Value | Dependencies / gate |
 |---|---|---|---|---|---|
@@ -187,4 +418,7 @@ Nothing above is implemented by being listed here; each item lands in its own ow
 | **P3** | **Fleet management + RBAC** — device grouping, roles/permissions, policy assignment on top of the MVP | L | High — authorization mistakes expose or misconfigure many machines at once | High (with MVP) | Cloud MVP + RBAC design + audit; least-privilege defaults |
 | **P3 (last)** | **Signed script/policy push** — signed packages, admin approval, staged rollout, per-device audit, instant revoke/rollback; local verifier already exists (R3) but execution stays disabled until this design is approved | L | **Highest** — remote code execution by design; signing-key compromise is catastrophic | High for fleet ops, dangerous without the controls | Cloud MVP + RBAC + code signing + key-management/HSM decision + threat model; never before the above |
 
-**Recommended order:** P0 release first (retires all current risk) → PDF decision + code signing in parallel (unblock Utilities completeness and trust) → auto-update once signing exists → P2 polish/coverage batches as capacity allows → cloud only as a separate, design-approved project, read-only fleet before RBAC, signed push last.
+**Recommended order:** P0 release first (retires all current risk) → PDF decision + code signing in parallel
+(unblock Utilities completeness and trust) → auto-update once signing exists → P2 polish/coverage batches as
+capacity allows → cloud only as a separate, design-approved project, read-only fleet before RBAC, signed push
+last.

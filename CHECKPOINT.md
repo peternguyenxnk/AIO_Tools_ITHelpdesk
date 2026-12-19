@@ -60,6 +60,7 @@
 - [General standard toggle sizing - FINAL (2026-12-19, local only, pending CI + Windows smoke)](#general-standard-toggle-sizing---final-2026-12-19-local-only-pending-ci--windows-smoke)
 - [Options original-standard - FREEZE / backup+audit only (2026-12-19)](#options-original-standard---freeze--backupaudit-only-2026-12-19)
 - [Options original-standard - FINAL (2026-12-19, local only, pending CI + Windows smoke)](#options-original-standard---final-2026-12-19-local-only-pending-ci--windows-smoke)
+- [Dashboard network-compact - FINAL (2026-12-19, local only, pending CI + Windows smoke)](#dashboard-network-compact---final-2026-12-19-local-only-pending-ci--windows-smoke)
 
 <!-- toc:end -->
 
@@ -2006,3 +2007,61 @@ commit/push any backup).
   controls/handlers/search/filter/sort/hover/i18n preserved, gates remove only own subtab.
 - Verification: Roslyn 184 exit 0; nav 30 no startupTab. NOT CI/Windows/DPI verified.
 - Commit: `Preview_1.0.3_Fix General Options font merge Startup`.
+
+## Dashboard network-compact - FINAL (2026-12-19, local only, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_dashboard-network-compact_2026-12-19/` local-only (Optimizer +
+  version.txt 1.0.3 + 4 docs changed; exclusions verified; never commit/push). Preview 1.0.3 NOT
+  released; baseline 1.0.2; nav 30 unchanged.
+- Owner screenshot: Network gauge red X (Paint exception), RAM N/A GlobalMemoryStatusEx error,
+  long red hardware text, log/help box dominating the tab.
+- Root causes: unguarded MetricGauge.OnPaint + NaN not rejected by Math.Min/Max clamp (non-finite
+  network value -> GDI+ throw -> red X); MEMORYSTATUSEX sealed class passed by ref =
+  pointer-to-pointer, dwLength check always failed; one long sensor label + multi-line card detail.
+- Fix: Paint guard all gauges (log once/gauge + fallback, finite/bounds validation, disposed GDI);
+  RAM struct-by-ref dwLength=Marshal.SizeOf + Win32 error + documented fallback
+  (Memory\Available MBytes + WMI total) + honest N/A, source/failure logged once; network
+  reset/link-speed/rate validation; 4 equal cards title/big value/one subline/sparkline; compact
+  GPU/Battery/Temp/Fan chips tooltip-only detail; toolbar Pause/interval/Live-Paused dot/Updated/
+  clickable warning count/? How-to-read; collapsible Activity & Warnings (count), default collapsed,
+  auto-expand on new warning/error; typography pin 18/13/10/9; light/dark; EN/VN Live strings.
+- Files changed (8): Optimizer/Controls/DashboardPanel.cs, Optimizer/Controls/PanelUi.cs,
+  Optimizer/SystemDashboardHelper.cs, Optimizer/GpuPeripheralDiagnosticsHelper.cs, README.md,
+  CHANGELOG.md, CHECKPOINT.md, PROJECT_INSTRUCTIONS.md. No new files/csproj change.
+- Verification: backup entries/version verified; local brace/identifier checks. NOT Roslyn/CI/
+  Windows verified in this batch - parent Roslyn + Windows smoke required.
+- Commit: `Preview_1.0.3_Fix Dashboard network paint RAM compact` (explicit paths only, never
+  git add ., forbidden-staged grep must print nothing; earlier uncommitted 1.0.3 batches share
+  docs - verify staged vs unstaged).
+
+## Hardware merge - FINAL (2026-12-19, local only, pending CI + Windows smoke)
+
+- Backup: NO new backup. Same verified `_backup_Pre_1.0.3_dashboard-network-compact_2026-12-19/`
+  as the Dashboard batch above covers this addition (taken before Dashboard edits; existence
+  re-verified only; never commit/push). Preview 1.0.3 NOT released; baseline 1.0.2.
+- Merge: Hardware Diagnostics standalone tab removed, nav 30 -> 29. Hardware host = `indiciumTab`
+  (Chip glyph, Monitoring module, Hardware/Phần cứng) with inner MoonTabs subtabs
+  **Inventory | Diagnostics** (Kiểm kê | Chẩn đoán). Inventory = existing `HardwarePanel`
+  reparented unchanged (7 grouped subtabs, Refresh/Save/Copy, badges, hover/theme/typography;
+  hidden designer controls stay behind inner tabs). Diagnostics = former `diagnosticsTab` page
+  moved in unchanged (6 sections + results/log/export). New `Forms/MainForm.Hardware.cs`
+  host wrapper (Apps & Startup pattern); csproj Compile include added.
+- Gates: `DisableIndicium` removes only Inventory subtab + trayHW; Diagnostics has no disable
+  gate and stays reachable; host removed only when empty. Failsafe: if either panel init failed,
+  host is not built and both tabs stay standalone (logged).
+- Deep links: menu Tools, Overview widget, playbook, HardwarePanel Storage buttons ->
+  Hardware > Diagnostics; tray Hardware Information -> Hardware > Inventory; alert/playbook/hover
+  wording "Hardware > Diagnostics". Translate skips `diagnosticsTab` key;
+  `RefreshHardwareLanguage` owns host/subtab titles EN/VN (other languages English fallback).
+- Files changed (12): new Optimizer/Forms/MainForm.Hardware.cs; Optimizer/Forms/MainForm.cs,
+  Optimizer/Forms/MainForm.ModernTabs.cs, Optimizer/Optimizer.csproj,
+  Optimizer/Controls/HardwarePanel.cs, Optimizer/FeatureDescriptions.cs,
+  Optimizer/PlaybookHelper.cs, Optimizer/AlertCenterHelper.cs, README.md, CHANGELOG.md,
+  CHECKPOINT.md, PROJECT_INSTRUCTIONS.md.
+- Verification: nav order array 29 (overview first, options last, no diagnosticsTab), glyphs 29,
+  local brace/identifier checks. NOT Roslyn/CI/Windows/DPI verified - parent Roslyn + Windows
+  smoke required (29 tabs; Inventory/Diagnostics subtabs; deep links; DisableIndicium gate;
+  EN/VN titles; light/dark).
+- Commit: `Preview_1.0.3_Merge Hardware Diagnostics into Hardware` (explicit paths only, never
+  git add ., forbidden-staged grep must print nothing; Dashboard + earlier uncommitted 1.0.3
+  batches share docs - verify staged vs unstaged; combine with Dashboard commit if uncommitted).

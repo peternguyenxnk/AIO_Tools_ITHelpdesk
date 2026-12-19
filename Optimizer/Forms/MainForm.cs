@@ -1790,7 +1790,11 @@ namespace Optimizer {
             SafeInit("InitPlaybooksTab", InitPlaybooksTab);
             SafeInit("InitCloudTab", InitCloudTab);
             SafeInit("InitUtilitiesTab", InitUtilitiesTab);
-            SafeInit("InitHardwarePanel", InitHardwarePanel); 
+            SafeInit("InitHardwarePanel", InitHardwarePanel);
+            // Merge Hardware Diagnostics into the Hardware host
+            // before navigation setup, so the sidebar/menu only
+            // ever see the single host entry (nav 30 -> 29).
+            SafeInit("InitHardwareHost", InitHardwareHost);
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -2026,14 +2030,15 @@ namespace Optimizer {
                 launcherMenu.Items.RemoveByKey("trayCleaner");
             }
 
-            // INDICIUM
+            // INDICIUM (Hardware Inventory subtab of the Hardware
+            // host; disabling it never removes Diagnostics)
             if (!_disableIndicium)
             {
                 LoadHardwareSpecsAsync();
             }
             else
             {
-                tabCollection.TabPages.Remove(indiciumTab);
+                RemoveHardwareInventorySubTab();
                 launcherMenu.Items.RemoveByKey("trayHW");
             }
 
@@ -3168,11 +3173,14 @@ namespace Optimizer {
                 foreach (var x in translationList)
                 {
                     if (x.Key == null || x.Key == string.Empty) continue;
-                    // Apps & Startup host owns these titles (the
-                    // translation values are the old standalone
-                    // "Uninstall Software" / "Startup" names);
-                    // RefreshAppsStartupLanguage sets them below.
-                    if (x.Key == "modernAppsTab" || x.Key == "startupTab") continue;
+                    // Apps & Startup / Hardware hosts own these
+                    // titles (the translation values are the old
+                    // standalone "Uninstall Software" / "Startup" /
+                    // "Hardware Diagnostics" names);
+                    // RefreshAppsStartupLanguage /
+                    // RefreshHardwareLanguage set them below.
+                    if (x.Key == "modernAppsTab" || x.Key == "startupTab" ||
+                        x.Key == "diagnosticsTab") continue;
                     element = this.Controls.Find(x.Key, true).FirstOrDefault();
 
                     if (element == null) continue;
@@ -3209,6 +3217,7 @@ namespace Optimizer {
             RefreshMenuBarLanguage();
             RefreshUninstallSoftwareLanguage();
             RefreshAppsStartupLanguage();
+            RefreshHardwareLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
@@ -3531,6 +3540,8 @@ namespace Optimizer {
             FixTabHeaderWidth(netTools);
             if (_appsStartupTabs != null && _appsStartupTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_appsStartupTabs);
+            if (_hardwareTabs != null && _hardwareTabs.TabPages.Count > 0)
+                FixTabHeaderWidth(_hardwareTabs);
 
             if (OptionsHelper.CurrentOptions.AutoStart && OptionsHelper.CurrentOptions.EnableTray)
             {
@@ -3751,9 +3762,9 @@ namespace Optimizer {
                 "Mở Dọn dẹp để xem trước và xóa file tạm/file rác.",
                 () => SelectTab(cleanerTab)));
             tools.DropDownItems.Add(MenuItem("Hardware Diagnostics", "Chẩn đoán phần cứng",
-                "Opens hardware checks (disk, battery, GPU, peripherals).",
-                "Mở kiểm tra phần cứng (ổ đĩa, pin, GPU, thiết bị ngoại vi).",
-                () => SelectTab(diagnosticsTab)));
+                "Opens Hardware > Diagnostics: hardware checks (disk, battery, GPU, peripherals).",
+                "Mở Phần cứng > Chẩn đoán: kiểm tra phần cứng (ổ đĩa, pin, GPU, thiết bị ngoại vi).",
+                () => ShowDiagnosticsSubTab()));
             tools.DropDownItems.Add(MenuItem("YARA Scanner", "Quét YARA",
                 "Opens the YARA malware-pattern scanner.",
                 "Mở trình quét mẫu mã độc YARA.",
@@ -3967,7 +3978,6 @@ namespace Optimizer {
                 case "networkMonitorTab":
                 case "pingerTab":
                 case "diskActivityTab":
-                case "diagnosticsTab":
                 case "indiciumTab":
                 case "deviceDriverTab":
                     return ModuleKind.Monitoring;
@@ -3996,7 +4006,7 @@ namespace Optimizer {
                 "universalTab", "advancedTab", "executionControlTab",
                 "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
                 "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
-                "networkMonitorTab", "pingerTab", "diskActivityTab", "diagnosticsTab",
+                "networkMonitorTab", "pingerTab", "diskActivityTab",
                 "indiciumTab", "deviceDriverTab",
                 "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
                 "hostsEditorTab", "registryFixerTab", "integratorTab",
@@ -4069,7 +4079,8 @@ namespace Optimizer {
             sidebarNav.SetGlyph(networkMonitorTab, SidebarNav.Glyph.Pulse);
             sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Heart);
             sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
-            sidebarNav.SetGlyph(diagnosticsTab, SidebarNav.Glyph.Wrench);
+            // Hardware host (indiciumTab, Chip above) also contains
+            // the Diagnostics subtab; no separate sidebar glyph.
             sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
             sidebarNav.SetGlyph(alertsAuditTab, SidebarNav.Glyph.Pulse);
             sidebarNav.SetGlyph(softwareLicenseTab, SidebarNav.Glyph.Document);
@@ -6556,7 +6567,7 @@ namespace Optimizer {
 
         private void trayHW_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = indiciumTab;
+            ShowHardwareInventorySubTab();
             RestoreWindow();
         }
 
@@ -7320,13 +7331,13 @@ namespace Optimizer {
             if (indiciumTab == null) return;
             foreach (Control control in indiciumTab.Controls)
                 control.Visible = false;
-            HardwarePanel panel = new HardwarePanel();
-            panel.NavigateRequested += target =>
+            _hardwarePanel = new HardwarePanel();
+            _hardwarePanel.NavigateRequested += target =>
             {
-                if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab;
+                ShowDiagnosticsSubTab();
             };
-            indiciumTab.Controls.Add(panel);
-            panel.BringToFront();
+            indiciumTab.Controls.Add(_hardwarePanel);
+            _hardwarePanel.BringToFront();
         }
 
         void InitApplicationConfigTab()
@@ -7405,9 +7416,10 @@ namespace Optimizer {
             // existing owning tabs only; sidebar/tab order untouched.
             _overviewPanel.NavigateRequested += target =>
             {
+                if (target == "diagnostics") { ShowDiagnosticsSubTab(); return; }
+                if (target == "hardware") { ShowHardwareInventorySubTab(); return; }
                 TabPage page = null;
                 if (target == "cleaner") page = cleanerTab;
-                else if (target == "diagnostics") page = diagnosticsTab;
                 else if (target == "yara") page = yaraScannerTab;
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
@@ -7475,7 +7487,8 @@ namespace Optimizer {
             else if (target == "cleaner") page = cleanerTab;
             else if (target == "startup") return ShowStartupAppsSubTab();
             else if (target == "network") page = networkMonitorTab;
-            else if (target == "diagnostics") page = diagnosticsTab;
+            else if (target == "diagnostics") return ShowDiagnosticsSubTab();
+            else if (target == "hardware") return ShowHardwareInventorySubTab();
             else if (target == "drivers") page = deviceDriverTab;
             else if (target == "software") page = softwareLicenseTab;
             else if (target == "alerts") page = alertsAuditTab;

@@ -1,5 +1,16 @@
 # Network Toolbox: Public IP, Speed Test, Wake-on-LAN & Scan History
 
+<!-- toc:start -->
+## 📑 Table of Contents
+
+- [Beginner layer](#beginner-layer)
+- [Technical layer](#technical-layer)
+- [Operational playbook (expanded, R3)](#operational-playbook-expanded-r3)
+- [Tóm tắt tiếng Việt](#tóm-tắt-tiếng-việt)
+
+<!-- toc:end -->
+
+
 **Status:** Batch E, items 14–16, implemented locally on the v1.0.2 baseline.
 Speed test is **partial by design** (see limitations). Pending: CI green +
 Windows smoke test, including Wake-on-LAN to a real sleeping wired device.
@@ -55,7 +66,7 @@ HTTPS (TLS 1.2+, 10 s timeout, 4 KB streaming cap, redirects off, strict
 parsing) to ipify `api.ipify.org` — its official site documents plain-text /
 `?format=json` public IP, IP only, no ISP field — with Cloudflare
 `cloudflare.com/cdn-cgi/trace` fallback, whose official docs show
-`ip=`/`colo=`/`loc=` key=value (shape-validated), also no ISP. Combined
+`ip=` /`colo=`/`loc=` key=value (shape-validated), also no ISP. Combined
 failure produces one graceful message. Cancellable via the shared Toolbox
 cancellation token. Constructor/tab-open performs no fetch; only local
 WoL/history JSON loads.
@@ -95,14 +106,14 @@ result still stands. CSV export is UTF-8 with BOM for Excel.
 ### Safety / privacy notes
 
 - Public-IP lookup discloses your public IP to ipify/Cloudflare; that is why
-  it is opt-in only. On a VPN it shows the VPN exit address.
+it is opt-in only. On a VPN it shows the VPN exit address.
 - Speed test consumes real data (confirmation shows approximate MB) and
-  contacts the host you entered; only use URLs you trust.
+contacts the host you entered; only use URLs you trust.
 - WoL broadcasts on the local subnet only; saved-device names/MACs are
-  local non-secret data, but MACs identify hardware — review CSV exports
-  before sharing.
+local non-secret data, but MACs identify hardware — review CSV exports
+before sharing.
 - Scan history is a local inventory of your LAN; clear it before handing
-  the PC to someone else if that matters.
+the PC to someone else if that matters.
 
 ### Troubleshooting
 
@@ -118,30 +129,73 @@ result still stands. CSV export is UTF-8 with BOM for Excel.
 ### Verified references
 
 - Endpoint verification recorded in project: ipify official site
-  (`api.ipify.org` plain-text/JSON public IP), Cloudflare official docs
-  (`cloudflare.com/cdn-cgi/trace` key=value; Network Quality token
-  requirement for speed endpoints) — see `CHECKPOINT.md` §1k and
-  `NetworkExtrasHelper.cs` header.
+(`api.ipify.org` plain-text/JSON public IP), Cloudflare official docs
+(`cloudflare.com/cdn-cgi/trace` key=value; Network Quality token
+requirement for speed endpoints) — see `CHECKPOINT.md` §1k and
+`NetworkExtrasHelper.cs` header.
 - Project records: `README.md` §3, `CHECKPOINT.md` §1k,
-  `PROJECT_INSTRUCTIONS.md` Build Issues Log (Batch E design risk).
+`PROJECT_INSTRUCTIONS.md` Build Issues Log (Batch E design risk).
 
 ## Operational playbook (expanded, R3)
 
 ### Separating the layers of "the network is broken"
 
-Network complaints collapse several layers into one sentence, and the tools here exist to separate them. Public IP answers "how does the internet see this connection" and is the first thing an external service or firewall administrator will ask for; it does not prove the local network is healthy, and on many connections it changes over time or is shared behind carrier-grade NAT, so record it with a timestamp and do not build allow-lists on a dynamic address without understanding that. Local addressing, gateway reachability, DNS resolution, and application behaviour are different questions with different fixes. Work from the machine outward: link and adapter state, local IP configuration, gateway, DNS, then the specific service. Skipping layers produces the classic wasted afternoon in which a DNS problem is "fixed" by replacing cables and a captive portal is debugged as a driver fault.
+Network complaints collapse several layers into one sentence, and the tools here exist to separate them.
+
+Public IP answers "how does the internet see this connection" and is the first thing an external service or
+firewall administrator will ask for; it does not prove the local network is healthy, and on many connections it
+changes over time or is shared behind carrier-grade NAT, so record it with a timestamp and do not build
+allow-lists on a dynamic address without understanding that.
+
+Local addressing, gateway reachability, DNS resolution, and application behaviour are different questions with
+different fixes. Work from the machine outward: link and adapter state, local IP configuration, gateway, DNS,
+then the specific service.
+
+Skipping layers produces the classic wasted afternoon in which a DNS problem is "fixed" by replacing cables and
+a captive portal is debugged as a driver fault.
 
 ### Speed tests without self-deception
 
-A speed test measures the path to one test endpoint at one moment, under current contention, Wi-Fi conditions, and device load. That is useful evidence and a poor oracle. Prefer wired tests when judging the line itself, repeat at different times before escalating to an ISP, and compare against the contracted service with realistic expectations about overhead and shared media. The tool's requirement for a user-supplied test-file URL is deliberate honesty: rather than embedding a third-party endpoint with unknown terms, the operator chooses a known file on a known server, which also means results are only comparable when the same endpoint is reused. Record endpoint, time, wired/wireless, and result together; a naked number in a ticket cannot be reproduced or disputed. If throughput is fine but applications feel slow, investigate latency, DNS, Wi-Fi retransmissions, and the application itself instead of demanding more bandwidth.
+A speed test measures the path to one test endpoint at one moment, under current contention, Wi-Fi conditions,
+and device load. That is useful evidence and a poor oracle.
+
+Prefer wired tests when judging the line itself, repeat at different times before escalating to an ISP, and
+compare against the contracted service with realistic expectations about overhead and shared media.
+
+The tool's requirement for a user-supplied test-file URL is deliberate honesty: rather than embedding a
+third-party endpoint with unknown terms, the operator chooses a known file on a known server, which also means
+results are only comparable when the same endpoint is reused.
+
+Record endpoint, time, wired/wireless, and result together; a naked number in a ticket cannot be reproduced or
+disputed. If throughput is fine but applications feel slow, investigate latency, DNS, Wi-Fi retransmissions,
+and the application itself instead of demanding more bandwidth.
 
 ### Wake-on-LAN in practice
 
-Wake-on-LAN sends a magic packet to a sleeping machine's network adapter; success depends on firmware settings, adapter power management, wired versus wireless support, and whether the packet can reach the right broadcast domain. Configure and test it while the machine is in front of you, from the same network segment you will use later, and document the MAC address and any BIOS/UEFI and driver settings you changed. Expect routed networks, VLANs, and some docks to block or swallow the packet, and treat Wake-on-LAN as a convenience for maintenance windows, not as a guaranteed power control for critical recovery. Security cuts both ways: a machine that can be woken remotely should still require authentication when it wakes, and wake capability should be disabled where policy says machines must stay off.
+Wake-on-LAN sends a magic packet to a sleeping machine's network adapter; success depends on firmware settings,
+adapter power management, wired versus wireless support, and whether the packet can reach the right broadcast
+domain.
+
+Configure and test it while the machine is in front of you, from the same network segment you will use later,
+and document the MAC address and any BIOS/UEFI and driver settings you changed.
+
+Expect routed networks, VLANs, and some docks to block or swallow the packet, and treat Wake-on-LAN as a
+convenience for maintenance windows, not as a guaranteed power control for critical recovery.
+
+Security cuts both ways: a machine that can be woken remotely should still require authentication when it
+wakes, and wake capability should be disabled where policy says machines must stay off.
 
 ### History as the memory of the network
 
-Scan and network history convert "it was slow last week too" into dated observations: which hosts were seen, which checks ran, what public IP and throughput were recorded, and when things changed. Review history before escalating, export it when a ticket or ISP case needs evidence, and annotate major changes (new router, ISP plan change, office move) so future readers can interpret discontinuities. Protect history like other operational data: hostnames, addresses, and usage patterns describe the organisation's network. Used consistently, these small records are what let a helpdesk prove whether a fault is new, recurring, local, or upstream — which is usually the whole argument.
+Scan and network history convert "it was slow last week too" into dated observations: which hosts were seen,
+which checks ran, what public IP and throughput were recorded, and when things changed.
+
+Review history before escalating, export it when a ticket or ISP case needs evidence, and annotate major
+changes (new router, ISP plan change, office move) so future readers can interpret discontinuities.
+
+Protect history like other operational data: hostnames, addresses, and usage patterns describe the
+organisation's network. Used consistently, these small records are what let a helpdesk prove whether a fault is
+new, recurring, local, or upstream — which is usually the whole argument.
 
 ## Tóm tắt tiếng Việt
 
@@ -157,4 +211,7 @@ broadcast cổng 9, lưu thiết bị cục bộ, gửi đi không có nghĩa m�
 **Scan history** lưu 30 lần quét LAN hoàn thành (không lưu lần bị hủy), xem/
 xuất CSV/xóa có xác nhận.
 
-Phần mở rộng R3 hướng dẫn tách lớp sự cố mạng (public IP không chứng minh mạng nội bộ khỏe, địa chỉ động/CGNAT, đi từ máy ra ngoài), đo tốc độ không tự lừa (cùng endpoint mới so sánh được, ghi thời gian/có dây–không dây, băng thông tốt mà ứng dụng chậm thì xét độ trễ/DNS/Wi-Fi), Wake-on-LAN thực tế (firmware, VLAN/broadcast, vẫn cần xác thực khi máy thức), và dùng lịch sử mạng làm bằng chứng có ngày tháng.
+Phần mở rộng R3 hướng dẫn tách lớp sự cố mạng (public IP không chứng minh mạng nội bộ khỏe, địa chỉ động/CGNAT,
+đi từ máy ra ngoài), đo tốc độ không tự lừa (cùng endpoint mới so sánh được, ghi thời gian/có dây–không dây,
+băng thông tốt mà ứng dụng chậm thì xét độ trễ/DNS/Wi-Fi), Wake-on-LAN thực tế (firmware, VLAN/broadcast, vẫn
+cần xác thực khi máy thức), và dùng lịch sử mạng làm bằng chứng có ngày tháng.

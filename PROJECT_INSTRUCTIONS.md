@@ -234,6 +234,53 @@ Based on MyLabs monitoring requirements, prioritize:
 agent repeats it. Read this section before writing code.**
 
 <details>
+<summary><strong>2026-12-19 - Tab merges (Apps & Startup 31->30, Hardware 30->29): host-wrapper prevention</strong></summary>
+
+- **Risk:** Merging two standalone tabs by rewriting panels or moving controls one-by-one breaks
+  handlers, hover, i18n names, theme walks and disable gates; selecting the moved page via
+  `tabCollection.SelectedTab` silently does nothing once it is a subtab; the generic Translate
+  loop overwrites subtab titles with the old standalone names (and SafeSetTabText warns/skips
+  because the subtab parent is the inner MoonTabs, not tabCollection).
+- **Fix pattern (both merges):** Keep one existing page as host (internal name, glyph, module,
+  nav slot unchanged), reparent the existing panel/root into a new subtab page, move the other
+  standalone TabPage itself into an inner MoonTabs (Remove + Add only, Text set while parentless),
+  put inner tabs in the host before the move so a failure never orphans content, and leave both
+  tabs standalone (logged) if either panel init failed. No panel rewrite.
+- **Prevention:** **Every tab merge must update ALL of: nav order array (count proof), sidebar
+  glyphs, ModuleForTab, disable/OS gates (remove only the gated subtab, host only when empty),
+  tray/menu/Overview/playbook/alert/panel deep links (open host + correct subtab via a Show*
+  helper with standalone fallback), Translate skip-list + Refresh*Language for host/subtab titles
+  EN/VN, Main_Load FixTabHeaderWidth for the inner tabs, csproj Compile include for any new
+  partial file, and README tab table/feature map + CHANGELOG/CHECKPOINT. Grep proof before
+  handoff: order-array count, glyph count, moved page name absent from order/glyph/module.
+  Never TabPages.Insert/RemoveAt pre-handle (phantom-page rule below).**
+
+</details>
+
+<details>
+<summary><strong>2026-12-19 - Owner screenshot: Dashboard Network gauge red X, RAM N/A (GlobalMemoryStatusEx error), long hardware text, huge log box</strong></summary>
+
+- **Root cause:** (1) `MetricGauge.OnPaint` unguarded and `SetValue` clamped percent with
+  `Math.Min/Max`, which do not reject NaN/Infinity; a non-finite network percent/rate reached the
+  arc sweep/sparkline, GDI+ threw inside Paint, WinForms drew the red-X box. (2) `MEMORYSTATUSEX`
+  was a sealed **class** passed by `ref` - a pointer-to-pointer - so the native `dwLength` check
+  read pointer bytes and `GlobalMemoryStatusEx` always failed (RAM always N/A). (3) Sensor strip
+  was one long wrapping label and card detail could stack lines (adapter list).
+- **Fix:** Guard every gauge Paint (try/catch, log once per gauge, fallback card, validate
+  bounds/NaN/Infinity/negative, dispose GDI via `using`); reject non-finite values in `SetValue`,
+  sampling and formatting; RAM as struct-by-ref with
+  `dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX))`, capture Win32 error, documented
+  fallback (`Memory\Available MBytes` + WMI total), honest N/A, log source/failure once; compact
+  equal cards (one subline), hardware chips with tooltip-only detail, collapsible Activity log.
+- **Prevention:** **Never let a Paint handler throw - guard custom Paint and draw a fallback;
+  `Math.Min/Max` is not finite-validation (check `IsNaN/IsInfinity` at sampling, setter and paint);
+  P/Invoke structs are `struct` + `ref` with `dwLength = Marshal.SizeOf` (a class is already a
+  pointer - never add `ref`); long technical text belongs in tooltips/Activity, cards/chips show
+  short values only**
+
+</details>
+
+<details>
 <summary><strong>2026-12-19 — Owner screenshot: Options clipped right/bottom, diagnostic header 3632x1829, 111 controls (build b20261219.0538.45)</strong></summary>
 
 - **Root cause:** Single full-width TableLayoutPanel (Percent+AutoSize) with unwrapped AutoSize labels

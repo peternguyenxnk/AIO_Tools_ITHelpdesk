@@ -101,7 +101,7 @@ namespace Optimizer {
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            Label chip = Label(category, 8.5f, Typography.Weight.Semibold, false);
+            Label chip = Label(category, 9f, Typography.Weight.Semibold, false);
             chip.Tag = "module:" + module.ToString();
             chip.Margin = new Padding(0);
             Label head = Label(title, Typography.TitlePt, Typography.Weight.Display, false);
@@ -255,7 +255,7 @@ namespace Optimizer {
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
-                Font = Typography.GetMono(9.5f, FontStyle.Regular),
+                Font = Typography.GetMono(9f, FontStyle.Regular),
                 BorderStyle = BorderStyle.FixedSingle,
                 Text = initialText ?? string.Empty
             };
@@ -342,7 +342,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 Alignment = TabAlignment.Top,
-                Font = Typography.Get(10.5f, Typography.Weight.Semibold)
+                Font = Typography.Get(10f, Typography.Weight.Semibold)
             };
             tabs.TabPages.AddRange(pages);
             return tabs;
@@ -482,7 +482,8 @@ namespace Optimizer {
 
         internal static string FormatRate(double bytesPerSecond)
         {
-            if (double.IsNaN(bytesPerSecond) || bytesPerSecond < 0) return "N/A";
+            if (double.IsNaN(bytesPerSecond) || double.IsInfinity(bytesPerSecond) ||
+                bytesPerSecond < 0) return "N/A";
             return FormatBytes((long)bytesPerSecond) + "/s";
         }
 
@@ -503,11 +504,12 @@ namespace Optimizer {
     /// zone inside the card - title, arc, value, detail, sparkline - and the arc
     /// diameter is min(zone width, zone height, cap) with the stroke inset, so the
     /// ring can never fill/clip the card no matter how tall or wide the card is.
-    /// The owning panel bounds the card height itself (~300 px, 2x2 wrap when narrow).
+    /// The owning panel bounds the card height itself (~208 px, 2x2 wrap when narrow).
     /// </summary>
     internal sealed class MetricGauge : Control, IThemeable {
         readonly Queue<double> _history = new Queue<double>();
         Palette _palette = ThemeManager.Current;
+        bool _paintErrorLogged;
 
         public string Title { get; set; }
         public Color AccentColor { get; set; }
@@ -529,22 +531,36 @@ namespace Optimizer {
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             Margin = new Padding(Draw.SI(6));
-            MinimumSize = new Size(Draw.SI(160), Draw.SI(220));
+            MinimumSize = new Size(Draw.SI(150), Draw.SI(180));
         }
 
         public void SetValue(double? percent, string valueText, string detailText)
         {
-            Percent = percent.HasValue
+            // NaN/Infinity must never reach Paint: Math.Min/Max do NOT
+            // reject NaN, and a NaN arc sweep / sparkline point makes
+            // GDI+ throw inside OnPaint, which WinForms renders as the
+            // red-X box (owner screenshot: 4th/Network gauge). A
+            // non-finite percent is honestly "unknown", not 0 or 100.
+            Percent = percent.HasValue && !double.IsNaN(percent.Value) &&
+                      !double.IsInfinity(percent.Value)
                 ? Math.Max(0, Math.Min(100, percent.Value))
                 : (double?)null;
-            ValueText = valueText ?? "\u2014";
-            DetailText = detailText ?? string.Empty;
+            ValueText = string.IsNullOrEmpty(valueText) ? "\u2014" : SingleLine(valueText);
+            // Exactly ONE subline per card (compact dashboard rule):
+            // multi-line detail (e.g. adapter list) belongs in the
+            // hover tooltip / Activity log, never stacked in the card.
+            DetailText = SingleLine(detailText ?? string.Empty);
             if (Percent.HasValue)
             {
                 _history.Enqueue(Percent.Value);
                 while (_history.Count > 60) _history.Dequeue();
             }
             Invalidate();
+        }
+
+        static string SingleLine(string text)
+        {
+            return text.Replace("\r", " ").Replace("\n", " ").Trim();
         }
 
         public void ApplyTheme(Palette palette)
@@ -571,6 +587,62 @@ namespace Optimizer {
         }
 
         protected override void OnPaint(PaintEventArgs e)
+        {
+            // A Paint exception must NEVER surface as the WinForms
+            // red-X box. Guard the whole gauge paint: log once per
+            // gauge, then draw a simple fallback card. This covers
+            // every gauge (CPU/RAM/Disk/Network), not just Network.
+            try
+            {
+                PaintGauge(e);
+            }
+            catch (Exception ex)
+            {
+                if (!_paintErrorLogged)
+                {
+                    _paintErrorLogged = true;
+                    try
+                    {
+                        AppLog.Error("DashboardGauge",
+                            "Gauge paint failed (" + (Title ?? "?") + "): " +
+                            ex.GetType().Name + ": " + ex.Message);
+                    }
+                    catch { /* logging must not break paint either */ }
+                }
+                try { PaintFallback(e.Graphics); }
+                catch { /* last resort: leave the card blank, no red X */ }
+            }
+        }
+
+        void PaintFallback(Graphics g)
+        {
+            if (g == null) return;
+            Rectangle bounds = ClientRectangle;
+            if (bounds.Width < 8 || bounds.Height < 8) return;
+            Palette p = _palette ?? ThemeManager.Current;
+            using (SolidBrush bg = new SolidBrush(p.Layer1))
+                g.FillRectangle(bg, bounds);
+            TextRenderer.DrawText(g, (Title ?? string.Empty).ToUpperInvariant(),
+                Typography.Get(10f, Typography.Weight.Semibold),
+                new Rectangle(bounds.X + 8, bounds.Y + 8,
+                    Math.Max(0, bounds.Width - 16), 22), p.TextPrimary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, ValueText ?? "\u2014",
+                Typography.Get(18f, Typography.Weight.Display),
+                new Rectangle(bounds.X + 8, bounds.Y + 36,
+                    Math.Max(0, bounds.Width - 16), 32), p.TextPrimary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, DetailText ?? string.Empty,
+                Typography.Get(9f, Typography.Weight.Regular),
+                new Rectangle(bounds.X + 8, bounds.Y + 72,
+                    Math.Max(0, bounds.Width - 16), 20), p.TextSecondary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        void PaintGauge(PaintEventArgs e)
         {
             base.OnPaint(e);
             Graphics g = e.Graphics;
@@ -601,7 +673,7 @@ namespace Optimizer {
             // Zone 1: title (always fully inside the card, ellipsized if narrow).
             Rectangle titleRect = new Rectangle(contentX, bounds.Y + Draw.SI(10), contentW, Draw.SI(22));
             TextRenderer.DrawText(g, (Title ?? string.Empty).ToUpperInvariant(),
-                Typography.Get(9.5f, Typography.Weight.Semibold), titleRect, accent,
+                Typography.Get(10f, Typography.Weight.Semibold), titleRect, accent,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             int ruleW = Math.Min(Draw.SI(38), contentW);
@@ -614,14 +686,14 @@ namespace Optimizer {
                 bounds.Bottom - pad - Draw.SI(26), contentW, Draw.SI(26));
             // Zone 4: detail line(s) directly above the sparkline.
             Rectangle detailRect = new Rectangle(contentX,
-                sparkRect.Y - Draw.SI(38), contentW, Draw.SI(34));
+                sparkRect.Y - Draw.SI(24), contentW, Draw.SI(20));
 
             // Zone 2: arc between title and detail. Diameter is bounded by BOTH the
             // zone width and height and capped, so a tall/wide card gets whitespace,
             // never a giant ring; the stroke is inset so it cannot clip the card.
             int arcZoneTop = titleRect.Bottom + Draw.SI(10);
             int arcZoneH = Math.Max(0, detailRect.Y - Draw.SI(4) - arcZoneTop);
-            int diameter = Math.Min(Math.Min(contentW, arcZoneH), Draw.SI(178));
+            int diameter = Math.Min(Math.Min(contentW, arcZoneH), Draw.SI(112));
             Rectangle arcRect = Rectangle.Empty;
             if (diameter >= Draw.SI(44))
             {
@@ -637,14 +709,17 @@ namespace Optimizer {
                 {
                     g.DrawArc(track, arcRect, 135f, 270f);
                 }
-                if (Percent.HasValue && Percent.Value > 0)
+                float sweep = Percent.HasValue
+                    ? (float)(270.0 * Percent.Value / 100.0) : 0f;
+                if (Percent.HasValue && sweep >= 0.5f &&
+                    arcRect.Width > 8 && arcRect.Height > 8)
                 {
                     using (LinearGradientBrush gradient = new LinearGradientBrush(arcRect,
                         ColorMath.Blend(stateColor, Color.White, 0.38), stateColor, 45f))
                     using (Pen value = new Pen(gradient, penWidth)
                         { StartCap = LineCap.Round, EndCap = LineCap.Round })
                     {
-                        g.DrawArc(value, arcRect, 135f, (float)(270.0 * Percent.Value / 100.0));
+                        g.DrawArc(value, arcRect, 135f, sweep);
                     }
                 }
             }
@@ -653,18 +728,18 @@ namespace Optimizer {
             int centerY = arcRect.IsEmpty
                 ? arcZoneTop + arcZoneH / 2
                 : arcRect.Y + arcRect.Height / 2;
-            float valueSize = diameter >= Draw.SI(150) ? 21f : diameter >= Draw.SI(110) ? 18f : 15f;
+            // Standard ramp pin: big value is always 18 pt.
             TextRenderer.DrawText(g, ValueText,
-                Typography.Get(valueSize, Typography.Weight.Display),
+                Typography.Get(18f, Typography.Weight.Display),
                 new Rectangle(contentX, centerY - Draw.SI(18), contentW, Draw.SI(36)),
                 Percent.HasValue && Percent.Value >= 90 ? p.Danger : p.TextPrimary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             TextRenderer.DrawText(g, DetailText,
-                Typography.Get(9.5f, Typography.Weight.Regular), detailRect, p.TextSecondary,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.Top |
-                TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                Typography.Get(9f, Typography.Weight.Regular), detailRect, p.TextSecondary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             DrawSparkline(g, sparkRect, stateColor);
         }
@@ -677,11 +752,18 @@ namespace Optimizer {
             if (_history.Count < 2 || area.Width < 10 || area.Height < 6) return;
 
             double[] values = _history.ToArray();
+            for (int i = 0; i < values.Length; i++)
+                if (double.IsNaN(values[i]) || double.IsInfinity(values[i]))
+                    values[i] = 0;
+                else
+                    values[i] = Math.Max(0, Math.Min(100, values[i]));
             PointF[] points = new PointF[values.Length];
             for (int i = 0; i < values.Length; i++)
             {
                 float x = area.X + area.Width * i / (float)(values.Length - 1);
                 float y = area.Bottom - 2 - (float)((area.Height - 4) * values[i] / 100.0);
+                if (float.IsNaN(y) || float.IsInfinity(y)) y = area.Bottom - 2;
+                y = Math.Max(area.Y + 1, Math.Min(area.Bottom - 2, y));
                 points[i] = new PointF(x, y);
             }
             // Translucent fill under the line, then the colored line + last-point dot.

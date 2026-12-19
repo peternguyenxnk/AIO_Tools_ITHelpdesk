@@ -170,7 +170,7 @@ namespace Optimizer {
         {
             Action<string> handler = NavigateRequested;
             if (handler != null) handler(target);
-            else _status.Text = "Open Hardware Diagnostics > Disk & SMART to run the test.";
+            else _status.Text = "Open Hardware > Diagnostics > Disk & SMART to run the test.";
         }
 
         public void ApplyTheme(Palette palette)

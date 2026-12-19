@@ -17,9 +17,9 @@
 Each entry has two layers:
 
 - **Beginner layer** — plain language: what the feature is for, what you will
-  see, and what is safe to click.
+see, and what is safe to click.
 - **Technical layer** — how it is implemented, which files own the logic, what
-  the honest limitations are, and how to troubleshoot.
+the honest limitations are, and how to troubleshoot.
 
 Since Remaining Batch R3 (2026-12-19) every entry is at least 1,500 words:
 the original beginner/technical layers plus an operational playbook
@@ -47,19 +47,19 @@ rule (complete English first, then Vietnamese).
 ## Accuracy rules for this wiki
 
 - Entries describe **implemented behaviour** on the v1.0.2 baseline plus the
-  locally applied batches (0/B/C/G/D/E). Where a feature is pending CI or a
-  Windows smoke test, the entry says so — implemented is not the same as
-  verified.
+locally applied batches (0/B/C/G/D/E). Where a feature is pending CI or a
+Windows smoke test, the entry says so — implemented is not the same as
+verified.
 - No invented facts (Evidence Rule R18): external flags, APIs and endpoints are
-  cited to primary documentation (Microsoft Learn, YARA documentation) or to
-  the verification already recorded in `CHECKPOINT.md` / `README.md`.
+cited to primary documentation (Microsoft Learn, YARA documentation) or to
+the verification already recorded in `CHECKPOINT.md` / `README.md` .
 - Honest limitations are part of the entry, not fine print: e.g. the speed
-  test needs a user-supplied test-file URL, ISP is not available from the
-  public-IP sources, and the report posture score is an internal methodology,
-  not an ISO grade.
+test needs a user-supplied test-file URL, ISP is not available from the
+public-IP sources, and the report posture score is an internal methodology,
+not an ISO grade.
 - Update the entry in the same change that changes the behaviour, and add a
-  `CHANGELOG.md` [Unreleased] line (KFR-02/KFR-03: substantive, additive,
-  continuously refreshed).
+`CHANGELOG.md` [Unreleased] line (KFR-02/KFR-03: substantive, additive,
+continuously refreshed).
 
 ## Tóm tắt tiếng Việt
 

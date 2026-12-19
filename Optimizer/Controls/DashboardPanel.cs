@@ -29,9 +29,15 @@ namespace Optimizer {
         readonly ToolTip _tips = new ToolTip();
         FluentButton _pauseBtn;
         ComboBox _intervalCombo;
+        Label _liveDot;
         Label _liveStatus;
-        Label _sensorStrip;
+        FluentButton _warningBtn;
+        FluentButton _helpBtn;
+        FlowLayoutPanel _chipBar;
+        FluentButton _activityBtn;
         TextBox _liveLog;
+        bool _logExpanded;
+        int _warningCount;
         readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer();
         SystemDashboardHelper.LiveMonitor _monitor;
         bool _paused;
@@ -76,10 +82,10 @@ namespace Optimizer {
             // Sampling actually starts as soon as the tab can be seen, whichever
             // lifecycle event fires first; SampleLive() itself re-checks handle,
             // visibility, selected tab and pause state, so extra calls are safe.
-            HandleCreated += (s, e) => { UpdateGaugeLayout(); SampleLive(); LoadSensorStrip(); };
+            HandleCreated += (s, e) => { UpdateGaugeLayout(); RefreshLiveStrings(); SampleLive(); LoadSensorChips(); };
             VisibleChanged += (s, e) =>
             {
-                if (Visible) SampleLive();
+                if (Visible) { RefreshLiveStrings(); SampleLive(); }
                 else _needsWarmup = true; // deltas would span the hidden period
             };
             ParentChanged += (s, e) => SampleLive();
@@ -105,48 +111,88 @@ namespace Optimizer {
             Controls.Add(_tabs);
         }
 
+        // EN/VN for the Live tab (other app languages fall back to
+        // English, same documented rule as the HTML report). Read
+        // live so a language switch + tab revisit retexts the tab.
+        static bool Vn
+        {
+            get
+            {
+                try
+                {
+                    return OptionsHelper.CurrentOptions != null &&
+                           OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                }
+                catch { return false; }
+            }
+        }
+
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         TabPage BuildLiveTab()
         {
-            TabPage page = new TabPage("1 · Live Monitor");
-            // Gauge row is BOUNDED (~300 px cards); the guidance log takes the
-            // remaining height. A percent gauge row stretched the cards to the
-            // full window height and the rings filled them (owner screenshot).
-            TableLayoutPanel root = PanelUi.Rows(74, 42, 302, 58, 0);
+            TabPage page = new TabPage("1 \u00b7 Live Monitor");
+            // Compact dashboard (owner screenshot fix): bounded equal
+            // gauge cards, one wrapping chip row, and the Activity log
+            // COLLAPSED by default so it cannot take half the tab.
+            // Rows: header / toolbar / gauges / chips / activity bar /
+            // log (percent only while expanded; 0 while collapsed).
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 208, 46, 38, 0);
             _liveRoot = root;
-            root.MinimumSize = new Size(0, Draw.SI(540));
+            root.MinimumSize = new Size(0, Draw.SI(420));
             root.Controls.Add(PanelUi.Header(
                 "MONITORING / OBSERVABILITY",
-                "Real-Time System Dashboard",
-                "Live CPU, memory, disk and network load — sampled locally, nothing leaves this machine."), 0, 0);
+                L("Real-Time System Dashboard", "B\u1ea3ng \u0111i\u1ec1u khi\u1ec3n h\u1ec7 th\u1ed1ng th\u1eddi gian th\u1ef1c"),
+                L("Live CPU, memory, disk and network load \u2014 sampled locally, nothing leaves this machine.",
+                  "T\u1ea3i CPU, b\u1ed9 nh\u1edb, \u0111\u0129a v\u00e0 m\u1ea1ng tr\u1ef1c ti\u1ebfp \u2014 \u0111o t\u1ea1i m\u00e1y, kh\u00f4ng g\u1eedi \u0111i \u0111\u00e2u.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _pauseBtn = PanelUi.Button("Pause", 90, ButtonKind.Standard, TogglePause);
-            _intervalCombo = PanelUi.Combo(new[] { "Every 1 s", "Every 2 s", "Every 5 s" }, 0, 110);
+            _pauseBtn = PanelUi.Button(L("Pause", "T\u1ea1m d\u1eebng"), 90, ButtonKind.Standard, TogglePause);
+            _intervalCombo = PanelUi.Combo(
+                new[] { L("Every 1 s", "M\u1ed7i 1 gi\u00e2y"), L("Every 2 s", "M\u1ed7i 2 gi\u00e2y"), L("Every 5 s", "M\u1ed7i 5 gi\u00e2y") }, 0, 110);
             _intervalCombo.SelectedIndexChanged += (s, e) =>
             {
                 _timer.Interval = _intervalCombo.SelectedIndex == 2 ? 5000
                     : _intervalCombo.SelectedIndex == 1 ? 2000 : 1000;
                 if (!_paused)
                 {
-                    // Restart so the new interval applies from now, and sample at
-                    // once so the user sees the change took effect.
                     _timer.Stop();
                     _timer.Start();
-                    _liveStatus.Text = "Refresh every " + (_timer.Interval / 1000) + " s \u2014 sampling\u2026";
+                    _liveStatus.Text = L("Refresh every ", "L\u00e0m m\u1edbi m\u1ed7i ") +
+                        (_timer.Interval / 1000) + " s \u2014 " +
+                        L("sampling\u2026", "\u0111ang \u0111o\u2026");
                     SampleLive();
                 }
             };
             FeatureDescriptions.AttachTip(_pauseBtn,
-                "Pause freezes the gauges (sampling stops). Resume re-baselines and takes a fresh sample immediately.");
+                L("Pause freezes the gauges (sampling stops). Resume re-baselines and takes a fresh sample immediately.",
+                  "T\u1ea1m d\u1eebng \u0111\u00f3ng b\u0103ng \u0111\u1ed3ng h\u1ed3 (ng\u1eebng \u0111o). Ti\u1ebfp t\u1ee5c s\u1ebd \u0111o m\u1edbi ngay."));
             FeatureDescriptions.AttachTip(_intervalCombo,
-                "How often CPU / RAM / Disk / Network are sampled. 1 s is best while watching a problem; 5 s is gentler for leaving the dashboard open.");
-            _liveStatus = PanelUi.Label("Warming up \u2014 taking first sample\u2026", 9.5f, Typography.Weight.Regular, true);
+                L("How often CPU / RAM / Disk / Network are sampled. 1 s is best while watching a problem; 5 s is gentler for leaving the dashboard open.",
+                  "T\u1ea7n su\u1ea5t \u0111o CPU / RAM / \u0110\u0129a / M\u1ea1ng. 1 gi\u00e2y khi theo d\u00f5i s\u1ef1 c\u1ed1; 5 gi\u00e2y nh\u1eb9 h\u01a1n khi \u0111\u1ec3 m\u1edf l\u00e2u."));
+            _liveDot = PanelUi.Label("\u25cf " + L("Live", "Tr\u1ef1c ti\u1ebfp"),
+                Typography.LabelPt, Typography.Weight.Semibold, false);
+            _liveStatus = PanelUi.Label(
+                L("Warming up \u2014 taking first sample\u2026", "\u0110ang kh\u1edfi \u0111\u1ed9ng \u2014 \u0111o m\u1eabu \u0111\u1ea7u ti\u00ean\u2026"),
+                Typography.DescPt, Typography.Weight.Regular, true);
+            _warningBtn = PanelUi.Button("\u26a0 0", 64, ButtonKind.Standard,
+                () => SetLogExpanded(true));
+            FeatureDescriptions.AttachTip(_warningBtn,
+                L("Warning count. Click to open Activity & Warnings.",
+                  "S\u1ed1 c\u1ea3nh b\u00e1o. B\u1ea5m \u0111\u1ec3 m\u1edf Ho\u1ea1t \u0111\u1ed9ng & C\u1ea3nh b\u00e1o."));
+            _helpBtn = PanelUi.Button("?", 40, ButtonKind.Standard, ShowHelp);
+            FeatureDescriptions.AttachTip(_helpBtn,
+                L("How to read this dashboard.", "C\u00e1ch \u0111\u1ecdc b\u1ea3ng n\u00e0y."));
             bar.Controls.AddRange(new Control[]
             {
                 _pauseBtn,
-                PanelUi.Label("Refresh", 9.5f, Typography.Weight.Regular, true),
+                PanelUi.Label(L("Refresh", "L\u00e0m m\u1edbi"),
+                    Typography.LabelPt, Typography.Weight.Regular, true),
                 _intervalCombo,
-                _liveStatus
+                _liveDot,
+                _liveStatus,
+                _warningBtn,
+                _helpBtn
             });
             root.Controls.Add(bar, 0, 1);
 
@@ -161,42 +207,207 @@ namespace Optimizer {
             for (int i = 0; i < 4; i++)
                 _gauges.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
             _gauges.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            // Per-metric accents (classified by color, Obsidian Dark coherent):
-            // CPU violet, RAM cyan, Disk amber/orange, Network green. The gauge
-            // itself shifts to amber >=75% and red >=90% regardless of accent.
+            // Four EQUAL cards: title, big value, exactly one subline,
+            // sparkline (enforced in MetricGauge.SetValue/Paint).
             _cpuGauge = new MetricGauge("CPU", Color.FromArgb(167, 139, 250)) { Dock = DockStyle.Fill };
-            _ramGauge = new MetricGauge("Memory (RAM)", Color.FromArgb(34, 211, 238)) { Dock = DockStyle.Fill };
-            _diskGauge = new MetricGauge("Disk", Color.FromArgb(251, 146, 60)) { Dock = DockStyle.Fill };
-            _netGauge = new MetricGauge("Network", Color.FromArgb(74, 222, 128)) { Dock = DockStyle.Fill };
+            _ramGauge = new MetricGauge(L("Memory (RAM)", "B\u1ed9 nh\u1edb (RAM)"), Color.FromArgb(34, 211, 238)) { Dock = DockStyle.Fill };
+            _diskGauge = new MetricGauge(L("Disk", "\u0110\u0129a"), Color.FromArgb(251, 146, 60)) { Dock = DockStyle.Fill };
+            _netGauge = new MetricGauge(L("Network", "M\u1ea1ng"), Color.FromArgb(74, 222, 128)) { Dock = DockStyle.Fill };
             FeatureDescriptions.AttachTip(_cpuGauge,
-                "CPU: how busy all logical processors are. Brief spikes are normal; sustained 90%+ means something is saturating the machine \u2014 check Task Manager > Processes.");
+                L("CPU: how busy all logical processors are. Brief spikes are normal; sustained 90%+ means something is saturating the machine \u2014 check Task Manager > Processes.",
+                  "CPU: m\u1ee9c b\u1eadn c\u1ee7a c\u00e1c b\u1ed9 x\u1eed l\u00fd logic. T\u0103ng ng\u1eafn l\u00e0 b\u00ecnh th\u01b0\u1eddng; tr\u00ean 90% k\u00e9o d\u00e0i ngh\u0129a l\u00e0 m\u00e1y \u0111ang qu\u00e1 t\u1ea3i \u2014 ki\u1ec3m tra Task Manager > Processes."));
             FeatureDescriptions.AttachTip(_ramGauge,
-                "Memory (RAM): physical memory in use. Sustained 90%+ causes paging to disk and general slowness; close apps or add RAM.");
+                L("Memory (RAM): physical memory in use. Sustained 90%+ causes paging to disk and general slowness; close apps or add RAM.",
+                  "B\u1ed9 nh\u1edb (RAM): RAM v\u1eadt l\u00fd \u0111ang d\u00f9ng. Tr\u00ean 90% k\u00e9o d\u00e0i g\u00e2y ph\u00e2n trang ra \u0111\u0129a v\u00e0 ch\u1eadm m\u00e1y; \u0111\u00f3ng \u1ee9ng d\u1ee5ng ho\u1eb7c th\u00eam RAM."));
             FeatureDescriptions.AttachTip(_diskGauge,
-                "Disk: busy % plus total read+write throughput. Sustained 90%+ busy with low throughput can mean a failing/slow drive or heavy antivirus scanning.");
+                L("Disk: busy % plus total read+write throughput. Sustained 90%+ busy with low throughput can mean a failing/slow drive or heavy antivirus scanning.",
+                  "\u0110\u0129a: % b\u1eadn v\u00e0 t\u1ed5ng th\u00f4ng l\u01b0\u1ee3ng \u0111\u1ecdc+ghi. B\u1eadn tr\u00ean 90% k\u00e9o d\u00e0i m\u00e0 th\u00f4ng l\u01b0\u1ee3ng th\u1ea5p c\u00f3 th\u1ec3 do \u1ed5 ch\u1eadm/h\u1ecfng ho\u1eb7c qu\u00e9t di\u1ec7t virus n\u1eb7ng."));
             FeatureDescriptions.AttachTip(_netGauge,
-                "Network: link utilization plus download (\u2193) / upload (\u2191) rates across active adapters. Near 100% means the link itself is the bottleneck.");
+                L("Network: link utilization plus download (\u2193) / upload (\u2191) rates across active adapters. Near 100% means the link itself is the bottleneck.",
+                  "M\u1ea1ng: m\u1ee9c d\u00f9ng \u0111\u01b0\u1eddng truy\u1ec1n v\u00e0 t\u1ed1c \u0111\u1ed9 t\u1ea3i xu\u1ed1ng (\u2193) / t\u1ea3i l\u00ean (\u2191). G\u1ea7n 100% ngh\u0129a l\u00e0 \u0111\u01b0\u1eddng truy\u1ec1n l\u00e0 \u0111i\u1ec3m ngh\u1ebdn."));
             _gauges.Controls.Add(_cpuGauge, 0, 0);
             _gauges.Controls.Add(_ramGauge, 1, 0);
             _gauges.Controls.Add(_diskGauge, 2, 0);
             _gauges.Controls.Add(_netGauge, 3, 0);
             root.Controls.Add(_gauges, 0, 2);
 
-            _sensorStrip = PanelUi.Label(
-                "Sensors: loading GPU / battery summary (fan and GPU utilization are N/A - no documented interface, never estimated)...",
-                9f, Typography.Weight.Regular, true);
-            _sensorStrip.AutoSize = false;
-            _sensorStrip.Dock = DockStyle.Fill;
-            root.Controls.Add(_sensorStrip, 0, 3);
-            LoadSensorStrip();
+            // Compact hardware chips: one wrapping row, short values;
+            // technical explanations are tooltip-only.
+            _chipBar = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                Margin = new Padding(0),
+                Padding = new Padding(0, Draw.SI(4), 0, Draw.SI(2))
+            };
+            root.Controls.Add(_chipBar, 0, 3);
+            RenderChips(null);
+
+            _activityBtn = PanelUi.Button(ActivityText(), 260, ButtonKind.Standard,
+                () => SetLogExpanded(!_logExpanded));
+            FeatureDescriptions.AttachTip(_activityBtn,
+                L("Show or hide the activity log. It opens automatically when a new warning or error arrives.",
+                  "Hi\u1ec7n/\u1ea9n nh\u1eadt k\u00fd ho\u1ea1t \u0111\u1ed9ng. T\u1ef1 m\u1edf khi c\u00f3 c\u1ea3nh b\u00e1o/l\u1ed7i m\u1edbi."));
+            FlowLayoutPanel activityBar = PanelUi.Toolbar();
+            activityBar.Controls.Add(_activityBtn);
+            root.Controls.Add(activityBar, 0, 4);
 
             _liveLog = PanelUi.LogBox(
-                "How to read this tab: CPU/RAM gauges show utilization; Disk shows busy % plus throughput; " +
-                "Network shows link utilization plus download/upload rates. Sustained values above 90% deserve investigation.");
-            root.Controls.Add(_liveLog, 0, 4);
+                L("Activity log \u2014 warnings and errors appear here.",
+                  "Nh\u1eadt k\u00fd ho\u1ea1t \u0111\u1ed9ng \u2014 c\u1ea3nh b\u00e1o v\u00e0 l\u1ed7i hi\u1ec3n th\u1ecb \u1edf \u0111\u00e2y."));
+            _liveLog.Visible = false;
+            root.Controls.Add(_liveLog, 0, 5);
+            if (root.RowStyles.Count > 5)
+                root.RowStyles[5] = new RowStyle(SizeType.Absolute, 0);
 
             page.Controls.Add(root);
             return page;
+        }
+
+        string ActivityText()
+        {
+            return (_logExpanded ? "\u25bc " : "\u25b6 ") +
+                L("Activity & Warnings", "Ho\u1ea1t \u0111\u1ed9ng & C\u1ea3nh b\u00e1o") +
+                " (" + _warningCount + ")";
+        }
+
+        void SetLogExpanded(bool expanded)
+        {
+            _logExpanded = expanded;
+            if (_liveLog != null) _liveLog.Visible = expanded;
+            if (_liveRoot != null && _liveRoot.RowStyles.Count > 5)
+                _liveRoot.RowStyles[5] = expanded
+                    ? new RowStyle(SizeType.Percent, 100f)
+                    : new RowStyle(SizeType.Absolute, 0);
+            if (_activityBtn != null)
+            {
+                _activityBtn.Text = ActivityText();
+                Size size = PanelUi.MeasuredButtonSize(
+                    _activityBtn.Text, _activityBtn.Font, 260, 34);
+                _activityBtn.Width = size.Width;
+                _activityBtn.Height = size.Height;
+            }
+            if (expanded && _liveLog != null)
+            {
+                _liveLog.SelectionStart = _liveLog.TextLength;
+                _liveLog.ScrollToCaret();
+            }
+        }
+
+        void AddActivity(string line, bool isWarningOrError)
+        {
+            PanelUi.AppendLog(_liveLog, line);
+            if (!isWarningOrError) return;
+            _warningCount++;
+            if (_warningBtn != null) _warningBtn.Text = "\u26a0 " + _warningCount;
+            if (_activityBtn != null) _activityBtn.Text = ActivityText();
+            // New error/warning auto-expands the log so it is seen,
+            // instead of hiding behind a collapsed header.
+            SetLogExpanded(true);
+        }
+
+        void ShowHelp()
+        {
+            MessageBox.Show(this,
+                L("How to read this dashboard\n\n" +
+                  "CPU / RAM / Disk / Network cards show the current load, one detail line, and a 60-sample sparkline. Amber from 75%, red from 90% \u2014 sustained values above 90% deserve investigation.\n\n" +
+                  "Network big value is link utilization; the line below is download \u2193 / upload \u2191. RAM shows used / total physical memory. N/A means the value could not be measured on this machine \u2014 it is never estimated.\n\n" +
+                  "GPU / Battery / Temp / Fan chips show short real values or N/A; hover a chip for the technical explanation. Activity & Warnings opens automatically on a new warning or error.",
+                  "C\u00e1ch \u0111\u1ecdc b\u1ea3ng n\u00e0y\n\n" +
+                  "Th\u1ebb CPU / RAM / \u0110\u0129a / M\u1ea1ng hi\u1ec7n t\u1ea3i hi\u1ec7n t\u1ea1i, m\u1ed9t d\u00f2ng chi ti\u1ebft v\u00e0 bi\u1ec3u \u0111\u1ed3 60 m\u1eabu. V\u00e0ng t\u1eeb 75%, \u0111\u1ecf t\u1eeb 90% \u2014 tr\u00ean 90% k\u00e9o d\u00e0i c\u1ea7n ki\u1ec3m tra.\n\n" +
+                  "S\u1ed1 l\u1edbn c\u1ee7a M\u1ea1ng l\u00e0 m\u1ee9c d\u00f9ng \u0111\u01b0\u1eddng truy\u1ec1n; d\u00f2ng d\u01b0\u1edbi l\u00e0 t\u1ea3i xu\u1ed1ng \u2193 / t\u1ea3i l\u00ean \u2191. RAM hi\u1ec7n \u0111\u00e3 d\u00f9ng / t\u1ed5ng. N/A ngh\u0129a l\u00e0 kh\u00f4ng \u0111o \u0111\u01b0\u1ee3c tr\u00ean m\u00e1y n\u00e0y \u2014 kh\u00f4ng bao gi\u1edd \u01b0\u1edbc l\u01b0\u1ee3ng.\n\n" +
+                  "Chip GPU / Pin / Nhi\u1ec7t \u0111\u1ed9 / Qu\u1ea1t hi\u1ec7n gi\u00e1 tr\u1ecb th\u1eadt ng\u1eafn g\u1ecdn ho\u1eb7c N/A; di chu\u1ed9t l\u00ean chip \u0111\u1ec3 xem gi\u1ea3i th\u00edch k\u1ef9 thu\u1eadt. Ho\u1ea1t \u0111\u1ed9ng & C\u1ea3nh b\u00e1o t\u1ef1 m\u1edf khi c\u00f3 c\u1ea3nh b\u00e1o/l\u1ed7i m\u1edbi."),
+                L("How to read", "C\u00e1ch \u0111\u1ecdc"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        void RenderChips(List<GpuPeripheralDiagnosticsHelper.SensorChip> chips)
+        {
+            if (_chipBar == null) return;
+            _chipBar.SuspendLayout();
+            try
+            {
+                _chipBar.Controls.Clear();
+                if (chips == null)
+                {
+                    chips = new List<GpuPeripheralDiagnosticsHelper.SensorChip>
+                    {
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = "GPU", Value = "\u2026", Tooltip = "Loading\u2026" },
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = L("Battery", "Pin"), Value = "\u2026", Tooltip = "Loading\u2026" },
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = L("Temp", "Nhi\u1ec7t \u0111\u1ed9"), Value = "N/A", Tooltip = "N/A" },
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = L("Fan", "Qu\u1ea1t"), Value = "N/A", Tooltip = "N/A" }
+                    };
+                }
+                foreach (GpuPeripheralDiagnosticsHelper.SensorChip chip in chips)
+                {
+                    string label = chip.Label;
+                    if (Vn && label == "Battery") label = "Pin";
+                    if (Vn && label == "Temp") label = "Nhi\u1ec7t \u0111\u1ed9";
+                    if (Vn && label == "Fan") label = "Qu\u1ea1t";
+                    Label chipLabel = PanelUi.Label(
+                        label + ": " + chip.Value,
+                        Typography.DescPt, Typography.Weight.Semibold, false);
+                    chipLabel.BorderStyle = BorderStyle.FixedSingle;
+                    chipLabel.Padding = new Padding(
+                        Draw.SI(8), Draw.SI(3), Draw.SI(8), Draw.SI(3));
+                    chipLabel.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
+                    _tips.SetToolTip(chipLabel, chip.Tooltip ?? string.Empty);
+                    _chipBar.Controls.Add(chipLabel);
+                }
+            }
+            finally { _chipBar.ResumeLayout(true); }
+        }
+
+        void RefreshLiveStrings()
+        {
+            if (_pauseBtn == null) return;
+            _pauseBtn.Text = _paused
+                ? L("Resume", "Ti\u1ebfp t\u1ee5c")
+                : L("Pause", "T\u1ea1m d\u1eebng");
+            if (_ramGauge != null) _ramGauge.Title = L("Memory (RAM)", "B\u1ed9 nh\u1edb (RAM)");
+            if (_diskGauge != null) _diskGauge.Title = L("Disk", "\u0110\u0129a");
+            if (_netGauge != null) _netGauge.Title = L("Network", "M\u1ea1ng");
+            if (_activityBtn != null) _activityBtn.Text = ActivityText();
+            UpdateLiveDot();
+            PinLiveFonts();
+            Invalidate(true);
+        }
+
+        void UpdateLiveDot()
+        {
+            if (_liveDot == null) return;
+            _liveDot.Text = _paused
+                ? "\u25cb " + L("Paused", "T\u1ea1m d\u1eebng")
+                : "\u25cf " + L("Live", "Tr\u1ef1c ti\u1ebfp");
+            Palette palette = ThemeManager.Current;
+            _liveDot.ForeColor = _paused ? palette.Warning : palette.Success;
+        }
+
+        // Standard ramp pin 18/13/10/9 for Live-tab controls, so
+        // AutoScale cannot inflate them between theme/language passes.
+        void PinLiveFonts()
+        {
+            Typography.Pin(_pauseBtn, Typography.ButtonPt, Typography.Weight.Semibold);
+            Typography.Pin(_warningBtn, Typography.ButtonPt, Typography.Weight.Semibold);
+            Typography.Pin(_helpBtn, Typography.ButtonPt, Typography.Weight.Semibold);
+            Typography.Pin(_activityBtn, Typography.ButtonPt, Typography.Weight.Semibold);
+            Typography.Pin(_liveDot, Typography.LabelPt, Typography.Weight.Semibold);
+            Typography.Pin(_liveStatus, Typography.DescPt, Typography.Weight.Regular);
+            Typography.Pin(_intervalCombo, Typography.LabelPt, Typography.Weight.Regular);
+            if (_chipBar != null)
+                foreach (Control chip in _chipBar.Controls)
+                    Typography.Pin(chip, Typography.DescPt, Typography.Weight.Semibold);
+        }
+
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+        {
+            base.ScaleControl(factor, specified);
+            PinLiveFonts();
         }
 
         /// <summary>
@@ -231,8 +442,8 @@ namespace Optimizer {
                     _gauges.Controls.Add(_ramGauge, 1, 0);
                     _gauges.Controls.Add(_diskGauge, 2, 0);
                     _gauges.Controls.Add(_netGauge, 3, 0);
-                    _liveRoot.RowStyles[2].Height = Draw.SI(302);
-                    _liveRoot.MinimumSize = new Size(0, Draw.SI(540));
+                    _liveRoot.RowStyles[2].Height = Draw.SI(208);
+                    _liveRoot.MinimumSize = new Size(0, Draw.SI(420));
                 }
                 else
                 {
@@ -246,8 +457,8 @@ namespace Optimizer {
                     _gauges.Controls.Add(_ramGauge, 1, 0);
                     _gauges.Controls.Add(_diskGauge, 0, 1);
                     _gauges.Controls.Add(_netGauge, 1, 1);
-                    _liveRoot.RowStyles[2].Height = Draw.SI(524);
-                    _liveRoot.MinimumSize = new Size(0, Draw.SI(760));
+                    _liveRoot.RowStyles[2].Height = Draw.SI(416);
+                    _liveRoot.MinimumSize = new Size(0, Draw.SI(628));
                 }
             }
             finally
@@ -281,8 +492,8 @@ namespace Optimizer {
             _exportHistoryBtn = PanelUi.Button("Export CSV", 110, ButtonKind.Standard, ExportHistoryCsv);
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Range", 9.5f, Typography.Weight.Regular, true), _daysCombo,
-                PanelUi.Label("Category", 9.5f, Typography.Weight.Regular, true), _categoryCombo,
+                PanelUi.Label("Range", 10f, Typography.Weight.Regular, true), _daysCombo,
+                PanelUi.Label("Category", 10f, Typography.Weight.Regular, true), _categoryCombo,
                 _refreshHistoryBtn, _exportHistoryBtn
             });
             root.Controls.Add(bar, 0, 1);
@@ -305,17 +516,22 @@ namespace Optimizer {
         void TogglePause()
         {
             _paused = !_paused;
-            _pauseBtn.Text = _paused ? "Resume" : "Pause";
+            _pauseBtn.Text = _paused
+                ? L("Resume", "Ti\u1ebfp t\u1ee5c")
+                : L("Pause", "T\u1ea1m d\u1eebng");
+            UpdateLiveDot();
             if (_paused)
             {
                 _timer.Stop();
-                _liveStatus.Text = "Paused \u2014 gauges frozen. Press Resume to sample again.";
+                _liveStatus.Text = L("Paused \u2014 gauges frozen.",
+                    "T\u1ea1m d\u1eebng \u2014 \u0111\u1ed3ng h\u1ed3 \u0111\u00e3 \u0111\u00f3ng b\u0103ng.");
             }
             else
             {
-                _needsWarmup = true; // deltas must not span the paused period
+                _needsWarmup = true;
                 _timer.Start();
-                _liveStatus.Text = "Warming up \u2014 taking first sample\u2026";
+                _liveStatus.Text = L("Warming up \u2014 taking first sample\u2026",
+                    "\u0110ang kh\u1edfi \u0111\u1ed9ng \u2014 \u0111o m\u1eabu \u0111\u1ea7u ti\u00ean\u2026");
                 SampleLive();
             }
         }
@@ -331,7 +547,7 @@ namespace Optimizer {
             bool warmup = _needsWarmup;
             _needsWarmup = false;
             if (warmup)
-                _liveStatus.Text = "Warming up \u2014 taking first sample\u2026";
+                _liveStatus.Text = L("Warming up \u2014 taking first sample\u2026", "\u0110ang kh\u1edfi \u0111\u1ed9ng \u2014 \u0111o m\u1eabu \u0111\u1ea7u ti\u00ean\u2026");
             // Sampling touches WMI-free Win32 APIs but network enumeration can still stall
             // briefly, so it runs off the UI thread and marshals the result back.
             Task.Run(() =>
@@ -361,9 +577,10 @@ namespace Optimizer {
                     {
                         _needsWarmup = true;
                         if (!_paused)
-                            _liveStatus.Text = "Sampling failed: " + error.Message + " (retrying\u2026)";
-                        PanelUi.AppendLog(_liveLog, "Sampling failed: " + error.GetType().Name +
-                            ": " + error.Message);
+                            _liveStatus.Text = L("Sampling failed: ", "\u0110o th\u1ea5t b\u1ea1i: ") +
+                                error.Message + L(" (retrying\u2026)", " (\u0111ang th\u1eed l\u1ea1i\u2026)");
+                        AddActivity("Sampling failed: " + error.GetType().Name +
+                            ": " + error.Message, true);
                         return;
                     }
                     if (snap != null) RenderSnapshot(snap);
@@ -374,52 +591,70 @@ namespace Optimizer {
         void RenderSnapshot(SystemDashboardHelper.LiveSnapshot snap)
         {
             string warming = snap.WarmingUp ? "\u2026" : "N/A";
+            string seeActivity = L("unavailable \u2014 see Activity",
+                "kh\u00f4ng \u0111o \u0111\u01b0\u1ee3c \u2014 xem Ho\u1ea1t \u0111\u1ed9ng");
+            // Each card: title + big value + EXACTLY one subline +
+            // sparkline. Adapter names / explanations go to tooltip
+            // and Activity, never as extra card lines.
             _cpuGauge.SetValue(snap.CpuPercent,
                 snap.CpuPercent.HasValue ? Percent(snap.CpuPercent.Value) : warming,
                 snap.CpuPercent.HasValue
-                    ? Environment.ProcessorCount + " logical processors"
-                    : snap.WarmingUp ? "warming up \u2014 first delta sample"
-                    : "CPU sampling unavailable \u2014 see log below");
+                    ? Environment.ProcessorCount + L(" logical processors", " b\u1ed9 x\u1eed l\u00fd logic")
+                    : snap.WarmingUp ? L("warming up\u2026", "\u0111ang kh\u1edfi \u0111\u1ed9ng\u2026")
+                    : L("CPU ", "CPU ") + seeActivity);
             _ramGauge.SetValue(snap.MemoryUsedPercent,
                 snap.MemoryUsedPercent.HasValue ? Percent(snap.MemoryUsedPercent.Value) : "N/A",
                 snap.MemoryTotalBytes > 0
-                    ? PanelUi.FormatBytes(snap.MemoryUsedBytes) + " / " + PanelUi.FormatBytes(snap.MemoryTotalBytes)
-                    : "memory sampling unavailable \u2014 see log below");
+                    ? PanelUi.FormatBytes(snap.MemoryUsedBytes) + " / " +
+                      PanelUi.FormatBytes(snap.MemoryTotalBytes)
+                    : L("RAM ", "RAM ") + seeActivity);
             _diskGauge.SetValue(
                 snap.DiskBusyPercent.HasValue ? Math.Min(100, snap.DiskBusyPercent.Value) : (double?)null,
                 snap.DiskBusyPercent.HasValue ? Percent(Math.Min(100, snap.DiskBusyPercent.Value)) : warming,
                 snap.DiskBytesPerSecond >= 0
-                    ? PanelUi.FormatRate(snap.DiskBytesPerSecond) + " total I/O"
-                    : "disk counters unavailable \u2014 see log below");
-            bool netKnown = snap.NetworkReceivedPerSecond >= 0 && snap.NetworkSentPerSecond >= 0;
-            double netTotal = (snap.NetworkReceivedPerSecond >= 0 ? snap.NetworkReceivedPerSecond : 0) +
-                              (snap.NetworkSentPerSecond >= 0 ? snap.NetworkSentPerSecond : 0);
+                    ? PanelUi.FormatRate(snap.DiskBytesPerSecond) + L(" total I/O", " t\u1ed5ng I/O")
+                    : L("Disk ", "\u0110\u0129a ") + seeActivity);
+            bool netKnown = snap.NetworkReceivedPerSecond >= 0 &&
+                            snap.NetworkSentPerSecond >= 0 &&
+                            !double.IsNaN(snap.NetworkReceivedPerSecond) &&
+                            !double.IsNaN(snap.NetworkSentPerSecond) &&
+                            !double.IsInfinity(snap.NetworkReceivedPerSecond) &&
+                            !double.IsInfinity(snap.NetworkSentPerSecond);
+            double netTotal = netKnown
+                ? snap.NetworkReceivedPerSecond + snap.NetworkSentPerSecond : 0;
             _netGauge.SetValue(snap.NetworkUtilizationPercent,
-                snap.NetworkUtilizationPercent.HasValue ? Percent(snap.NetworkUtilizationPercent.Value)
+                snap.NetworkUtilizationPercent.HasValue
+                    ? Percent(snap.NetworkUtilizationPercent.Value)
                     : netKnown ? PanelUi.FormatRate(netTotal) : warming,
                 netKnown
                     ? "\u2193 " + PanelUi.FormatRate(snap.NetworkReceivedPerSecond) +
-                      "  \u2191 " + PanelUi.FormatRate(snap.NetworkSentPerSecond) +
-                      (string.IsNullOrEmpty(snap.AdapterSummary) ? string.Empty : "\n" + snap.AdapterSummary)
-                    : snap.WarmingUp ? "warming up \u2014 first delta sample"
-                    : "network sampling unavailable \u2014 see log below");
+                      "  \u2191 " + PanelUi.FormatRate(snap.NetworkSentPerSecond)
+                    : snap.WarmingUp ? L("warming up\u2026", "\u0111ang kh\u1edfi \u0111\u1ed9ng\u2026")
+                    : L("Network ", "M\u1ea1ng ") + seeActivity);
+            if (!string.IsNullOrEmpty(snap.AdapterSummary))
+                _tips.SetToolTip(_netGauge,
+                    L("Adapters: ", "Card m\u1ea1ng: ") + snap.AdapterSummary +
+                    L("\nLink utilization plus download/upload rates. Near 100% means the link is the bottleneck.",
+                      "\nM\u1ee9c d\u00f9ng \u0111\u01b0\u1eddng truy\u1ec1n v\u00e0 t\u1ed1c \u0111\u1ed9 t\u1ea3i xu\u1ed1ng/l\u00ean. G\u1ea7n 100% l\u00e0 \u0111i\u1ec3m ngh\u1ebdn."));
 
             if (!_paused)
             {
-                _liveStatus.Text = "Updated " + snap.TimestampLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
-                                   " \u00b7 " + Environment.MachineName +
-                                   " \u00b7 every " + (_timer.Interval / 1000) + " s" +
-                                   (snap.Warnings.Count > 0
-                                       ? " \u00b7 " + snap.Warnings.Count + " warning(s) \u2014 see log below"
-                                       : string.Empty);
+                _liveStatus.Text = L("Updated ", "C\u1eadp nh\u1eadt ") +
+                    snap.TimestampLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
+                    " \u00b7 " + L("every ", "m\u1ed7i ") + (_timer.Interval / 1000) + " s" +
+                    (snap.Warnings.Count > 0
+                        ? " \u00b7 " + snap.Warnings.Count +
+                          L(" warning(s)", " c\u1ea3nh b\u00e1o")
+                        : string.Empty);
             }
+            UpdateLiveDot();
 
             string warningKey = string.Join("|", snap.Warnings.ToArray());
             if (warningKey.Length > 0 && warningKey != _lastWarningKey)
             {
                 _lastWarningKey = warningKey;
                 foreach (string warning in snap.Warnings)
-                    PanelUi.AppendLog(_liveLog, "Warning: " + warning);
+                    AddActivity("Warning: " + warning, true);
             }
             else if (warningKey.Length == 0)
             {
@@ -429,22 +664,38 @@ namespace Optimizer {
 
         static string Percent(double value)
         {
-            return value.ToString("0", CultureInfo.InvariantCulture) + "%";
+            if (double.IsNaN(value) || double.IsInfinity(value)) return "N/A";
+            return Math.Max(0, Math.Min(100, value))
+                .ToString("0", CultureInfo.InvariantCulture) + "%";
         }
 
-        void LoadSensorStrip()
+        void LoadSensorChips()
         {
-            // WMI probes off the UI thread; strip is informational only and
-            // a failure leaves the honest N/A wording in place.
+            // WMI probes off the UI thread; chips are informational
+            // only and a failure leaves honest N/A chips in place.
             Task.Run(() =>
             {
-                string summary;
-                try { summary = GpuPeripheralDiagnosticsHelper.SensorSummary(); }
-                catch { summary = "Sensors: GPU/battery query failed; fan/GPU utilization N/A (no documented interface)."; }
+                List<GpuPeripheralDiagnosticsHelper.SensorChip> chips;
+                try { chips = GpuPeripheralDiagnosticsHelper.SensorChips(); }
+                catch
+                {
+                    chips = new List<GpuPeripheralDiagnosticsHelper.SensorChip>
+                    {
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = "GPU", Value = "N/A", Tooltip = "GPU query failed." },
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = "Battery", Value = "N/A", Tooltip = "Battery query failed." },
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = "Temp", Value = "N/A", Tooltip = "N/A - never estimated." },
+                        new GpuPeripheralDiagnosticsHelper.SensorChip
+                            { Label = "Fan", Value = "N/A", Tooltip = "N/A - never estimated." }
+                    };
+                }
                 PanelUi.Ui(this, () =>
                 {
-                    if (IsDisposed || _sensorStrip == null) return;
-                    _sensorStrip.Text = summary;
+                    if (IsDisposed) return;
+                    RenderChips(chips);
+                    PinLiveFonts();
                 });
             });
         }
@@ -470,8 +721,8 @@ namespace Optimizer {
             _scanDaysCombo.SelectedIndexChanged += (sender, e) => RenderScanHistory();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Type", 9.5f, Typography.Weight.Regular, true), _scanKindCombo,
-                PanelUi.Label("Range", 9.5f, Typography.Weight.Regular, true), _scanDaysCombo,
+                PanelUi.Label("Type", 10f, Typography.Weight.Regular, true), _scanKindCombo,
+                PanelUi.Label("Range", 10f, Typography.Weight.Regular, true), _scanDaysCombo,
                 PanelUi.Button("Refresh Timeline", 155, ButtonKind.Primary, RefreshScanHistory),
                 PanelUi.Button("Export CSV", 110, ButtonKind.Standard, ExportScanHistoryCsv)
             });
@@ -699,7 +950,9 @@ namespace Optimizer {
         public void ApplyTheme(Palette palette)
         {
             PanelUi.ApplyTheme(this, palette);
-            Invalidate();
+            PinLiveFonts();
+            UpdateLiveDot();
+            Invalidate(true);
         }
 
         protected override void Dispose(bool disposing)
