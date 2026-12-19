@@ -198,13 +198,14 @@ See [AUTOMATION.md](AUTOMATION.md) for the full JSON schema and all CLI switches
 - **File Compression:** batch JPG/PNG/BMP/GIF/TIFF queue with preview thumbnails, three explained levels (Light q92 keep size / Balanced q80 max 2560 px / Strong q62 max 1600 px), before/after + saved % per file, output-folder choice, no overwrite. WebP is honestly unsupported (no `System.Drawing` codec on .NET Framework 4.8); PDF compression is WAITING with the PDF-library decision (workaround in UI: extract → compress → images-to-PDF).
 
 ### Published naming convention (owner rule)
-- **Published exe:** `AIO_Helpdesk_<Version>.exe` — e.g. `AIO_Helpdesk_1.0.2.exe` for v1.0.2, `AIO_Helpdesk_1.0.3.exe` for v1.0.3. **Published config:** `AIO_Helpdesk_<Version>.exe.config` (the config name must follow the exe name or .NET Framework will not load it — Microsoft Learn: the application configuration file is named `<executable name>.exe.config` in the same folder). **Release ZIP / CI artifact:** `AIO_Helpdesk_<Version>.zip` (artifact name `AIO_Helpdesk_<Version>`; GitHub appends `.zip` on download). `SHA256SUMS.txt` lists the published names.
+- **Published exe:** `AIO_Helpdesk_<Version>.exe` — e.g. `AIO_Helpdesk_1.0.2.exe` for v1.0.2, `AIO_Helpdesk_1.0.3.exe` for v1.0.3. **Published config:** `AIO_Helpdesk_<Version>.exe.config` (the config name must follow the exe name or .NET Framework will not load it — Microsoft Learn: the application configuration file is named `<executable name>.exe.config` in the same folder). Exe/config names are always clean (no build stamp). `SHA256SUMS.txt` lists the published names inside the ZIP and is unaffected by ZIP naming.
+- **Build-stamped CI/preview ZIP + artifact (owner rule, 2026-12-19):** every CI build download is uniquely named `AIO_Helpdesk_<Version>_b<YYYYMMDD.HHmm>.<run>.zip` — build date/time in **UTC** plus the GitHub Actions run number (`github.run_number`, unique per workflow run), e.g. `AIO_Helpdesk_1.0.3_b20261219.0016.42.zip` = v1.0.3 built 2026-12-19 00:16 UTC, run 42 (07:16 Asia/Ho_Chi_Minh). The artifact name is the same without `.zip` (GitHub appends `.zip` on download), so repeated downloads never collide or overwrite each other and sort chronologically. **GitHub Release asset stays clean:** `AIO_Helpdesk_<Version>.zip` (no stamp, stable download name; `ci.yaml` passes `-CleanZipName` to the packaging script). Local packaging without `-BuildStamp`/`-CleanZipName` generates a UTC stamp automatically (plus `GITHUB_RUN_NUMBER` when present).
 - **Packaging only:** the csproj/assembly/project keep the `Optimizer` name, so MSBuild still produces `Optimizer.exe` + `Optimizer.exe.config`; `scripts/package-release.ps1` stages them under the published names. Runtime code resolves its own path (running process / app base directory), never a hard-coded `Optimizer.exe`, so scheduled tasks, YARA `tools\`/`rules\` lookup and `config.js` beside the exe keep working after the rename. Backward note: ZIPs before this convention contained `Optimizer.exe`; scheduled tasks registered by an older exe point at the old name/path — re-create the weekly report/YARA tasks from the renamed exe after upgrading.
 - **Version source of truth:** `version.txt` (`X.Y.Z`). CI passes `-Version` to the packaging script; a release tag may be entered as `1.0.3` or `v1.0.3` (leading `v` stripped for file names, tag kept verbatim for the GitHub Release), and packaging **fails** if the tag version and `version.txt` differ or the version is not `X.Y.Z`.
 
 ### Automated CI Build (GitHub Actions)
-- **Every Push / PR to `main`:** [.github/workflows/build.yml](.github/workflows/build.yml) builds `Release | Any CPU` on `windows-latest`, packages `AIO_Helpdesk_<Version>.zip`, and uploads artifact `AIO_Helpdesk_<Version>` under the **Actions** tab.
-- **Tagged Release:** Run [.github/workflows/ci.yaml](.github/workflows/ci.yaml) manually with a version tag (e.g., `1.0.3` or `v1.0.3`, must match `version.txt`) to publish `AIO_Helpdesk_<Version>.zip` as the GitHub Release asset.
+- **Every Push / PR to `main`:** [.github/workflows/build.yml](.github/workflows/build.yml) builds `Release | Any CPU` on `windows-latest`, packages build-stamped `AIO_Helpdesk_<Version>_b<YYYYMMDD.HHmm>.<run>.zip` (UTC + run number), and uploads artifact `AIO_Helpdesk_<Version>_b<YYYYMMDD.HHmm>.<run>` under the **Actions** tab.
+- **Tagged Release:** Run [.github/workflows/ci.yaml](.github/workflows/ci.yaml) manually with a version tag (e.g., `1.0.3` or `v1.0.3`, must match `version.txt`) to publish clean `AIO_Helpdesk_<Version>.zip` (no build stamp) as the GitHub Release asset.
 - **Release ZIP contents:** `AIO_Helpdesk_<Version>.exe`, `AIO_Helpdesk_<Version>.exe.config`, `config.example.js` (when present), `tools/yara64.exe`, `tools/yara-release.json`, `rules/`, `LICENSES/YARA-COPYING.txt`, and `SHA256SUMS.txt`. CI downloads the pinned official YARA asset from `tools/yara-release.json`, verifies its SHA-256, checks `yara64.exe --version`, and validates `rules/helpdesk_template.yar` before zipping. The YARA binary is not committed to git.
 
 ### Local Windows Build (MSBuild)
@@ -230,6 +231,17 @@ Preview_<Version>_<Short change or error name>
 - One commit = one logical change; if a push contains several unrelated changes, propose one commit name per change.
 
 ---
+
+## Troubleshooting & Run Logs
+
+If the app does not start, a panel is missing, or a feature fails, check the run logs first — every session is logged for exactly this purpose:
+
+- **Location:** a `logs` folder **next to the exe** (`<exe folder>\logs\`). If that folder is not writable (for example the exe is in Program Files), the app automatically falls back to `%APPDATA%\AIO_Helpdesk\logs`. Logging never blocks startup.
+- **Files:** `app.log` (session events: version/OS/elevation, panel opens, dispatch/YARA/diagnostics/utilities actions, errors), `startup-trace.log` (step-by-step startup milestones, including each panel init), `crash.log` (fatal errors with full stack traces).
+- **Rotation:** each log is capped at 5 MB with 3 archives kept (`.1`/`.2`/`.3`).
+- **Open them fast:** Options → Troubleshooting → **Open logs folder** (hover explains EN/VN).
+- **What to send support:** the three log files (or the tail of `startup-trace.log` + `crash.log` for a startup failure). Logs never contain passwords, tokens, webhook URLs, or report bodies — secret-looking values are redacted — but they do contain error details and file paths, so review before sharing publicly.
+- **One broken panel cannot kill startup:** each panel/phase initializes in isolation (`SafeInit`); a failure is logged with its stack trace and named in the trace (`MainForm ctor: <name> FAILED`), and the rest of the app still opens.
 
 ## Documentation Index
 

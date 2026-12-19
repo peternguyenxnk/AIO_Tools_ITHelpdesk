@@ -239,6 +239,7 @@ namespace Optimizer {
         async void CaptureAsync(string mode)
         {
             if (_capturing) return;
+            AppLog.Info("utilities", "screenshot capture start mode=" + mode);
             _capturing = true;
             Form host = FindForm();
             try

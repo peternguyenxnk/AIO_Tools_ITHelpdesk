@@ -551,6 +551,8 @@
 	"optLangHint": "Thay đổi được áp dụng ngay trên toàn ứng dụng.",
 	"optVersion": "Phiên bản {0}",
 	"optDescViewLog": "Xem các lỗi Optimizer đã ghi lại trên máy tính này.",
+  "optOpenLogs": "Mở thư mục log",
+  "optDescOpenLogs": "Mở thư mục log (app.log, startup-trace.log, crash.log) cạnh file exe, hoặc thư mục dự phòng AppData nếu thư mục đó không ghi được.",
 	"optDescOpenConf": "Mở thư mục lưu trữ cài đặt và nhật ký.",
 	"optDescReset": "Đặt lại cài đặt của Optimizer nếu có sự cố.",
 	"optDescReinforce": "Áp dụng lại các tinh chỉnh đã bật, phòng khi Windows hoàn tác chúng.",

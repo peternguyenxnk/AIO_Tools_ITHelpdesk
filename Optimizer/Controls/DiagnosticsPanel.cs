@@ -556,6 +556,7 @@ namespace Optimizer {
             _cancellation = new CancellationTokenSource();
             CancellationToken token = _cancellation.Token;
             _cancelBtn.Enabled = true;
+            AppLog.Info("diagnostics", "suite start " + suiteName);
             _status.Text = "Running " + suiteName + "…";
             PanelUi.AppendLog(_log, suiteName + " started.");
 
@@ -587,6 +588,7 @@ namespace Optimizer {
                     else if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Warn) warn++;
                     else if (r.ResultStatus == HardwareDiagnosticsHelper.Status.Fail) fail++;
                 }
+                AppLog.Info("diagnostics", "suite finish " + suiteName + " pass=" + pass + " warn=" + warn + " fail=" + fail);
                 ScanHistoryStore.Record("Diagnostic", suiteName,
                     pass + " pass, " + warn + " warn, " + fail + " fail",
                     results.Count + " classified result(s). See Hardware Diagnostics " +

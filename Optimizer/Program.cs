@@ -53,51 +53,31 @@ namespace Optimizer {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 
-        // Startup trace: dependency-free, never throws. Every milestone is
-        // appended+flushed so a silent startup failure still leaves evidence
-        // at %APPDATA%\AIO_Helpdesk\startup-trace.log (crash.log on fatal).
+        // Startup trace + crash + runtime log: AppLog writes to a
+        // "logs" folder next to the exe (fallback %APPDATA%\AIO_Helpdesk\logs
+        // when the exe folder is not writable) and never throws, so a
+        // silent startup failure still leaves evidence for troubleshooting.
         internal static string TraceLogPath
         {
-            get
-            {
-                try
-                {
-                    string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AIO_Helpdesk");
-                    Directory.CreateDirectory(dir);
-                    return Path.Combine(dir, "startup-trace.log");
-                }
-                catch { return Path.Combine(Path.GetTempPath(), "AIO_Helpdesk-startup-trace.log"); }
-            }
+            get { return AppLog.StartupTracePath; }
         }
 
         internal static void Trace(string step)
         {
-            try
-            {
-                File.AppendAllText(TraceLogPath,
-                    DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)
-                    + " pid=" + Process.GetCurrentProcess().Id + " " + step + Environment.NewLine);
-            }
-            catch { }
+            AppLog.Trace(step);
         }
 
         static void Fatal(string where, Exception ex, int exitCode)
         {
             Trace("FATAL " + where + ": " + ex.GetType().FullName + ": " + ex.Message);
             try { Logger.LogError(where, ex.Message, ex.StackTrace); } catch { }
-            try
-            {
-                string crash = Path.Combine(Path.GetDirectoryName(TraceLogPath), "crash.log");
-                File.AppendAllText(crash, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
-                    + " " + where + Environment.NewLine + ex + Environment.NewLine + Environment.NewLine);
-            }
-            catch { }
+            AppLog.Crash(where, ex);
             if (!SILENT_MODE)
             {
                 try
                 {
                     MessageBox.Show(Constants.APP_NAME + " could not start.\n\n" + ex.GetType().Name + ": " + ex.Message
-                        + "\n\nDetails were written to:\n" + TraceLogPath,
+                        + "\n\nDetails were written to the logs folder:\n" + AppLog.LogDirectory,
                         Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 catch { }
@@ -118,7 +98,7 @@ namespace Optimizer {
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
             Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
             {
-                Trace("ThreadException: " + e.Exception.GetType().FullName + ": " + e.Exception.Message);
+                AppLog.Error("Program.ThreadException", e.Exception);
                 try { Logger.LogError("Program.ThreadException", e.Exception.Message, e.Exception.StackTrace); } catch { }
             };
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
@@ -128,6 +108,9 @@ namespace Optimizer {
             object dpiRaw = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager", "LastLoadedDPI", "96");
             DPI_PREFERENCE = int.TryParse(Convert.ToString(dpiRaw, CultureInfo.InvariantCulture), out dpiValue) ? dpiValue : 96;
             Trace("embedded assembly + DPI ok, dpi=" + DPI_PREFERENCE);
+            bool elevated = false;
+            try { elevated = Utilities.IsAdmin(); } catch { }
+            AppLog.LogSessionStart(elevated, switches.Length == 1 ? "switch" : "gui");
             if (DPI_PREFERENCE <= 0)
             {
                 DPI_PREFERENCE = 96;
@@ -157,8 +140,10 @@ namespace Optimizer {
                 }
                 CoreHelper.Deploy();
                 LoadSettings();
+                AppLog.Info("dispatch", "silent scheduled report started");
                 int exitCode = ScheduledReportHelper.RunSilentReportAsync()
                     .GetAwaiter().GetResult();
+                AppLog.Info("dispatch", "silent scheduled report finished, exit=" + exitCode);
                 Environment.Exit(exitCode);
                 return;
             }
@@ -181,8 +166,10 @@ namespace Optimizer {
                 }
                 CoreHelper.Deploy();
                 LoadSettings();
+                AppLog.Info("yara", "silent scheduled scan started");
                 int yaraExitCode = ScheduledYaraScanHelper.RunSilentScanAsync()
                     .GetAwaiter().GetResult();
+                AppLog.Info("yara", "silent scheduled scan finished, exit=" + yaraExitCode);
                 Environment.Exit(yaraExitCode);
                 return;
             }
@@ -394,7 +381,7 @@ namespace Optimizer {
         {
             Exception error = e.ExceptionObject as Exception;
             if (error == null) { Trace("UnhandledException non-Exception object"); return; }
-            Trace("UnhandledException: " + error.GetType().FullName + ": " + error.Message);
+            AppLog.Crash("Program.Main-UnhandledException", error);
             try { Logger.LogError("Program.Main-UnhandledException", error.Message, error.StackTrace); } catch { }
             if (!SILENT_MODE)
             {
@@ -402,7 +389,7 @@ namespace Optimizer {
                 {
                     MessageBox.Show(Constants.APP_NAME + " hit an unexpected error and will close.\n\n"
                         + error.GetType().Name + ": " + error.Message
-                        + "\n\nDetails were written to:\n" + TraceLogPath,
+                        + "\n\nDetails were written to the logs folder:\n" + AppLog.LogDirectory,
                         Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 catch { }
@@ -480,6 +467,7 @@ namespace Optimizer {
             Trace("MainForm ctor ok, Application.Run");
             _MainForm.Load += MainForm_Load;
             Application.Run(_MainForm);
+            AppLog.Info("session", "main window closed, exiting");
             Trace("Application.Run returned");
         }
 

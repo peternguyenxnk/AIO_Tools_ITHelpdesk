@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -45,13 +45,20 @@ namespace Optimizer {
         {
             try
             {
-                File.WriteAllText($"AIOTools.SilentReport.{DateTime.Now.ToString("yyyyMMddTHHmm")}.log", _silentReportLog.ToString());
+                // Logs folder next to the exe (AppData fallback), never the
+                // unpredictable current directory.
+                File.WriteAllText(Path.Combine(AppLog.LogDirectory, $"AIOTools.SilentReport.{DateTime.Now.ToString("yyyyMMddTHHmm")}.log"), _silentReportLog.ToString());
             }
             catch { }
         }
 
         internal static void LogError(string functionName, string errorMessage, string errorStackTrace)
         {
+            // Mirror every legacy error into app.log (exe-folder logs) so
+            // one file tells the whole session story. AppLog redacts
+            // secret-looking values and never throws.
+            AppLog.Error(functionName, (errorMessage ?? string.Empty) +
+                (string.IsNullOrEmpty(errorStackTrace) ? string.Empty : Environment.NewLine + errorStackTrace));
             if (Program.SILENT_MODE)
             {
                 LogErrorSilent(functionName, errorMessage, errorStackTrace);

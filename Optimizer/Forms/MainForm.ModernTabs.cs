@@ -124,18 +124,18 @@ namespace Optimizer {
         {
             _modernTips = new ToolTip { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 10000 };
 
-            InitCleanerUi();
-            InitFileHandlesUi();
-            InitDiskActivityUi();
-            InitDnsUi();
-            InitPingerUi();
-            InitNetworkToolsUi();
-            InitHostsUi();
-            InitAppsUi();
-            InitIntegratorUi();
-            InitRegistryUi();
-            InitOptionsUi();
-            RefreshModernTabStrings();
+            SafeInit("InitCleanerUi", InitCleanerUi);
+            SafeInit("InitFileHandlesUi", InitFileHandlesUi);
+            SafeInit("InitDiskActivityUi", InitDiskActivityUi);
+            SafeInit("InitDnsUi", InitDnsUi);
+            SafeInit("InitPingerUi", InitPingerUi);
+            SafeInit("InitNetworkToolsUi", InitNetworkToolsUi);
+            SafeInit("InitHostsUi", InitHostsUi);
+            SafeInit("InitAppsUi", InitAppsUi);
+            SafeInit("InitIntegratorUi", InitIntegratorUi);
+            SafeInit("InitRegistryUi", InitRegistryUi);
+            SafeInit("InitOptionsUi", InitOptionsUi);
+            SafeInit("RefreshModernTabStrings", RefreshModernTabStrings);
         }
 
         TabPage _networkToolsPage;

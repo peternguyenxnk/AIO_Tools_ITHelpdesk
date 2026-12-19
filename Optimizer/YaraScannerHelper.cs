@@ -282,6 +282,7 @@ namespace Optimizer {
             IList<YaraTarget> targets, bool recursive, int timeoutSeconds, int maxFileSizeMb,
             CancellationToken cancellationToken, Action<string> progress)
         {
+            AppLog.Info("yara", "scan start targets=" + (targets == null ? 0 : targets.Count) + " rules=" + (rulePaths == null ? 0 : rulePaths.Count) + " recursive=" + recursive);
             ScanResult result = new ScanResult
             {
                 StartedUtc = DateTime.UtcNow,
@@ -349,6 +350,7 @@ namespace Optimizer {
             }
 
             result.FinishedUtc = DateTime.UtcNow;
+            AppLog.Info("yara", "scan finish findings=" + result.Findings.Count + " errors=" + result.Errors.Count + " cancelled=" + result.Cancelled + " timedOut=" + result.TimedOut);
             ReportStore.Last = result;
             return result;
         }
