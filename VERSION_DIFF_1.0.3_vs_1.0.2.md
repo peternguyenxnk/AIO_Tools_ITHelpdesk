@@ -6,7 +6,7 @@
 > Status column: `local` = implemented locally only, `pending` = awaiting CI/Windows
 > proof, `confirmed` = owner-confirmed. Never mark confirmed without evidence.
 
-Last updated: 2026-12-19 (License Commands invisible rows fix)
+Last updated: 2026-12-19 (License copy button + Fonts preview + layout guard)
 
 ## Added
 
@@ -67,6 +67,8 @@ Last updated: 2026-12-19 (License Commands invisible rows fix)
 | YARA status never coloured, quick targets not scanning | YARA design | pending |
 | License selection recursion crash | License | pending |
 | License Commands rows invisible/clipped, inputs overflow | License rows | pending |
+| License Commands Title+[Copy], selectable command, detailed Purpose/When/Result/Admin/Risk/Undo, Verified/Conditional badges; `/chngpid` replaced by `/dstatusall` | License copybtn | pending |
+| Integrator Fonts preview clipped/huge blank; PanelUi geometry guard + anti-overlap rule | Fonts/layout | pending |
 | CI compile/packaging errors logged with prevention | CI batches | pending |
 
 ## Security

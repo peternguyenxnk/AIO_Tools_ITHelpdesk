@@ -48,8 +48,10 @@ namespace Optimizer {
         PanelUi.BufferedListView _lvQuarantine;
         Label _quarantineStatus;
 
-        // Rule pack & weekly scan tab (items 12-13)
+        // Rule pack & weekly scan tab (items 12-13, Task C catalog)
         Label _packStatus;
+        ComboBox _catalogCombo;
+        PanelUi.BufferedListView _lvPacks;
         TextBox _packUrlBox, _packHashBox;
         TextBox _packLog;
         ComboBox _scanDayCombo;
@@ -436,30 +438,73 @@ namespace Optimizer {
         TabPage BuildPackScheduleTab()
         {
             TabPage page = new TabPage("5 · Rule Pack & Weekly Scan");
-            TableLayoutPanel root = PanelUi.Rows(74, 38, 42, 42, 0, 42, 28);
+            TableLayoutPanel root = PanelUi.Rows(74, 30, 42, 118, 42, 42, 42, 0, 42, 28);
             root.Controls.Add(PanelUi.Header(
                 "SECURITY / THREAT TRIAGE",
-                "Versioned Rule Pack & Weekly Scheduled Scan",
-                "Import a verified rule pack (manifest + SHA-256 + compile check, previous rules backed up) " +
-                "and schedule a weekly Downloads + Startup scan."), 0, 0);
+                "Rule Pack Catalog, Import & Weekly Scheduled Scan",
+                "Download a curated pack (SHA-256 verified, compile-checked, previous version backed up), " +
+                "import a local pack, enable/disable packs, and schedule a weekly Downloads + Startup scan."), 0, 0);
 
             _packStatus = PanelUi.Label(YaraRulePackHelper.CurrentPackDescription(),
                 9.5f, Typography.Weight.Regular, false);
             root.Controls.Add(_packStatus, 0, 1);
 
+            FlowLayoutPanel catalogBar = PanelUi.Toolbar();
+            string[] catalogNames = new string[YaraRulePackHelper.Catalog.Length];
+            for (int i = 0; i < catalogNames.Length; i++)
+                catalogNames[i] = YaraRulePackHelper.Catalog[i].Name;
+            _catalogCombo = PanelUi.Combo(catalogNames, 0, 360);
+            _catalogCombo.SelectedIndexChanged += (sender, e) => ShowCatalogDetails();
+            Tip(_catalogCombo, "Curated rule-pack sources. Only YARA Forge tiers are downloaded in-app; " +
+                               "documented-only entries explain why they are not offered.");
+            catalogBar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Label("Catalog", 9.5f, Typography.Weight.Regular, true),
+                _catalogCombo,
+                Tip(PanelUi.Button("Download Catalog Pack…", 195, ButtonKind.Primary, DownloadCatalogPack),
+                    "Asks for confirmation with source and license first. The exact release tag and SHA-256 " +
+                    "come from the GitHub API; unverified packs are refused. Rules must compile before installing."),
+                Tip(PanelUi.Button("Open Source Page", 150, ButtonKind.Subtle, OpenCatalogSource),
+                    "Opens the selected pack's project page in your browser so you can check the source and license.")
+            });
+            root.Controls.Add(catalogBar, 0, 2);
+
+            _lvPacks = PanelUi.ListView(
+                new[] { "Installed Pack", "Version", "State", "Rule Files", "Source / License" },
+                new[] { 300, 170, 100, 90, 520 });
+            root.Controls.Add(_lvPacks, 0, 3);
+
+            FlowLayoutPanel packActionsBar = PanelUi.Toolbar();
+            packActionsBar.Controls.AddRange(new Control[]
+            {
+                Tip(PanelUi.Button("Enable Selected Pack", 175, ButtonKind.Standard,
+                        () => SetSelectedPackEnabled(true)),
+                    "Compile-checks the pack with the enabled rules, then makes its rules visible to manual and scheduled scans. " +
+                    "Enabling a YARA Forge tier disables the other tiers because they overlap."),
+                Tip(PanelUi.Button("Disable Selected Pack", 180, ButtonKind.Standard,
+                        () => SetSelectedPackEnabled(false)),
+                    "Renames the pack's rules to *.disabled so manual and scheduled scans no longer use them. Nothing is deleted."),
+                Tip(PanelUi.Button("Rollback Previous Version…", 215, ButtonKind.Standard, RollbackSelectedPack),
+                    "Restores the previous version of the selected pack (backed up automatically before each update). " +
+                    "The current version is backed up first, so this can be undone."),
+                Tip(PanelUi.Button("Refresh Packs", 125, ButtonKind.Subtle, RefreshPackStatus),
+                    "Reloads the installed-pack list from rules\\packs\\.")
+            });
+            root.Controls.Add(packActionsBar, 0, 4);
+
             FlowLayoutPanel packBar = PanelUi.Toolbar();
             packBar.Controls.AddRange(new Control[]
             {
-                Tip(PanelUi.Button("Import Pack ZIP…", 150, ButtonKind.Primary, ImportPackZip),
-                    "Imports a rule-pack ZIP with manifest.json. Every file hash is verified and the rules " +
-                    "must compile before anything is installed; the previous rules are backed up for rollback."),
+                Tip(PanelUi.Button("Import Pack ZIP…", 150, ButtonKind.Standard, ImportPackZip),
+                    "Imports a local rule-pack ZIP into rules\\packs\\. A manifest.json, when present, is hash-verified; " +
+                    "community packs without one are compile-checked and their file hashes recorded. Manual rules are not touched."),
                 Tip(PanelUi.Button("Import Pack Folder…", 170, ButtonKind.Standard, ImportPackFolder),
                     "Same verified import, from a folder instead of a ZIP."),
-                Tip(PanelUi.Button("Rollback Rules…", 150, ButtonKind.Standard, RollbackPack),
-                    "Restores the rules from before the last pack install (the current rules are backed up first)."),
+                Tip(PanelUi.Button("Legacy Rules Rollback…", 185, ButtonKind.Subtle, RollbackLegacyRules),
+                    "Only for backups made by the old whole-rules import. New packs roll back per pack above."),
                 PanelUi.Label("Only import packs from sources you trust.", 9f, Typography.Weight.Regular, true)
             });
-            root.Controls.Add(packBar, 0, 2);
+            root.Controls.Add(packBar, 0, 5);
 
             FlowLayoutPanel urlBar = PanelUi.Toolbar();
             _packUrlBox = new TextBox
@@ -485,13 +530,14 @@ namespace Optimizer {
                 Tip(PanelUi.Button("Download & Import…", 175, ButtonKind.Standard, DownloadPack),
                     "Downloads the ZIP, verifies its SHA-256, then runs the same verified pack import.")
             });
-            root.Controls.Add(urlBar, 0, 3);
+            root.Controls.Add(urlBar, 0, 6);
 
             _packLog = PanelUi.LogBox(
-                "A rule pack contains manifest.json (name, version, SHA-256 per rule file) plus .yar rules. " +
-                "Packs with executables, unsafe paths or hash mismatches are rejected before installing. " +
-                "Backups of previous rules stay on this PC only, under %APPDATA%.");
-            root.Controls.Add(_packLog, 0, 4);
+                "Packs install side by side under rules\\packs\\<pack-id>\\ with a generated pack.json " +
+                "(source, license, version, ZIP and per-file SHA-256). Executable/script payloads and unsafe " +
+                "ZIP paths are rejected; rules must compile before installing. Backups of previous pack " +
+                "versions stay on this PC only, under %APPDATA%.");
+            root.Controls.Add(_packLog, 0, 7);
 
             FlowLayoutPanel scheduleBar = PanelUi.Toolbar();
             _scanDayCombo = PanelUi.Combo(
@@ -519,13 +565,13 @@ namespace Optimizer {
                 Tip(PanelUi.Button("Check Status", 120, ButtonKind.Subtle, CheckWeeklyScanStatus),
                     "Asks Task Scheduler whether the weekly scan task exists.")
             });
-            root.Controls.Add(scheduleBar, 0, 5);
+            root.Controls.Add(scheduleBar, 0, 8);
 
             _scheduleStatus = PanelUi.Label(
                 "Weekly scan results are saved under %APPDATA%\\AIO_Tools_ITHelpdesk\\yara-scans; " +
                 "a summary is dispatched to enabled channels only when there are matches or errors.",
                 9f, Typography.Weight.Regular, true);
-            root.Controls.Add(_scheduleStatus, 0, 6);
+            root.Controls.Add(_scheduleStatus, 0, 9);
             page.Controls.Add(root);
             return page;
         }
@@ -1384,6 +1430,136 @@ namespace Optimizer {
         {
             if (_packStatus != null)
                 _packStatus.Text = YaraRulePackHelper.CurrentPackDescription();
+            if (_lvPacks == null) return;
+            List<InstalledRulePack> packs = YaraRulePackHelper.ListInstalledPacks();
+            _lvPacks.BeginUpdate();
+            try
+            {
+                _lvPacks.Items.Clear();
+                foreach (InstalledRulePack pack in packs)
+                {
+                    ListViewItem item = new ListViewItem(pack.Name) { Tag = pack };
+                    item.SubItems.Add(pack.Version);
+                    item.SubItems.Add(pack.Enabled ? "Enabled" : "Disabled");
+                    item.SubItems.Add(pack.RuleFileCount.ToString(CultureInfo.InvariantCulture));
+                    item.SubItems.Add((pack.SourceUrl.Length > 0 ? pack.SourceUrl + " · " : string.Empty) +
+                                      pack.License);
+                    _lvPacks.Items.Add(item);
+                }
+                if (_lvPacks.Items.Count > 0) _lvPacks.Items[0].Selected = true;
+            }
+            finally { _lvPacks.EndUpdate(); }
+        }
+
+        RulePackCatalogEntry SelectedCatalogEntry()
+        {
+            int index = _catalogCombo == null ? 0 : _catalogCombo.SelectedIndex;
+            if (index < 0 || index >= YaraRulePackHelper.Catalog.Length) index = 0;
+            return YaraRulePackHelper.Catalog[index];
+        }
+
+        void ShowCatalogDetails()
+        {
+            if (_packLog == null) return;
+            RulePackCatalogEntry entry = SelectedCatalogEntry();
+            PanelUi.AppendLog(_packLog,
+                entry.Name + "\nSource: " + entry.HomepageUrl +
+                "\nLicense: " + entry.License + "\n" + entry.Note);
+        }
+
+        void OpenCatalogSource()
+        {
+            OpenExternal(SelectedCatalogEntry().HomepageUrl);
+        }
+
+        void DownloadCatalogPack()
+        {
+            RulePackCatalogEntry entry = SelectedCatalogEntry();
+            if (!entry.Downloadable)
+            {
+                MessageBox.Show(this,
+                    entry.Name + "\n\n" + entry.Note + "\n\nLicense: " + entry.License +
+                    "\nSource: " + entry.HomepageUrl,
+                    "Documented Source - Not Downloaded", MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+            if (!EnsureEngine()) return;
+            string engine = _enginePath;
+            if (MessageBox.Show(this,
+                "Download and install this rule pack?\n\n" + entry.Name +
+                "\nSource: " + entry.HomepageUrl +
+                "\nAsset: " + entry.AssetName + " (latest weekly release)" +
+                "\nLicense: " + entry.License +
+                "\n\n" + entry.Note +
+                "\n\nThe exact release tag and SHA-256 are taken from the GitHub API and verified " +
+                "before import; if GitHub publishes no digest the download is refused. Rules must " +
+                "compile with the enabled rules before installing. The previous version is backed " +
+                "up for rollback, and other YARA Forge tiers are disabled because they overlap.",
+                "Confirm Rule-Pack Download", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            PanelUi.AppendLog(_packLog, "Resolving latest " + entry.Name +
+                                        " release and verifying its SHA-256…");
+            Task.Run(async () =>
+            {
+                RulePackResult result = await YaraRulePackHelper
+                    .DownloadCatalogPackAsync(entry, engine).ConfigureAwait(false);
+                ShowPackResult(result);
+            });
+        }
+
+        InstalledRulePack SelectedPack()
+        {
+            if (_lvPacks == null || _lvPacks.SelectedItems.Count == 0) return null;
+            return _lvPacks.SelectedItems[0].Tag as InstalledRulePack;
+        }
+
+        void SetSelectedPackEnabled(bool enabled)
+        {
+            InstalledRulePack pack = SelectedPack();
+            if (pack == null)
+            {
+                MessageBox.Show(this, "Select an installed pack first. Download YARA Forge Core " +
+                                      "from the catalog if the list is empty.",
+                    "YARA Rule Pack", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (enabled && !EnsureEngine()) return;
+            string engine = _enginePath;
+            string packId = pack.Id;
+            Task.Run(() => ShowPackResult(
+                YaraRulePackHelper.SetPackEnabled(packId, enabled, engine)));
+        }
+
+        void RollbackSelectedPack()
+        {
+            InstalledRulePack pack = SelectedPack();
+            if (pack == null)
+            {
+                MessageBox.Show(this, "Select an installed pack first.",
+                    "YARA Rule Pack", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!YaraRulePackHelper.HasPreviousVersion(pack.Id))
+            {
+                MessageBox.Show(this,
+                    "No previous version of " + pack.Name + " is backed up yet. " +
+                    "A backup is created automatically before each pack update.",
+                    "YARA Rule Pack", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this,
+                "Roll back " + pack.Name + " (currently " + pack.Version +
+                ") to its previous backed-up version?\n\nThe current version is backed up first, " +
+                "so this can be undone by rolling back again.",
+                "Confirm Pack Rollback", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            string engine = _enginePath;
+            string packId = pack.Id;
+            Task.Run(() => ShowPackResult(
+                YaraRulePackHelper.RollbackPack(packId, engine)));
         }
 
         void ShowPackResult(RulePackResult result)
@@ -1400,16 +1576,29 @@ namespace Optimizer {
             });
         }
 
+        bool ConfirmLocalPackImport(string source)
+        {
+            return MessageBox.Show(this,
+                "Import this rule pack?\n\n" + source +
+                "\n\nOnly continue if you trust where it came from and its license allows your use. " +
+                "Executable/script payloads and unsafe paths are rejected, a manifest.json (when " +
+                "present) is hash-verified, and every rule must compile with the enabled rules " +
+                "before installing under rules\\packs\\. Manual rules are not touched.",
+                "Confirm Rule-Pack Import", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) == DialogResult.Yes;
+        }
+
         void ImportPackZip()
         {
             if (!EnsureEngine()) return;
             using (OpenFileDialog dialog = new OpenFileDialog
             {
                 Filter = "Rule-pack ZIP (*.zip)|*.zip",
-                Title = "Import a versioned YARA rule pack (ZIP with manifest.json)"
+                Title = "Import a YARA rule pack ZIP"
             })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!ConfirmLocalPackImport(dialog.FileName)) return;
                 string zipPath = dialog.FileName;
                 string engine = _enginePath;
                 PanelUi.AppendLog(_packLog, "Verifying rule pack " + zipPath + " (hashes + compile)…");
@@ -1422,10 +1611,11 @@ namespace Optimizer {
             if (!EnsureEngine()) return;
             using (FolderBrowserDialog dialog = new FolderBrowserDialog
             {
-                Description = "Select a rule-pack folder containing manifest.json and .yar rules"
+                Description = "Select a rule-pack folder containing .yar rules"
             })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!ConfirmLocalPackImport(dialog.SelectedPath)) return;
                 string folder = dialog.SelectedPath;
                 string engine = _enginePath;
                 PanelUi.AppendLog(_packLog, "Verifying rule pack folder " + folder + " (hashes + compile)…");
@@ -1454,11 +1644,11 @@ namespace Optimizer {
             });
         }
 
-        void RollbackPack()
+        void RollbackLegacyRules()
         {
             string engine = _enginePath;
             if (MessageBox.Show(this,
-                "Roll back to the rules from before the last pack install?\n\n" +
+                "Roll back the whole rules\\ folder to the legacy backup from before the old whole-rules import?\n\n" +
                 YaraRulePackHelper.CurrentPackDescription() +
                 "\n\nThe current rules are backed up first, so this can be undone by rolling back again.",
                 "Confirm Rule Rollback", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)

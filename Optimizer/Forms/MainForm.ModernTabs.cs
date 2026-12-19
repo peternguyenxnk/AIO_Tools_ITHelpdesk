@@ -192,8 +192,10 @@ namespace Optimizer {
             // RefreshNetworkLanguage owns host + subtab titles
             // (guarded until the host is built).
             RefreshNetworkLanguage();
-            if (dashboardTab != null)
-                SafeSetTabText(dashboardTab, Translate("dashboardTab"));
+            // History is a subtab of the History & Recovery host
+            // now; RefreshHistoryRecoveryLanguage owns host +
+            // subtab titles (guarded until the host is built).
+            RefreshHistoryRecoveryLanguage();
             if (yaraScannerTab != null)
                 SafeSetTabText(yaraScannerTab, Translate("yaraScannerTab"));
             // Diagnostics is a subtab of the Hardware host now;

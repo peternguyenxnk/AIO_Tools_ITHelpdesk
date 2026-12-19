@@ -191,6 +191,14 @@ namespace Optimizer {
         public List<string> BlockedInterpreters { get; set; } = new List<string>();
         public List<string> BlockedLOLBins { get; set; } = new List<string>();
         public string BlockExtensionAction { get; set; } = "OpenWithNotepad";
+        /// <summary>
+        /// CIS Benchmark scoring profile chosen on the CIS tab:
+        /// "Windows11" (default) or "Windows10". Missing/unknown
+        /// values in older settings files fall back to Windows11
+        /// (see CisBenchmarkHelper.LoadSavedProfile).
+        /// </summary>
+        public string CisScoringProfile { get; set; } = "Windows11";
+
         public string ObserverPath { get; set; }
         public bool? ObserverCreated { get; set; }
         public bool? ObserverModified { get; set; }

@@ -19,10 +19,12 @@ namespace Optimizer {
     /// tooltip / AccessibleName, and the key box was masked), so the
     /// owner could not see what to type, what ran, or what it printed.
     ///
-    /// Now every command is a row showing its exact command line.
-    /// COPY-ONLY (owner, 2026-12-19): left-click copies the exact
-    /// command to the clipboard and NEVER runs it - no PowerShell /
-    /// CMD window is launched by this app. The owner pastes the
+    /// Now every command is a card showing its exact command line
+    /// in a selectable read-only box, with a Copy button beside
+    /// the title (owner, 2026-12-19; row-click removed).
+    /// COPY-ONLY: the Copy button copies the exact command to the
+    /// clipboard and NEVER runs it - no PowerShell / CMD window is
+    /// launched by this app. The owner pastes the
     /// command into their own elevated CMD/PowerShell and presses
     /// Enter themselves. Values from the top fields (product key,
     /// KMS host/port, Office last-5) are regex-validated first and
@@ -70,6 +72,39 @@ namespace Optimizer {
             public string Risk = "LOW";
             public InputKind Input = InputKind.None;
             public bool Destructive;
+            // Verification against current Microsoft documentation
+            // (checked 2026-12-19): "Verified" = option documented
+            // as-is; "Conditional" = documented but only effective
+            // under the condition in StatusNoteEn/Vn; "Deprecated"
+            // = no longer in Microsoft's current option table
+            // (such rows are replaced, not shipped as copyable).
+            public string Status = "Verified";
+            public string StatusNoteEn = string.Empty;
+            public string StatusNoteVn = string.Empty;
+            // Detailed card text (app language only): DescEn/Vn is
+            // the purpose; these add when to use it, the expected
+            // result, and how to undo / recover.
+            public string WhenEn = string.Empty;
+            public string WhenVn = string.Empty;
+            public string ResultEn = string.Empty;
+            public string ResultVn = string.Empty;
+            public string UndoEn = string.Empty;
+            public string UndoVn = string.Empty;
+            public bool RequiresAdmin;
+
+            internal CommandDef Detail(string status, bool requiresAdmin,
+                string whenEn, string whenVn, string resultEn, string resultVn,
+                string undoEn, string undoVn,
+                string statusNoteEn, string statusNoteVn)
+            {
+                Status = status;
+                RequiresAdmin = requiresAdmin;
+                WhenEn = whenEn; WhenVn = whenVn;
+                ResultEn = resultEn; ResultVn = resultVn;
+                UndoEn = undoEn; UndoVn = undoVn;
+                StatusNoteEn = statusNoteEn; StatusNoteVn = statusNoteVn;
+                return this;
+            }
         }
 
         static readonly Regex FullKeyRegex = new Regex(
@@ -208,130 +243,349 @@ namespace Optimizer {
         // Curated copy-only catalog, grouped Check / Manage / KMS
         // (owner, 2026-12-19). Windows + Office rows are CMD commands
         // (cscript //nologo "<full script path>" /option); the three
-        // PowerShell rows are CIM/Get-ComputerInfo checks. Clicking a
-        // row only copies - the owner pastes into their own elevated
-        // CMD/PowerShell. Nothing here ever auto-runs.
+        // PowerShell rows are CIM/Get-ComputerInfo checks. The Copy
+        // button beside each title only copies - the owner pastes
+        // into their own elevated CMD/PowerShell. Nothing auto-runs.
+        //
+        // Verified 2026-12-19 against Microsoft Learn: "Slmgr.vbs
+        // Options for Volume Activation" (all 11 slmgr options),
+        // "Tools to manage volume activation of Office" (ospp.vbs
+        // for volume Office LTSC 2024/2021/2019/2016, NOT Microsoft
+        // 365/subscription), SoftwareLicensingProduct class
+        // (PartialProductKey/LicenseStatus), Get-ComputerInfo.
+        // /chngpid is absent from Microsoft's current ospp.vbs
+        // option table, so it was REMOVED and replaced with the
+        // documented /dstatusall; catalog stays at 24 rows.
         internal static List<CommandDef> Catalog()
         {
             return new List<CommandDef>
             {
                 // ---- Windows · Check (CMD, slmgr.vbs) ----
                 Win("Check", "dli", "View license info", "Xem thông tin bản quyền",
-                    "Edition, channel and partial key (last 5) of the installed Windows license. Read-only.",
-                    "Phiên bản, kênh và 5 ký tự cuối khóa Windows đang cài. Chỉ đọc.",
-                    "LOW", InputKind.None, false),
+                    "Edition, channel and partial key (last 5) of the installed Windows license.",
+                    "Phiên bản, kênh và 5 ký tự cuối khóa Windows đang cài.",
+                    "LOW", InputKind.None, false)
+                    .Detail("Verified", false,
+                        "First check when activation looks wrong or before changing any key.",
+                        "Kiểm tra đầu tiên khi kích hoạt có vẻ sai hoặc trước khi đổi khóa.",
+                        "A dialog/text with name, description (channel), partial key and license status.",
+                        "Hộp thoại/văn bản gồm tên, mô tả (kênh), khóa một phần và trạng thái bản quyền.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "", ""),
                 Win("Check", "dlv", "Detailed license info", "Thông tin bản quyền chi tiết",
-                    "Full licensing detail: activation ID, grace period, KMS client info. Read-only.",
-                    "Chi tiết đầy đủ: Activation ID, thời gian gia hạn, thông tin KMS client. Chỉ đọc.",
-                    "LOW", InputKind.None, false),
+                    "Full licensing detail: activation ID, grace period, KMS client info.",
+                    "Chi tiết đầy đủ: Activation ID, thời gian gia hạn, thông tin KMS client.",
+                    "LOW", InputKind.None, false)
+                    .Detail("Verified", false,
+                        "When /dli is not enough: KMS host, grace minutes, rearm count, error reason.",
+                        "Khi /dli chưa đủ: máy chủ KMS, phút gia hạn, số lần rearm, lý do lỗi.",
+                        "Detailed license text for the installed Windows edition.",
+                        "Văn bản bản quyền chi tiết của phiên bản Windows đang cài.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "", ""),
                 Win("Check", "xpr", "Activation expiry", "Hạn kích hoạt",
-                    "Whether Windows is permanently activated or when activation expires. Read-only.",
-                    "Windows đã kích hoạt vĩnh viễn hay hết hạn khi nào. Chỉ đọc.",
-                    "LOW", InputKind.None, false),
+                    "Whether Windows is permanently activated or when activation expires.",
+                    "Windows đã kích hoạt vĩnh viễn hay hết hạn khi nào.",
+                    "LOW", InputKind.None, false)
+                    .Detail("Conditional", false,
+                        "On KMS/volume machines, or to confirm a retail/MAK machine is permanent.",
+                        "Trên máy KMS/volume, hoặc để xác nhận máy retail/MAK là vĩnh viễn.",
+                        "'Permanently activated' or the exact expiration date/time.",
+                        "'Permanently activated' hoặc ngày/giờ hết hạn chính xác.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "Primarily useful for KMS clients; retail/MAK activation is perpetual, so it simply reports permanent.",
+                        "Chủ yếu hữu ích cho KMS client; kích hoạt retail/MAK là vĩnh viễn nên lệnh chỉ báo vĩnh viễn."),
                 Fixed("Windows", "Check", "CMD", "winver", "winver",
                     "Windows version dialog", "Hộp thoại phiên bản Windows",
-                    "Opens the About Windows dialog (version and build). Read-only; no admin needed.",
-                    "Mở hộp thoại About Windows (phiên bản và build). Chỉ đọc; không cần admin.",
-                    "LOW"),
+                    "Opens the About Windows dialog (version and build).",
+                    "Mở hộp thoại About Windows (phiên bản và build).",
+                    "LOW")
+                    .Detail("Verified", false,
+                        "To record the exact Windows version/build before troubleshooting or reporting.",
+                        "Để ghi lại đúng phiên bản/build Windows trước khi xử lý sự cố hoặc báo cáo.",
+                        "About Windows dialog; close it when done. It does not prove activation.",
+                        "Hộp thoại About Windows; đóng khi xong. Nó không chứng minh đã kích hoạt.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "", ""),
                 Fixed("Windows", "Check", "CMD", "slui3", "slui 3",
                     "Change product key dialog", "Hộp thoại đổi khóa sản phẩm",
-                    "Opens the Windows change-product-key dialog (slui 3). Opening it changes nothing until you enter a key there.",
-                    "Mở hộp thoại đổi khóa sản phẩm của Windows (slui 3). Mở hộp thoại chưa thay đổi gì cho đến khi bạn nhập khóa tại đó.",
-                    "LOW"),
+                    "Opens the Windows activation / change-product-key interface (slui 3).",
+                    "Mở giao diện kích hoạt / đổi khóa sản phẩm của Windows (slui 3).",
+                    "LOW")
+                    .Detail("Conditional", false,
+                        "When you prefer the Windows GUI instead of /ipk to enter a new key.",
+                        "Khi bạn muốn dùng giao diện Windows thay cho /ipk để nhập khóa mới.",
+                        "Activation UI opens; nothing changes until you enter a key and confirm there.",
+                        "Giao diện kích hoạt mở ra; chưa thay đổi gì cho đến khi bạn nhập khóa và xác nhận tại đó.",
+                        "Close the dialog to cancel; a key entered there is undone by entering the previous valid key again.",
+                        "Đóng hộp thoại để hủy; khóa đã nhập tại đó được hoàn tác bằng cách nhập lại khóa hợp lệ trước đó.",
+                        "Exact dialog varies by Windows version (newer Windows may open Settings > Activation instead).",
+                        "Hộp thoại chính xác tùy phiên bản Windows (Windows mới có thể mở Settings > Activation)."),
 
                 // ---- Windows · Manage (CMD, slmgr.vbs) ----
                 Win("Manage", "ipk", "Install product key", "Cài khóa sản phẩm",
                     "Installs the 5x5 key from the Product key field above, replacing the current key. The field is validated before copying.",
                     "Cài khóa 5x5 từ ô Khóa sản phẩm ở trên, thay khóa hiện tại. Ô nhập được kiểm tra trước khi sao chép.",
-                    "REVIEW", InputKind.ProductKey, true),
+                    "REVIEW", InputKind.ProductKey, true)
+                    .Detail("Verified", true,
+                        "After buying/receiving a genuine key that matches the installed edition, or to replace a wrong/blocked key.",
+                        "Sau khi mua/nhận khóa chính hãng khớp phiên bản đang cài, hoặc để thay khóa sai/bị chặn.",
+                        "'Installed product key successfully' or an error if the key is invalid/not applicable. Then run Activate (/ato).",
+                        "'Installed product key successfully' hoặc lỗi nếu khóa không hợp lệ/không áp dụng được. Sau đó chạy Kích hoạt (/ato).",
+                        "Reinstall the previous valid key with /ipk again; keep a record of it (last 5 shown by /dli) before replacing.",
+                        "Cài lại khóa hợp lệ trước đó bằng /ipk; ghi lại khóa cũ (5 ký tự cuối qua /dli) trước khi thay.",
+                        "Key must match the installed edition/channel; Microsoft recommends restarting Windows or the Software Protection service after /ipk.",
+                        "Khóa phải khớp phiên bản/kênh đang cài; Microsoft khuyến nghị khởi động lại Windows hoặc dịch vụ Software Protection sau /ipk."),
                 Win("Manage", "ato", "Activate Windows", "Kích hoạt Windows",
-                    "Attempts activation now; contacts Microsoft or your organization KMS host.",
-                    "Kích hoạt ngay; liên hệ Microsoft hoặc máy chủ KMS của tổ chức bạn.",
-                    "REVIEW", InputKind.None, true),
+                    "Attempts activation now against Microsoft or your organization KMS host.",
+                    "Kích hoạt ngay với Microsoft hoặc máy chủ KMS của tổ chức bạn.",
+                    "REVIEW", InputKind.None, true)
+                    .Detail("Conditional", true,
+                        "Right after /ipk, after joining the organization network/VPN, or when activation is overdue.",
+                        "Ngay sau /ipk, sau khi vào mạng/VPN của tổ chức, hoặc khi kích hoạt đã quá hạn.",
+                        "'Product activated successfully' or an error code (network, blocked key, edition mismatch...). Verify with /dli or /xpr.",
+                        "'Product activated successfully' hoặc mã lỗi (mạng, khóa bị chặn, sai phiên bản...). Kiểm tra lại bằng /dli hoặc /xpr.",
+                        "Activation itself needs no undo; a wrong key is corrected with /ipk + /ato.",
+                        "Kích hoạt tự nó không cần hoàn tác; khóa sai được sửa bằng /ipk + /ato.",
+                        "Route depends on channel: retail/MAK activates online with Microsoft, GVLK activates against the organization KMS host. Online activation needs elevation.",
+                        "Đường kích hoạt tùy kênh: retail/MAK kích hoạt trực tuyến với Microsoft, GVLK kích hoạt với máy chủ KMS của tổ chức. Kích hoạt trực tuyến cần nâng quyền."),
                 Win("Manage", "upk", "Uninstall product key", "Gỡ khóa sản phẩm",
-                    "Removes the installed key; after restart Windows is Unlicensed until a valid key is installed.",
-                    "Gỡ khóa đang cài; sau khi khởi động lại Windows sẽ chưa có bản quyền cho đến khi cài khóa hợp lệ.",
-                    "HIGH-ATTENTION", InputKind.None, true),
+                    "Removes the installed Windows key.",
+                    "Gỡ khóa Windows đang cài.",
+                    "HIGH-ATTENTION", InputKind.None, true)
+                    .Detail("Verified", true,
+                        "Only to remove a wrong/blocked key before installing the correct one, or when decommissioning.",
+                        "Chỉ để gỡ khóa sai/bị chặn trước khi cài khóa đúng, hoặc khi thanh lý máy.",
+                        "'Uninstalled product key successfully'; after restart Windows is Unlicensed until a valid key is installed.",
+                        "'Uninstalled product key successfully'; sau khi khởi động lại Windows chưa có bản quyền cho đến khi cài khóa hợp lệ.",
+                        "Install a valid key again with /ipk, then /ato. A digital license entitlement on Microsoft servers is not deleted by /upk.",
+                        "Cài lại khóa hợp lệ bằng /ipk, rồi /ato. Quyền giấy phép số trên máy chủ Microsoft không bị /upk xóa.",
+                        "", ""),
                 Win("Manage", "cpky", "Clear key from registry", "Xóa khóa khỏi registry",
-                    "Clears the product key from the registry so it cannot be stolen by malware. Cannot be undone here.",
-                    "Xóa khóa khỏi registry để mã độc không đánh cắp được. Không hoàn tác được tại đây.",
-                    "HIGH-ATTENTION", InputKind.None, true),
+                    "Clears the product key from the registry so malware cannot steal it.",
+                    "Xóa khóa khỏi registry để mã độc không đánh cắp được.",
+                    "HIGH-ATTENTION", InputKind.None, true)
+                    .Detail("Conditional", true,
+                        "After installing a retail key on a machine you hand over, per Microsoft best practice for retail deployments.",
+                        "Sau khi cài khóa retail trên máy sẽ bàn giao, theo khuyến nghị của Microsoft cho triển khai retail.",
+                        "'Product key cleared from registry successfully.' Activation state itself is unchanged.",
+                        "'Product key cleared from registry successfully.' Trạng thái kích hoạt không đổi.",
+                        "Cannot be undone here; re-enter the key with /ipk if it must be present again. Keep your own record of the key first.",
+                        "Không hoàn tác được tại đây; nhập lại khóa bằng /ipk nếu cần có lại. Hãy tự lưu khóa trước.",
+                        "Only needed for key types that stay in the registry; MAK/KMS host keys are already cleared by default, so it may change nothing there.",
+                        "Chỉ cần cho loại khóa còn lưu trong registry; khóa MAK/KMS host mặc định đã được xóa nên có thể không thay đổi gì."),
                 Win("Manage", "rearm", "Rearm activation timers", "Đặt lại bộ đếm kích hoạt (rearm)",
-                    "Resets activation grace timers. Legitimate troubleshooting only; limited number of rearms.",
-                    "Đặt lại thời gian gia hạn kích hoạt. Chỉ dùng khi xử lý sự cố hợp lệ; số lần rearm có giới hạn.",
-                    "HIGH-ATTENTION", InputKind.None, true),
+                    "Resets the Windows activation grace timers.",
+                    "Đặt lại thời gian gia hạn kích hoạt của Windows.",
+                    "HIGH-ATTENTION", InputKind.None, true)
+                    .Detail("Conditional", true,
+                        "Legitimate troubleshooting only (e.g. grace expired before a MAK/KMS route is ready); not a way to avoid licensing.",
+                        "Chỉ khi xử lý sự cố hợp lệ (ví dụ hết gia hạn trước khi sẵn sàng MAK/KMS); không phải cách tránh bản quyền.",
+                        "'Command completed successfully' and a restart is required; grace timers reset if rearms remain.",
+                        "'Command completed successfully' và cần khởi động lại; bộ đếm gia hạn được đặt lại nếu còn lượt rearm.",
+                        "No undo; each rearm consumes one of a limited count (see /dlv). Activate properly instead of rearming repeatedly.",
+                        "Không hoàn tác được; mỗi lần rearm dùng một lượt trong giới hạn (xem /dlv). Hãy kích hoạt đúng thay vì rearm nhiều lần.",
+                        "Does nothing if SkipRearm=1 in the registry, and rearms are limited; sysprep /generalize also calls rearm.",
+                        "Không có tác dụng nếu SkipRearm=1 trong registry, và số lần rearm có giới hạn; sysprep /generalize cũng gọi rearm."),
                 Win("Manage", "rilc", "Reinstall license files", "Cài lại file bản quyền",
-                    "Reinstalls the system license files (.xrm-ms) from the SPP tokens folder. Troubleshooting for corrupted licensing store; needs admin and can take a while.",
-                    "Cài lại file bản quyền hệ thống (.xrm-ms) từ thư mục SPP tokens. Dùng khi kho bản quyền lỗi; cần admin và có thể mất một lúc.",
-                    "HIGH-ATTENTION", InputKind.None, true),
+                    "Reinstalls the system license files (.xrm-ms) from the SPP tokens folders.",
+                    "Cài lại file bản quyền hệ thống (.xrm-ms) từ thư mục SPP tokens.",
+                    "HIGH-ATTENTION", InputKind.None, true)
+                    .Detail("Verified", true,
+                        "Troubleshooting a corrupted licensing store / 'license files missing' errors, after /dlv evidence.",
+                        "Xử lý kho bản quyền lỗi / lỗi thiếu file bản quyền, sau khi có bằng chứng từ /dlv.",
+                        "Matching licenses in the Trusted Store are replaced with the known-good copies; can take a while. Then re-check /dli and /ato.",
+                        "Bản quyền khớp trong Trusted Store được thay bằng bản tốt đã biết; có thể mất một lúc. Sau đó kiểm tra lại /dli và /ato.",
+                        "No direct undo; it restores Microsoft's own stored copies, so a valid key may still need /ipk + /ato afterwards.",
+                        "Không hoàn tác trực tiếp; lệnh khôi phục bản sao của Microsoft, nên khóa hợp lệ có thể vẫn cần /ipk + /ato sau đó.",
+                        "", ""),
 
                 // ---- Windows · KMS (CMD, slmgr.vbs) ----
                 Win("KMS", "skms", "Set KMS host", "Đặt máy chủ KMS",
                     "Points Windows at your organization KMS host:port (fields above) and disables auto-discovery. Only a host you type - no public KMS.",
                     "Trỏ Windows tới máy chủ KMS của tổ chức bạn (host:port, ô nhập ở trên), tắt tự dò tìm. Chỉ máy chủ bạn tự nhập - không dùng KMS công cộng.",
-                    "REVIEW", InputKind.KmsHostPort, true),
+                    "REVIEW", InputKind.KmsHostPort, true)
+                    .Detail("Conditional", true,
+                        "On organization volume machines whose KMS host is not found by DNS auto-discovery.",
+                        "Trên máy volume của tổ chức khi không tìm thấy máy chủ KMS qua tự dò DNS.",
+                        "'Key Management Service machine name set to ... successfully.' Then run /ato on the organization network.",
+                        "'Key Management Service machine name set to ... successfully.' Sau đó chạy /ato trong mạng của tổ chức.",
+                        "Clear KMS host (/ckms) restores DNS auto-discovery.",
+                        "Xóa máy chủ KMS (/ckms) khôi phục tự dò DNS.",
+                        "Only effective with a GVLK/volume channel and a reachable organization KMS host; never point it at a public/unknown KMS.",
+                        "Chỉ hiệu quả với kênh GVLK/volume và máy chủ KMS của tổ chức truy cập được; không bao giờ trỏ tới KMS công cộng/không rõ nguồn."),
                 Win("KMS", "ckms", "Clear KMS host", "Xóa máy chủ KMS",
-                    "Removes the KMS host name and restores auto-discovery (DNS).",
-                    "Xóa tên máy chủ KMS và khôi phục tự dò tìm qua DNS.",
-                    "REVIEW", InputKind.None, true),
+                    "Removes the KMS host name/address/port and restores auto-discovery (DNS).",
+                    "Xóa tên/địa chỉ/cổng máy chủ KMS và khôi phục tự dò tìm qua DNS.",
+                    "REVIEW", InputKind.None, true)
+                    .Detail("Verified", true,
+                        "When a machine was pointed at a wrong/old KMS host, or leaves the organization network.",
+                        "Khi máy bị trỏ tới máy chủ KMS sai/cũ, hoặc rời mạng của tổ chức.",
+                        "'Key Management Service machine name cleared successfully.' Next KMS activation uses DNS discovery.",
+                        "'Key Management Service machine name cleared successfully.' Lần kích hoạt KMS tiếp theo dùng dò DNS.",
+                        "Set KMS host (/skms) again with the correct organization host:port.",
+                        "Đặt lại máy chủ KMS (/skms) với host:port đúng của tổ chức.",
+                        "", ""),
 
                 // ---- PowerShell · Check ----
                 Fixed("PowerShell", "Check", "PowerShell", "oa3",
                     "(Get-CimInstance -ClassName SoftwareLicensingService).OA3xOriginalProductKey",
                     "OA3 firmware key (CIM)", "Khóa OA3 trong firmware (CIM)",
-                    "Shows the OEM OA3 firmware key when the manufacturer embedded one; empty on machines without it. Read-only.",
-                    "Hiện khóa OA3 OEM trong firmware nếu nhà sản xuất có nhúng; trống nếu máy không có. Chỉ đọc.",
-                    "LOW"),
+                    "Shows the OEM OA3 firmware key when the manufacturer embedded one.",
+                    "Hiện khóa OA3 OEM trong firmware nếu nhà sản xuất có nhúng.",
+                    "LOW")
+                    .Detail("Conditional", false,
+                        "On OEM machines after reinstalling Windows, to recover the factory key for the matching edition.",
+                        "Trên máy OEM sau khi cài lại Windows, để lấy khóa nhà máy cho đúng phiên bản.",
+                        "A 5x5 key, or blank when no OA3 key is embedded (digital/retail/volume licensing). Treat a shown key as secret.",
+                        "Khóa 5x5, hoặc trống khi không có khóa OA3 nhúng (giấy phép số/retail/volume). Coi khóa hiện ra là bí mật.",
+                        "Read-only: nothing to undo. Do not post the key anywhere.",
+                        "Chỉ đọc: không có gì để hoàn tác. Không đăng khóa lên bất cứ đâu.",
+                        "Only present if the OEM embedded an OA3 key in firmware; blank is normal otherwise and does not mean unlicensed.",
+                        "Chỉ có nếu OEM nhúng khóa OA3 trong firmware; trống là bình thường trong trường hợp khác và không có nghĩa là chưa có bản quyền."),
                 Fixed("PowerShell", "Check", "PowerShell", "partial",
                     "Get-CimInstance -ClassName SoftwareLicensingProduct -Filter \"PartialProductKey IS NOT NULL\" | Select-Object Name, PartialProductKey, LicenseStatus",
                     "Installed products, partial key (CIM)", "Sản phẩm đang cài, khóa một phần (CIM)",
-                    "Lists licensed products with partial key (last 5) and LicenseStatus (1 = Licensed). Read-only; full installed keys are not exposed.",
-                    "Liệt kê sản phẩm có bản quyền với 5 ký tự cuối khóa và LicenseStatus (1 = Licensed). Chỉ đọc; khóa đầy đủ đang cài không được công khai.",
-                    "LOW"),
+                    "Lists licensed products with partial key (last 5) and LicenseStatus.",
+                    "Liệt kê sản phẩm có bản quyền với 5 ký tự cuối khóa và LicenseStatus.",
+                    "LOW")
+                    .Detail("Verified", false,
+                        "Scriptable inventory of Windows/Office licensing state without opening dialogs.",
+                        "Kiểm kê trạng thái bản quyền Windows/Office dạng script, không mở hộp thoại.",
+                        "Rows of Name / PartialProductKey / LicenseStatus (1 = Licensed, 0 = Unlicensed, 5 = Notification...). Full installed keys are never exposed.",
+                        "Các dòng Name / PartialProductKey / LicenseStatus (1 = Licensed, 0 = Unlicensed, 5 = Notification...). Khóa đầy đủ đang cài không bao giờ được công khai.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "", ""),
                 Fixed("PowerShell", "Check", "PowerShell", "computerinfo",
                     "Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, WindowsEditionId, OsArchitecture",
                     "Windows edition/build (Get-ComputerInfo)", "Phiên bản/build Windows (Get-ComputerInfo)",
-                    "Edition, version and architecture from Get-ComputerInfo. Read-only.",
-                    "Edition, phiên bản và kiến trúc từ Get-ComputerInfo. Chỉ đọc.",
-                    "LOW"),
+                    "Edition, version and architecture from Get-ComputerInfo.",
+                    "Edition, phiên bản và kiến trúc từ Get-ComputerInfo.",
+                    "LOW")
+                    .Detail("Conditional", false,
+                        "To confirm the exact edition before choosing a product key (edition must match the key).",
+                        "Để xác nhận đúng edition trước khi chọn khóa sản phẩm (edition phải khớp khóa).",
+                        "WindowsProductName / WindowsVersion / WindowsEditionId / OsArchitecture values.",
+                        "Giá trị WindowsProductName / WindowsVersion / WindowsEditionId / OsArchitecture.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "Needs Windows PowerShell 5.1+; WindowsProductName can still say 'Windows 10 ...' on Windows 11 - trust WindowsEditionId + build (winver).",
+                        "Cần Windows PowerShell 5.1+; WindowsProductName có thể vẫn ghi 'Windows 10 ...' trên Windows 11 - hãy tin WindowsEditionId + build (winver)."),
 
                 // ---- Office · Check (CMD, ospp.vbs) ----
                 Office("Check", "dstatus", "Office license status", "Trạng thái bản quyền Office",
-                    "Installed Office licenses and partial key (last 5). Read-only.",
-                    "Bản quyền Office đang cài và 5 ký tự cuối khóa. Chỉ đọc.",
-                    "LOW", InputKind.None, false),
+                    "Installed Office licenses and partial key (last 5).",
+                    "Bản quyền Office đang cài và 5 ký tự cuối khóa.",
+                    "LOW", InputKind.None, false)
+                    .Detail("Conditional", true,
+                        "First Office check: which Office licenses/keys are installed before changing anything.",
+                        "Kiểm tra Office đầu tiên: bản quyền/khóa Office nào đang cài trước khi thay đổi.",
+                        "License name/description, status and last 5 of each installed Office key.",
+                        "Tên/mô tả bản quyền, trạng thái và 5 ký tự cuối mỗi khóa Office đang cài.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "Volume-license Office only (LTSC 2024/2021/2019/2016); ospp.vbs does not work for Microsoft 365/subscription Office.",
+                        "Chỉ Office bản volume (LTSC 2024/2021/2019/2016); ospp.vbs không dùng cho Office Microsoft 365/thuê bao."),
+                Office("Check", "dstatusall", "All Office licenses", "Tất cả bản quyền Office",
+                    "License information for ALL installed Office licenses, not only keys.",
+                    "Thông tin cho TẤT CẢ bản quyền Office đã cài, không chỉ khóa.",
+                    "LOW", InputKind.None, false)
+                    .Detail("Conditional", true,
+                        "When /dstatus looks incomplete, or extra/old Office licenses may be causing activation banners.",
+                        "Khi /dstatus có vẻ thiếu, hoặc bản quyền Office thừa/cũ có thể gây thông báo kích hoạt.",
+                        "Every installed Office license block with status and partial key where present.",
+                        "Mọi khối bản quyền Office đã cài với trạng thái và khóa một phần nếu có.",
+                        "Read-only: nothing to undo.",
+                        "Chỉ đọc: không có gì để hoàn tác.",
+                        "Replaces the legacy /chngpid row (absent from Microsoft's current ospp.vbs table). Volume Office only, not Microsoft 365.",
+                        "Thay dòng /chngpid cũ (không còn trong bảng ospp.vbs hiện tại của Microsoft). Chỉ Office volume, không phải Microsoft 365."),
 
                 // ---- Office · Manage (CMD, ospp.vbs) ----
                 Office("Manage", "inpkey", "Install Office key", "Cài khóa Office",
                     "Installs the 5x5 Office key from the Product key field above, replacing the existing key. The field is validated before copying.",
                     "Cài khóa Office 5x5 từ ô Khóa sản phẩm ở trên, thay khóa hiện tại. Ô nhập được kiểm tra trước khi sao chép.",
-                    "REVIEW", InputKind.ProductKey, true),
+                    "REVIEW", InputKind.ProductKey, true)
+                    .Detail("Conditional", true,
+                        "To install a MAK/volume Office key or replace a wrong Office key (this is the documented change-key route).",
+                        "Để cài khóa Office MAK/volume hoặc thay khóa Office sai (đây là cách đổi khóa theo tài liệu).",
+                        "'Product key installation successful' or an error. Then run Activate Office (/act).",
+                        "'Product key installation successful' hoặc lỗi. Sau đó chạy Kích hoạt Office (/act).",
+                        "Reinstall the previous Office key with /inpkey again; record its last 5 (/dstatus) before replacing.",
+                        "Cài lại khóa Office trước đó bằng /inpkey; ghi 5 ký tự cuối (/dstatus) trước khi thay.",
+                        "Volume-license Office only; retail/Microsoft 365 Office uses account/Switch License instead of ospp.vbs.",
+                        "Chỉ Office bản volume; Office retail/Microsoft 365 dùng tài khoản/Switch License thay cho ospp.vbs."),
                 Office("Manage", "act", "Activate Office", "Kích hoạt Office",
-                    "Attempts Office activation now; contacts Microsoft or your organization KMS host.",
-                    "Kích hoạt Office ngay; liên hệ Microsoft hoặc máy chủ KMS của tổ chức bạn.",
-                    "REVIEW", InputKind.None, true),
+                    "Activates the installed Office product keys now.",
+                    "Kích hoạt ngay các khóa Office đang cài.",
+                    "REVIEW", InputKind.None, true)
+                    .Detail("Conditional", true,
+                        "Right after /inpkey, or after joining the organization network for KMS activation.",
+                        "Ngay sau /inpkey, hoặc sau khi vào mạng tổ chức để kích hoạt KMS.",
+                        "'Product activation successful' or an error code. Verify with /dstatus.",
+                        "'Product activation successful' hoặc mã lỗi. Kiểm tra lại bằng /dstatus.",
+                        "Activation needs no undo; a wrong key is corrected with /inpkey + /act.",
+                        "Kích hoạt không cần hoàn tác; khóa sai được sửa bằng /inpkey + /act.",
+                        "MAK activates with Microsoft, GVLK/KMS client activates against the organization KMS host; volume Office only.",
+                        "MAK kích hoạt với Microsoft, GVLK/KMS client kích hoạt với máy chủ KMS của tổ chức; chỉ Office volume."),
                 Office("Manage", "unpkey", "Uninstall Office key (last 5)", "Gỡ khóa Office (5 ký tự cuối)",
-                    "Uninstalls the Office key identified by the last 5 characters in the field above (see Office Status first).",
-                    "Gỡ khóa Office theo 5 ký tự cuối trong ô nhập ở trên (xem Office Status trước để biết).",
-                    "HIGH-ATTENTION", InputKind.OfficeLast5, true),
-                Office("Manage", "chngpid", "Change Office product key (legacy)", "Đổi khóa Office (cũ)",
-                    "Legacy ospp.vbs option to change the product key using the Product key field above. Newer Office may not support /chngpid - prefer Install Office key (/inpkey) there.",
-                    "Tùy chọn ospp.vbs cũ để đổi khóa bằng ô Khóa sản phẩm ở trên. Office mới có thể không hỗ trợ /chngpid - nên dùng Cài khóa Office (/inpkey).",
-                    "REVIEW", InputKind.ProductKey, true),
+                    "Uninstalls the Office key identified by the last 5 characters in the field above.",
+                    "Gỡ khóa Office theo 5 ký tự cuối trong ô nhập ở trên.",
+                    "HIGH-ATTENTION", InputKind.OfficeLast5, true)
+                    .Detail("Conditional", true,
+                        "To remove a wrong/extra Office key shown by /dstatus or /dstatusall before installing the correct one.",
+                        "Để gỡ khóa Office sai/thừa hiện qua /dstatus hoặc /dstatusall trước khi cài khóa đúng.",
+                        "'Product key uninstall successful'; that Office license is then unlicensed until a valid key is installed.",
+                        "'Product key uninstall successful'; bản quyền Office đó chưa có khóa cho đến khi cài khóa hợp lệ.",
+                        "Reinstall the full key with /inpkey (last 5 alone cannot restore it), then /act.",
+                        "Cài lại khóa đầy đủ bằng /inpkey (chỉ 5 ký tự cuối không khôi phục được), rồi /act.",
+                        "Value must be exactly the last five characters as displayed by /dstatus; volume Office only.",
+                        "Giá trị phải đúng 5 ký tự cuối như /dstatus hiển thị; chỉ Office volume."),
 
                 // ---- Office · KMS (CMD, ospp.vbs) ----
                 Office("KMS", "sethst", "Set Office KMS host", "Đặt máy chủ KMS cho Office",
                     "Points Office at your organization KMS host (field above). Only a host you type - no public KMS.",
                     "Trỏ Office tới máy chủ KMS của tổ chức bạn (ô nhập ở trên). Chỉ máy chủ bạn tự nhập - không dùng KMS công cộng.",
-                    "REVIEW", InputKind.KmsHost, true),
+                    "REVIEW", InputKind.KmsHost, true)
+                    .Detail("Conditional", true,
+                        "On organization volume Office machines whose KMS host is not auto-discovered.",
+                        "Trên máy Office volume của tổ chức khi máy chủ KMS không được tự dò thấy.",
+                        "KMS host name is set (registry KeyManagementServiceName). Then run /act on the organization network.",
+                        "Tên máy chủ KMS được đặt (registry KeyManagementServiceName). Sau đó chạy /act trong mạng tổ chức.",
+                        "Remove Office KMS host (/remhst) clears it and resets the port to 1688.",
+                        "Xóa máy chủ KMS của Office (/remhst) sẽ xóa và đặt lại cổng 1688.",
+                        "Only with a KMS client (GVLK) Office install and a reachable organization host; never a public KMS.",
+                        "Chỉ với Office KMS client (GVLK) và máy chủ tổ chức truy cập được; không bao giờ dùng KMS công cộng."),
                 Office("KMS", "setprt", "Set Office KMS port", "Đặt cổng KMS cho Office",
                     "Sets the Office KMS port from the Port field above (default 1688).",
                     "Đặt cổng KMS cho Office từ ô Cổng ở trên (mặc định 1688).",
-                    "REVIEW", InputKind.KmsPort, true),
+                    "REVIEW", InputKind.KmsPort, true)
+                    .Detail("Conditional", true,
+                        "Only when the organization KMS host listens on a non-default port.",
+                        "Chỉ khi máy chủ KMS của tổ chức nghe ở cổng khác mặc định.",
+                        "KMS port is set (registry KeyManagementServicePort). Then run /act.",
+                        "Cổng KMS được đặt (registry KeyManagementServicePort). Sau đó chạy /act.",
+                        "Set it back to 1688 with /setprt, or /remhst resets host + port to default.",
+                        "Đặt lại 1688 bằng /setprt, hoặc /remhst đặt lại máy chủ + cổng về mặc định.",
+                        "Default is 1688; changing it without a matching host port breaks KMS activation.",
+                        "Mặc định là 1688; đổi mà không khớp cổng máy chủ sẽ làm hỏng kích hoạt KMS."),
                 Office("KMS", "remhst", "Remove Office KMS host", "Xóa máy chủ KMS của Office",
                     "Removes the Office KMS host name and resets the port to 1688.",
                     "Xóa tên máy chủ KMS của Office và đặt lại cổng 1688.",
-                    "REVIEW", InputKind.None, true),
+                    "REVIEW", InputKind.None, true)
+                    .Detail("Conditional", true,
+                        "When Office was pointed at a wrong/old KMS host, to return to DNS auto-discovery.",
+                        "Khi Office bị trỏ tới máy chủ KMS sai/cũ, để quay lại tự dò DNS.",
+                        "KMS host name removed, port reset to 1688; next /act uses auto-discovery.",
+                        "Tên máy chủ KMS đã xóa, cổng đặt lại 1688; lần /act tiếp theo dùng tự dò tìm.",
+                        "Set Office KMS host (/sethst) and port (/setprt) again if a fixed host is required.",
+                        "Đặt lại máy chủ KMS Office (/sethst) và cổng (/setprt) nếu cần máy chủ cố định.",
+                        "Volume Office only; has no effect on Windows KMS settings (use /ckms for Windows).",
+                        "Chỉ Office volume; không ảnh hưởng cài đặt KMS của Windows (dùng /ckms cho Windows)."),
             };
         }
 

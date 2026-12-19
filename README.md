@@ -1138,6 +1138,22 @@ confirms. Never prune the last owner-confirmed baseline backup until a newer
 owner-confirmed baseline replaces it (that protected baseline may temporarily make the
 total 5 + 1). Never delete backups silently or as a side effect of another task.
 
+## 🔒 Overview Protected — Global Rule (owner-approved 2026-12-19)
+
+Overview is complete. **Do not touch code affecting Overview without explicit owner
+confirmation** — including `OverviewPanel`, Overview helpers, its navigation/deep links,
+shared helpers it depends on, and layout/theme changes that alter its rendering. If another
+batch needs such a change, stop and ask the owner first; keep shared helpers Overview
+depends on even when removing duplicate UI elsewhere.
+
+## 📋 Version Diff Maintenance — Global Rule (owner-approved 2026-12-19)
+
+Maintain `VERSION_DIFF_1.0.3_vs_1.0.2.md` in **every batch** that changes user-visible
+behaviour, packaging, safety, or known limitations: Added / Changed / Removed / Fixed /
+Security / Known partials, with source batch and proof status. The final GitHub Release
+changelog is generated from this diff after CI green + Windows smoke + owner confirmation;
+never mark an item confirmed without evidence.
+
 ## 📝 GitHub Release Changelog Format (owner-approved)
 
 Owner-approved 2026-12-19 for **all future** ready-to-copy GitHub Release changelogs

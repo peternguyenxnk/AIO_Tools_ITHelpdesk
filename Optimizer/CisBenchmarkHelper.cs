@@ -6,8 +6,26 @@ using Microsoft.Win32;
 
 namespace Optimizer {
     /// <summary>
-    /// Windows 11 CIS Benchmark Engine &amp; Safety Restore Point / Default Rollback Helper.
+    /// CIS Benchmark scoring profiles. Windows 11 is the default;
+    /// Windows 10 is an explicit user choice persisted in Options
+    /// (Options.CisScoringProfile). A profile only decides which of
+    /// the probed subset controls are counted in the app score; it
+    /// never claims the full CIS Benchmark for either Windows version.
+    /// </summary>
+    internal enum CisScoringProfile {
+        Windows11 = 0,
+        Windows10 = 1
+    }
+
+    /// <summary>
+    /// CIS Benchmark Engine &amp; Safety Restore Point / Default Rollback Helper.
     /// Every control probes live Windows Registry or Service state and documents operational impact.
+    /// The catalog is a 19-control subset originally recorded against
+    /// Windows 11; the Windows 10 profile counts the 18 controls whose
+    /// probed setting also exists on Windows 10 and does not count the
+    /// Windows Copilot control (see AppliesToWindows10). CIS IDs are
+    /// shown exactly as recorded in the app data; numbering in the
+    /// official Windows 10 Benchmark may differ and is not invented here.
     /// </summary>
     internal static class CisBenchmarkHelper {
         internal sealed class CisControl {
@@ -32,6 +50,27 @@ namespace Optimizer {
             public bool PassWhenNotEqual { get; set; } // e.g., DisableRealtimeMonitoring != 1
             public bool PassWhenLessOrEqual { get; set; } // e.g., InactivityTimeoutSecs <= 900 && > 0
 
+            // Scoring-profile applicability of this probed setting.
+            // Both default to true; a control is only marked false
+            // when the probed setting itself is specific to one
+            // Windows version in this subset (currently only the
+            // Windows Copilot policy, Windows 11 profile only).
+            public bool AppliesToWindows11 { get; set; } = true;
+            public bool AppliesToWindows10 { get; set; } = true;
+
+            public bool AppliesTo(CisScoringProfile profile)
+            {
+                return profile == CisScoringProfile.Windows10
+                    ? AppliesToWindows10 : AppliesToWindows11;
+            }
+
+            // True after ProbeAll(controls, profile) when this control
+            // is not counted in the selected profile. It is shown as
+            // N/A and excluded from the score denominator, never as
+            // PASS, and Apply/Restore from the CIS tab are blocked
+            // until the user switches to a profile that counts it.
+            public bool ExcludedByProfile { get; set; }
+
             public bool IsCompliant { get; set; }
             public string CurrentValueText { get; set; }
             // Batch 2 (v1.0.3): N/A = cannot / need not be assessed on this
@@ -44,7 +83,10 @@ namespace Optimizer {
             }
         }
 
-        internal static List<CisControl> GetWindows11Controls()
+        // Full probed catalog (19 controls), regardless of scoring
+        // profile. The CIS tab shows every row and marks controls the
+        // selected profile does not count, instead of hiding them.
+        internal static List<CisControl> GetCatalogControls()
         {
             return new List<CisControl>
             {
@@ -327,10 +369,15 @@ namespace Optimizer {
                 {
                     CisId = "18.10.93.1",
                     Level = "L1",
-                    Category = "Windows 11 AI & Privacy",
+                    Category = "AI & Privacy",
                     Title = "Turn Off Windows Copilot AI Assistant",
                     RiskLevel = "Low",
-                    ImpactComment = "Prevents corporate data from being pasted into consumer Windows Copilot sidebar. Safe for all enterprise Windows 11 endpoints.",
+                    // Windows 11 profile only in this subset: the
+                    // probed TurnOffWindowsCopilot policy targets the
+                    // Windows 11 Copilot sidebar, so the Windows 10
+                    // profile does not count this control.
+                    AppliesToWindows10 = false,
+                    ImpactComment = "Prevents corporate data from being pasted into consumer Windows Copilot sidebar. Safe for all enterprise Windows 11 endpoints. Not counted in the Windows 10 scoring profile.",
                     RegistryDisplayPath = @"HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot\TurnOffWindowsCopilot",
                     Hive = RegistryHive.CurrentUser,
                     SubKey = @"Software\Policies\Microsoft\Windows\WindowsCopilot",
@@ -342,16 +389,86 @@ namespace Optimizer {
             };
         }
 
+        // Compatibility wrapper: existing callers (MainForm global
+        // restore) restore defaults for the whole catalog, whatever
+        // scoring profile the CIS tab currently shows.
+        internal static List<CisControl> GetWindows11Controls()
+        {
+            return GetCatalogControls();
+        }
+
+        internal static string ProfileName(CisScoringProfile profile)
+        {
+            return profile == CisScoringProfile.Windows10 ? "Windows 10" : "Windows 11";
+        }
+
+        internal static int CountForProfile(List<CisControl> controls, CisScoringProfile profile)
+        {
+            if (controls == null) return 0;
+            int count = 0;
+            foreach (var c in controls)
+                if (c.AppliesTo(profile)) count++;
+            return count;
+        }
+
+        // Persisted profile choice. Stored as a readable string in
+        // Options.CisScoringProfile ("Windows11" default / "Windows10")
+        // so existing settings files without the field keep the
+        // Windows 11 default and unknown values fall back to it.
+        internal static CisScoringProfile LoadSavedProfile()
+        {
+            try
+            {
+                string saved = OptionsHelper.CurrentOptions == null
+                    ? null : OptionsHelper.CurrentOptions.CisScoringProfile;
+                if (string.Equals(saved, "Windows10", StringComparison.OrdinalIgnoreCase))
+                    return CisScoringProfile.Windows10;
+            }
+            catch { }
+            return CisScoringProfile.Windows11;
+        }
+
+        internal static void SaveProfile(CisScoringProfile profile)
+        {
+            try
+            {
+                if (OptionsHelper.CurrentOptions == null) return;
+                OptionsHelper.CurrentOptions.CisScoringProfile =
+                    profile == CisScoringProfile.Windows10 ? "Windows10" : "Windows11";
+                OptionsHelper.SaveSettings();
+            }
+            catch { }
+        }
+
         internal static void ProbeAll(List<CisControl> controls)
         {
+            ProbeAll(controls, CisScoringProfile.Windows11);
+        }
+
+        internal static void ProbeAll(List<CisControl> controls, CisScoringProfile profile)
+        {
+            if (controls == null) return;
             foreach (var c in controls)
             {
+                if (!c.AppliesTo(profile))
+                {
+                    // Honest subset difference: shown, labelled and
+                    // excluded from the score, never probed as if
+                    // the setting applied to this profile.
+                    c.ExcludedByProfile = true;
+                    c.IsCompliant = false;
+                    c.IsNotApplicable = true;
+                    c.CurrentValueText = "Not counted in " + ProfileName(profile) + " profile";
+                    continue;
+                }
+                c.ExcludedByProfile = false;
                 ProbeControl(c);
             }
         }
 
         internal static void ProbeControl(CisControl c)
         {
+            c.ExcludedByProfile = false;
             c.IsNotApplicable = false;
             if (c.IsService)
             {
@@ -449,6 +566,12 @@ namespace Optimizer {
         internal static bool ApplyControl(CisControl c, out string error)
         {
             error = string.Empty;
+            if (c != null && c.ExcludedByProfile)
+            {
+                error = "This control is not counted in the selected scoring profile; " +
+                    "switch the CIS Benchmark scoring profile to apply it.";
+                return false;
+            }
             try
             {
                 if (c.IsService)
@@ -507,6 +630,12 @@ namespace Optimizer {
         internal static bool RestoreControlDefault(CisControl c, out string error)
         {
             error = string.Empty;
+            if (c != null && c.ExcludedByProfile)
+            {
+                error = "This control is not counted in the selected scoring profile; " +
+                    "switch the CIS Benchmark scoring profile to restore it from this tab.";
+                return false;
+            }
             try
             {
                 if (c.IsService)
@@ -550,7 +679,9 @@ namespace Optimizer {
         // ===== Batch 2 (v1.0.3) Detailed CIS checklist metadata =====
         // Honesty rules (see README/CHECKPOINT): the 19 controls below are
         // the subset this app has always probed; this is NOT the full CIS
-        // Microsoft Windows 11 Benchmark. Level (L1/L2) is the profile
+        // Microsoft Windows 11 Benchmark, and the Windows 10 scoring
+        // profile (18 counted controls) is NOT the full CIS Microsoft
+        // Windows 10 Benchmark either. Level (L1/L2) is the profile
         // recorded in the existing app data. Per CIS (cisecurity.org
         // Benchmarks FAQ), Level 1 is the base profile that can be applied
         // fairly promptly without extensive impact, and Level 2 is
@@ -561,13 +692,43 @@ namespace Optimizer {
         // version, so scored status is shown as not recorded and every
         // applicable item is weighted equally (see ScoreMethodology).
         // No CIS IDs are invented here: the catalog is keyed by the
-        // CisId values already present in GetWindows11Controls().
+        // CisId values already present in GetCatalogControls().
 
         internal const string ScoreMethodology =
-            "Score = PASS / applicable items x 100. Applicable = probed PASS or FAIL; " +
-            "N/A items (service not installed or probe error) are excluded from the denominator, never counted as PASS. " +
+            "Score = PASS / applicable items x 100. Applicable = probed PASS or FAIL in the selected scoring profile; " +
+            "N/A items (service not installed, probe error, or not counted in the selected profile) are excluded from the denominator, never counted as PASS. " +
             "Every applicable item has equal weight (100 / applicable count) because the app data records no CIS scored/not-scored flag or per-item weight. " +
-            "This is an app score over the 19 probed controls only, not a full CIS Benchmark score or compliance claim.";
+            "This is an app score over the probed subset only, not a full CIS Benchmark score or compliance claim.";
+
+        // Profile-specific methodology line for the CIS tab header and
+        // hover text. Counts are computed from the real catalog, so
+        // the text can never claim more controls than the app probes.
+        internal static string ScoreMethodologyFor(List<CisControl> controls, CisScoringProfile profile)
+        {
+            int catalog = controls == null ? 0 : controls.Count;
+            int counted = CountForProfile(controls, profile);
+            int notCounted = catalog - counted;
+            string text = ProfileName(profile) + " profile: " + counted + " of " + catalog +
+                " catalog controls counted";
+            if (notCounted > 0)
+                text += ", " + notCounted + " not counted in this profile (shown as N/A, excluded from the score)";
+            text += ". " + ScoreMethodology;
+            if (profile == CisScoringProfile.Windows10)
+                text += " CIS IDs are shown as recorded in the app data; numbering in the official Windows 10 Benchmark may differ.";
+            return text;
+        }
+
+        internal static string ProfileApplicabilityText(CisControl c, CisScoringProfile profile)
+        {
+            if (c == null) return string.Empty;
+            if (!c.AppliesTo(profile))
+                return "Not counted in the " + ProfileName(profile) +
+                    " profile (excluded from the score, never counted as PASS). " +
+                    "Không tính trong hồ sơ " + ProfileName(profile) +
+                    " (loại khỏi điểm, không bao giờ tính là PASS).";
+            return "Counted in the " + ProfileName(profile) + " profile. " +
+                "Được tính trong hồ sơ " + ProfileName(profile) + ".";
+        }
 
         internal sealed class CisCheckDetail {
             public string MeaningEn { get; set; }
@@ -582,6 +743,9 @@ namespace Optimizer {
             public int Pass { get; set; }
             public int Fail { get; set; }
             public int NotApplicable { get; set; }
+            // Subset of NotApplicable excluded only because the
+            // selected scoring profile does not count the control.
+            public int ExcludedByProfile { get; set; }
             public int Percent { get; set; }
             public double PerItemWeightPercent { get; set; }
             public int Level1Pass { get; set; }
@@ -597,7 +761,12 @@ namespace Optimizer {
             score.Total = controls.Count;
             foreach (CisControl c in controls)
             {
-                if (c.IsNotApplicable) { score.NotApplicable++; continue; }
+                if (c.IsNotApplicable)
+                {
+                    score.NotApplicable++;
+                    if (c.ExcludedByProfile) score.ExcludedByProfile++;
+                    continue;
+                }
                 score.Applicable++;
                 if (c.IsCompliant) score.Pass++; else score.Fail++;
                 if (c.Level == "L1")
@@ -646,7 +815,8 @@ namespace Optimizer {
         // Level 1 + Low risk. Everything else is per-item only.
         internal static bool IsSafeForBulk(CisControl c)
         {
-            return c != null && c.Level == "L1" && c.RiskLevel == "Low";
+            return c != null && !c.ExcludedByProfile && !c.IsNotApplicable
+                && c.Level == "L1" && c.RiskLevel == "Low";
         }
 
         static CisCheckDetail Detail(string meaningEn, string meaningVn, string breakEn, string breakVn)
@@ -754,8 +924,8 @@ namespace Optimizer {
             { "18.10.93.1", Detail(
                 "The consumer Windows Copilot sidebar is turned off for the current user, reducing accidental pasting of company data into it.",
                 "Thanh bên Windows Copilot bản tiêu dùng bị tắt cho người dùng hiện tại, giảm việc lỡ dán dữ liệu công ty vào đó.",
-                "Low break risk: Copilot sidebar users lose it; this does not remove Microsoft 365 Copilot in Office apps. Applies per-user (HKCU).",
-                "Rủi ro thấp: người dùng thanh bên Copilot sẽ mất nó; mục này không gỡ Microsoft 365 Copilot trong ứng dụng Office. Áp dụng theo từng người dùng (HKCU).") },
+                "Low break risk: Copilot sidebar users lose it; this does not remove Microsoft 365 Copilot in Office apps. Applies per-user (HKCU). Counted in the Windows 11 profile only; not counted in the Windows 10 profile.",
+                "Rủi ro thấp: người dùng thanh bên Copilot sẽ mất nó; mục này không gỡ Microsoft 365 Copilot trong ứng dụng Office. Áp dụng theo từng người dùng (HKCU). Chỉ tính trong hồ sơ Windows 11; không tính trong hồ sơ Windows 10.") },
         };
 
         internal static CisCheckDetail GetDetail(CisControl c)

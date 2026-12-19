@@ -19,6 +19,15 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### License copy button + Fonts preview + layout guard (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-copybtn-fonts-layout_2026-12-19/` local-only, verified exclusions, never commit.
+- **License Commands:** row-click / "Click to copy" removed. Each command: Title + [Copy] button beside it, Verified/Conditional + risk badges, detailed Purpose/When/Result/Admin/Risk/Undo in app language, selectable read-only command below with live ProductKey/KMSHost/Port/Last5 substitution; invalid/missing input or missing ospp/slmgr disables Copy with reason. Copy-only, key cleared after copy, log ID only.
+- **Command verification (Microsoft docs):** 24 rows kept — 8 Verified, 16 Conditional, 0 Deprecated shipped. Office ospp is volume-LTSC only (not Microsoft 365); `/chngpid` absent from current Microsoft ospp table, removed and replaced by documented `/dstatusall`.
+- **Integrator Fonts preview:** root cause absolute bounds + fixed 16pt + assumed caption height clipped sample and left huge blank. Now measured AutoSize wrap, bounded font stepping, caption/sample/footer measured, contrast primary, scroll only if needed.
+- **Anti-overlap guard:** `PanelUi.AuditGeometry/AssertGeometry/PreferredTextHeight` log-only geometry checks; DESIGN_SYSTEM §10 prevention rules. Overview untouched.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 188 files exit 0; i18n 678/678; nav 26. Windows/CI not yet proven.
+
 ### License Commands invisible rows fix (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_license-commands-rows_2026-12-19/` local-only, never commit.

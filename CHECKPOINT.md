@@ -1,3 +1,10 @@
+### License copy button + Fonts preview + layout guard (2026-12-19, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_license-copybtn-fonts-layout_2026-12-19/` local-only verified.
+- License Commands: no row-click/Click-to-copy; Title+[Copy], Verified/Conditional+risk badges, detailed Purpose/When/Result/Admin/Risk/Undo app-language, selectable readonly command, live substitution, invalid disables Copy with reason. 24 commands Microsoft-docs verified: 8 Verified/16 Conditional/0 Deprecated; `/chngpid` replaced by `/dstatusall`; ospp volume-LTSC only.
+- Integrator Fonts preview measured AutoSize/bounded font/contrast; PanelUi geometry guard + DESIGN_SYSTEM §10. Overview untouched.
+- Roslyn 188 exit 0, i18n 678/678, nav 26; Windows pending. Next: push, CI, ZIP after b20261219.0924.52, smoke License copy/select + Fonts preview DPI/light-dark, check [Geometry] logs.
+
 ### License Commands invisible rows fix (2026-12-19, pending CI + Windows smoke)
 
 - Backup `_backup_Pre_1.0.3_license-commands-rows_2026-12-19/` local-only.

@@ -42,6 +42,13 @@
 
 ## 📋 Project-Specific Rules
 
+### Anti-overlap / anti-clip layout rule (owner, 2026-12-19)
+
+- Text containers use measured AutoSize rows with wrap (`MaximumSize` width cap); never fixed text height, never `Dock=Fill` inside AutoSize rows, never absolute bounds for wrapping text, never assumed caption heights.
+- Body text dark/muted; accent/risk colors only on headings/badges. Right inset inside padding; vertical scroll only.
+- Changed panels call `PanelUi.AuditGeometry` (log-only) and are screenshot-gated EN/VN × light/dark × DPI 100/150/200 before any "fixed" claim. See `docs/DESIGN_SYSTEM.md` §10.
+- Overview is protected: no Overview-affecting code without explicit owner confirmation.
+
 ### Version & Baseline
 
 - **Current:** v1.0.3 Preview **in progress** since 2026-12-19 (Batch 0: backup + roadmap + version bump; scope

@@ -392,7 +392,7 @@ namespace Optimizer {
                     "): " + p.Steps[i].UndoEn);
             }
             sb.AppendLine();
-            sb.AppendLine("App-level undo: Restore & Undo tab (tweak history, Global " +
+            sb.AppendLine("App-level undo: History & Recovery > Restore & Undo subtab (tweak history, Global " +
                 "Restore Defaults, restore-point list).");
             sb.AppendLine(_restorePointCreated
                 ? "System Restore: the point created at playbook start is available in " +

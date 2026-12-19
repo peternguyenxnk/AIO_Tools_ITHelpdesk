@@ -259,20 +259,52 @@ namespace Optimizer {
             }
             string probe = Path.Combine(Path.GetTempPath(),
                 "aio_yara_probe_" + Guid.NewGuid().ToString("N") + ".tmp");
+            string indexFile = null;
             try
             {
                 File.WriteAllBytes(probe, new byte[0]);
                 List<string> args = new List<string>();
-                args.AddRange(rulePaths);
+                args.AddRange(RuleArguments(rulePaths, out indexFile));
                 args.Add(probe);
-                ProcessResult result = RunProcess(enginePath, args.ToArray(), 60, CancellationToken.None, null);
+                // Large packs (e.g. YARA Forge core, thousands of
+                // rules in one file) need longer than the old 60 s
+                // compile probe on slow helpdesk PCs.
+                ProcessResult result = RunProcess(enginePath, args.ToArray(), 180, CancellationToken.None, null);
                 diagnostics = (result.StdErr + Environment.NewLine + result.StdOut).Trim();
                 return result.ExitCode == 0 && !result.TimedOut;
             }
             finally
             {
                 try { if (File.Exists(probe)) File.Delete(probe); } catch { }
+                try { if (indexFile != null && File.Exists(indexFile)) File.Delete(indexFile); } catch { }
             }
+        }
+
+        /// <summary>
+        /// Rule file arguments for the engine. With many rule files
+        /// (community packs can hold hundreds) the Windows command
+        /// line (~32k characters) overflows, so a temporary index
+        /// file with YARA include statements is passed instead.
+        /// The caller deletes <paramref name="indexFile"/> afterwards.
+        /// </summary>
+        static List<string> RuleArguments(IList<string> rulePaths, out string indexFile)
+        {
+            indexFile = null;
+            long totalLength = 0;
+            foreach (string path in rulePaths) totalLength += (path ?? string.Empty).Length + 3;
+            if (rulePaths.Count <= 20 && totalLength <= 8000)
+                return new List<string>(rulePaths);
+            indexFile = Path.Combine(Path.GetTempPath(),
+                "aio_yara_index_" + Guid.NewGuid().ToString("N") + ".yar");
+            StringBuilder sb = new StringBuilder();
+            foreach (string path in rulePaths)
+            {
+                string escaped = Path.GetFullPath(path)
+                    .Replace("\\", "\\\\").Replace("\"", "\\\"");
+                sb.Append("include \"").Append(escaped).AppendLine("\"");
+            }
+            File.WriteAllText(indexFile, sb.ToString(), new UTF8Encoding(false));
+            return new List<string> { indexFile };
         }
 
         // ------------------------------------------------------------------ scan targets
@@ -382,7 +414,8 @@ namespace Optimizer {
                     "-p", threads.ToString(CultureInfo.InvariantCulture)
                 };
                 if (target.Kind == TargetKind.Folder && recursive) args.Add("-r");
-                args.AddRange(result.RuleFiles);
+                string indexFile;
+                args.AddRange(RuleArguments(result.RuleFiles, out indexFile));
                 args.Add(target.Kind == TargetKind.Process
                     ? target.ProcessId.ToString(CultureInfo.InvariantCulture)
                     : target.Path);
@@ -406,6 +439,7 @@ namespace Optimizer {
                 if (run.ExitCode != 0 && result.Findings.Count == findingsBefore &&
                     stderr.Length == 0 && !run.Cancelled && !run.TimedOut)
                     result.Errors.Add(target.Display + ": yara64.exe exited with code " + run.ExitCode + ".");
+                try { if (indexFile != null && File.Exists(indexFile)) File.Delete(indexFile); } catch { }
             }
 
             return FinishScan(result);
