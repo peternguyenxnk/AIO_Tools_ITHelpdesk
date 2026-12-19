@@ -19,6 +19,43 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### License command subtab + PowerShell (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-commands_2026-12-19/` local-only (Optimizer +
+  `version.txt` 1.0.3 + README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS; 6 entries,
+  exclusions verified — no `01_OriginalSourceCode`/`02_ProjectDocuments`/`00_Project_MGMT`/
+  `config.js`/other backups/`.git`/`bin`/`obj`; never commit). Keep-5 note: nothing pruned.
+- **Diagnosis (owner screenshot):** admin buttons ran `cscript` hidden
+  (`CreateNoWindow`, redirected output into a small detail box) and the 4 inputs had no
+  visible labels (placeholder only in tooltip/AccessibleName, key box masked, fixed-height
+  flow row) — commands seemed not to work and inputs were unidentifiable.
+- **License Commands subtab:** Software & License gains `3 · License Commands / Lệnh bản
+  quyền` (main nav stays 27), grouped Windows `slmgr.vbs`
+  (/dli /dlv /xpr /ipk /ato /upk /cpky /rearm /skms /ckms) and Office `ospp.vbs`
+  (/dstatus /inpkey /unpkey /act /sethst /remhst). Each row: name + description EN/VN,
+  exact monospace command (`& '<System32>\cscript.exe' //nologo '<script>' /option`),
+  risk badge LOW/REVIEW/HIGH-ATTENTION, hover EN/VN.
+- **Click = copy + run:** left-click copies the exact command and runs it in a visible
+  elevated PowerShell `-NoExit` window; script passed as `-EncodedCommand`
+  (Base64 UTF-16LE), validated substitutions only (5x5 key `XXXXX-…`, KMS host/port,
+  Office last-5), placeholders replaced only after validation, destructive/input
+  commands prompt + confirm (default No) before copy/run. UAC decline is reported
+  honestly (command stays on clipboard). KMS only owner-typed organization host; no
+  public KMS/piracy aids.
+- **ospp.vbs:** documented paths checked (root\Office16, Office16, root\Office15,
+  Office15, Office14 in both Program Files roots); not-found is shown honestly with the
+  checked paths and no fake command is copied/run. Re-check button rebuilds rows.
+- **Full key + vault:** EN/VN explanation — OA3 full when present, installed
+  Windows/Office partial last-5 only, digital license may have no full key, no
+  `DigitalProductId` decoding. Optional owner-entered key vault, DPAPI CurrentUser
+  (`%APPDATA%\AIO_Tools_ITHelpdesk\license-key-vault.dpapi`), masked list, explicit
+  show/copy, delete with confirm, never logged/exported/reported.
+- **Inputs/layout:** every input has a visible EN/VN label; standard 18/13/10/9 type,
+  auto-height wrapping rows, no clipping, light/dark row/badge theming.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 187 files exit 0; i18n
+  671/671 EN/VN; nav 27. NOT Windows-proven.
+- **Commit:** `Preview_1.0.3_License command subtab PowerShell`.
+
 ### License admin + colored tab icons (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_license-icons_2026-12-19/` local-only; never commit.

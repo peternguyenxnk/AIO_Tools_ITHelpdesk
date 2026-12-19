@@ -234,6 +234,33 @@ Based on MyLabs monitoring requirements, prioritize:
 agent repeats it. Read this section before writing code.**
 
 <details>
+<summary><strong>2026-12-19 - License admin buttons "seem not to work": hidden cscript + unlabeled inputs</strong></summary>
+
+- **Root cause:** License admin actions ran `cscript.exe` hidden (`CreateNoWindow`,
+  redirected stdout into a small detail box) so the owner saw no window and no obvious
+  output; the four inputs (key/KMS host/port/Office last-5) had no visible labels —
+  placeholder text lived only in the hover tooltip/`AccessibleName`, the key box was
+  masked, and all 16 buttons + inputs shared one fixed-height wrapping flow row.
+- **Fix:** Converted to a License Commands subtab of exact-command rows (name/description
+  EN/VN, monospace `cscript //nologo` full-path command, risk badge). Left-click copies
+  the exact command and runs it in a visible elevated PowerShell `-NoExit` window via
+  `-EncodedCommand` (Base64 UTF-16LE — never interpolated shell text; substitutions are
+  regex-validated key/host/port/last-5 only). Input/destructive commands prompt +
+  confirm (default No) before copy/run. Every input has a visible EN/VN label.
+- **Prevention:** **Admin/system commands the owner triggers must be visible: show the
+  exact command before running, run it in a visible window that stays open, and label
+  every input visibly (tooltip-only placeholders are unlabeled inputs). Never build a
+  shell/PowerShell string from unvalidated input — validate, then EncodedCommand.
+  Destructive actions confirm with default No before any side effect (including
+  clipboard). KMS hosts are owner-typed organization servers only; never suggest or
+  bundle a public KMS. Full installed Windows/Office keys are not documented-readable
+  (partial last-5 only; OA3 is the full-key exception; digital license may have none) —
+  never decode DigitalProductId; owner-entered keys go in the DPAPI vault only and are
+  never logged/exported/reported.**
+
+</details>
+
+<details>
 <summary><strong>2026-12-19 - Tab merges (Apps & Startup 31->30, Hardware 30->29, Network 29->27): host-wrapper prevention</strong></summary>
 
 - **Risk:** Merging two standalone tabs by rewriting panels or moving controls one-by-one breaks

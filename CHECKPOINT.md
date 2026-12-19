@@ -64,6 +64,39 @@
 
 <!-- toc:end -->
 
+## License command subtab + PowerShell (2026-12-19)
+
+### License command subtab + PowerShell (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-commands_2026-12-19/` local-only (6 entries:
+  Optimizer + `version.txt` 1.0.3 + 4 docs; exclusions verified; never commit).
+  Keep-5: nothing pruned (pruning needs verified replacement + owner-confirmed list).
+- **Diagnosis:** hidden cscript + buried output + 4 unlabeled inputs (tooltip-only
+  placeholders, masked key box, fixed-height flow) made admin commands seem broken.
+- **Change:** admin buttons converted to `3 · License Commands / Lệnh bản quyền`
+  subtab (nav 27 unchanged), Windows/Office groups, 16 documented commands with
+  name/description EN/VN, exact monospace `cscript //nologo` command, risk badge.
+  Left-click = copy exact command + visible elevated PowerShell `-NoExit`
+  (`-EncodedCommand` Base64 UTF-16LE, validated substitutions, prompt for
+  key/KMS host-port/last-5, destructive confirm default No before copy/run).
+  ospp.vbs documented-path search (Office16/15/14, both Program Files roots),
+  honest not-found, re-check button. Full-key EN/VN explanation (OA3 full;
+  installed partial last-5; digital license may have none; no DigitalProductId
+  decoding) + optional DPAPI-CurrentUser owner key vault (explicit show/copy,
+  delete, never logged/exported/reported). Labeled inputs, 18/13/10/9 type,
+  auto-height wrap, light/dark.
+- **Files:** `Optimizer/LicenseAdminHelper.cs`,
+  `Optimizer/Controls/SoftwareLicensePanel.cs`,
+  `Optimizer/Resources/i18n/EN.json`, `Optimizer/Resources/i18n/VN.json`,
+  README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 187 files exit 0;
+  i18n 671/671; nav 27. NOT Windows-proven — smoke: open License Commands,
+  click /dli (UAC, PS window stays, output visible, clipboard = exact command),
+  click a destructive row and answer No (nothing copied/run), prompt validation
+  rejects a bad key/host, Office rows match ospp.vbs presence, vault save/show/
+  copy/delete, light+dark, VN labels, no clipping at 125/150% DPI.
+- **Commit:** `Preview_1.0.3_License command subtab PowerShell`.
+
 ## License admin + colored tab icons (2026-12-19)
 
 ### License admin + colored tab icons (2026-12-19, pending CI + Windows smoke)
