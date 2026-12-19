@@ -35,6 +35,16 @@ namespace Optimizer {
         public Color OnAccent { get; private set; }
         public Color Selection { get; private set; }
         public Color ToggleOff { get; private set; }
+        // One toggle language everywhere (General redesign 2026-12-19):
+        // ON is always this Fluent blue, OFF always neutral slate -
+        // never the user accent (purple) or a black knob, in either theme.
+        public Color ToggleOn { get; private set; }
+        public Color ToggleOnHover { get; private set; }
+        public Color ToggleOnPressed { get; private set; }
+        public Color ToggleOnText { get; private set; }
+        public Color ToggleOnKnob { get; private set; }
+        public Color ToggleOffTrack { get; private set; }
+        public Color ToggleOffKnob { get; private set; }
         public Color Danger { get; private set; }
         // Semantic severity tokens (final review 1.0.3): one source for PASS/WARN/INFO
         // everywhere instead of per-panel literals. Danger above is the FAIL token.
@@ -92,7 +102,14 @@ namespace Optimizer {
                 p.TextSecondary = Color.FromArgb(71, 85, 105);
                 p.TextDisabled = Color.FromArgb(100, 116, 139);
                 p.Selection = Color.FromArgb(219, 234, 254);
-                p.ToggleOff = Color.FromArgb(126, 126, 126);
+                p.ToggleOff = Color.FromArgb(100, 116, 139);
+                p.ToggleOn = Color.FromArgb(15, 108, 189);
+                p.ToggleOnHover = Color.FromArgb(14, 94, 166);
+                p.ToggleOnPressed = Color.FromArgb(12, 80, 143);
+                p.ToggleOnText = Color.FromArgb(12, 80, 143);
+                p.ToggleOnKnob = Color.White;
+                p.ToggleOffTrack = Color.FromArgb(226, 232, 240);
+                p.ToggleOffKnob = Color.FromArgb(71, 85, 105);
                 p.Danger = Color.FromArgb(196, 43, 28);
                 p.Success = Color.FromArgb(22, 101, 52);
                 p.Warning = Color.FromArgb(146, 64, 14);
@@ -119,7 +136,14 @@ namespace Optimizer {
                 p.TextSecondary = Color.FromArgb(148, 163, 184);// #94A3B8
                 p.TextDisabled = Color.FromArgb(100, 116, 139); // #64748B
                 p.Selection = Color.FromArgb(38, 53, 77);       // #26354D
-                p.ToggleOff = Color.FromArgb(71, 85, 105);      // #475569
+                p.ToggleOff = Color.FromArgb(148, 163, 184);   // #94A3B8
+                p.ToggleOn = Color.FromArgb(76, 194, 255);
+                p.ToggleOnHover = Color.FromArgb(110, 207, 255);
+                p.ToggleOnPressed = Color.FromArgb(56, 170, 235);
+                p.ToggleOnText = Color.FromArgb(125, 211, 252);
+                p.ToggleOnKnob = Color.FromArgb(8, 47, 73);
+                p.ToggleOffTrack = Color.FromArgb(30, 41, 59);
+                p.ToggleOffKnob = Color.FromArgb(203, 213, 225);
                 p.Danger = Color.FromArgb(248, 113, 113);       // #F87171
                 p.Success = Color.FromArgb(74, 222, 128);
                 p.Warning = Color.FromArgb(251, 191, 36);

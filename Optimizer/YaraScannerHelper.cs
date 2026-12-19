@@ -27,6 +27,54 @@ namespace Optimizer {
     internal static class YaraScannerHelper {
         internal enum TargetKind { File, Folder, Process }
 
+        /// <summary>
+        /// Single verdict model for every YARA status surface (findings
+        /// Status column, summary bar, scan bar, per-process rows,
+        /// scheduled latest.json, app.log). Green NoMatch is only ever
+        /// produced by a scan that ran to completion with no findings
+        /// and no errors; anything cancelled / timed out / errored is
+        /// Incomplete (amber), never clean.
+        /// </summary>
+        internal enum ScanVerdict { NotScanned, Running, NoMatch, Match, Incomplete }
+
+        internal static bool IsIncomplete(ScanResult result)
+        {
+            return result == null || result.Cancelled || result.TimedOut ||
+                   (result.Errors != null && result.Errors.Count > 0);
+        }
+
+        internal static ScanVerdict VerdictOf(ScanResult result)
+        {
+            if (result == null) return ScanVerdict.NotScanned;
+            if (result.Findings != null && result.Findings.Count > 0)
+                return ScanVerdict.Match;
+            return IsIncomplete(result) ? ScanVerdict.Incomplete : ScanVerdict.NoMatch;
+        }
+
+        internal static string VerdictToken(ScanVerdict verdict)
+        {
+            switch (verdict)
+            {
+                case ScanVerdict.NoMatch: return "no-match";
+                case ScanVerdict.Match: return "match";
+                case ScanVerdict.Incomplete: return "incomplete";
+                case ScanVerdict.Running: return "running";
+                default: return "not-scanned";
+            }
+        }
+
+        internal static ScanVerdict VerdictFromToken(string token)
+        {
+            switch ((token ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "no-match": return ScanVerdict.NoMatch;
+                case "match": return ScanVerdict.Match;
+                case "incomplete": return ScanVerdict.Incomplete;
+                case "running": return ScanVerdict.Running;
+                default: return ScanVerdict.NotScanned;
+            }
+        }
+
         internal sealed class YaraTarget {
             public TargetKind Kind { get; set; }
             public string Path { get; set; }
@@ -47,6 +95,10 @@ namespace Optimizer {
             public string Target { get; set; }
             public string Sha256 { get; set; }
             public long SizeBytes { get; set; }
+            // Set for process-memory findings so the panel can mark the
+            // exact scanned process red without parsing the display
+            // target text (which is not a stable identifier).
+            public int ProcessId { get; set; }
         }
 
         internal sealed class ScanResult {
@@ -67,6 +119,10 @@ namespace Optimizer {
             public string Name { get; set; }
             public string Path { get; set; }
             public long WorkingSetBytes { get; set; }
+            // Process start time (UTC ticks, 0 if unreadable). Part of
+            // the per-process status identity so a recycled PID never
+            // inherits another process's green/red verdict.
+            public long StartTimeUtcTicks { get; set; }
         }
 
         /// <summary>Last scan result, consumed by AuditReportGenerator for the ISO 27001 report.</summary>
@@ -258,6 +314,7 @@ namespace Optimizer {
                         WorkingSetBytes = 0
                     };
                     try { info.WorkingSetBytes = process.WorkingSet64; } catch { }
+                    try { info.StartTimeUtcTicks = process.StartTime.ToUniversalTime().Ticks; } catch { }
                     try
                     {
                         if (process.MainModule != null) info.Path = process.MainModule.FileName ?? string.Empty;
@@ -299,18 +356,14 @@ namespace Optimizer {
                 result.Errors.Add("Engine trust: only the bundled tools\\yara64.exe (hash-verified in CI) is trusted; a yara64.exe found via PATH or a custom path is executed as-is - verify its source/hash yourself. " +
                     "yara64.exe was not found. Place the official binary next to the app, " +
                                   "in tools\\, or browse to it in the Rules & Engine tab.");
-                result.FinishedUtc = DateTime.UtcNow;
-                return result;
+                return FinishScan(result);
             }
             if (result.RuleFiles.Count == 0)
                 result.Errors.Add("No YARA rule files selected.");
             if (targets == null || targets.Count == 0)
                 result.Errors.Add("No scan target selected.");
             if (result.Errors.Count > 0)
-            {
-                result.FinishedUtc = DateTime.UtcNow;
-                return result;
-            }
+                return FinishScan(result);
 
             Dictionary<string, Finding> hashCache = new Dictionary<string, Finding>(StringComparer.OrdinalIgnoreCase);
             int threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount));
@@ -340,18 +393,38 @@ namespace Optimizer {
                 if (run.Cancelled) result.Cancelled = true;
                 if (run.TimedOut) result.TimedOut = true;
 
+                int findingsBefore = result.Findings.Count;
                 foreach (string line in SplitLines(run.StdOut))
                     ParseFindingLine(line, target, result, hashCache);
 
                 string stderr = run.StdErr.Trim();
                 if (stderr.Length > 0)
                     result.Errors.Add(target.Display + ": " + FirstLines(stderr, 5));
-                if (run.ExitCode != 0 && result.Findings.Count == 0 && stderr.Length == 0 && !run.Cancelled)
+                // Per-target check: findings from an earlier target must
+                // not mask this target's engine failure (that hid the
+                // amber incomplete warning behind a red match summary).
+                if (run.ExitCode != 0 && result.Findings.Count == findingsBefore &&
+                    stderr.Length == 0 && !run.Cancelled && !run.TimedOut)
                     result.Errors.Add(target.Display + ": yara64.exe exited with code " + run.ExitCode + ".");
             }
 
+            return FinishScan(result);
+        }
+
+        /// <summary>
+        /// Every scan exit path (completed, cancelled, timed out, engine
+        /// missing, no rules, no target) stamps the finish time, logs
+        /// the verdict token and publishes the result for the ISO 27001
+        /// report. Previously the early-error returns skipped all three,
+        /// so an incomplete scan left no verdict in app.log or reports.
+        /// </summary>
+        static ScanResult FinishScan(ScanResult result)
+        {
             result.FinishedUtc = DateTime.UtcNow;
-            AppLog.Info("yara", "scan finish findings=" + result.Findings.Count + " errors=" + result.Errors.Count + " cancelled=" + result.Cancelled + " timedOut=" + result.TimedOut);
+            AppLog.Info("yara", "scan finish verdict=" + VerdictToken(VerdictOf(result)) +
+                " findings=" + result.Findings.Count + " errors=" + result.Errors.Count +
+                " cancelled=" + result.Cancelled + " timedOut=" + result.TimedOut +
+                " targets=" + result.TargetsDescription);
             ReportStore.Last = result;
             return result;
         }
@@ -368,7 +441,14 @@ namespace Optimizer {
             string matched = trimmed.Substring(split + 1).Trim();
             if (rule.Length == 0 || matched.Length == 0) return;
 
-            Finding finding = new Finding { RuleName = rule, Target = matched, Sha256 = string.Empty, SizeBytes = -1 };
+            Finding finding = new Finding
+            {
+                RuleName = rule,
+                Target = matched,
+                Sha256 = string.Empty,
+                SizeBytes = -1,
+                ProcessId = target.Kind == TargetKind.Process ? target.ProcessId : 0
+            };
             if (target.Kind != TargetKind.Process && File.Exists(matched))
             {
                 Finding cached;
