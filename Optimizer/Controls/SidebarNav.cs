@@ -28,7 +28,8 @@ namespace Optimizer {
 
         public enum Glyph {
             Default, Shield, Windows, Gear, Apps, Rocket, Download, Broom, Pulse, Globe, Wrench, Chip, Puzzle, Options,
-            Refresh, Search, Power, Help, Heart, Code, Chat, Document, Bug, Bulb, User, Lock, Eye, Drive
+            Refresh, Search, Power, Help, Heart, Code, Chat, Document, Bug, Bulb, User, Lock, Eye, Drive,
+            Home, Gauge, Sliders, Checklist, History, Eraser, Bell, Network, Activity, Devices, Database, Key, Book, Toolbox, Send, Cloud
         }
 
         public SidebarNav()
@@ -386,7 +387,7 @@ namespace Optimizer {
             else
             {
                 if (page != null && !_glyphs.TryGetValue(page.Name, out glyph)) glyph = Glyph.Default;
-                DrawGlyph(g, glyph, icon, selected ? p.ModuleColor(ModuleFor(page)) : fg);
+                DrawGlyph(g, glyph, icon, GlyphColor(glyph, p));
             }
             g.SmoothingMode = SmoothingMode.None;
 
@@ -408,6 +409,43 @@ namespace Optimizer {
                 for (int i = 0; i < 3; i++)
                     g.DrawLine(pen, r.Left + 1, y0 + i * step, r.Right - 1, y0 + i * step);
             }
+        }
+
+        internal static Color GlyphColor(Glyph glyph, Palette p)
+        {
+            Color raw;
+            switch (glyph)
+            {
+                case Glyph.Home: raw = Color.FromArgb(37, 99, 235); break;
+                case Glyph.Gauge: raw = Color.FromArgb(220, 38, 38); break;
+                case Glyph.Windows: raw = Color.FromArgb(2, 132, 199); break;
+                case Glyph.Sliders: raw = Color.FromArgb(124, 58, 237); break;
+                case Glyph.Eye: raw = Color.FromArgb(8, 145, 178); break;
+                case Glyph.Checklist: raw = Color.FromArgb(22, 163, 74); break;
+                case Glyph.History: raw = Color.FromArgb(217, 119, 6); break;
+                case Glyph.Globe: raw = Color.FromArgb(13, 148, 136); break;
+                case Glyph.Bug: raw = Color.FromArgb(190, 24, 93); break;
+                case Glyph.Eraser: raw = Color.FromArgb(234, 88, 12); break;
+                case Glyph.Bell: raw = Color.FromArgb(202, 138, 4); break;
+                case Glyph.Network: raw = Color.FromArgb(5, 150, 105); break;
+                case Glyph.Activity: raw = Color.FromArgb(79, 70, 229); break;
+                case Glyph.Chip: raw = Color.FromArgb(147, 51, 234); break;
+                case Glyph.Devices: raw = Color.FromArgb(2, 132, 199); break;
+                case Glyph.Download: raw = Color.FromArgb(22, 163, 74); break;
+                case Glyph.Apps: raw = Color.FromArgb(37, 99, 235); break;
+                case Glyph.Broom: raw = Color.FromArgb(217, 119, 6); break;
+                case Glyph.Lock: raw = Color.FromArgb(190, 24, 93); break;
+                case Glyph.Database: raw = Color.FromArgb(8, 145, 178); break;
+                case Glyph.Puzzle: raw = Color.FromArgb(124, 58, 237); break;
+                case Glyph.Key: raw = Color.FromArgb(202, 138, 4); break;
+                case Glyph.Book: raw = Color.FromArgb(13, 148, 136); break;
+                case Glyph.Toolbox: raw = Color.FromArgb(234, 88, 12); break;
+                case Glyph.Send: raw = Color.FromArgb(219, 39, 119); break;
+                case Glyph.Cloud: raw = Color.FromArgb(2, 132, 199); break;
+                case Glyph.Options: case Glyph.Gear: raw = Color.FromArgb(100, 116, 139); break;
+                default: raw = p.Accent; break;
+            }
+            return ColorMath.EnsureContrast(raw, p.Sidebar, 3.0, p.IsDark ? Color.White : Color.Black);
         }
 
         static void DrawGlyph(Graphics g, Glyph glyph, Rectangle r, Color c)
@@ -620,6 +658,76 @@ namespace Optimizer {
                     case Glyph.User:
                         g.DrawEllipse(pen, x + w * 0.32f, y + 1, w * 0.36f, h * 0.38f);
                         g.DrawArc(pen, x + w * 0.12f, y + h * 0.5f, w * 0.76f, h * 0.9f, 180, 180);
+                        break;
+
+                    case Glyph.Home:
+                        g.DrawLines(pen, new[] { new PointF(x+1,y+h*0.5f), new PointF(x+w/2,y+1), new PointF(x+w-1,y+h*0.5f), new PointF(x+w*0.78f,y+h*0.5f), new PointF(x+w*0.78f,y+h-1), new PointF(x+w*0.22f,y+h-1), new PointF(x+w*0.22f,y+h*0.5f), new PointF(x+1,y+h*0.5f) });
+                        break;
+                    case Glyph.Gauge:
+                        g.DrawArc(pen, x+1, y+2, w-2, h-3, 180, 180);
+                        g.DrawLine(pen, x+w/2, y+h*0.72f, x+w*0.72f, y+h*0.38f);
+                        g.FillEllipse(brush, x+w/2-1.5f, y+h*0.72f-1.5f, 3, 3);
+                        g.DrawLine(pen, x+1, y+h-1, x+w-1, y+h-1);
+                        break;
+                    case Glyph.Sliders:
+                        for (int i=0;i<3;i++){ float yy=y+h*(0.25f+i*0.25f); g.DrawLine(pen,x+1,yy,x+w-1,yy); float xx=x+w*(i==1?0.3f:0.68f); g.FillEllipse(brush,xx-2,yy-2,4,4); }
+                        break;
+                    case Glyph.Checklist:
+                        g.DrawRectangle(pen,x+w*0.22f,y+1,w*0.62f,h-2);
+                        g.DrawLines(pen,new[]{new PointF(x+w*0.36f,y+h*0.38f),new PointF(x+w*0.48f,y+h*0.5f),new PointF(x+w*0.7f,y+h*0.24f)});
+                        g.DrawLine(pen,x+w*0.36f,y+h*0.72f,x+w*0.7f,y+h*0.72f);
+                        break;
+                    case Glyph.History:
+                        g.DrawArc(pen,x+2,y+2,w-4,h-4,60,300);
+                        g.DrawLines(pen,new[]{new PointF(x+w*0.18f,y+1),new PointF(x+w*0.2f,y+h*0.3f),new PointF(x+w*0.48f,y+h*0.24f)});
+                        g.DrawLine(pen,x+w/2,y+h*0.3f,x+w/2,y+h/2); g.DrawLine(pen,x+w/2,y+h/2,x+w*0.68f,y+h*0.62f);
+                        break;
+                    case Glyph.Eraser:
+                        g.DrawPolygon(pen,new[]{new PointF(x+w*0.3f,y+h*0.2f),new PointF(x+w-1,y+h*0.55f),new PointF(x+w*0.68f,y+h-1),new PointF(x+1,y+h-1),new PointF(x+w*0.3f,y+h*0.2f)});
+                        g.DrawLine(pen,x+w*0.3f,y+h*0.72f,x+w*0.68f,y+h-1);
+                        break;
+                    case Glyph.Bell:
+                        g.DrawArc(pen,x+w*0.2f,y+1,w*0.6f,h*0.72f,180,180);
+                        g.DrawLine(pen,x+w*0.2f,y+h*0.45f,x+w*0.14f,y+h*0.78f); g.DrawLine(pen,x+w*0.8f,y+h*0.45f,x+w*0.86f,y+h*0.78f);
+                        g.DrawLine(pen,x+w*0.14f,y+h*0.78f,x+w*0.86f,y+h*0.78f); g.FillEllipse(brush,x+w/2-2,y+h*0.84f,4,4);
+                        break;
+                    case Glyph.Network:
+                        g.DrawEllipse(pen,x+w*0.38f,y+1,w*0.24f,h*0.24f); g.DrawEllipse(pen,x+1,y+h*0.72f,w*0.24f,h*0.24f); g.DrawEllipse(pen,x+w*0.75f,y+h*0.72f,w*0.24f,h*0.24f);
+                        g.DrawLine(pen,x+w/2,y+h*0.25f,x+w*0.14f,y+h*0.72f); g.DrawLine(pen,x+w/2,y+h*0.25f,x+w*0.86f,y+h*0.72f); g.DrawLine(pen,x+w*0.25f,y+h*0.84f,x+w*0.75f,y+h*0.84f);
+                        break;
+                    case Glyph.Activity:
+                        g.DrawLines(pen,new[]{new PointF(x+1,y+h*0.75f),new PointF(x+w*0.3f,y+h*0.75f),new PointF(x+w*0.42f,y+h*0.25f),new PointF(x+w*0.58f,y+h-1),new PointF(x+w*0.7f,y+h*0.55f),new PointF(x+w-1,y+h*0.55f)});
+                        break;
+                    case Glyph.Devices:
+                        g.DrawRectangle(pen,x+1,y+h*0.18f,w*0.62f,h*0.5f); g.DrawLine(pen,x+w*0.2f,y+h-1,x+w*0.45f,y+h-1);
+                        g.DrawRectangle(pen,x+w*0.68f,y+h*0.38f,w*0.28f,h*0.58f);
+                        break;
+                    case Glyph.Database:
+                        g.DrawEllipse(pen,x+w*0.18f,y+1,w*0.64f,h*0.28f);
+                        g.DrawLines(pen,new[]{new PointF(x+w*0.18f,y+h*0.15f),new PointF(x+w*0.18f,y+h*0.85f),new PointF(x+w*0.82f,y+h*0.85f),new PointF(x+w*0.82f,y+h*0.15f)});
+                        g.DrawArc(pen,x+w*0.18f,y+h*0.36f,w*0.64f,h*0.28f,0,180);
+                        break;
+                    case Glyph.Key:
+                        g.DrawEllipse(pen,x+1,y+h*0.28f,w*0.44f,h*0.44f);
+                        g.DrawLine(pen,x+w*0.42f,y+h*0.5f,x+w-1,y+h*0.5f); g.DrawLine(pen,x+w*0.72f,y+h*0.5f,x+w*0.72f,y+h*0.72f); g.DrawLine(pen,x+w-1,y+h*0.5f,x+w-1,y+h*0.78f);
+                        break;
+                    case Glyph.Book:
+                        g.DrawLines(pen,new[]{new PointF(x+w/2,y+h*0.2f),new PointF(x+w*0.2f,y+1),new PointF(x+w*0.2f,y+h-1),new PointF(x+w/2,y+h*0.82f),new PointF(x+w*0.8f,y+h-1),new PointF(x+w*0.8f,y+1),new PointF(x+w/2,y+h*0.2f)});
+                        g.DrawLine(pen,x+w/2,y+h*0.2f,x+w/2,y+h*0.82f);
+                        break;
+                    case Glyph.Toolbox:
+                        g.DrawRectangle(pen,x+1,y+h*0.34f,w-2,h*0.58f); g.DrawArc(pen,x+w*0.3f,y+h*0.12f,w*0.4f,h*0.34f,180,180);
+                        g.DrawLine(pen,x+1,y+h*0.58f,x+w-1,y+h*0.58f); g.DrawRectangle(pen,x+w*0.42f,y+h*0.52f,w*0.16f,h*0.16f);
+                        break;
+                    case Glyph.Send:
+                        g.DrawPolygon(pen,new[]{new PointF(x+1,y+h*0.5f),new PointF(x+w-1,y+1),new PointF(x+w*0.68f,y+h-1),new PointF(x+w*0.48f,y+h*0.62f),new PointF(x+1,y+h*0.5f)});
+                        g.DrawLine(pen,x+w*0.48f,y+h*0.62f,x+w-1,y+1);
+                        break;
+                    case Glyph.Cloud:
+                        g.DrawArc(pen,x+w*0.08f,y+h*0.38f,w*0.42f,h*0.42f,90,180);
+                        g.DrawArc(pen,x+w*0.3f,y+h*0.16f,w*0.46f,h*0.52f,180,180);
+                        g.DrawArc(pen,x+w*0.58f,y+h*0.4f,w*0.36f,h*0.4f,270,180);
+                        g.DrawLine(pen,x+w*0.28f,y+h*0.8f,x+w*0.76f,y+h*0.8f);
                         break;
                     default:
                         g.DrawEllipse(pen, x + 2, y + 2, w - 4, h - 4);

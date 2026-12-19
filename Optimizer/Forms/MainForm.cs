@@ -4082,37 +4082,37 @@ namespace Optimizer {
             sidebarNav.Visible = true;
             sidebarNav.Collapsed = false;
             sidebarNav.Width = Draw.SI(240);
-            sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Heart);
-            sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Shield);
-            sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Gear);
+            sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Home);
+            sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Windows);
+            sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Sliders);
             sidebarNav.SetGlyph(modernAppsTab, SidebarNav.Glyph.Apps);
             sidebarNav.SetGlyph(appsTab, SidebarNav.Glyph.Download);
             sidebarNav.SetGlyph(cleanerTab, SidebarNav.Glyph.Broom);
             sidebarNav.SetGlyph(fileHandlesTab, SidebarNav.Glyph.Lock);
-            sidebarNav.SetGlyph(diskActivityTab, SidebarNav.Glyph.Drive);
+            sidebarNav.SetGlyph(diskActivityTab, SidebarNav.Glyph.Activity);
             // Network host (pingerTab) also contains the Monitor
             // and Hosts subtabs; no separate sidebar glyphs.
-            sidebarNav.SetGlyph(pingerTab, SidebarNav.Glyph.Pulse);
-            sidebarNav.SetGlyph(registryFixerTab, SidebarNav.Glyph.Wrench);
+            sidebarNav.SetGlyph(pingerTab, SidebarNav.Glyph.Network);
+            sidebarNav.SetGlyph(registryFixerTab, SidebarNav.Glyph.Database);
             sidebarNav.SetGlyph(indiciumTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
-            sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Shield);
-            sidebarNav.SetGlyph(restoreUndoTab, SidebarNav.Glyph.Shield);
-            sidebarNav.SetGlyph(browserAccountTab, SidebarNav.Glyph.Lock);
-            sidebarNav.SetGlyph(secureEraseTab, SidebarNav.Glyph.Drive);
-            sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Chip);
-            sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Heart);
+            sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Checklist);
+            sidebarNav.SetGlyph(restoreUndoTab, SidebarNav.Glyph.History);
+            sidebarNav.SetGlyph(browserAccountTab, SidebarNav.Glyph.Globe);
+            sidebarNav.SetGlyph(secureEraseTab, SidebarNav.Glyph.Eraser);
+            sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Devices);
+            sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Gauge);
             sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
             // Hardware host (indiciumTab, Chip above) also contains
             // the Diagnostics subtab; no separate sidebar glyph.
-            sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Chat);
-            sidebarNav.SetGlyph(alertsAuditTab, SidebarNav.Glyph.Pulse);
-            sidebarNav.SetGlyph(softwareLicenseTab, SidebarNav.Glyph.Document);
-            sidebarNav.SetGlyph(playbooksTab, SidebarNav.Glyph.Wrench);
-            sidebarNav.SetGlyph(cloudTab, SidebarNav.Glyph.Globe);
-            sidebarNav.SetGlyph(utilitiesTab, SidebarNav.Glyph.Puzzle);
+            sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Send);
+            sidebarNav.SetGlyph(alertsAuditTab, SidebarNav.Glyph.Bell);
+            sidebarNav.SetGlyph(softwareLicenseTab, SidebarNav.Glyph.Key);
+            sidebarNav.SetGlyph(playbooksTab, SidebarNav.Glyph.Book);
+            sidebarNav.SetGlyph(cloudTab, SidebarNav.Glyph.Cloud);
+            sidebarNav.SetGlyph(utilitiesTab, SidebarNav.Glyph.Toolbox);
 
             // Feature-family accents (Palette.ModuleColor) + logical navigation order:
             // Overview -> Hardening -> Security -> Monitoring -> Utilities -> Reporting -> Options.
@@ -4146,7 +4146,7 @@ namespace Optimizer {
 
             int size = TitleIconSize;
             Rectangle bounds = new Rectangle(_titleIconInset, (lblPageTitle.Height - size) / 2, size, size);
-            SidebarNav.PaintGlyph(e.Graphics, sidebarNav.GetGlyph(page), bounds, ThemeManager.Current.AccentText);
+            SidebarNav.PaintGlyph(e.Graphics, sidebarNav.GetGlyph(page), bounds, SidebarNav.GlyphColor(sidebarNav.GetGlyph(page), ThemeManager.Current));
         }
 
         private void UpdatePageTitle()

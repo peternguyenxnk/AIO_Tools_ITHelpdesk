@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Management;
+using System.Text.RegularExpressions;
 
 namespace Optimizer {
     internal sealed class InstalledSoftwareItem {
@@ -341,15 +342,30 @@ namespace Optimizer {
                 });
                 return;
             }
+            string officePartial = string.Empty;
+            string officeStatus = "installed";
+            try
+            {
+                LicenseAdminHelper.Result ospp =
+                    LicenseAdminHelper.RunOfficeAsync("dstatus", null).Result;
+                Match match = Regex.Match(ospp.Output ?? string.Empty,
+                    @"Last 5 characters of installed product key:\s*([A-Za-z0-9]{5})",
+                    RegexOptions.IgnoreCase);
+                if (match.Success) officePartial = match.Groups[1].Value.ToUpperInvariant();
+                if ((ospp.Output ?? string.Empty).IndexOf("LICENSED", StringComparison.OrdinalIgnoreCase) >= 0)
+                    officeStatus = "Licensed";
+            }
+            catch (Exception) { /* honest installed/not-exposed below */ }
             items.Add(new LicenseInfoItem
             {
                 Product = "Microsoft Office (Click-to-Run)",
-                Status = "installed",
+                Status = officeStatus,
+                PartialKey = officePartial,
                 Detail = "Products: " + products +
                     (version.Length > 0 ? " · Version: " + version : string.Empty) +
                     (platform.Length > 0 ? " · Platform: " + platform : string.Empty) +
-                    ". Activation is account/subscription based; there is no " +
-                    "documented readable product key, so none is shown or recovered. " +
+                    ". Office partial key (last 5) is shown when ospp.vbs exposes it; " +
+                    "the full Office key is not documented/readable and is not recovered. " +
                     "Check File > Account inside an Office app for license state."
             });
         }

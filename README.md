@@ -273,7 +273,7 @@ a beginner explanation (EN+VN). Toggle state is always read from real Windows on
 | 19 | **File Handles** | Find which process locks a file; guarded kill with PID/path confirmation |
 | 20 | **Registry** | Registry repair with verified-restored count |
 | 21 | **Integrator** / Tích hợp | Explorer context-menu shortcuts |
-| 22 | **Software & License** / Phần mềm & Giấy phép | Installed-software CSV (no keys), Windows/Office activation posture, masked OA3 key |
+| 22 | **Software & License** / Phần mềm & Giấy phép | Installed-software CSV (no keys), auto-shown own-machine OA3/partial keys, documented slmgr/ospp admin buttons |
 | 23 | **Playbooks** / Sổ tay xử lý sự cố | Guided incident flows that link the existing tools, with verify + rollback steps |
 | 24 | **Utilities** / Tiện ích | PDF info/images-to-PDF/extract, screenshot + annotate, batch image compression |
 | 25 | **Report & Dispatch** | Generate the ISO/IEC 27001 HTML report; dispatch to Teams/Slack/Discord/Telegram/SMTP |

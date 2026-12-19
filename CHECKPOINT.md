@@ -64,6 +64,28 @@
 
 <!-- toc:end -->
 
+## License admin + colored tab icons (2026-12-19)
+
+### License admin + colored tab icons (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-icons_2026-12-19/` local-only; never commit.
+- **Crash root cause:** license `SelectedIndexChanged` re-rendered and re-selected the row,
+  recursing until stack overflow. Selection now only updates detail; render is guarded.
+- **Auto-show:** own-machine OA3 key full when present; Windows/Office installed keys
+  partial last-5 only (documented Microsoft exposure; no DigitalProductId decoding).
+  Keys never logged/exported/reported; copy explicit.
+- **Admin:** documented `slmgr.vbs` view/detailed/expiry/install/activate/uninstall/
+  clear-registry/rearm/KMS set-clear and `ospp.vbs` status/install/uninstall-last5/
+  activate/KMS set-remove. Validated inputs, destructive confirmations, timeout,
+  no shell, output key-redacted, KMS only owner-typed organization host.
+- **Icons:** 27 distinct colored vector glyphs (Overview Home vs Dashboard Gauge),
+  contrast-checked light/dark, sidebar + page title.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 187 files exit 0; i18n 665/665;
+  nav 27. NOT Windows-proven.
+- **Commit:** `Preview_1.0.3_License admin colored tab icons`.
+
+
+
 
 ## Backup retention rule + inventory (2026-12-19, docs-only, no backup taken)
 

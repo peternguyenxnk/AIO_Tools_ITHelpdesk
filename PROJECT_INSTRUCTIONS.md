@@ -1241,3 +1241,9 @@ agent repeats it. Read this section before writing code.**
   any explicit-font control must re-pin after AutoScale; log pt in geometry assertions.
 
 </details>
+
+
+## License crash prevention (2026-12-19)
+
+- ListView `SelectedIndexChanged` handlers must not re-render/re-select the same list without a reentrancy guard (stack-overflow crash).
+- License keys: auto-show only documented own-machine exposure (OA3 full, installed partial last-5); never log/export/report keys or command lines containing keys; redact admin output.
