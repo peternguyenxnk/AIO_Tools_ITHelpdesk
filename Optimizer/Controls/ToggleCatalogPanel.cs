@@ -41,7 +41,9 @@ namespace Optimizer
             ColumnCount = 1;
             GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
             ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            Width = Draw.SI(475);
+            // Width is set at the END of the ctor: setting it here fired
+            // OnResize before _header existed -> NRE, InitToggleCatalog
+            // FAILED (owner app.log 2026-12-19).
 
             _header = new Label
             {
@@ -84,6 +86,7 @@ namespace Optimizer
                 _cards.Add(card);
                 AddRow(card);
             }
+            Width = Draw.SI(475);
             RefreshLanguage();
             FitHeight();
         }
@@ -113,6 +116,7 @@ namespace Optimizer
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            if (_header == null) return; // resize during ctor, before header built
             if (Width > 0)
             {
                 int textWidth = Math.Max(Draw.SI(160), Width - Draw.SI(12));
@@ -138,6 +142,7 @@ namespace Optimizer
 
         public void RefreshLanguage()
         {
+            if (_header == null || _refresh == null) return;
             _header.Text = (_tab == "General"
                     ? L("Toggle Catalog (General) — live Windows state",
                         "Danh mục Toggle (Chung) — trạng thái Windows thực tế")

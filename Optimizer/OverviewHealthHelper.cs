@@ -1120,6 +1120,12 @@ namespace Optimizer {
             public string NetGateway = string.Empty;
             public long NetLatencyMs = -1;      // gateway ping, -1 unknown
             public long NetSpeedBps;
+            // Windows updates: Win32_QuickFixEngineering (CBS updates
+            // only; InstalledOn format varies, parsed best-effort).
+            public int HotfixCount = -1;        // -1 = query failed
+            public DateTime HotfixLatestLocal;
+            public bool HotfixHasLatest;
+            public string HotfixLatestId = string.Empty;
         }
 
         /// <summary>Collect widget data. Slow probes (YARA --version,
@@ -1134,6 +1140,7 @@ namespace Optimizer {
             try { CollectCisWidget(w); } catch { }
             try { CollectRestoreWidget(w); } catch { }
             try { CollectNetworkWidget(w); } catch { }
+            try { CollectUpdatesWidget(w); } catch { }
             return w;
         }
 
@@ -1286,6 +1293,44 @@ namespace Optimizer {
                 }
             }
             catch { w.NetLatencyMs = -1; }
+        }
+
+        static void CollectUpdatesWidget(WidgetData w)
+        {
+            // Same source as the report collector: Win32_QuickFix-
+            // Engineering. Count + newest parseable InstalledOn only;
+            // no pending-update claim is made from this class.
+            int count = 0;
+            using (ManagementObjectSearcher searcher =
+                new ManagementObjectSearcher(
+                    "SELECT HotFixID, InstalledOn FROM Win32_QuickFixEngineering"))
+            {
+                foreach (ManagementObject item in searcher.Get())
+                {
+                    count++;
+                    string installed = Convert.ToString(item["InstalledOn"],
+                        CultureInfo.InvariantCulture);
+                    DateTime parsed;
+                    if (!string.IsNullOrWhiteSpace(installed) &&
+                        (DateTime.TryParse(installed,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out parsed) ||
+                         DateTime.TryParse(installed,
+                            CultureInfo.CurrentCulture,
+                            DateTimeStyles.None, out parsed)))
+                    {
+                        if (!w.HotfixHasLatest || parsed > w.HotfixLatestLocal)
+                        {
+                            w.HotfixHasLatest = true;
+                            w.HotfixLatestLocal = parsed;
+                            w.HotfixLatestId = Convert.ToString(
+                                item["HotFixID"],
+                                CultureInfo.InvariantCulture) ?? string.Empty;
+                        }
+                    }
+                }
+            }
+            w.HotfixCount = count;
         }
 
         static bool IsPlaceholder(string value)

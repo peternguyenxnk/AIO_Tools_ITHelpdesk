@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 
@@ -16,9 +16,21 @@ namespace Optimizer {
         public Color Theme { get; set; }
 
         /// <summary>
-        /// Light or dark appearance (defaults to dark for existing settings files)
+        /// Light or dark appearance. Default is Light (owner direction
+        /// 2026-12-19: light modern background); Dark stays available
+        /// in Options. Existing settings are migrated once - see
+        /// ThemeDefaultVersion.
         /// </summary>
-        public ThemeMode ThemeMode { get; set; }
+        public ThemeMode ThemeMode { get; set; } = ThemeMode.Light;
+
+        /// <summary>
+        /// One-time theme-default migration marker. 0 = settings written
+        /// before the light-default change (ThemeMode may be the old
+        /// Dark enum default, not a user choice); LoadSettings sets
+        /// Light once and stamps 1. After that the user's Options
+        /// dark/light choice is always respected.
+        /// </summary>
+        public int ThemeDefaultVersion { get; set; }
 
         /// <summary>
         /// The folder in which the apps are downloaded from Apps tool

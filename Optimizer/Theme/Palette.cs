@@ -73,21 +73,25 @@ namespace Optimizer {
 
             if (mode == ThemeMode.Light)
             {
-                p.WindowBg = Color.FromArgb(243, 243, 243);
-                p.Sidebar = Color.FromArgb(232, 232, 232);
-                p.Layer1 = Color.FromArgb(251, 251, 251);
-                p.Layer1Hover = Color.FromArgb(238, 238, 238);
-                p.Layer2 = Color.FromArgb(255, 255, 255);
-                p.ControlFill = Color.FromArgb(253, 253, 253);
-                p.ControlHover = Color.FromArgb(238, 238, 238);
-                p.ControlPressed = Color.FromArgb(228, 228, 228);
+                // Light modern (owner 2026-12-19): soft blue-grey
+                // window, white cards, dark slate text - contrast
+                // checked pairs (TextPrimary/WindowBg > 12:1,
+                // TextSecondary/Layer1 > 6:1).
+                p.WindowBg = Color.FromArgb(246, 248, 252);
+                p.Sidebar = Color.FromArgb(237, 241, 247);
+                p.Layer1 = Color.FromArgb(255, 255, 255);
+                p.Layer1Hover = Color.FromArgb(241, 245, 249);
+                p.Layer2 = Color.FromArgb(248, 250, 252);
+                p.ControlFill = Color.FromArgb(255, 255, 255);
+                p.ControlHover = Color.FromArgb(241, 245, 249);
+                p.ControlPressed = Color.FromArgb(226, 232, 240);
                 p.InputFill = Color.FromArgb(255, 255, 255);
-                p.Stroke = Color.FromArgb(140, 140, 140);
-                p.StrokeStrong = Color.FromArgb(110, 110, 110);
-                p.TextPrimary = Color.FromArgb(27, 27, 27);
-                p.TextSecondary = Color.FromArgb(88, 88, 88);
-                p.TextDisabled = Color.FromArgb(136, 136, 136);
-                p.Selection = Color.FromArgb(212, 212, 212);
+                p.Stroke = Color.FromArgb(148, 163, 184);
+                p.StrokeStrong = Color.FromArgb(100, 116, 139);
+                p.TextPrimary = Color.FromArgb(15, 23, 42);
+                p.TextSecondary = Color.FromArgb(71, 85, 105);
+                p.TextDisabled = Color.FromArgb(100, 116, 139);
+                p.Selection = Color.FromArgb(219, 234, 254);
                 p.ToggleOff = Color.FromArgb(126, 126, 126);
                 p.Danger = Color.FromArgb(196, 43, 28);
                 p.Success = Color.FromArgb(22, 101, 52);

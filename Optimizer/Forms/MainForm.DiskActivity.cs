@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -155,17 +155,13 @@ namespace Optimizer {
                 c.DragDrop += DiskActivity_DragDrop;
             }
 
-            // TabPages.Insert is broken before the handle exists, so re-append the pages that follow File Handles
-            int at = tabCollection.TabPages.IndexOf(fileHandlesTab);
-            List<TabPage> tail = new List<TabPage>();
-            if (at >= 0)
-                for (int i = tabCollection.TabPages.Count - 1; i > at; i--)
-                {
-                    tail.Insert(0, tabCollection.TabPages[i]);
-                    tabCollection.TabPages.RemoveAt(i);
-                }
+            // Append only: TabPages.Insert/RemoveAt before the handle
+            // exists desyncs TabPages from Controls (phantom Overview
+            // page made TabPages.Count exceed Controls.Count and this
+            // tail loop threw index 12 - owner app.log 2026-12-19).
+            // ReorderTabsForNavigation puts Folder Activity in its
+            // final nav position; interim append order is invisible.
             tabCollection.TabPages.Add(diskActivityTab);
-            foreach (TabPage page in tail) tabCollection.TabPages.Add(page);
 
             trayDiskActivity = new ToolStripMenuItem
             {
@@ -213,8 +209,17 @@ namespace Optimizer {
 
         void RefreshDiskActivityStrings()
         {
-            diskActivityTab.Text = T("daTitle", "Folder Activity");
-            trayDiskActivity.Text = T("daTitle", "Folder Activity");
+            // Null-guarded: a failed InitDiskActivityUi must not cascade
+            // into an NRE here (owner app.log 2026-12-19).
+            if (diskActivityTab == null || _daWatchCap == null ||
+                _daList == null || _daMonitor == null)
+            {
+                AppLog.Warn("disk", "RefreshDiskActivityStrings skipped: UI not initialized");
+                return;
+            }
+            SafeSetTabText(diskActivityTab, T("daTitle", "Folder Activity"));
+            if (trayDiskActivity != null)
+                trayDiskActivity.Text = T("daTitle", "Folder Activity");
             _daWatchCap.Text = T("daWatchCaption", "Watch a folder");
             _daHint.Text = T("daHint", "See which files and folders are created, modified, deleted or renamed inside a folder and all of its subfolders.");
             SetCue(_daPath, T("daPathCue", "Folder to watch"));

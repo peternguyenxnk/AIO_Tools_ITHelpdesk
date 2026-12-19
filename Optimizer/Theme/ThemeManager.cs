@@ -31,7 +31,7 @@ namespace Optimizer {
     /// Central theme state. Walks control trees and maps every control to semantic palette tokens.
     /// </summary>
     public static class ThemeManager {
-        static Palette _current = Palette.Create(ThemeMode.Dark, Palette.DefaultAccent);
+        static Palette _current = Palette.Create(ThemeMode.Light, Palette.DefaultAccent);
 
         sealed class RoleBox { public TextRole Role; }
 

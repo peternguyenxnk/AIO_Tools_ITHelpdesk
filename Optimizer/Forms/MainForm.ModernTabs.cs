@@ -173,33 +173,33 @@ namespace Optimizer {
         void RefreshExecutionControlStrings()
         {
             if (overviewTab != null)
-                overviewTab.Text = Translate("overviewTab");
+                SafeSetTabText(overviewTab, Translate("overviewTab"));
             if (_overviewPanel != null)
                 _overviewPanel.RefreshLanguage();
             if (executionControlTab != null)
-                executionControlTab.Text = Translate("executionControlTab");
+                SafeSetTabText(executionControlTab, Translate("executionControlTab"));
             if (cisBenchmarkTab != null)
-                cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
+                SafeSetTabText(cisBenchmarkTab, Translate("cisBenchmarkTab"));
             if (deviceDriverTab != null)
-                deviceDriverTab.Text = Translate("deviceDriverTab");
+                SafeSetTabText(deviceDriverTab, Translate("deviceDriverTab"));
             if (networkMonitorTab != null)
-                networkMonitorTab.Text = Translate("networkMonitorTab");
+                SafeSetTabText(networkMonitorTab, Translate("networkMonitorTab"));
             if (dashboardTab != null)
-                dashboardTab.Text = Translate("dashboardTab");
+                SafeSetTabText(dashboardTab, Translate("dashboardTab"));
             if (yaraScannerTab != null)
-                yaraScannerTab.Text = Translate("yaraScannerTab");
+                SafeSetTabText(yaraScannerTab, Translate("yaraScannerTab"));
             if (diagnosticsTab != null)
-                diagnosticsTab.Text = Translate("diagnosticsTab");
+                SafeSetTabText(diagnosticsTab, Translate("diagnosticsTab"));
             if (applicationConfigTab != null)
-                applicationConfigTab.Text = Translate("applicationConfigTab");
+                SafeSetTabText(applicationConfigTab, Translate("applicationConfigTab"));
             if (alertsAuditTab != null)
-                alertsAuditTab.Text = Translate("alertsAuditTab");
+                SafeSetTabText(alertsAuditTab, Translate("alertsAuditTab"));
             if (softwareLicenseTab != null)
-                softwareLicenseTab.Text = Translate("softwareLicenseTab");
+                SafeSetTabText(softwareLicenseTab, Translate("softwareLicenseTab"));
             if (playbooksTab != null)
-                playbooksTab.Text = Translate("playbooksTab");
+                SafeSetTabText(playbooksTab, Translate("playbooksTab"));
             if (utilitiesTab != null)
-                utilitiesTab.Text = Translate("utilitiesTab");
+                SafeSetTabText(utilitiesTab, Translate("utilitiesTab"));
         }
     }
 }
