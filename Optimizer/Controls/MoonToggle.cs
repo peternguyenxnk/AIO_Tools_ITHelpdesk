@@ -6,18 +6,32 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// Windows 11 style toggle switch. One visual language in both
-    /// themes (General redesign 2026-12-19): ON is always the palette
-    /// ToggleOn blue with a contrasting knob, OFF is a neutral slate
-    /// track/knob, and a disabled switch is muted but still readable.
-    /// The track is centred inside the control with a safe inset on
-    /// every side, so it can never paint past the right edge of its
-    /// row at any DPI.
+    /// Windows 11 style toggle switch with integrated ON/OFF text
+    /// (standard sizing 2026-12-19): one control paints the state
+    /// text immediately left of a 52x28 logical track - no separate
+    /// pill. ON is palette ToggleOn blue, OFF neutral slate, disabled
+    /// muted but readable. Track+text share one vertical centre and
+    /// stay inside the control bounds at any DPI.
     /// </summary>
     public sealed class MoonToggle : CheckBox, IThemeable {
         bool solidStyle = true;
         bool _hover;
         bool _pressed;
+        string _stateText = string.Empty;
+
+        /// <summary>ON/OFF (or OBSOLETE) text painted left of the track.</summary>
+        public string StateText
+        {
+            get { return _stateText; }
+            set { _stateText = value ?? string.Empty; Invalidate(); }
+        }
+
+        // Standard logical geometry (96 DPI px). Hosts size the
+        // control from PreferredSize; painting scales once via Draw.S.
+        internal const int TrackWidthLogical = 52;
+        internal const int TrackHeightLogical = 28;
+        internal const int TextGapLogical = 8;
+        internal const int ControlHeightLogical = 32;
 
         [Browsable(true)]
         public override string Text
@@ -42,12 +56,48 @@ namespace Optimizer {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                 | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
             this.DoubleBuffered = true;
-            this.MinimumSize = new Size(Draw.SI(52), Draw.SI(30));
+            // Logical px: created before form AutoScale, which scales
+            // MinimumSize once. Draw.SI here would double-scale.
+            this.AutoSize = false;
+            this.MinimumSize = new Size(TrackWidthLogical, ControlHeightLogical);
+            // Standard switch text 9pt semibold. Point size is exact
+            // at any DPI; never Draw.SI-multiplied.
+            this.Font = Typography.Get(Typography.SwitchPt, Typography.Weight.Semibold);
             this.Cursor = Cursors.Hand;
+        }
+
+        // AutoScale multiplies explicit fonts on every pass; the
+        // inflated pt then made GetPreferredSize measure a huge
+        // ON/OFF text, pushing the track out of the row (separate
+        // TAT pill / clipped switch). Bounds may scale, font may not.
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+        {
+            base.ScaleControl(factor, specified);
+            Typography.Pin(this, Typography.SwitchPt, Typography.Weight.Semibold);
+            MinimumSize = new Size(Draw.SI(TrackWidthLogical), Draw.SI(ControlHeightLogical));
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Draw.UpdateDpiScale(this);
+            Typography.Pin(this, Typography.SwitchPt, Typography.Weight.Semibold);
+            MinimumSize = new Size(Draw.SI(TrackWidthLogical), Draw.SI(ControlHeightLogical));
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            int textW = _stateText.Length == 0 ? 0
+                : TextRenderer.MeasureText(_stateText, Font).Width + Draw.SI(TextGapLogical);
+            return new Size(textW + Draw.SI(TrackWidthLogical),
+                Math.Max(Draw.SI(ControlHeightLogical), Font.Height));
         }
 
         public void ApplyTheme(Palette palette)
         {
+            // Theme refresh must restore the standard 9pt, never
+            // preserve an AutoScale-inflated size.
+            Typography.Pin(this, Typography.SwitchPt, Typography.Weight.Semibold);
             if (Parent != null) BackColor = Parent.BackColor;
             Invalidate();
         }
@@ -91,16 +141,14 @@ namespace Optimizer {
             g.Clear(surface);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            // Centred track with a safe inset: the whole switch,
-            // including its border and focus ring, stays inside the
-            // control bounds (the old right-aligned 40px track sat
-            // flush against the row edge and clipped under the
-            // scrollbar at high DPI).
-            float inset = Math.Max(2f, Draw.S(2));
-            float trackW = Math.Min(Draw.S(56), Width - inset * 2);
-            float trackH = Math.Min(Draw.S(28), Height - inset * 2);
+            // Standard 52x28 logical track, right-aligned inside the
+            // control; state text sits left of it on the same centre
+            // line. Nothing paints past the control's right edge.
+            float inset = Math.Max(1.5f, Draw.S(1.5f));
+            float trackW = Math.Min(Draw.S(TrackWidthLogical), Width - inset * 2);
+            float trackH = Math.Min(Draw.S(TrackHeightLogical), Height - inset * 2);
             if (trackW < 10f || trackH < 8f) return;
-            float x = (Width - trackW) / 2f;
+            float x = Width - inset - trackW;
             float y = (Height - trackH) / 2f;
             RectangleF track = new RectangleF(x, y, trackW, trackH);
             float radius = trackH / 2f;
@@ -140,6 +188,18 @@ namespace Optimizer {
                         : track.X + knobInset;
                     g.FillEllipse(b, knobX, knobY, knob, knob);
                 }
+            }
+
+            if (_stateText.Length > 0)
+            {
+                Color textColor = !Enabled ? p.TextDisabled
+                    : (Checked ? p.ToggleOnText : p.TextSecondary);
+                int textRight = (int)Math.Floor(x - Draw.S(TextGapLogical));
+                if (textRight > 0)
+                    TextRenderer.DrawText(g, _stateText, Font,
+                        new Rectangle(0, 0, textRight, Height), textColor,
+                        TextFormatFlags.Right | TextFormatFlags.VerticalCenter
+                        | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
 
             if (Focused && ShowFocusCues && Enabled)

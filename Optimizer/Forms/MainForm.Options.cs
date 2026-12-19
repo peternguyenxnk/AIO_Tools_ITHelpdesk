@@ -64,6 +64,25 @@ namespace Optimizer {
         // The diagnostic header is gone (log only); geometry
         // assertions (simulated 100/150/200% DPI + actual) are
         // logged. All settings/handlers/persistence/hover unchanged.
+        //
+        // Font fix (2026-12-19, owner: Options serious display
+        // error): standard ramp section 13pt semibold / label 10pt /
+        // desc 9pt / button 10pt / switch 9pt, rows 52, gap 8, page
+        // + card left padding 20, controls right inset 16. Root
+        // causes: section/card/desc sizes were off-ramp (12/10.5/
+        // 9.5), designer ToggleCards reparented here kept whatever
+        // font form AutoScale had multiplied them to (nothing
+        // re-pinned standard pt on theme/language refresh -
+        // Typography.Modernize preserves SizeInPoints), card padding
+        // was 16 not 20, action-row gap was 16 not 8, and measured
+        // buttons/combo could exceed a narrow card and clip right.
+        // Fix: every OptionsLabel registers its exact pt/weight and
+        // PinOptionsFonts() re-pins on refresh/show/fit (no-op when
+        // already exact); PrepareOptionsToggle/Button pin fonts;
+        // FitOptionsLayout caps button/combo width to the card and
+        // grows button height for wrapped text; geometry log now
+        // carries actual font pt, bounds and DPI scale. Settings,
+        // handlers and persistence are untouched.
 
         sealed class OptionsAction {
             public Button Button;
@@ -78,6 +97,10 @@ namespace Optimizer {
         readonly List<StackPanel> _optSections = new List<StackPanel>();
         readonly List<StackPanel> _optBodies = new List<StackPanel>();
         readonly List<FluentLabel> _optWrapLabels = new List<FluentLabel>();
+        // Exact standard pt/weight per label, re-pinned on refresh:
+        // AutoScale/theme walks must never leave an inflated font.
+        readonly List<KeyValuePair<FluentLabel, KeyValuePair<float, Typography.Weight>>> _optLabelFonts =
+            new List<KeyValuePair<FluentLabel, KeyValuePair<float, Typography.Weight>>>();
 
         ColumnsPanel _optRoot;
         StackPanel _optLeft, _optRight;
@@ -211,7 +234,7 @@ namespace Optimizer {
                 Padding = new Padding(0),
                 Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
             };
-            FluentLabel header = OptionsLabel(name, 12f, Typography.Weight.Semibold, LabelTone.Primary);
+            FluentLabel header = OptionsLabel(name, Typography.SectionPt, Typography.Weight.Semibold, LabelTone.Primary);
             header.Margin = new Padding(0, 0, 0, Draw.SI(8));
             keepHeader(header);
             section.Controls.Add(header);
@@ -230,7 +253,7 @@ namespace Optimizer {
                 FluentLabel placeholder = OptionsLabel(
                     T("optSectionFailed", "This section could not be loaded. See the logs folder (Troubleshooting) for details.") +
                     " (" + name + ": " + ex.Message + ")",
-                    9.5f, Typography.Weight.Regular, LabelTone.Danger);
+                    Typography.DescPt, Typography.Weight.Regular, LabelTone.Danger);
                 placeholder.Margin = new Padding(0, 0, 0, Draw.SI(8));
                 section.Controls.Add(placeholder);
             }
@@ -253,7 +276,30 @@ namespace Optimizer {
                 Margin = new Padding(0, 0, 0, Draw.SI(8))
             };
             _optWrapLabels.Add(label);
+            _optLabelFonts.Add(new KeyValuePair<FluentLabel, KeyValuePair<float, Typography.Weight>>(
+                label, new KeyValuePair<float, Typography.Weight>(pt, weight)));
             return label;
+        }
+
+        // Re-pin every Options label/button/combo/toggle to its exact
+        // standard pt. Pin() is a no-op when already exact, so this
+        // is safe on every refresh/show/fit and cannot thrash layout.
+        void PinOptionsFonts()
+        {
+            foreach (KeyValuePair<FluentLabel, KeyValuePair<float, Typography.Weight>> entry in _optLabelFonts)
+                Typography.Pin(entry.Key, entry.Value.Key, entry.Value.Value);
+            foreach (OptionsAction action in _optActions)
+                Typography.Pin(action.Button, Typography.ButtonPt, Typography.Weight.Semibold);
+            foreach (LinkChip chip in _optChips)
+                Typography.Pin(chip, Typography.ButtonPt, Typography.Weight.Regular);
+            if (boxLang != null)
+                Typography.Pin(boxLang, Typography.LabelPt, Typography.Weight.Regular);
+            foreach (ToggleCard toggle in new ToggleCard[] {
+                themeModeToggle, quickAccessToggle, autoStartToggle,
+                autoUpdateToggle, _dpiAwarenessToggle })
+            {
+                if (toggle != null) toggle.PinStandardFonts();
+            }
         }
 
         // Card inner table: one Percent column, AutoSize rows. Safe
@@ -288,7 +334,7 @@ namespace Optimizer {
                 Dock = DockStyle.None,
                 Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
                 Margin = new Padding(0, 0, 0, Draw.SI(8)),
-                Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(12))
+                Padding = new Padding(Draw.SI(20), Draw.SI(12), Draw.SI(16), Draw.SI(12))
             };
             inner = NewOptionsTable(1);
             card.Controls.Add(inner);
@@ -304,6 +350,9 @@ namespace Optimizer {
         // after form AutoScale, so it is never scaled twice.
         static ToggleCard PrepareOptionsToggle(ToggleCard toggle)
         {
+            // Designer toggles were AutoScaled with the form before
+            // Options was built; restore label 10pt / switch 9pt.
+            toggle.PinStandardFonts();
             toggle.Dock = DockStyle.None;
             toggle.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             toggle.MinimumSize = new Size(Draw.SI(280), Draw.SI(52));
@@ -318,7 +367,7 @@ namespace Optimizer {
             FluentButton fluent = button as FluentButton;
             button.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             button.Dock = DockStyle.None;
-            button.Font = Typography.Get(10f, Typography.Weight.Semibold);
+            button.Font = Typography.Get(Typography.ButtonPt, Typography.Weight.Semibold);
             button.Visible = true;
             // Standard button: 36 high, measured auto width (never
             // clipped); wrapping flows move it to the next row.
@@ -336,8 +385,8 @@ namespace Optimizer {
 
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
-            _optAccentTitle = OptionsLabel("Accent color", 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
-            _optAccentHint = OptionsLabel("Pick a preset or fine-tune it on the color wheel.", 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optAccentTitle = OptionsLabel("Accent color", Typography.LabelPt, Typography.Weight.Semibold, LabelTone.Primary);
+            _optAccentHint = OptionsLabel("Pick a preset or fine-tune it on the color wheel.", Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
             AddOptionsRow(inner, _optAccentTitle);
             AddOptionsRow(inner, _optAccentHint);
 
@@ -377,13 +426,13 @@ namespace Optimizer {
         {
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
-            _optLangTitle = OptionsLabel(CleanText(languagesL.Text), 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
+            _optLangTitle = OptionsLabel(CleanText(languagesL.Text), Typography.LabelPt, Typography.Weight.Semibold, LabelTone.Primary);
             languagesL.TextChanged += delegate
             {
                 _optLangTitle.Text = CleanText(languagesL.Text);
                 FitOptionsLayout();
             };
-            _optLangHint = OptionsLabel("Changes apply instantly across the app.", 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optLangHint = OptionsLabel("Changes apply instantly across the app.", Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
             AddOptionsRow(inner, _optLangTitle);
             AddOptionsRow(inner, _optLangHint);
 
@@ -406,7 +455,7 @@ namespace Optimizer {
 
             boxLang.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             boxLang.Dock = DockStyle.None;
-            boxLang.Font = Typography.Get(10f, Typography.Weight.Regular);
+            boxLang.Font = Typography.Get(Typography.LabelPt, Typography.Weight.Regular);
             boxLang.Size = new Size(Draw.SI(220), Draw.SI(36));
             boxLang.Margin = new Padding(0, 0, 0, Draw.SI(8));
             boxLang.Visible = true;
@@ -450,11 +499,11 @@ namespace Optimizer {
         {
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
-            _optAppName = OptionsLabel(Constants.APP_NAME, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
-            _optVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optAppName = OptionsLabel(Constants.APP_NAME, Typography.LabelPt, Typography.Weight.Semibold, LabelTone.Primary);
+            _optVersion = OptionsLabel(string.Empty, Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
             _optUpdateHint = OptionsLabel(
                 "Update check is notify-only: this app never downloads or installs an update by itself. Open GitHub Releases and download the ZIP manually so you can verify it.",
-                9f, Typography.Weight.Regular, LabelTone.Secondary);
+                Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
             AddOptionsRow(inner, _optAppName);
             AddOptionsRow(inner, _optVersion);
             AddOptionsRow(inner, _optUpdateHint);
@@ -514,7 +563,7 @@ namespace Optimizer {
         {
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
-            _optLogFolder = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optLogFolder = OptionsLabel(string.Empty, Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
             AddOptionsRow(inner, _optLogFolder);
 
             AddOptionsAction(inner, btnViewLog, "optDescViewLog",
@@ -547,7 +596,7 @@ namespace Optimizer {
                 Button = button,
                 DescKey = descKey,
                 DescFallback = descFallback,
-                Desc = OptionsLabel(descFallback, 9.5f, Typography.Weight.Regular, LabelTone.Primary)
+                Desc = OptionsLabel(descFallback, Typography.DescPt, Typography.Weight.Regular, LabelTone.Primary)
             };
             _optWrapLabels.Remove(action.Desc); // row constrains it
             action.Desc.Margin = new Padding(0);
@@ -634,9 +683,9 @@ namespace Optimizer {
         {
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
-            _optAboutText = OptionsLabel(string.Empty, 9.5f, Typography.Weight.Regular, LabelTone.Primary);
-            _optAboutVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            _optContact = OptionsLabel(string.Empty, 9.5f,
+            _optAboutText = OptionsLabel(string.Empty, Typography.DescPt, Typography.Weight.Regular, LabelTone.Primary);
+            _optAboutVersion = OptionsLabel(string.Empty, Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
+            _optContact = OptionsLabel(string.Empty, Typography.DescPt,
                 Typography.Weight.Regular, LabelTone.Primary);
             AddOptionsRow(inner, _optAboutText);
             AddOptionsRow(inner, _optAboutVersion);
@@ -730,6 +779,7 @@ namespace Optimizer {
         {
             try
             {
+                PinOptionsFonts();
                 if (_optAppearanceHeader != null) _optAppearanceHeader.Text = T("optAppearance", "Appearance");
                 if (_optLanguageHeader != null) _optLanguageHeader.Text = T("optLanguage", "Language");
                 if (_optBehaviorHeader != null) _optBehaviorHeader.Text = T("optBehavior", "Behavior");
@@ -860,6 +910,7 @@ namespace Optimizer {
                 // Re-theme the whole Options tree on show: labels built
                 // before a theme change must never stay white-on-light.
                 ThemeManager.Apply(_optRoot);
+                PinOptionsFonts();
                 _optRoot.AutoScrollPosition = Point.Empty;
                 _optRoot.Visible = true;
                 _optRoot.BringToFront();
@@ -915,12 +966,15 @@ namespace Optimizer {
                     (tabWidth - contentWidth) / 2, 0, contentWidth, tabHeight);
                 if (_optRoot.Bounds != bounds)
                     LayoutUtil.Arrange(_optRoot, bounds);
+                Draw.UpdateDpiScale(_optRoot);
+                PinOptionsFonts();
                 _optRoot.PerformLayout();
 
                 for (int pass = 0; pass < 2; pass++)
                 {
                     ConstrainOptionsLabels();
                     FitOptionsSwatches();
+                    FitOptionsControls();
                     for (int i = 0; i < _optCards.Count; i++)
                     {
                         CardPanel card = _optCards[i];
@@ -967,6 +1021,67 @@ namespace Optimizer {
             int avail = _optRoot.ClientSize.Width
                 - _optRoot.Padding.Horizontal - scrollReserve;
             return avail >= Draw.SI(370) * 2 + Draw.SI(20) ? 2 : 1;
+        }
+
+        // Inner width of the card/section hosting a control, in
+        // device px; 0 when not hosted yet.
+        int OptionsAvailWidth(Control control)
+        {
+            for (Control parent = control.Parent; parent != null; parent = parent.Parent)
+            {
+                CardPanel card = parent as CardPanel;
+                if (card != null && card.Width > 0)
+                    return Math.Max(1, card.Width - card.Padding.Horizontal);
+                StackPanel stack = parent as StackPanel;
+                if (stack != null && _optSections.Contains(stack) && stack.Width > 0)
+                    return stack.Width;
+            }
+            return 0;
+        }
+
+        // No control may exceed its card: long EN/VN button text
+        // wraps inside a capped width with grown height instead of
+        // clipping at the right edge; the language combo shrinks
+        // to the card (flag + combo flow wraps first).
+        void FitOptionsControls()
+        {
+            List<Button> buttons = new List<Button>();
+            foreach (OptionsAction action in _optActions) buttons.Add(action.Button);
+            if (_btnOpenReleases != null) buttons.Add(_btnOpenReleases);
+            if (btnUpdate != null) buttons.Add(btnUpdate);
+            foreach (Button button in buttons)
+            {
+                int avail = OptionsAvailWidth(button);
+                if (avail <= 0) continue;
+                // Action rows reserve desc space; only cap when the
+                // button alone would overflow the whole card.
+                if (button.Width > avail)
+                {
+                    Size text = TextRenderer.MeasureText(button.Text, button.Font,
+                        new Size(Math.Max(1, avail - Draw.SI(28)), 0),
+                        TextFormatFlags.WordBreak);
+                    button.Size = new Size(avail,
+                        Math.Max(Draw.SI(36), text.Height + Draw.SI(14)));
+                }
+            }
+            if (boxLang != null)
+            {
+                int avail = OptionsAvailWidth(boxLang);
+                if (avail > 0)
+                {
+                    int width = Math.Min(Draw.SI(220), avail);
+                    if (boxLang.Width != width)
+                        boxLang.Size = new Size(width, Draw.SI(36));
+                }
+            }
+            foreach (LinkChip chip in _optChips)
+            {
+                int avail = OptionsAvailWidth(chip);
+                int width = chip.PreferredWidth;
+                if (avail > 0) width = Math.Min(width, avail);
+                if (chip.Width != width) chip.Width = width;
+                if (chip.Height != Draw.SI(36)) chip.Height = Draw.SI(36);
+            }
         }
 
         void ConstrainOptionsLabels()
@@ -1029,18 +1144,38 @@ namespace Optimizer {
             bool ok = right <= limit + 2
                 && _optRoot.AutoScrollMinSize.Height >= scrollHeight
                 && _optLeft.Left >= 0 && _optRight.Left >= 0;
+            float sectionPt = _optBehaviorHeader != null && _optBehaviorHeader.Font != null
+                ? _optBehaviorHeader.Font.SizeInPoints : 0f;
+            float labelPt = _optAccentTitle != null && _optAccentTitle.Font != null
+                ? _optAccentTitle.Font.SizeInPoints : 0f;
+            float descPt = _optActions.Count > 0 && _optActions[0].Desc.Font != null
+                ? _optActions[0].Desc.Font.SizeInPoints : 0f;
+            float buttonPt = _optActions.Count > 0 && _optActions[0].Button.Font != null
+                ? _optActions[0].Button.Font.SizeInPoints : 0f;
+            bool fontsOk = Math.Abs(sectionPt - Typography.SectionPt) < 0.01f
+                && Math.Abs(labelPt - Typography.LabelPt) < 0.01f
+                && Math.Abs(descPt - Typography.DescPt) < 0.01f
+                && Math.Abs(buttonPt - Typography.ButtonPt) < 0.01f;
+            ok = ok && fontsOk;
             string key = columns + "/" + _optRoot.Width + "/" + right
-                + "/" + limit + "/" + scrollHeight + "/" + ok;
+                + "/" + limit + "/" + scrollHeight + "/" + ok
+                + "/" + sectionPt + "/" + labelPt + "/" + descPt + "/" + buttonPt;
             if (key == _optGeometryKey) return;
             _optGeometryKey = key;
             string message = "options geometry " + (ok ? "ok" : "BAD")
                 + " columns=" + columns
-                + " root=" + _optRoot.Width + "x" + _optRoot.Height
+                + " root=" + _optRoot.Bounds
+                + " left=" + _optLeft.Bounds + " rightCol=" + _optRight.Bounds
                 + " colRight=" + right + " limit=" + limit
                 + " scrollReserve=" + scrollReserve
                 + " scrollMinH=" + _optRoot.AutoScrollMinSize.Height
                 + " contentBottom=" + scrollHeight
-                + " hOverflow=" + (right > limit + 2);
+                + " hOverflow=" + (right > limit + 2)
+                + " sectionPt=" + sectionPt.ToString("0.0")
+                + " labelPt=" + labelPt.ToString("0.0")
+                + " descPt=" + descPt.ToString("0.0")
+                + " buttonPt=" + buttonPt.ToString("0.0")
+                + " dpiScale=" + Draw.DpiScale.ToString("0.00");
             if (ok) AppLog.Info("options", message);
             else AppLog.Error("options", message);
         }
@@ -1112,6 +1247,8 @@ namespace Optimizer {
 
         public void ApplyTheme(Palette palette)
         {
+            Typography.Pin(_desc, Typography.DescPt, Typography.Weight.Regular);
+            Typography.Pin(_button, Typography.ButtonPt, Typography.Weight.Semibold);
             BackColor = palette.Layer1;
             Invalidate();
         }
@@ -1119,7 +1256,7 @@ namespace Optimizer {
         int RowHeight(int width, out int descWidth, out bool stacked)
         {
             int buttonWidth = Math.Min(_button.Width, width);
-            descWidth = width - buttonWidth - Draw.SI(16);
+            descWidth = width - buttonWidth - Draw.SI(8);
             stacked = descWidth < Draw.SI(140);
             if (stacked) descWidth = width;
             descWidth = Math.Max(1, descWidth);
@@ -1346,7 +1483,7 @@ namespace Optimizer {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             TabStop = true;
             Cursor = Cursors.Hand;
-            Font = Typography.Get(9.5f, Typography.Weight.Regular);
+            Font = Typography.Get(Typography.ButtonPt, Typography.Weight.Regular);
             AccessibleRole = AccessibleRole.Link;
         }
 
@@ -1355,7 +1492,11 @@ namespace Optimizer {
             get { return Draw.SI(12) + Draw.SI(16) + Draw.SI(10) + TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + Draw.SI(16); }
         }
 
-        public void ApplyTheme(Palette palette) { Invalidate(); }
+        public void ApplyTheme(Palette palette)
+        {
+            Typography.Pin(this, Typography.ButtonPt, Typography.Weight.Regular);
+            Invalidate();
+        }
 
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }

@@ -28,7 +28,7 @@ namespace Optimizer {
         /// wrapping toolbar the button moves to the next row instead.</summary>
         internal static Size MeasuredButtonSize(string text, Font font, int minWidth, int minHeight)
         {
-            Font f = font ?? Typography.Get(10f, Typography.Weight.Semibold);
+            Font f = font ?? Typography.Get(Typography.ButtonPt, Typography.Weight.Semibold);
             int textWidth = string.IsNullOrEmpty(text)
                 ? 0 : TextRenderer.MeasureText(text, f).Width;
             int w = Math.Max(Draw.SI(minWidth), textWidth + Draw.SI(28));
@@ -38,7 +38,7 @@ namespace Optimizer {
 
         internal static FluentButton Button(string text, int width, ButtonKind kind, Action onClick)
         {
-            Font font = Typography.Get(10f, Typography.Weight.Semibold);
+            Font font = Typography.Get(Typography.ButtonPt, Typography.Weight.Semibold);
             Size size = MeasuredButtonSize(text, font, width, 34);
             FluentButton btn = new FluentButton
             {
@@ -55,8 +55,10 @@ namespace Optimizer {
 
         internal static Label Label(string text, float size, Typography.Weight weight, bool secondary)
         {
-            // Owner feedback 2026-12-18: body text read small; lift small labels by 0.5pt centrally.
-            if (size < 11f) size += 0.5f;
+            // Exact standard pt (title 18 / section 13 / label 10 /
+            // desc 9): no central lift and no DPI multiplication -
+            // a pt size already renders at the window DPI, and the
+            // old +0.5 lift made every caller size unpredictable.
             // Explicit Fore/Back at creation: never inherit designer
             // white-on-light (blank Overview root cause). ApplyTheme
             // recolors later; visible from the first paint either way.
@@ -102,9 +104,9 @@ namespace Optimizer {
             Label chip = Label(category, 8.5f, Typography.Weight.Semibold, false);
             chip.Tag = "module:" + module.ToString();
             chip.Margin = new Padding(0);
-            Label head = Label(title, 17f, Typography.Weight.Display, false);
+            Label head = Label(title, Typography.TitlePt, Typography.Weight.Display, false);
             head.Margin = new Padding(0);
-            Label sub = Label(subtitle, 10f, Typography.Weight.Regular, true);
+            Label sub = Label(subtitle, Typography.DescPt, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
 
             root.Controls.Add(chip, 0, 0);

@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -702,7 +702,7 @@ namespace Optimizer {
                     Detail = "Not in your approved baseline (" + location + "). " +
                         "What to do: if you just installed this app it is expected - " +
                         "use Accept Current Startup as Baseline. If not, review it in " +
-                        "the Startup tab / YARA scan before trusting it. " +
+                        "Apps & Startup > Startup Apps / YARA scan before trusting it. " +
                         "| Mục khởi động mới, hãy kiểm tra nếu bạn không cài đặt nó."
                 });
             }

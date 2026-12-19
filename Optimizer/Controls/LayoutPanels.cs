@@ -12,10 +12,13 @@ namespace Optimizer {
         public CardPanel()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Padding = new Padding(16);
+            // Standard card padding: left 20, right 16 (controls
+            // right inset), logical px - AutoScale scales once for
+            // designer cards; runtime hosts set device px explicitly.
+            Padding = new Padding(20, 16, 16, 16);
         }
 
-        [DefaultValue(typeof(Padding), "16, 16, 16, 16")]
+        [DefaultValue(typeof(Padding), "20, 16, 16, 16")]
         public new Padding Padding
         {
             get { return base.Padding; }
@@ -181,15 +184,15 @@ namespace Optimizer {
     /// </summary>
     public sealed class ColumnsPanel : Panel {
         int _maxColumns = 2;
-        int _minColumnWidth = 420;
-        int _gap = 28;
+        int _minColumnWidth = 400; // logical px
+        int _gap = 20;             // logical px: column + section gap
         bool _inLayout;
 
         public ColumnsPanel()
         {
             AutoScroll = true;
             DoubleBuffered = true;
-            Padding = new Padding(28, 12, 28, 28);
+            Padding = new Padding(20); // logical page padding
         }
 
         [DefaultValue(true)]
@@ -207,7 +210,7 @@ namespace Optimizer {
             set { _maxColumns = Math.Max(1, value); PerformLayout(); }
         }
 
-        [DefaultValue(380)]
+        [DefaultValue(400)]
         [Category("Layout")]
         [Description("Minimum column width (in 96 DPI pixels) before the panel falls back to fewer columns.")]
         public int MinColumnWidth
@@ -216,12 +219,28 @@ namespace Optimizer {
             set { _minColumnWidth = Math.Max(50, value); PerformLayout(); }
         }
 
-        [DefaultValue(24)]
+        [DefaultValue(20)]
         [Category("Layout")]
         public int Gap
         {
             get { return _gap; }
             set { _gap = Math.Max(0, value); PerformLayout(); }
+        }
+
+        string _lastGeometry;
+
+        void LogGeometry(int columns, int colWidth, int gap, int scrollReserve)
+        {
+            string key = columns + "/" + colWidth + "/" + gap + "/"
+                + Padding.Horizontal + "/" + scrollReserve;
+            if (key == _lastGeometry) return;
+            _lastGeometry = key;
+            AppLog.Info("ui", "ColumnsPanel " + Name + " columns=" + columns
+                + " colWidth=" + colWidth + " gap=" + gap
+                + " padding=" + Padding + " scrollReserve=" + scrollReserve
+                + " client=" + ClientSize
+                + " fontPt=" + (Font != null ? Font.SizeInPoints.ToString("0.0") : "?")
+                + " dpiScale=" + Draw.DpiScale.ToString("0.00"));
         }
 
         protected override void OnControlAdded(ControlEventArgs e)
@@ -263,6 +282,7 @@ namespace Optimizer {
                 while (columns > 1 && (avail - gap * (columns - 1)) / columns < Draw.SI(_minColumnWidth)) columns--;
 
                 int colWidth = Math.Max(0, (avail - gap * (columns - 1)) / columns);
+                LogGeometry(columns, colWidth, gap, scrollReserve);
                 int[] heights = new int[columns];
 
                 Point scroll = AutoScrollPosition;
@@ -301,12 +321,22 @@ namespace Optimizer {
         public FluentGroup()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            // Section caption standard: 13pt semibold, exact pt.
+            Font = Typography.Get(Typography.SectionPt, Typography.Weight.Semibold);
+        }
+
+        // Bounds may AutoScale; caption font must not multiply.
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+        {
+            base.ScaleControl(factor, specified);
+            Typography.Pin(this, Typography.SectionPt, Typography.Weight.Semibold);
         }
 
         public Color ChildSurface { get { return ThemeManager.Current.Layer1; } }
 
         public void ApplyTheme(Palette palette)
         {
+            Typography.Pin(this, Typography.SectionPt, Typography.Weight.Semibold);
             BackColor = palette.Layer1;
             ForeColor = palette.TextSecondary;
             Invalidate();
