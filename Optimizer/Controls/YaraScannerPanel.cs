@@ -59,11 +59,31 @@ namespace Optimizer {
         string _enginePath;
         CancellationTokenSource _scanCancellation;
         YaraScannerHelper.ScanResult _lastResult;
-        // Per-process YARA status (PID -> status/action), kept across
-        // process-list refreshes. A process is only "No match" after a
-        // completed scan of that process; never by default.
-        readonly Dictionary<int, string[]> _processStatus =
-            new Dictionary<int, string[]>();
+        // One scan at a time: double-click / quick-target / Startup
+        // entry points stay clickable while _scanBtn is disabled, and
+        // concurrent scans used to overwrite _scanCancellation and
+        // _lastResult so Cancel and the verdict raced each other.
+        bool _scanRunning;
+        // Current verdict shown on BOTH status bars (scan tab +
+        // findings tab). Stored so ApplyTheme can re-apply the verdict
+        // colour after PanelUi.ApplyTheme resets every label colour.
+        YaraScannerHelper.ScanVerdict _verdict = YaraScannerHelper.ScanVerdict.NotScanned;
+        YaraScannerHelper.ScanVerdict _scheduleVerdict = YaraScannerHelper.ScanVerdict.NotScanned;
+        bool _scheduleVerdictKnown;
+        // Per-process YARA status (identity -> status/action), kept
+        // across process-list refreshes. Identity is PID + name +
+        // start time, so a recycled PID never inherits a verdict.
+        // A process is only "No match" after a completed scan of that
+        // process; never by default.
+        readonly Dictionary<string, string[]> _processStatus =
+            new Dictionary<string, string[]>();
+
+        static string ProcessKey(YaraScannerHelper.ProcessInfo process)
+        {
+            return process.Id.ToString(CultureInfo.InvariantCulture) + "|" +
+                   (process.Name ?? string.Empty) + "|" +
+                   process.StartTimeUtcTicks.ToString(CultureInfo.InvariantCulture);
+        }
 
         static bool Vn
         {
@@ -84,6 +104,60 @@ namespace Optimizer {
         static string StatusMatch { get { return L("\u2715 Match \u2014 investigate", "\u2715 Khớp \u2014 cần điều tra"); } }
         static string StatusIncomplete { get { return L("\u26a0 Incomplete / error", "\u26a0 Chưa hoàn tất / lỗi"); } }
         static string StatusNotScanned { get { return L("\u25cb Not scanned yet", "\u25cb Chưa quét"); } }
+        // Running is amber: the text deliberately carries the
+        // Incomplete token PanelUi.StatusColor maps to Warning, in
+        // both languages, because a running scan has no verdict yet
+        // and must never look clean/green or stay grey.
+        static string StatusRunning { get { return L("\u25d0 Scanning \u2014 incomplete until finished", "\u25d0 Đang quét \u2014 chưa hoàn tất"); } }
+
+        static string StatusTextFor(YaraScannerHelper.ScanVerdict verdict)
+        {
+            switch (verdict)
+            {
+                case YaraScannerHelper.ScanVerdict.NoMatch: return StatusNoMatch;
+                case YaraScannerHelper.ScanVerdict.Match: return StatusMatch;
+                case YaraScannerHelper.ScanVerdict.Incomplete: return StatusIncomplete;
+                case YaraScannerHelper.ScanVerdict.Running: return StatusRunning;
+                default: return StatusNotScanned;
+            }
+        }
+
+        static Color VerdictColor(YaraScannerHelper.ScanVerdict verdict, Palette palette)
+        {
+            switch (verdict)
+            {
+                case YaraScannerHelper.ScanVerdict.NoMatch: return palette.Success;
+                case YaraScannerHelper.ScanVerdict.Match: return palette.Danger;
+                case YaraScannerHelper.ScanVerdict.Incomplete:
+                case YaraScannerHelper.ScanVerdict.Running: return palette.Warning;
+                default: return palette.TextSecondary;
+            }
+        }
+
+        /// <summary>
+        /// Sets the verdict text + colour on both status bars at once.
+        /// The bars are plain Labels (not owner-drawn list cells), so
+        /// without this they stayed theme-grey for every verdict -
+        /// the owner's "YARA status does not work" report.
+        /// </summary>
+        void SetVerdictBars(YaraScannerHelper.ScanVerdict verdict, string scanText, string findingsText)
+        {
+            _verdict = verdict;
+            if (_scanStatus != null && scanText != null) _scanStatus.Text = scanText;
+            if (_findingsStatus != null && findingsText != null) _findingsStatus.Text = findingsText;
+            ApplyStatusColors(ThemeManager.Current);
+            AppLog.Info("yara", "status verdict=" + YaraScannerHelper.VerdictToken(verdict));
+        }
+
+        void ApplyStatusColors(Palette palette)
+        {
+            if (palette == null) return;
+            Color color = VerdictColor(_verdict, palette);
+            if (_scanStatus != null) _scanStatus.ForeColor = color;
+            if (_findingsStatus != null) _findingsStatus.ForeColor = color;
+            if (_scheduleStatus != null && _scheduleVerdictKnown)
+                _scheduleStatus.ForeColor = VerdictColor(_scheduleVerdict, palette);
+        }
 
         public YaraScannerPanel()
         {
@@ -96,7 +170,22 @@ namespace Optimizer {
             RefreshProcesses();
             // Async results that finish before the handle exists are dropped by PanelUi.Ui,
             // so refresh once the panel is actually shown.
-            HandleCreated += (s, e) => { RefreshEngine(); RefreshProcesses(); RefreshQuarantine(); RefreshPackStatus(); };
+            HandleCreated += (s, e) => { RefreshEngine(); RefreshProcesses(); RefreshQuarantine(); RefreshPackStatus(); RefreshScheduleVerdict(); };
+            // Status bars carry long verdict sentences: wrap them to
+            // the panel width instead of clipping off the right edge.
+            Resize += (s, e) => WrapStatusLabels();
+            SetVerdictBars(YaraScannerHelper.ScanVerdict.NotScanned, null, null);
+            RefreshScheduleVerdict();
+        }
+
+        void WrapStatusLabels()
+        {
+            int width = Math.Max(Draw.SI(200), ClientSize.Width - Padding.Horizontal - Draw.SI(16));
+            foreach (Label label in new[] { _scanStatus, _findingsStatus, _scheduleStatus })
+            {
+                if (label != null && label.MaximumSize.Width != width)
+                    label.MaximumSize = new Size(width, 0);
+            }
         }
 
         void BuildUi()
@@ -143,10 +232,13 @@ namespace Optimizer {
             presetBar.Controls.AddRange(new Control[]
             {
                 PanelUi.Label("Quick targets", 9.5f, Typography.Weight.Regular, true),
+                // Quick targets scan immediately (like Startup folders
+                // already did). Only filling the path box left the
+                // status grey and looked like the button did nothing.
                 PanelUi.Button("Downloads", 105, ButtonKind.Subtle,
-                    () => SetTarget(YaraScannerHelper.DownloadsFolder)),
+                    () => { SetTarget(YaraScannerHelper.DownloadsFolder); ScanSelectedTarget(); }),
                 PanelUi.Button("Temp", 80, ButtonKind.Subtle,
-                    () => SetTarget(Path.GetTempPath())),
+                    () => { SetTarget(Path.GetTempPath()); ScanSelectedTarget(); }),
                 PanelUi.Button("Startup folders", 135, ButtonKind.Subtle, ScanStartup),
                 PanelUi.Button("Refresh Processes", 150, ButtonKind.Subtle, RefreshProcesses)
             });
@@ -180,7 +272,10 @@ namespace Optimizer {
             _scanLog = PanelUi.LogBox(
                 "Select a folder/file above, or double-click a running process to scan its memory. " +
                 "A YARA match is an indicator for investigation, not proof of compromise.");
-            _scanStatus = PanelUi.Label("Ready.", 9f, Typography.Weight.Regular, true);
+            _scanStatus = PanelUi.Label(
+                StatusNotScanned + L(" \u2014 ready. Choose a target and press Scan Selected Target, a quick target, or double-click a process.",
+                                     " \u2014 sẵn sàng. Chọn mục tiêu và bấm Scan Selected Target, mục tiêu nhanh, hoặc bấm đúp một tiến trình."),
+                9.5f, Typography.Weight.Semibold, false);
             logArea.Controls.Add(_scanLog, 0, 0);
             logArea.Controls.Add(_scanStatus, 0, 1);
             root.Controls.Add(logArea, 0, 4);
@@ -273,8 +368,8 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             Label legend = PanelUi.Label(
-                L("Status legend: \u2713 No match (green, completed scan only) \u00b7 \u2715 Match \u2014 investigate (red) \u00b7 \u26a0 Incomplete / error (amber, not safe to conclude) \u00b7 \u25cb Not scanned yet (grey)",
-                  "Chú thích trạng thái: \u2713 Không khớp (xanh lá, chỉ khi quét hoàn tất) \u00b7 \u2715 Khớp \u2014 cần điều tra (đỏ) \u00b7 \u26a0 Chưa hoàn tất / lỗi (vàng, chưa kết luận được) \u00b7 \u25cb Chưa quét (xám)"),
+                L("Status legend: \u2713 No match (green, completed scan only) \u00b7 \u2715 Match \u2014 investigate (red) \u00b7 \u25d0 Scanning (amber, no verdict yet) \u00b7 \u26a0 Incomplete / error / cancelled (amber, not safe to conclude) \u00b7 \u25cb Not scanned yet (grey)",
+                  "Chú thích trạng thái: \u2713 Không khớp (xanh lá, chỉ khi quét hoàn tất) \u00b7 \u2715 Khớp \u2014 cần điều tra (đỏ) \u00b7 \u25d0 Đang quét (vàng, chưa có kết luận) \u00b7 \u26a0 Chưa hoàn tất / lỗi / đã hủy (vàng, chưa kết luận được) \u00b7 \u25cb Chưa quét (xám)"),
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(legend, 0, 2);
 
@@ -653,7 +748,7 @@ namespace Optimizer {
                                 process.Id.ToString(CultureInfo.InvariantCulture)) { Tag = process };
                             item.SubItems.Add(process.Name);
                             string[] status;
-                            if (!_processStatus.TryGetValue(process.Id, out status))
+                            if (!_processStatus.TryGetValue(ProcessKey(process), out status))
                                 status = new[]
                                 {
                                     StatusNotScanned,
@@ -731,16 +826,40 @@ namespace Optimizer {
                     ProcessId = process.Id,
                     Display = process.Name + " (PID " + process.Id + ")"
                 }
-            });
+            }, new List<string> { ProcessKey(process) });
         }
 
         void StartScan(List<YaraScannerHelper.YaraTarget> targets)
         {
-            if (!EnsureEngine()) return;
+            StartScan(targets, null);
+        }
+
+        void StartScan(List<YaraScannerHelper.YaraTarget> targets, List<string> scannedProcessKeys)
+        {
+            if (_scanRunning)
+            {
+                PanelUi.AppendLog(_scanLog,
+                    "A YARA scan is already running - wait for it to finish or press Cancel first.");
+                return;
+            }
+            if (!EnsureEngine())
+            {
+                SetVerdictBars(YaraScannerHelper.ScanVerdict.Incomplete,
+                    StatusIncomplete + L(" \u2014 yara64.exe not found, scan did not run. See Rules & Engine tab.",
+                                         " \u2014 không tìm thấy yara64.exe, chưa quét được. Xem tab Rules & Engine."),
+                    StatusIncomplete + L(" \u2014 scan did not run (engine missing). Not safe to conclude anything.",
+                                         " \u2014 chưa quét được (thiếu engine). Chưa kết luận được điều gì."));
+                return;
+            }
             List<string> rules = SelectedRulePaths();
             if (rules.Count == 0)
             {
                 _tabs.SelectedTab = _tabRules;
+                SetVerdictBars(YaraScannerHelper.ScanVerdict.Incomplete,
+                    StatusIncomplete + L(" \u2014 no rule files ticked, scan did not run.",
+                                         " \u2014 chưa chọn file quy tắc nào, chưa quét được."),
+                    StatusIncomplete + L(" \u2014 scan did not run (no rules ticked). Not safe to conclude anything.",
+                                         " \u2014 chưa quét được (chưa chọn quy tắc). Chưa kết luận được điều gì."));
                 MessageBox.Show(this, "No rule files are ticked. Import rules into rules\\ and tick at least one.",
                     "YARA Scanner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -750,6 +869,9 @@ namespace Optimizer {
             foreach (YaraScannerHelper.YaraTarget target in targets)
                 if (target.Kind == YaraScannerHelper.TargetKind.Process)
                     scannedProcessIds.Add(target.ProcessId);
+            List<string> processKeys = scannedProcessKeys ?? new List<string>();
+            string targetsText = string.Join("; ",
+                targets.ConvertAll(t => t.Display).ToArray());
             _scanCancellation = new CancellationTokenSource();
             CancellationToken token = _scanCancellation.Token;
             string engine = _enginePath;
@@ -757,45 +879,107 @@ namespace Optimizer {
             int timeout = (int)_timeoutNum.Value;
             int maxSize = (int)_maxSizeNum.Value;
 
+            _scanRunning = true;
             _scanBtn.Enabled = false;
             _cancelBtn.Enabled = true;
-            _scanStatus.Text = "Scanning…";
-            PanelUi.AppendLog(_scanLog, "Scan started with " + rules.Count + " rule file(s).");
+            // Visible amber Running state on every surface BEFORE the
+            // engine starts: both bars, the findings row (replacing
+            // any stale green/red verdict) and the scanned process
+            // rows. Previously only a grey "Scanning\u2026" label on
+            // tab 1 changed, so the status looked dead.
+            SetVerdictBars(YaraScannerHelper.ScanVerdict.Running,
+                StatusRunning + " \u00b7 " + targetsText,
+                StatusRunning + L(" \u2014 wait for the scan to finish; there is no verdict yet.",
+                                   " \u2014 hãy chờ quét xong; chưa có kết luận."));
+            RenderRunningRow(targetsText);
+            foreach (string key in processKeys)
+                _processStatus[key] = new[]
+                {
+                    StatusRunning,
+                    L("Scanning this process memory now - wait for the verdict, do not conclude yet.",
+                      "Đang quét bộ nhớ tiến trình này - hãy chờ kết luận, đừng kết luận vội.")
+                };
+            if (processKeys.Count > 0) RefreshProcesses();
+            PanelUi.AppendLog(_scanLog, "Scan started with " + rules.Count + " rule file(s): " + targetsText);
 
             Task.Run(() =>
             {
-                YaraScannerHelper.ScanResult result = YaraScannerHelper.Scan(
-                    engine, rules, targets, recursive, timeout, maxSize, token,
-                    message => PanelUi.AppendLog(_scanLog, message));
+                YaraScannerHelper.ScanResult result;
+                try
+                {
+                    result = YaraScannerHelper.Scan(
+                        engine, rules, targets, recursive, timeout, maxSize, token,
+                        message => PanelUi.AppendLog(_scanLog, message));
+                }
+                catch (Exception ex)
+                {
+                    // A thrown scan must still land on amber Incomplete
+                    // with the buttons restored - never stuck Running.
+                    AppLog.Error("yara", ex);
+                    result = new YaraScannerHelper.ScanResult
+                    {
+                        StartedUtc = DateTime.UtcNow,
+                        FinishedUtc = DateTime.UtcNow,
+                        EnginePath = engine ?? string.Empty,
+                        EngineVersion = string.Empty,
+                        TargetsDescription = targetsText,
+                        RuleFiles = rules,
+                        Findings = new List<YaraScannerHelper.Finding>(),
+                        Errors = new List<string> { "Scan failed: " + ex.Message }
+                    };
+                }
                 PanelUi.Ui(this, () =>
                 {
                     if (IsDisposed) return;
-                    _scanBtn.Enabled = true;
-                    _cancelBtn.Enabled = false;
-                    _lastResult = result;
-                    UpdateProcessStatus(result, scannedProcessIds);
-                    RenderFindings(result);
-                    _scanStatus.Text = result.Cancelled ? "Scan cancelled."
-                        : result.TimedOut ? "Scan timed out — partial results shown."
-                        : "Scan finished: " + result.Findings.Count + " match(es), " +
-                          result.Errors.Count + " note(s).";
-                    PanelUi.AppendLog(_scanLog, _scanStatus.Text +
-                        " Results are attached to the next ISO 27001 audit report.");
-                    ScanHistoryStore.Record("YARA", "YARA scan",
-                        result.Cancelled ? "cancelled"
-                            : result.TimedOut ? "timed out (partial)"
-                            : result.Findings.Count + " match(es), " +
-                              result.Errors.Count + " note(s)",
-                        result.TargetsDescription);
-                    _tabs.SelectedTab = _tabFindings;
+                    try
+                    {
+                        _lastResult = result;
+                        UpdateProcessStatus(result, scannedProcessIds, processKeys);
+                        RenderFindings(result);
+                        PanelUi.AppendLog(_scanLog, _scanStatus.Text +
+                            " Results are attached to the next ISO 27001 audit report.");
+                        ScanHistoryStore.Record("YARA", "YARA scan",
+                            YaraScannerHelper.VerdictToken(YaraScannerHelper.VerdictOf(result)) +
+                            ": " + result.Findings.Count + " match(es), " +
+                            result.Errors.Count + " note(s)" +
+                            (result.Cancelled ? ", cancelled" : string.Empty) +
+                            (result.TimedOut ? ", timed out (partial)" : string.Empty),
+                            result.TargetsDescription);
+                        _tabs.SelectedTab = _tabFindings;
+                    }
+                    finally
+                    {
+                        _scanRunning = false;
+                        _scanBtn.Enabled = true;
+                        _cancelBtn.Enabled = false;
+                    }
                 });
             });
         }
 
         void CancelScan()
         {
+            if (!_scanRunning) return;
             if (_scanCancellation != null) _scanCancellation.Cancel();
-            _scanStatus.Text = "Cancelling…";
+            SetVerdictBars(YaraScannerHelper.ScanVerdict.Running,
+                StatusRunning + L(" \u2014 cancelling\u2026 the final verdict will be Incomplete.",
+                                   " \u2014 đang hủy\u2026 kết luận cuối sẽ là Chưa hoàn tất."),
+                StatusRunning + L(" \u2014 cancelling\u2026 not safe to conclude from a cancelled scan.",
+                                   " \u2014 đang hủy\u2026 không kết luận được từ lần quét đã hủy."));
+        }
+
+        void RenderRunningRow(string targetsText)
+        {
+            if (_lvFindings == null) return;
+            _lvFindings.Items.Clear();
+            ListViewItem item = new ListViewItem(StatusRunning);
+            item.SubItems.Add(L("Scanning\u2026", "Đang quét\u2026"));
+            item.SubItems.Add(targetsText ?? string.Empty);
+            item.SubItems.Add(string.Empty);
+            item.SubItems.Add(string.Empty);
+            item.SubItems.Add(L("Wait for the scan to finish - there is no verdict yet. Press Cancel on tab 1 to stop it (verdict becomes Incomplete).",
+                                "Hãy chờ quét xong - chưa có kết luận. Bấm Cancel ở tab 1 để dừng (kết luận sẽ là Chưa hoàn tất)."));
+            _lvFindings.Items.Add(item);
         }
 
         // ------------------------------------------------------------------ findings actions
@@ -825,37 +1009,45 @@ namespace Optimizer {
                      "Cách ly file (nút phía trên), kiểm tra người ký/đường dẫn và SHA-256, rồi quét lại sau khi xử lý. Khớp là dấu hiệu, không phải bằng chứng.");
         }
 
-        void UpdateProcessStatus(YaraScannerHelper.ScanResult result, List<int> scannedProcessIds)
+        void UpdateProcessStatus(YaraScannerHelper.ScanResult result,
+            List<int> scannedProcessIds, List<string> scannedProcessKeys)
         {
             if (result == null || scannedProcessIds == null || scannedProcessIds.Count == 0) return;
-            bool incomplete = result.Cancelled || result.TimedOut || result.Errors.Count > 0;
-            foreach (int pid in scannedProcessIds)
+            bool incomplete = YaraScannerHelper.IsIncomplete(result);
+            for (int i = 0; i < scannedProcessIds.Count; i++)
             {
+                int pid = scannedProcessIds[i];
+                string key = scannedProcessKeys != null && i < scannedProcessKeys.Count
+                    ? scannedProcessKeys[i] : null;
+                if (string.IsNullOrEmpty(key)) continue;
                 bool matched = false;
                 foreach (YaraScannerHelper.Finding finding in result.Findings)
                 {
+                    // Exact process id recorded by the helper; the
+                    // display-target parse stays as a fallback only.
                     int findingPid;
-                    if (finding.SizeBytes < 0 &&
-                        int.TryParse(finding.Target, NumberStyles.Integer,
-                            CultureInfo.InvariantCulture, out findingPid) && findingPid == pid)
+                    if (finding.ProcessId == pid ||
+                        (finding.SizeBytes < 0 &&
+                         int.TryParse(finding.Target, NumberStyles.Integer,
+                             CultureInfo.InvariantCulture, out findingPid) && findingPid == pid))
                         matched = true;
                 }
                 if (matched)
-                    _processStatus[pid] = new[]
+                    _processStatus[key] = new[]
                     {
                         StatusMatch,
                         L("Investigate: check executable path/signer, note PID + rule, rescan. Do not kill blindly.",
                           "Điều tra: kiểm tra đường dẫn/người ký, ghi PID + quy tắc, quét lại. Đừng tắt mù quáng.")
                     };
                 else if (incomplete)
-                    _processStatus[pid] = new[]
+                    _processStatus[key] = new[]
                     {
                         StatusIncomplete,
                         L("Scan did not complete - not safe to conclude. Fix the error and rescan this process.",
                           "Quét chưa hoàn tất - chưa kết luận được. Sửa lỗi rồi quét lại tiến trình này.")
                     };
                 else
-                    _processStatus[pid] = new[]
+                    _processStatus[key] = new[]
                     {
                         StatusNoMatch,
                         L("Monitor and rescan periodically. No match is not a guarantee the process is safe.",
@@ -867,7 +1059,8 @@ namespace Optimizer {
 
         void RenderFindings(YaraScannerHelper.ScanResult result)
         {
-            bool incomplete = result.Cancelled || result.TimedOut || result.Errors.Count > 0;
+            bool incomplete = YaraScannerHelper.IsIncomplete(result);
+            YaraScannerHelper.ScanVerdict verdict = YaraScannerHelper.VerdictOf(result);
             _lvFindings.BeginUpdate();
             try
             {
@@ -920,21 +1113,35 @@ namespace Optimizer {
             }
             finally { _lvFindings.EndUpdate(); }
 
-            string summary = result.Findings.Count > 0
-                ? StatusMatch + L(" - ", " - ") + result.Findings.Count +
-                  L(" match(es) to investigate. A match is an indicator, not proof.",
-                    " kết quả khớp cần điều tra. Khớp là dấu hiệu, không phải bằng chứng.")
-                : incomplete
-                    ? StatusIncomplete +
+            string why = result.Cancelled
+                ? L(" (cancelled by operator)", " (người dùng đã hủy)")
+                : result.TimedOut
+                    ? L(" (timed out - partial results)", " (hết thời gian - kết quả một phần)")
+                    : string.Empty;
+            string summary = verdict == YaraScannerHelper.ScanVerdict.Match
+                ? StatusMatch + " - " + result.Findings.Count +
+                  L(" match(es) to investigate", " kết quả khớp cần điều tra") + why +
+                  (incomplete
+                      ? L(". Scan also did not complete cleanly - more matches may exist; fix the error and rescan.",
+                          ". Quét cũng chưa hoàn tất - có thể còn kết quả khớp; sửa lỗi rồi quét lại.")
+                      : L(". A match is an indicator, not proof.",
+                          ". Khớp là dấu hiệu, không phải bằng chứng."))
+                : verdict == YaraScannerHelper.ScanVerdict.Incomplete
+                    ? StatusIncomplete + why +
                       L(" - no match in the part scanned, but the scan did not complete. Not safe to conclude; rescan.",
                         " - không khớp trong phần đã quét, nhưng quét chưa hoàn tất. Chưa kết luận được; hãy quét lại.")
                     : StatusNoMatch +
                       L(" - scan completed, no rule matched. This is not a guarantee of safety; monitor and rescan periodically.",
                         " - quét đã hoàn tất, không quy tắc nào khớp. Đây không phải đảm bảo an toàn; hãy theo dõi và quét lại định kỳ.");
-            _findingsStatus.Text = summary + " \u00b7 " +
+            string findingsText = summary + " \u00b7 " +
                 (string.IsNullOrEmpty(result.EngineVersion) ? result.EnginePath : result.EngineVersion) +
                 " \u00b7 " + result.FinishedUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC" +
                 (result.Errors.Count > 0 ? L(" \u00b7 notes: ", " \u00b7 ghi chú: ") + string.Join(" | ", result.Errors.ToArray()) : string.Empty);
+            string scanText = StatusTextFor(verdict) + why + " \u00b7 " +
+                result.Findings.Count + L(" match(es), ", " kết quả khớp, ") +
+                result.Errors.Count + L(" note(s) \u00b7 ", " ghi chú \u00b7 ") +
+                result.TargetsDescription;
+            SetVerdictBars(verdict, scanText, findingsText);
         }
 
         void ExportHtmlReport()
@@ -957,7 +1164,7 @@ namespace Optimizer {
                 {
                     File.WriteAllText(dialog.FileName,
                         YaraScannerHelper.BuildStandaloneHtml(_lastResult), new UTF8Encoding(false));
-                    _findingsStatus.Text = "Report saved to " + dialog.FileName;
+                    AppendFindingsNote(L("Report saved to ", "Đã lưu báo cáo tại ") + dialog.FileName);
                     OpenExternal(dialog.FileName);
                 }
                 catch (Exception ex)
@@ -966,6 +1173,16 @@ namespace Optimizer {
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
+        }
+
+        // Secondary feedback appends to the verdict bar instead of
+        // replacing it, so the colour + verdict survive Export/Copy.
+        void AppendFindingsNote(string note)
+        {
+            if (_findingsStatus == null || string.IsNullOrEmpty(note)) return;
+            if (!_findingsStatus.Text.Contains(note))
+                _findingsStatus.Text = _findingsStatus.Text + " \u00b7 " + note;
+            ApplyStatusColors(ThemeManager.Current);
         }
 
         YaraScannerHelper.Finding SelectedFinding()
@@ -983,8 +1200,8 @@ namespace Optimizer {
                     "YARA Findings", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            try { Clipboard.SetText(finding.Sha256); _findingsStatus.Text = "SHA-256 copied to clipboard."; }
-            catch (Exception ex) { _findingsStatus.Text = "Clipboard failed: " + ex.Message; }
+            try { Clipboard.SetText(finding.Sha256); AppendFindingsNote(L("SHA-256 copied to clipboard.", "Đã sao chép SHA-256.")); }
+            catch (Exception ex) { AppendFindingsNote(L("Clipboard failed: ", "Sao chép thất bại: ") + ex.Message); }
         }
 
         void OpenSelectedFolder()
@@ -1255,6 +1472,34 @@ namespace Optimizer {
             DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
         };
 
+        /// <summary>
+        /// Shows the last scheduled-scan verdict (latest.json) on the
+        /// schedule status bar with its verdict colour. Grey means no
+        /// scheduled scan has run yet - never presented as clean.
+        /// </summary>
+        void RefreshScheduleVerdict()
+        {
+            if (_scheduleStatus == null) return;
+            ScheduledYaraScanHelper.LatestScheduledResult latest =
+                ScheduledYaraScanHelper.LoadLatest();
+            _scheduleVerdict = latest.Verdict;
+            _scheduleVerdictKnown = true;
+            _scheduleStatus.Text = !latest.Exists
+                ? StatusNotScanned + L(" \u2014 no scheduled scan has run yet. Weekly results are saved under %APPDATA%\\AIO_Tools_ITHelpdesk\\yara-scans; a summary is dispatched only when there are matches or errors.",
+                                       " \u2014 chưa có lần quét theo lịch nào. Kết quả hàng tuần được lưu tại %APPDATA%\\AIO_Tools_ITHelpdesk\\yara-scans; chỉ gửi tóm tắt khi có kết quả khớp hoặc lỗi.")
+                : StatusTextFor(latest.Verdict) +
+                  L(" \u2014 last scheduled scan ", " \u2014 lần quét theo lịch gần nhất ") +
+                  latest.FinishedUtc + " \u00b7 " + latest.FindingCount +
+                  L(" match(es), ", " kết quả khớp, ") + latest.ErrorCount +
+                  L(" note(s) \u00b7 ", " ghi chú \u00b7 ") + latest.Targets +
+                  (latest.Verdict == YaraScannerHelper.ScanVerdict.NoMatch
+                      ? L(". No match is not a guarantee of safety.", ". Không khớp không đảm bảo an toàn.")
+                      : latest.Verdict == YaraScannerHelper.ScanVerdict.Match
+                          ? L(". Investigate the matches in the saved HTML result.", ". Hãy điều tra các kết quả khớp trong file HTML đã lưu.")
+                          : L(". Not safe to conclude; check the saved result and rescan.", ". Chưa kết luận được; kiểm tra kết quả đã lưu rồi quét lại."));
+            ApplyStatusColors(ThemeManager.Current);
+        }
+
         void CreateWeeklyScan()
         {
             DayOfWeek day = ScanDays[Math.Max(0, _scanDayCombo.SelectedIndex)];
@@ -1275,7 +1520,10 @@ namespace Optimizer {
                 SchtasksResult result = ScheduledYaraScanHelper.CreateWeeklyTask(day, time);
                 PanelUi.Ui(this, () =>
                 {
-                    if (!IsDisposed) _scheduleStatus.Text = result.Message;
+                    if (IsDisposed) return;
+                    RefreshScheduleVerdict();
+                    _scheduleStatus.Text = result.Message + " " + _scheduleStatus.Text;
+                    ApplyStatusColors(ThemeManager.Current);
                 });
             });
         }
@@ -1292,7 +1540,10 @@ namespace Optimizer {
                 SchtasksResult result = ScheduledYaraScanHelper.DeleteTask();
                 PanelUi.Ui(this, () =>
                 {
-                    if (!IsDisposed) _scheduleStatus.Text = result.Message;
+                    if (IsDisposed) return;
+                    RefreshScheduleVerdict();
+                    _scheduleStatus.Text = result.Message + " " + _scheduleStatus.Text;
+                    ApplyStatusColors(ThemeManager.Current);
                 });
             });
         }
@@ -1305,10 +1556,12 @@ namespace Optimizer {
                 PanelUi.Ui(this, () =>
                 {
                     if (IsDisposed) return;
-                    _scheduleStatus.Text = result.Message +
+                    RefreshScheduleVerdict();
+                    _scheduleStatus.Text = result.Message + " " + _scheduleStatus.Text +
                         (result.Success && result.Output.Length > 0
                             ? " " + result.Output.Replace("\r", " ").Replace("\n", " | ")
                             : string.Empty);
+                    ApplyStatusColors(ThemeManager.Current);
                 });
             });
         }
@@ -1322,6 +1575,11 @@ namespace Optimizer {
         public void ApplyTheme(Palette palette)
         {
             PanelUi.ApplyTheme(this, palette);
+            // PanelUi.ApplyTheme resets every label to the theme text
+            // colour; re-apply the verdict colours afterwards so a
+            // light/dark switch never greys out a live verdict.
+            ApplyStatusColors(palette);
+            WrapStatusLabels();
             Invalidate();
         }
 

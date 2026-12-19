@@ -49,6 +49,75 @@ namespace Optimizer {
             get { return Path.Combine(SecretProtectionHelper.AppDataFolder, "yara-scans"); }
         }
 
+        /// <summary>Last scheduled-scan verdict, read back for the panel status bar.</summary>
+        internal sealed class LatestScheduledResult {
+            public bool Exists { get; set; }
+            public YaraScannerHelper.ScanVerdict Verdict { get; set; }
+            public string FinishedUtc { get; set; }
+            public int FindingCount { get; set; }
+            public int ErrorCount { get; set; }
+            public string Targets { get; set; }
+        }
+
+        /// <summary>
+        /// Reads latest.json written by the silent /yarascan run so the
+        /// Rule Pack &amp; Weekly Scan tab can show the scheduled verdict
+        /// (green no-match / red match / amber incomplete, or grey when
+        /// no scheduled scan has ever run). Previously the file was
+        /// written but never read back, so the scheduled status bar
+        /// could never show a scan result. Old files without a verdict
+        /// field are classified from finding/error/cancelled fields.
+        /// </summary>
+        internal static LatestScheduledResult LoadLatest()
+        {
+            LatestScheduledResult latest = new LatestScheduledResult
+            {
+                Exists = false,
+                Verdict = YaraScannerHelper.ScanVerdict.NotScanned,
+                FinishedUtc = string.Empty,
+                Targets = string.Empty
+            };
+            try
+            {
+                string path = Path.Combine(ResultsFolder, "latest.json");
+                if (!File.Exists(path)) return latest;
+                JObject doc = JObject.Parse(File.ReadAllText(path, Encoding.UTF8));
+                latest.Exists = true;
+                latest.FinishedUtc = (string)doc["finishedUtc"] ?? string.Empty;
+                latest.Targets = (string)doc["targets"] ?? string.Empty;
+                latest.FindingCount = (int?)doc["findingCount"] ?? 0;
+                JArray errors = doc["errors"] as JArray;
+                latest.ErrorCount = errors == null ? 0 : errors.Count;
+                string token = (string)doc["verdict"];
+                if (!string.IsNullOrEmpty(token))
+                {
+                    latest.Verdict = YaraScannerHelper.VerdictFromToken(token);
+                }
+                else if (latest.FindingCount > 0)
+                {
+                    latest.Verdict = YaraScannerHelper.ScanVerdict.Match;
+                }
+                else if (latest.ErrorCount > 0 ||
+                         ((bool?)doc["cancelled"] ?? false) ||
+                         ((bool?)doc["timedOut"] ?? false))
+                {
+                    latest.Verdict = YaraScannerHelper.ScanVerdict.Incomplete;
+                }
+                else
+                {
+                    latest.Verdict = YaraScannerHelper.ScanVerdict.NoMatch;
+                }
+            }
+            catch
+            {
+                // Unreadable/corrupt latest.json is an incomplete state,
+                // never silently presented as clean or not-scanned.
+                latest.Exists = true;
+                latest.Verdict = YaraScannerHelper.ScanVerdict.Incomplete;
+            }
+            return latest;
+        }
+
         internal static string BuildCreateArguments(DayOfWeek day, TimeSpan time, string exePath)
         {
             string taskRun = "\"" + exePath + "\" " + SilentSwitch;
@@ -153,6 +222,10 @@ namespace Optimizer {
                     "Saving scheduled scan results failed.", ex.GetType().Name);
                 return 1;
             }
+            AppLog.Info("yara", "scheduled scan verdict=" +
+                YaraScannerHelper.VerdictToken(YaraScannerHelper.VerdictOf(result)) +
+                " findings=" + result.Findings.Count + " errors=" + result.Errors.Count +
+                " couldNotRun=" + couldNotRun);
             if (couldNotRun)
             {
                 Logger.LogError("ScheduledYaraScanHelper.RunSilentScan",
@@ -198,6 +271,7 @@ namespace Optimizer {
                 ["engineVersion"] = result.EngineVersion ?? string.Empty,
                 ["targets"] = result.TargetsDescription ?? string.Empty,
                 ["ruleFiles"] = new JArray(result.RuleFiles.ToArray()),
+                ["verdict"] = YaraScannerHelper.VerdictToken(YaraScannerHelper.VerdictOf(result)),
                 ["findingCount"] = result.Findings.Count,
                 ["findings"] = findings,
                 ["errors"] = new JArray(result.Errors.ToArray()),

@@ -38,6 +38,13 @@
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **General tab redesign** —
+> roomier bordered toggle cards with safe viewport margins (scrollbar width reserved, so switches
+> no longer clip at the right edge), larger switches/buttons, a visible ON/OFF pill on every row
+> (BẬT/TẮT in Vietnamese), one consistent toggle colour language in light and dark (blue ON,
+> neutral slate OFF — never accent-purple or black), clear section spacing, and obsolete tweaks
+> shown muted with a disabled switch + OBSOLETE pill while their hover explanation still works.
+> Real Windows state, one switch per feature and the 31-tab order are unchanged.
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): **Overview/Options blank
 > root cause found in owner logs** — `TabPages.Insert(0, overviewTab)` before the handle exists
 > created a phantom page (Parent set, not in Controls), so setting its Text threw index -1 and
@@ -70,7 +77,7 @@
 
 | | |
 |---|---|
-| 🛡️ **Hardening with real state** | One combined **General** tab (incl. all former Windows Features sections) + Advanced: every catalog toggle shows **one switch + ON/OFF read from real Windows** on open/refresh — never the app's last saved value. Detail lives in the hover tip; an unchangeable item is a disabled switch. |
+| 🛡️ **Hardening with real state** | One combined **General** tab (incl. all former Windows Features sections) + Advanced: every toggle row shows **one large switch + a visible ON/OFF pill** (catalog state read from real Windows on open/refresh — never the app's last saved value. Detail lives in the hover tip; an unchangeable item is a disabled switch. |
 | 🚫 **Execution Control** | Block script extensions and LOLBin interpreters (IFEO) with live `BLOCKED / NOT BLOCKED / PENDING` status probed from the registry, original ProgId backup and HKCU Test Mode. |
 | 📊 **Overview + Dashboard** | Live health score with printed methodology, CPU/RAM/disk/battery/driver cards, 60-second charts and clickable widgets (Benchmark, YARA, CIS, Restore, Network, Security Posture). No invented sensor values — missing sensors say so. |
 | 🌐 **Network toolkit** | Adapters, PID-mapped TCP/UDP connections, ARP, DNS cache, Wi-Fi analyzer, LAN scanner, traceroute / DNS lookup / port checker, opt-in Public IP, speed test, Wake-on-LAN, scan history. |
@@ -621,6 +628,30 @@ Preview_<Version>_<Short change or error name>
 - One commit = one logical change; several unrelated changes get one name each.
 - Stage explicit paths only — **never `git add .`**; local `_backup_*/` folders are never
   committed or pushed.
+
+## 📝 GitHub Release Changelog Format (owner-approved)
+
+Owner-approved 2026-12-19 for **all future** ready-to-copy GitHub Release changelogs
+(in addition to updating [CHANGELOG.md](CHANGELOG.md)). Keep this structure and order;
+update the version, baseline, badges, and status honestly for each release:
+
+1. **Centered header** — `<div align="center">`, app title, then version
+   (e.g. `### Preview \`1.0.3\``) and a one-line summary.
+2. **Shields badges** (`style=for-the-badge`) — status, baseline, Windows, .NET Framework.
+3. **Preview warning** — `> [!WARNING]` callout while Preview / CI / Windows smoke /
+   owner confirmation is pending; remove or replace it only when those gates pass.
+4. **✨ Highlights** — icon table (`| | Feature | Description |`), one row per headline change.
+5. **➕ Added** — grouped under themed sub-headings (e.g. Security & Compliance,
+   Monitoring & Diagnostics, Hardening & Utilities, Reporting).
+6. **🔄 Changed**, then **🐛 Fixed** — user-visible changes and root-cause fixes.
+7. **🔒 Security & Safety** — `> [!IMPORTANT]` callout plus safety/secret-handling notes.
+8. **⚠️ Known Issues / Partial Features** — honest table (`| Area | Status |`);
+   never present a partial or not-deployed feature as complete.
+9. **📦 Installation** — numbered steps (extract ZIP fully, keep exe + `.exe.config` +
+   `tools/` + `rules/` together, verify `SHA256SUMS.txt`, run as administrator / UAC,
+   log location) and requirements line.
+10. **Centered contact footer** — `<div align="center">` with
+    **Design by Nguyen The Phuong**, phuong.nguyenxnk@gmail.com · WhatsApp/Telegram: 0968677889.
 
 ## 📚 Documentation Index
 

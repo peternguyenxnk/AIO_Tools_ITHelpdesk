@@ -181,15 +181,15 @@ namespace Optimizer {
     /// </summary>
     public sealed class ColumnsPanel : Panel {
         int _maxColumns = 2;
-        int _minColumnWidth = 380;
-        int _gap = 24;
+        int _minColumnWidth = 420;
+        int _gap = 28;
         bool _inLayout;
 
         public ColumnsPanel()
         {
             AutoScroll = true;
             DoubleBuffered = true;
-            Padding = new Padding(28, 8, 28, 28);
+            Padding = new Padding(28, 12, 28, 28);
         }
 
         [DefaultValue(true)]
@@ -251,7 +251,14 @@ namespace Optimizer {
             try
             {
                 int gap = Draw.SI(_gap);
-                int avail = ClientSize.Width - Padding.Horizontal;
+                // Always reserve the vertical scrollbar's width plus a
+                // safe margin: ClientSize includes the scrollbar area,
+                // so without this the right column (and its toggle
+                // switches) slid under the scrollbar and clipped at
+                // the viewport edge, worst at 150/200% DPI.
+                int scrollReserve = AutoScroll
+                    ? SystemInformation.VerticalScrollBarWidth + Draw.SI(4) : 0;
+                int avail = ClientSize.Width - Padding.Horizontal - scrollReserve;
                 int columns = _maxColumns;
                 while (columns > 1 && (avail - gap * (columns - 1)) / columns < Draw.SI(_minColumnWidth)) columns--;
 

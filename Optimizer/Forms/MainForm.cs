@@ -706,11 +706,75 @@ namespace Optimizer {
         void DisableObsolete(ToggleCard card, string reason)
         {
             if (card == null) return;
-            card.Enabled = false;
-            if (card.LabelText.IndexOf("(obsolete", StringComparison.OrdinalIgnoreCase) < 0)
-                card.LabelText = card.LabelText + " (obsolete on this Windows)";
-            card.Label.Tag = reason + " Kept visible for history; use Restore & Undo / Global Restore notes. | " +
-                "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng.";
+            // Switch disabled + OBSOLETE pill + name suffix, but the
+            // card stays enabled so hover/click still explains why.
+            // SetObsolete survives Translate() (the old code appended
+            // the suffix to LabelText, which translation overwrote,
+            // and disabled the whole card, killing the hover).
+            card.SetObsolete(reason + " Kept visible for history; use Restore & Undo / Global Restore notes. | " +
+                "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng.");
+        }
+
+        // General redesign (owner screenshot 2026-12-19: dense light
+        // rows, toggles clipped at the right edge, purple/black
+        // switches). Roomier rows/cards, safe viewport margins,
+        // clear section spacing and one toggle colour language
+        // (Palette.ToggleOn / neutral OFF, ON/OFF pill on every row).
+        // Layout and handlers are unchanged: same sections, same
+        // switches, same real-state catalog, same 31-tab order.
+        void InitGeneralDesign()
+        {
+            universalTabLayout.Padding = new Padding(
+                Draw.SI(28), Draw.SI(16), Draw.SI(28), Draw.SI(32));
+            universalTabLayout.Gap = 28;
+            universalTabLayout.MinColumnWidth = 430;
+            StyleGeneralControl(universalTabLayout);
+            AppLog.Info("ui", "General design applied: roomy rows, safe margins, ON/OFF pills");
+        }
+
+        void StyleGeneralControl(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                ToggleCard card = child as ToggleCard;
+                if (card != null)
+                {
+                    card.Height = Draw.SI(60);
+                    card.Margin = new Padding(0, 0, 0, Draw.SI(10));
+                    card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                    continue;
+                }
+                Label header = child as Label;
+                if (header != null && parent is StackPanel)
+                {
+                    header.Font = Typography.Get(13f, Typography.Weight.Semibold);
+                    header.Margin = new Padding(Draw.SI(2), Draw.SI(6), Draw.SI(2), Draw.SI(12));
+                    header.ForeColor = ThemeManager.Current.TextPrimary;
+                    header.BackColor = ThemeManager.Current.WindowBg;
+                    ThemeManager.SetRole(header, TextRole.Primary);
+                    continue;
+                }
+                FluentButton button = child as FluentButton;
+                if (button != null)
+                {
+                    if (button.Height < Draw.SI(42)) button.Height = Draw.SI(42);
+                    button.Font = Typography.Get(10.5f, Typography.Weight.Semibold);
+                    continue;
+                }
+                if (child is StackPanel)
+                    child.Margin = new Padding(0);
+                StyleGeneralControl(child);
+            }
+        }
+
+        void RefreshGeneralToggleLanguage(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                ToggleCard card = child as ToggleCard;
+                if (card != null) card.RefreshLanguage();
+                else RefreshGeneralToggleLanguage(child);
+            }
         }
 
         static string TweakCategory(ToggleCard card)
@@ -1694,6 +1758,7 @@ namespace Optimizer {
             // Combine first so navigation/menu only ever see the
             // single General tab (other tab order unchanged).
             SafeInit("CombineGeneralAndWindowsFeatures", CombineGeneralAndWindowsFeatures);
+            SafeInit("InitGeneralDesign", InitGeneralDesign);
             // Selective re-apply (2026-12-19): classic menu bar +
             // version label only; every panel below stays eager and
             // in the pre-enhance order (no lazy loading).
@@ -3139,6 +3204,9 @@ namespace Optimizer {
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
+            // ON/OFF pill + obsolete suffix follow the UI language;
+            // translation above overwrote every card name.
+            RefreshGeneralToggleLanguage(universalTabLayout);
         }
 
         private void GetFootprint()

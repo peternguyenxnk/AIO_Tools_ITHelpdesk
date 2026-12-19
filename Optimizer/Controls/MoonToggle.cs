@@ -6,7 +6,13 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// Windows 11 style toggle switch.
+    /// Windows 11 style toggle switch. One visual language in both
+    /// themes (General redesign 2026-12-19): ON is always the palette
+    /// ToggleOn blue with a contrasting knob, OFF is a neutral slate
+    /// track/knob, and a disabled switch is muted but still readable.
+    /// The track is centred inside the control with a safe inset on
+    /// every side, so it can never paint past the right edge of its
+    /// row at any DPI.
     /// </summary>
     public sealed class MoonToggle : CheckBox, IThemeable {
         bool solidStyle = true;
@@ -36,7 +42,7 @@ namespace Optimizer {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                 | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
             this.DoubleBuffered = true;
-            this.MinimumSize = new Size(46, 22);
+            this.MinimumSize = new Size(Draw.SI(52), Draw.SI(30));
             this.Cursor = Cursors.Hand;
         }
 
@@ -50,6 +56,14 @@ namespace Optimizer {
         {
             if (Parent != null) BackColor = Parent.BackColor;
             base.OnParentBackColorChanged(e);
+        }
+
+        protected override void OnEnabledChanged(EventArgs e)
+        {
+            Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+            if (!Enabled) { _hover = false; _pressed = false; }
+            Invalidate();
+            base.OnEnabledChanged(e);
         }
 
         protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
@@ -73,49 +87,66 @@ namespace Optimizer {
         {
             Palette p = ThemeManager.Current;
             Graphics g = pevent.Graphics;
-            g.Clear(Parent != null ? Parent.BackColor : p.WindowBg);
+            Color surface = Parent != null ? Parent.BackColor : p.WindowBg;
+            g.Clear(surface);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            float trackW = Math.Min(Draw.S(40), Width - 3);
-            float trackH = Math.Min(Draw.S(20), Height - 3);
-            float x = Width - trackW - 1.5f;
+            // Centred track with a safe inset: the whole switch,
+            // including its border and focus ring, stays inside the
+            // control bounds (the old right-aligned 40px track sat
+            // flush against the row edge and clipped under the
+            // scrollbar at high DPI).
+            float inset = Math.Max(2f, Draw.S(2));
+            float trackW = Math.Min(Draw.S(56), Width - inset * 2);
+            float trackH = Math.Min(Draw.S(28), Height - inset * 2);
+            if (trackW < 10f || trackH < 8f) return;
+            float x = (Width - trackW) / 2f;
             float y = (Height - trackH) / 2f;
             RectangleF track = new RectangleF(x, y, trackW, trackH);
             float radius = trackH / 2f;
 
-            float knob = trackH * (_pressed ? 0.70f : (_hover ? 0.62f : 0.54f));
+            float knob = trackH * (_pressed && Enabled ? 0.72f : (_hover && Enabled ? 0.66f : 0.60f));
             float knobY = y + (trackH - knob) / 2f;
-            float inset = (trackH - knob) / 2f;
+            float knobInset = (trackH - knob) / 2f;
+
+            Color fill, stroke, knobColor;
+            if (Checked)
+            {
+                fill = !Enabled
+                    ? ColorMath.Blend(p.ToggleOn, surface, 0.55)
+                    : (_pressed ? p.ToggleOnPressed : (_hover ? p.ToggleOnHover : p.ToggleOn));
+                stroke = fill;
+                knobColor = !Enabled
+                    ? ColorMath.Blend(p.ToggleOnKnob, surface, 0.35)
+                    : p.ToggleOnKnob;
+            }
+            else
+            {
+                fill = !Enabled
+                    ? ColorMath.Blend(p.ToggleOffTrack, surface, 0.45)
+                    : (_hover ? ColorMath.Blend(p.ToggleOffTrack, p.ControlHover, 0.55) : p.ToggleOffTrack);
+                stroke = Enabled ? p.ToggleOff : p.TextDisabled;
+                knobColor = Enabled ? p.ToggleOffKnob : p.TextDisabled;
+            }
 
             using (GraphicsPath path = Draw.RoundedRect(track, radius))
             {
-                if (Checked)
+                using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, path);
+                using (Pen pen = new Pen(stroke, Math.Max(1f, Draw.S(1.25f)))) g.DrawPath(pen, path);
+                using (SolidBrush b = new SolidBrush(knobColor))
                 {
-                    Color fill = !Enabled ? p.TextDisabled : (_pressed ? p.AccentPressed : (_hover ? p.AccentHover : p.Accent));
-                    using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, path);
-                    using (SolidBrush b = new SolidBrush(p.OnAccent))
-                    {
-                        g.FillEllipse(b, track.Right - inset - knob, knobY, knob, knob);
-                    }
-                }
-                else
-                {
-                    Color surface = Parent != null ? Parent.BackColor : p.WindowBg;
-                    Color fill = _hover ? ColorMath.Blend(surface, p.ControlHover, 0.8) : ColorMath.Blend(surface, p.InputFill, 0.5);
-                    Color stroke = Enabled ? p.ToggleOff : p.TextDisabled;
-                    using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, path);
-                    using (Pen pen = new Pen(stroke)) g.DrawPath(pen, path);
-                    using (SolidBrush b = new SolidBrush(stroke))
-                    {
-                        g.FillEllipse(b, track.X + inset, knobY, knob, knob);
-                    }
+                    float knobX = Checked
+                        ? track.Right - knobInset - knob
+                        : track.X + knobInset;
+                    g.FillEllipse(b, knobX, knobY, knob, knob);
                 }
             }
 
-            if (Focused && ShowFocusCues)
+            if (Focused && ShowFocusCues && Enabled)
             {
-                using (GraphicsPath path = Draw.RoundedRect(RectangleF.Inflate(track, 1.5f, 1.5f), radius + 1.5f))
-                using (Pen pen = new Pen(p.TextPrimary))
+                RectangleF ring = RectangleF.Inflate(track, inset * 0.75f, inset * 0.75f);
+                using (GraphicsPath path = Draw.RoundedRect(ring, radius + inset * 0.75f))
+                using (Pen pen = new Pen(p.TextPrimary, Math.Max(1f, Draw.S(1.5f))))
                 {
                     g.DrawPath(pen, path);
                 }
