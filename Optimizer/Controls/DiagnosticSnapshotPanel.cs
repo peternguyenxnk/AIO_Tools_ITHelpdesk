@@ -35,6 +35,7 @@ namespace Optimizer {
             _exportBtn, _deleteBtn, _snapCancelBtn;
         TextBox _snapLog;
         SnapshotDiffHelper.Snapshot _lastBefore, _lastAfter;
+        readonly List<Control> _wrapControls = new List<Control>();
         List<SnapshotDiffHelper.DiffLine> _lastDiff;
 
         public DiagnosticSnapshotPanel()
@@ -45,6 +46,8 @@ namespace Optimizer {
             _toolTip.AutoPopDelay = 12000;
             MoonTabs tabs = PanelUi.Tabs(BuildBundleTab(), BuildSnapshotTab());
             Controls.Add(tabs);
+            Resize += (sender, e) => ApplyWrapWidths();
+            ApplyWrapWidths();
             ApplyTheme(ThemeManager.Current);
             RefreshSnapshots();
         }
@@ -56,18 +59,36 @@ namespace Optimizer {
             _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
-        static Label Explain(string text)
+        Label Explain(string text)
         {
-            return new Label
+            Label label = new Label
             {
                 Text = text,
-                Dock = DockStyle.Fill,
-                AutoSize = false,
+                AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Tag = "secondary",
                 TextAlign = ContentAlignment.TopLeft,
                 Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4))
             };
+            _wrapControls.Add(label);
+            return label;
+        }
+
+        // Keep long labels/checkboxes wrapped inside the visible width
+        // at 100/125/150% DPI and narrow window sizes: cap their width
+        // to the panel width so text wraps instead of clipping or
+        // forcing horizontal scrolling.
+        void ApplyWrapWidths()
+        {
+            int width = Math.Max(Draw.SI(240), ClientSize.Width - Draw.SI(56));
+            foreach (Control control in _wrapControls)
+                control.MaximumSize = new Size(width, 0);
+        }
+
+        CheckBox WrapCheck(CheckBox check)
+        {
+            _wrapControls.Add(check);
+            return check;
         }
 
         // ---------------------------------------------------------- bundle
@@ -75,7 +96,7 @@ namespace Optimizer {
         TabPage BuildBundleTab()
         {
             TabPage page = new TabPage(I18n.T("Diagnostic Bundle"));
-            TableLayoutPanel root = PanelUi.Rows(74, 0, 42, 110);
+            TableLayoutPanel root = PanelUi.Rows(104, 0, 42, 110);
             root.Controls.Add(Explain(L(
                 "One click builds a redacted ZIP (HTML summary + text sections) to attach to a " +
                 "support ticket. Tick exactly what to include - nothing else is collected. " +
@@ -97,20 +118,20 @@ namespace Optimizer {
                 AutoScroll = true,
                 Margin = new Padding(0)
             };
-            _optHealth = PanelUi.Check(I18n.T(
-                "Health summary, OS/build, CPU/RAM/disk free"), true);
-            _optEvents = PanelUi.Check(I18n.T(
-                "Recent Event Log errors/warnings (7 days, max 100)"), true);
-            _optDevices = PanelUi.Check(I18n.T(
-                "Problem devices / drivers"), true);
-            _optUpdate = PanelUi.Check(I18n.T(
-                "Windows Update status / last search & install / pending reboot"), true);
-            _optNetwork = PanelUi.Check(I18n.T(
-                "Network adapters, IP/gateway/DNS (masked per settings)"), true);
-            _optProcesses = PanelUi.Check(I18n.T(
-                "Top 20 processes by memory (no command lines)"), true);
-            _optSoftware = PanelUi.Check(I18n.T(
-                "Installed software names/versions + count (no license keys)"), true);
+            _optHealth = WrapCheck(PanelUi.Check(I18n.T(
+                "Health summary, OS/build, CPU/RAM/disk free"), true));
+            _optEvents = WrapCheck(PanelUi.Check(I18n.T(
+                "Recent Event Log errors/warnings (7 days, max 100)"), true));
+            _optDevices = WrapCheck(PanelUi.Check(I18n.T(
+                "Problem devices / drivers"), true));
+            _optUpdate = WrapCheck(PanelUi.Check(I18n.T(
+                "Windows Update status / last search & install / pending reboot"), true));
+            _optNetwork = WrapCheck(PanelUi.Check(I18n.T(
+                "Network adapters, IP/gateway/DNS (masked per settings)"), true));
+            _optProcesses = WrapCheck(PanelUi.Check(I18n.T(
+                "Top 20 processes by memory (no command lines)"), true));
+            _optSoftware = WrapCheck(PanelUi.Check(I18n.T(
+                "Installed software names/versions + count (no license keys)"), true));
             form.Controls.AddRange(new Control[]
             {
                 _optHealth, _optEvents, _optDevices, _optUpdate,
@@ -208,7 +229,7 @@ namespace Optimizer {
         TabPage BuildSnapshotTab()
         {
             TabPage page = new TabPage(I18n.T("Snapshots (before / after)"));
-            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 42, 130);
+            TableLayoutPanel root = PanelUi.Rows(104, 42, 0, 42, 130);
             root.Controls.Add(Explain(L(
                 "Capture the machine state before a fix, then compare afterwards to see exactly " +
                 "what changed: health, curated services, startup entries, installed apps, disk " +
