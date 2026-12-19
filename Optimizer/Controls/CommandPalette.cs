@@ -57,6 +57,7 @@ namespace Optimizer {
                 ForeColor = p.TextPrimary,
                 BorderStyle = BorderStyle.None,
                 IntegralHeight = false,
+                HorizontalScrollbar = true,
                 ItemHeight = Draw.SI(30)
             };
             _list.DoubleClick += (s, e) => Choose();

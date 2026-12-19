@@ -4346,7 +4346,12 @@ namespace Optimizer {
             AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
                 "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
             using (CommandPaletteForm palette = new CommandPaletteForm(entries))
+            {
+                int maxWidth = ClientSize.Width - Draw.SI(40);
+                if (maxWidth > Draw.SI(320) && palette.Width > maxWidth)
+                    palette.Width = maxWidth;
                 palette.ShowDialog(this);
+            }
         }
 
         void AddUtilityPaletteEntry(List<CommandPaletteEntry> entries, string key,

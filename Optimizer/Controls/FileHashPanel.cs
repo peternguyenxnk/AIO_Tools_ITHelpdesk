@@ -45,6 +45,7 @@ namespace Optimizer {
             };
             DragDrop += OnDrop;
             BuildUi();
+            Resize += (s, e) => FitWidths();
             ApplyTheme(ThemeManager.Current);
         }
 
@@ -161,6 +162,18 @@ namespace Optimizer {
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 8);
             Controls.Add(root);
+        }
+
+        // Keep long path/hash boxes inside the visible width at
+        // narrow window sizes and 125/150% DPI; toolbars wrap.
+        void FitWidths()
+        {
+            int available = ClientSize.Width - Draw.SI(220);
+            if (available < Draw.SI(220)) available = Draw.SI(220);
+            if (available > Draw.SI(640)) available = Draw.SI(640);
+            foreach (TextBox box in new[] { _fileBox, _sha256Box, _sha1Box,
+                _md5Box, _expectedBox, _folderBox })
+                if (box != null) box.Width = available;
         }
 
         void SetStatus(string text)
