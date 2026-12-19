@@ -1,3 +1,24 @@
+### YARA best-practice sidecar + License Commands clean layout (2026-12-19, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_yara-bestpractice-license-clean_2026-12-19/` local-only verified (11 top entries, version 1.0.3, exclusions checked); nothing pruned, never commit backup.
+- YARA: `YaraMatch`/`YaraScanResult`/`YaraScanOptions`, `ScanPathAsync`/`ScanTargetsAsync`, validate-before-spawn, `-w -N -p 2 -z -r`, `-a 20` single-path default (operator timeout min 20 multi-target), UTF-8 stdout/stderr, bounded clean kill, never auto-delete/quarantine; `rules/windows_baseline.yar` 5 low-FP rules + csproj PreserveNewest copy; comparison + smoke in `docs/YARA_BEST_PRACTICE.md`. Forge/quarantine/verdict/scheduled/Scan Targets preserved.
+- License Commands: short intro, grouped inputs, counted section headers, compact cards title+[Copy]+[Details]+badges, one-line muted purpose, collapsible/hover detail, selectable command; 24 commands + substitution + copy-only + invalid-disables-Copy preserved; AuditGeometry `License.Commands`.
+- Roslyn 189 exit 0, i18n 678/678, nav 26, Overview untouched; Windows pending. Smoke: YARA missing-engine/clean/harmless-match/cancel/timeout + License EN/VN light/dark DPI screenshots, geometry issues=0.
+
+### YARA Scan Targets layout (2026-12-19, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_yara-scan-targets_2026-12-19/` local-only verified (317 items, exclusions checked); nothing pruned, never commit backup.
+- Root cause fixed 80px target row + fixed 104px log/status row clipping wrapping toolbars/verdict at DPI; options+Scan+Cancel crammed in one bar, unequal subtle quick buttons.
+- Layout/highlight only, logic/handlers preserved, Overview untouched: AutoSize section cards Target path+Browse/segmented quick targets, Scan options+primary Scan/Cancel+Status & verdict/log, Running processes fills height. Padding 20, 18/13/10/9 typography, muted body, accent primary only, wrap, single-language + hovers, PanelUi.AuditGeometry `Yara.ScanTargets` log.
+- Roslyn 189 exit 0, i18n 675/675 recounted, nav 26; Windows pending. Smoke: EN/VN light/dark DPI 100/150/200 screenshot, quick/Startup/process scan, Cancel verdict Incomplete, geometry issues=0.
+
+### Restore point creation diagnostics (2026-12-19, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_restore-point-diagnostics_2026-12-19/` local-only verified; nothing pruned.
+- Root cause generic swallowed WMI result/no preflight. New RestorePointHelper: admin/protection shadow-storage/policy DisableSR+DisableConfig/VSS+swprv/free space/frequency/latest point; detailed return code/HRESULT/next step; verify new sequence only.
+- UI diagnostics + Enable System Protection confirm/allocation increase-only/retry + Open Settings; never disable/shrink/policy override. CIS/Playbook reuse helper. Overview untouched.
+- Roslyn 189 exit 0, i18n 678/678, nav 26; Windows pending. Smoke: protection off -> enable -> retry sequence; policy/service/disk/frequency cases; logs [restore-point].
+
 ### License copy button + Fonts preview + layout guard (2026-12-19, pending CI + Windows smoke)
 
 - Backup `_backup_Pre_1.0.3_license-copybtn-fonts-layout_2026-12-19/` local-only verified.

@@ -7,6 +7,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Optimizer {
     /// <summary>
@@ -20,9 +21,16 @@ namespace Optimizer {
     ///    to the official VirusTotal releases page.
     ///  - "-C" in YARA means "compiled rules", it is NOT a validation flag. Rule validation
     ///    therefore runs the selected rules against a harmless empty temp file.
-    ///  - Scans use -N (do not follow symlinks), -a (engine timeout), -z (skip oversized
-    ///    files) and a capped -p thread count. Arguments are quoted individually; no shell
-    ///    is involved, so paths with spaces or quotes cannot inject extra arguments.
+    ///  - Best-practice sidecar flags (docs/YARA_BEST_PRACTICE.md): -w (no warnings),
+    ///    -p 2 (bounded threads), -a 20 by default for a single-path ScanPathAsync,
+    ///    -r for directories, plus -N (do not follow symlinks) and -z (skip oversized
+    ///    files). The helpdesk multi-target scan keeps the operator timeout (default
+    ///    300 s, minimum 20 s) as its -a value because -a aborts the WHOLE directory
+    ///    scan; a hard outer timeout then kills the child cleanly. Arguments are
+    ///    quoted individually; no shell is involved, so paths with spaces or quotes
+    ///    cannot inject extra arguments. Stdout/stderr are read as UTF-8.
+    ///  - A match NEVER auto-deletes or auto-quarantines anything. Quarantine is a
+    ///    separate, manual, confirmed action in YaraQuarantineHelper.
     /// </summary>
     internal static class YaraScannerHelper {
         internal enum TargetKind { File, Folder, Process }
@@ -112,6 +120,109 @@ namespace Optimizer {
             public List<string> Errors { get; set; }
             public bool Cancelled { get; set; }
             public bool TimedOut { get; set; }
+            public int ExitCode { get; set; }
+        }
+
+        /// <summary>Best-practice sidecar match model (one rule x one target).
+        /// Finding remains the legacy/report shape; conversions are lossless.</summary>
+        internal sealed class YaraMatch {
+            public string RuleName { get; set; }
+            public string FilePath { get; set; }
+            public string Sha256 { get; set; }
+            public long SizeBytes { get; set; }
+            public int ProcessId { get; set; }
+            internal Finding ToFinding()
+            {
+                return new Finding { RuleName = RuleName, Target = FilePath,
+                    Sha256 = Sha256, SizeBytes = SizeBytes, ProcessId = ProcessId };
+            }
+            internal static YaraMatch FromFinding(Finding f)
+            {
+                return f == null ? null : new YaraMatch { RuleName = f.RuleName,
+                    FilePath = f.Target, Sha256 = f.Sha256,
+                    SizeBytes = f.SizeBytes, ProcessId = f.ProcessId };
+            }
+        }
+
+        /// <summary>Options for ScanPathAsync / ScanTargetsAsync. Defaults are
+        /// the best-practice sidecar values: -w -p 2 -a 20, recursive for
+        /// directories, hard kill 10 s after the engine timeout.</summary>
+        internal sealed class YaraScanOptions {
+            public int EngineTimeoutSeconds { get; set; }
+            public int HardTimeoutSeconds { get; set; }
+            public int Threads { get; set; }
+            public bool Recursive { get; set; }
+            public int MaxFileSizeMb { get; set; }
+            public YaraScanOptions()
+            {
+                EngineTimeoutSeconds = 20;
+                HardTimeoutSeconds = 0; // 0 = engine timeout + 10 s grace
+                Threads = 2;
+                Recursive = true;
+                MaxFileSizeMb = 256;
+            }
+        }
+
+        /// <summary>Best-practice sidecar result model. Completed is true only
+        /// when the engine ran to completion (not cancelled/timed out/errored);
+        /// only then may a zero-match result be shown green.</summary>
+        internal sealed class YaraScanResult {
+            public DateTime StartedUtc { get; set; }
+            public DateTime FinishedUtc { get; set; }
+            public string EnginePath { get; set; }
+            public string EngineVersion { get; set; }
+            public string TargetsDescription { get; set; }
+            public List<string> RuleFiles { get; set; }
+            public List<YaraMatch> Matches { get; set; }
+            public List<string> Errors { get; set; }
+            public bool Cancelled { get; set; }
+            public bool TimedOut { get; set; }
+            public int ExitCode { get; set; }
+            public bool Completed
+            {
+                get { return !Cancelled && !TimedOut &&
+                    (Errors == null || Errors.Count == 0); }
+            }
+            public ScanVerdict Verdict
+            {
+                get {
+                    if (Matches != null && Matches.Count > 0)
+                        return ScanVerdict.Match;
+                    return Completed ? ScanVerdict.NoMatch
+                        : ScanVerdict.Incomplete;
+                }
+            }
+            internal ScanResult ToScanResult()
+            {
+                ScanResult r = new ScanResult {
+                    StartedUtc = StartedUtc, FinishedUtc = FinishedUtc,
+                    EnginePath = EnginePath, EngineVersion = EngineVersion,
+                    TargetsDescription = TargetsDescription,
+                    RuleFiles = RuleFiles ?? new List<string>(),
+                    Findings = new List<Finding>(),
+                    Errors = Errors ?? new List<string>(),
+                    Cancelled = Cancelled, TimedOut = TimedOut,
+                    ExitCode = ExitCode };
+                if (Matches != null)
+                    foreach (YaraMatch m in Matches) r.Findings.Add(m.ToFinding());
+                return r;
+            }
+            internal static YaraScanResult FromScanResult(ScanResult r)
+            {
+                YaraScanResult y = new YaraScanResult {
+                    StartedUtc = r.StartedUtc, FinishedUtc = r.FinishedUtc,
+                    EnginePath = r.EnginePath, EngineVersion = r.EngineVersion,
+                    TargetsDescription = r.TargetsDescription,
+                    RuleFiles = r.RuleFiles ?? new List<string>(),
+                    Matches = new List<YaraMatch>(),
+                    Errors = r.Errors ?? new List<string>(),
+                    Cancelled = r.Cancelled, TimedOut = r.TimedOut,
+                    ExitCode = r.ExitCode };
+                if (r.Findings != null)
+                    foreach (Finding f in r.Findings)
+                        y.Matches.Add(YaraMatch.FromFinding(f));
+                return y;
+            }
         }
 
         internal sealed class ProcessInfo {
@@ -252,9 +363,18 @@ namespace Optimizer {
         internal static bool ValidateRules(string enginePath, IList<string> rulePaths, out string diagnostics)
         {
             diagnostics = string.Empty;
-            if (rulePaths == null || rulePaths.Count == 0)
+            List<string> inputErrors = ValidateScanInputs(enginePath, rulePaths,
+                new List<YaraTarget> { new YaraTarget {
+                    Kind = TargetKind.File, Path = BaseDirectory,
+                    Display = "validation probe" } }, true);
+            // The probe target itself is created below; only engine/rule
+            // errors block validation here.
+            inputErrors.RemoveAll(e => e.IndexOf("target",
+                StringComparison.OrdinalIgnoreCase) >= 0);
+            if (inputErrors.Count > 0)
             {
-                diagnostics = "No rule files selected.";
+                diagnostics = string.Join(Environment.NewLine,
+                    inputErrors.ToArray());
                 return false;
             }
             string probe = Path.Combine(Path.GetTempPath(),
@@ -383,22 +503,18 @@ namespace Optimizer {
                 TargetsDescription = DescribeTargets(targets)
             };
 
-            if (string.IsNullOrEmpty(enginePath) || !File.Exists(enginePath))
-            {
-                result.Errors.Add("Engine trust: only the bundled tools\\yara64.exe (hash-verified in CI) is trusted; a yara64.exe found via PATH or a custom path is executed as-is - verify its source/hash yourself. " +
-                    "yara64.exe was not found. Place the official binary next to the app, " +
-                                  "in tools\\, or browse to it in the Rules & Engine tab.");
-                return FinishScan(result);
-            }
-            if (result.RuleFiles.Count == 0)
-                result.Errors.Add("No YARA rule files selected.");
-            if (targets == null || targets.Count == 0)
-                result.Errors.Add("No scan target selected.");
+            // Validate engine, every rule file and every target BEFORE
+            // spawning anything: a missing engine/rule/target is an
+            // honest Incomplete, never a half-started scan.
+            result.Errors.AddRange(ValidateScanInputs(
+                enginePath, result.RuleFiles, targets, false));
             if (result.Errors.Count > 0)
                 return FinishScan(result);
 
             Dictionary<string, Finding> hashCache = new Dictionary<string, Finding>(StringComparer.OrdinalIgnoreCase);
-            int threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount));
+            // Bounded sidecar threads: -p 2 regardless of CPU count, so a
+            // helpdesk scan never saturates the user's machine.
+            const int threads = 2;
             long maxBytes = (long)Math.Max(1, maxFileSizeMb) * 1024L * 1024L;
 
             foreach (YaraTarget target in targets)
@@ -408,8 +524,9 @@ namespace Optimizer {
 
                 List<string> args = new List<string>
                 {
+                    "-w",                                            // no warnings
                     "-N",                                            // do not follow symlinks
-                    "-a", Math.Max(10, timeoutSeconds).ToString(CultureInfo.InvariantCulture),
+                    "-a", Math.Max(20, timeoutSeconds).ToString(CultureInfo.InvariantCulture),
                     "-z", maxBytes.ToString(CultureInfo.InvariantCulture),
                     "-p", threads.ToString(CultureInfo.InvariantCulture)
                 };
@@ -425,6 +542,7 @@ namespace Optimizer {
                     Math.Max(30, timeoutSeconds + 30), cancellationToken, progress);
                 if (run.Cancelled) result.Cancelled = true;
                 if (run.TimedOut) result.TimedOut = true;
+                result.ExitCode = run.ExitCode;
 
                 int findingsBefore = result.Findings.Count;
                 foreach (string line in SplitLines(run.StdOut))
@@ -443,6 +561,101 @@ namespace Optimizer {
             }
 
             return FinishScan(result);
+        }
+
+        /// <summary>Pre-spawn validation shared by Scan, ScanPathAsync and
+        /// ValidateRules. Returns human-readable errors; empty = safe to
+        /// spawn. Never throws for bad user input.</summary>
+        internal static List<string> ValidateScanInputs(string enginePath,
+            IList<string> rulePaths, IList<YaraTarget> targets,
+            bool skipTargetExistence)
+        {
+            List<string> errors = new List<string>();
+            if (string.IsNullOrWhiteSpace(enginePath) || !File.Exists(enginePath))
+                errors.Add("Engine trust: only the bundled tools\\yara64.exe (hash-verified in CI) is trusted; a yara64.exe found via PATH or a custom path is executed as-is - verify its source/hash yourself. " +
+                    "yara64.exe was not found. Place the official binary next to the app, " +
+                    "in tools\\, or browse to it in the Rules & Engine tab.");
+            if (rulePaths == null || rulePaths.Count == 0)
+                errors.Add("No YARA rule files selected.");
+            else
+                foreach (string rule in rulePaths)
+                {
+                    if (string.IsNullOrWhiteSpace(rule) || !File.Exists(rule))
+                    { errors.Add("Rule file not found: " + (rule ?? "(null)")); continue; }
+                    string ext = Path.GetExtension(rule);
+                    if (!ext.Equals(".yar", StringComparison.OrdinalIgnoreCase) &&
+                        !ext.Equals(".yara", StringComparison.OrdinalIgnoreCase))
+                        errors.Add("Not a .yar/.yara rule file: " + rule);
+                    else
+                        try {
+                            if (new FileInfo(rule).Length == 0)
+                                errors.Add("Rule file is empty: " + rule);
+                        } catch { errors.Add("Rule file unreadable: " + rule); }
+                }
+            if (targets == null || targets.Count == 0)
+                errors.Add("No scan target selected.");
+            else if (!skipTargetExistence)
+                foreach (YaraTarget target in targets)
+                {
+                    if (target == null)
+                    { errors.Add("Scan target is missing."); continue; }
+                    if (target.Kind == TargetKind.Process)
+                    {
+                        if (target.ProcessId <= 0)
+                            errors.Add("Process target has no valid PID: " +
+                                (target.Display ?? "?"));
+                    }
+                    else if (string.IsNullOrWhiteSpace(target.Path) ||
+                        (!File.Exists(target.Path) &&
+                         !Directory.Exists(target.Path)))
+                        errors.Add("Scan target not found: " +
+                            (target.Path ?? target.Display ?? "(null)"));
+                    else if (target.Kind == TargetKind.Folder &&
+                        !Directory.Exists(target.Path))
+                        errors.Add("Scan target folder not found: " + target.Path);
+                    else if (target.Kind == TargetKind.File &&
+                        !File.Exists(target.Path))
+                        errors.Add("Scan target file not found: " + target.Path);
+                }
+            return errors;
+        }
+
+        /// <summary>Async single-path scan (best-practice sidecar API).
+        /// Defaults: -w -p 2 -a 20, -r when the path is a directory.
+        /// Cancellation kills the engine child cleanly and returns an
+        /// Incomplete result instead of throwing. Matches never trigger
+        /// delete/quarantine here.</summary>
+        internal static Task<YaraScanResult> ScanPathAsync(string enginePath,
+            IList<string> rulePaths, string targetPath,
+            YaraScanOptions options, CancellationToken cancellationToken,
+            Action<string> progress)
+        {
+            YaraScanOptions opt = options ?? new YaraScanOptions();
+            bool isFolder = !string.IsNullOrWhiteSpace(targetPath) &&
+                Directory.Exists(targetPath);
+            List<YaraTarget> targets = new List<YaraTarget> {
+                new YaraTarget {
+                    Kind = isFolder ? TargetKind.Folder : TargetKind.File,
+                    Path = targetPath, Display = targetPath } };
+            return ScanTargetsAsync(enginePath, rulePaths, targets,
+                opt.Recursive, opt.EngineTimeoutSeconds, opt.MaxFileSizeMb,
+                cancellationToken, progress);
+        }
+
+        /// <summary>Async multi-target scan used by the panel. Runs the
+        /// validated sync core on a thread-pool thread; the caller awaits
+        /// it, so the UI stays responsive and Cancel stays live. The
+        /// CancellationToken is deliberately NOT passed to Task.Run, so a
+        /// cancelled scan still returns its Incomplete result.</summary>
+        internal static Task<YaraScanResult> ScanTargetsAsync(
+            string enginePath, IList<string> rulePaths,
+            IList<YaraTarget> targets, bool recursive, int timeoutSeconds,
+            int maxFileSizeMb, CancellationToken cancellationToken,
+            Action<string> progress)
+        {
+            return Task.Run(() => YaraScanResult.FromScanResult(Scan(
+                enginePath, rulePaths, targets, recursive, timeoutSeconds,
+                maxFileSizeMb, cancellationToken, progress)));
         }
 
         /// <summary>
@@ -469,7 +682,7 @@ namespace Optimizer {
             // YARA stdout format: "<rule_name> <target>" — target paths may contain spaces,
             // so only the first token is the rule name and the remainder is the target.
             string trimmed = (line ?? string.Empty).Trim();
-            int split = trimmed.IndexOf(' ');
+            int split = trimmed.IndexOfAny(new[] { ' ', '\t' });
             if (split <= 0) return;
             string rule = trimmed.Substring(0, split).Trim();
             string matched = trimmed.Substring(split + 1).Trim();
@@ -556,6 +769,8 @@ namespace Optimizer {
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = new UTF8Encoding(false),
+                StandardErrorEncoding = new UTF8Encoding(false),
                 WorkingDirectory = BaseDirectory
             };
 
@@ -597,7 +812,19 @@ namespace Optimizer {
                         break;
                     }
                 }
-                try { process.WaitForExit(); } catch { }
+                // Bounded clean exit: after a kill the child must not
+                // hang the scan forever on a stuck pipe. Give it 5 s,
+                // then stop draining and report what was captured.
+                try {
+                    if (!process.WaitForExit(5000))
+                    {
+                        try { process.CancelOutputRead(); } catch { }
+                        try { process.CancelErrorRead(); } catch { }
+                        process.WaitForExit(1000);
+                    }
+                    // Parameterless WaitForExit flushes async readers.
+                    else process.WaitForExit();
+                } catch { }
                 try { result.ExitCode = process.ExitCode; } catch { result.ExitCode = -1; }
             }
 

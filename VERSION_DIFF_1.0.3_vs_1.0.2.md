@@ -6,7 +6,7 @@
 > Status column: `local` = implemented locally only, `pending` = awaiting CI/Windows
 > proof, `confirmed` = owner-confirmed. Never mark confirmed without evidence.
 
-Last updated: 2026-12-19 (License copy button + Fonts preview + layout guard)
+Last updated: 2026-12-19 (YARA best-practice sidecar + License Commands clean layout)
 
 ## Added
 
@@ -28,6 +28,8 @@ Last updated: 2026-12-19 (License copy button + Fonts preview + layout guard)
 | License admin, License Commands copy-only, DPAPI key vault | License batches | pending |
 | YARA status/action, rule-pack catalog/import/download safeguards | YARA batches | pending |
 | Watermark hide toggle (cosmetic) | License copy batch | pending |
+| Restore-point preflight diagnostics, confirmed enable/allocation/retry, new-sequence verification | Restore diagnostics | pending |
+| YARA async sidecar service (YaraMatch/YaraScanResult/ScanPathAsync), validate-before-spawn, -w -p 2 -a 20 default, UTF-8, baseline windows_baseline.yar | YARA best practice | pending |
 
 ## Changed
 
@@ -45,6 +47,8 @@ Last updated: 2026-12-19 (License copy button + Fonts preview + layout guard)
 | CIS Benchmark Win11 renamed CIS Benchmark with profiles | CIS profiles | pending |
 | 27 distinct colored tab icons, then nav 26 after History merge | Icons/History | pending |
 | Single-language UI, explanations in hover | License copy | pending |
+| YARA Scan Targets section cards, segmented quick targets, accent only on primary Scan | YARA layout | pending |
+| License Commands compact cards: one-line muted purpose, collapsible Details, short intro, grouped inputs, counted headers | License clean layout | pending |
 | README/Markdown GitHub presentation, backup keep-5 rule | Docs | local |
 
 ## Removed
@@ -70,6 +74,8 @@ Last updated: 2026-12-19 (License copy button + Fonts preview + layout guard)
 | License Commands Title+[Copy], selectable command, detailed Purpose/When/Result/Admin/Risk/Undo, Verified/Conditional badges; `/chngpid` replaced by `/dstatusall` | License copybtn | pending |
 | Integrator Fonts preview clipped/huge blank; PanelUi geometry guard + anti-overlap rule | Fonts/layout | pending |
 | CI compile/packaging errors logged with prevention | CI batches | pending |
+| Restore Point generic failure; swallowed WMI state/result | Restore diagnostics | pending |
+| YARA Scan Targets buttons messy/clipped by fixed 80px/104px rows; verdict status clipped | YARA layout | pending |
 
 ## Security
 
@@ -78,6 +84,7 @@ Last updated: 2026-12-19 (License copy button + Fonts preview + layout guard)
 | Undo/restore point, blind-tick warnings, destructive confirmations | Batch 1/CIS | pending |
 | DPAPI dispatch/key vault, secret redaction, keys never logged/exported | Dispatch/License | pending |
 | YARA bundled hash-verified engine, safe rule-pack staging/rollback | YARA | pending |
+| YARA match never auto-deletes/quarantines; manual quarantine only | YARA best practice | pending |
 | No fake features audit; cloud honestly not deployed | Full audit | pending |
 | Overview protected rule: no Overview-affecting code without owner confirmation | History batch | local |
 

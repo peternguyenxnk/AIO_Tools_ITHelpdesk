@@ -47,7 +47,10 @@
 - Text containers use measured AutoSize rows with wrap (`MaximumSize` width cap); never fixed text height, never `Dock=Fill` inside AutoSize rows, never absolute bounds for wrapping text, never assumed caption heights.
 - Body text dark/muted; accent/risk colors only on headings/badges. Right inset inside padding; vertical scroll only.
 - Changed panels call `PanelUi.AuditGeometry` (log-only) and are screenshot-gated EN/VN × light/dark × DPI 100/150/200 before any "fixed" claim. See `docs/DESIGN_SYSTEM.md` §10.
+- YARA Scan Targets (2026-12-19): never allocate fixed-height rows to wrapping toolbars/status (old 80px target / 104px log-status rows clipped buttons and verdict); use measured AutoSize section cards, segmented equal-width quick targets, grouped label+input options, accent only on the primary action, and `PanelUi.AuditGeometry(root, "Yara.ScanTargets", …)` logging on resize.
 - Overview is protected: no Overview-affecting code without explicit owner confirmation.
+- YARA sidecar (2026-12-19): async `ScanPathAsync`/`ScanTargetsAsync` with `YaraMatch`/`YaraScanResult`; validate engine/rules/target before spawn; flags `-w -N -p 2 -z`, `-r` directory, `-a 20` single-path default (operator timeout min 20 for multi-target — `-a` aborts the whole directory scan); UTF-8 stdout/stderr; hard timeout + bounded clean kill; a match never auto-deletes/quarantines (manual quarantine only). Baseline `rules/windows_baseline.yar` stays low-false-positive (MZ magic + filesize caps + meta). See `docs/YARA_BEST_PRACTICE.md`.
+- License Commands cards (2026-12-19): compact card = title + [Copy] + [Details] + Verified/Conditional/risk badges + one-line muted purpose + selectable command; full Purpose/When/Result/Admin/Risk/Undo collapsible/hover only, never all-red body text; short intro, grouped inputs, counted section headers, `PanelUi.AuditGeometry` `License.Commands`.
 
 ### Version & Baseline
 
@@ -256,6 +259,15 @@ Based on MyLabs monitoring requirements, prioritize:
 
 **Rule: every build/CI/runtime error encountered gets logged here with root cause + fix + prevention, so no
 agent repeats it. Read this section before writing code.**
+
+<details>
+<summary><strong>2026-12-19 - Restore Point generic failure message</strong></summary>
+
+- **Root cause:** WMI CreateRestorePoint result/state was swallowed behind a generic System Protection message; admin, shadow-storage protection state, DisableSR/DisableConfig policy, VSS/swprv, disk space and creation frequency were not checked.
+- **Fix:** RestorePointHelper preflight + detailed Win32/HRESULT + next step; success only on a new sequence number; confirmed enable with allocation increase-only and retry; open System Protection settings.
+- **Prevention:** never report restore-point success from return code 0 alone (24-hour skip), never disable protection, shrink shadow storage, change creation frequency, or override Group Policy silently.
+
+</details>
 
 <details>
 <summary><strong>2026-12-19 - License Commands rows invisible (Dock Fill in AutoSize row)</strong></summary>

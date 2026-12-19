@@ -23,3 +23,14 @@ that is a deliberate supply-chain safety decision. Verify the release hash befor
   with the SHA-256 shown in Findings before taking action on a machine.
 - Keep this folder in version control so rule changes are auditable, but never
   commit malware samples alongside the rules.
+
+## Baseline rules
+
+`windows_baseline.yar` ships with the app (also copied to the build
+output `rules\` folder by the csproj): five low-false-positive triage
+rules — PE process-injection imports, PE RWX section, PE/script
+encoded PowerShell, and LOLBin download combinations. A baseline
+match is an indicator to investigate, never proof of malware, and
+never triggers automatic delete/quarantine. See
+`docs/YARA_BEST_PRACTICE.md` for the design comparison and smoke
+checklist (missing engine / clean folder / harmless match / cancel).
