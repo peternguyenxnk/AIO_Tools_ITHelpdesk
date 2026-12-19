@@ -38,7 +38,13 @@ namespace Optimizer {
         PanelUi.BufferedListView _licenseList;
         TextBox _licenseDetail;
         List<LicenseInfoItem> _licenses = new List<LicenseInfoItem>();
-        bool _keyRevealed;
+        bool _keyRevealed = true;
+        bool _renderingLicense;
+        bool _adminBusy;
+        TextBox _keyInput;
+        TextBox _kmsHostInput;
+        TextBox _kmsPortInput;
+        TextBox _officeLast5Input;
 
         PanelUi.BufferedListView _unusedList;
         TextBox _unusedDetail;
@@ -248,58 +254,226 @@ namespace Optimizer {
         TabPage BuildLicenseTab()
         {
             TabPage page = new TabPage("2 · License & Activation");
-            TableLayoutPanel root = PanelUi.Rows(72, 42, 0, 110);
+            TableLayoutPanel root = PanelUi.Rows(58, 42, 150, 0, 120);
             root.Controls.Add(Explain(
-                "Only what Windows itself exposes to the owner/admin: activation status + partial " +
-                "key (last 5), and the OA3 OEM firmware key when present. No DigitalProductId " +
-                "decoding or key-recovery tricks. Keys are masked, revealed only on your explicit " +
-                "click, held in memory only, and never exported, logged or audited. " +
-                "| Khóa được che mặc định, chỉ hiện khi bạn bấm, không bao giờ xuất ra tệp."), 0, 0);
+                "Own-machine keys auto-show on load: OA3 firmware key in full when present; " +
+                "Windows/Office installed keys are partial (last 5) because Microsoft only " +
+                "exposes that documented value. No DigitalProductId decoding. Keys are never " +
+                "logged/exported/reported; copy is explicit. Admin buttons use documented " +
+                "slmgr.vbs/ospp.vbs; KMS host is only your organization server that you type. " +
+                "| Khóa máy này tự hiện; Windows/Office chỉ hiện 5 ký tự cuối theo tài liệu Microsoft."), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton revealBtn = PanelUi.Button("Reveal / Hide Key", 170,
+            FluentButton revealBtn = PanelUi.Button("Show / Hide Keys", 170,
                 ButtonKind.Primary, ToggleReveal);
-            FluentButton copyBtn = PanelUi.Button("Copy Revealed Key", 180,
+            FluentButton copyBtn = PanelUi.Button("Copy Selected Key", 180,
                 ButtonKind.Standard, CopyRevealedKey);
             Hover(revealBtn,
-                "What it does: shows/hides the selected full key (OA3 only).\nCaution: anyone seeing your screen can read it while revealed.",
-                "Hiện/ẩn khóa đầy đủ đã chọn. Cẩn thận người nhìn màn hình.");
+                "What it does: shows/hides own-machine keys on this tab.\nCaution: anyone seeing your screen can read revealed keys.",
+                "Hiện/ẩn khóa của máy này. Cẩn thận người nhìn màn hình.");
             Hover(copyBtn,
-                "What it does: copies the revealed key to clipboard.\nCaution: clipboard is readable by other apps; clear it after use.",
-                "Sao chép khóa vào clipboard; hãy xóa clipboard sau khi dùng.");
+                "What it does: copies the selected shown key to clipboard.\nCaution: clipboard is readable by other apps; clear it after use.",
+                "Sao chép khóa đã chọn vào clipboard; hãy xóa clipboard sau khi dùng.");
             bar.Controls.AddRange(new Control[] { revealBtn, copyBtn });
             root.Controls.Add(bar, 0, 1);
 
-            _licenseList = PanelUi.ListView(
-                new[] { "Product", "Status", "Key (masked)" },
-                new[] { 360, 220, 360 });
-            _licenseList.SelectedIndexChanged += (s, e) =>
+            FlowLayoutPanel admin = PanelUi.Toolbar();
+            _keyInput = AdminInput("Product key XXXXX-XXXXX-XXXXX-XXXXX-XXXXX", 300, true);
+            _kmsHostInput = AdminInput("Organization KMS host", 190, false);
+            _kmsPortInput = AdminInput("1688", 64, false);
+            _officeLast5Input = AdminInput("Office last 5", 100, false);
+            admin.Controls.AddRange(new Control[]
             {
-                _keyRevealed = false;
-                RenderLicense();
-                UpdateLicenseDetail();
-            };
-            root.Controls.Add(_licenseList, 0, 2);
+                PanelUi.Label("Windows:", 9.5f, Typography.Weight.Semibold, false),
+                AdminButton("View /dli", () => RunAdmin("Windows license info", () => LicenseAdminHelper.RunWindowsAsync("dli", null), false)),
+                AdminButton("Detailed /dlv", () => RunAdmin("Windows detailed license", () => LicenseAdminHelper.RunWindowsAsync("dlv", null), false)),
+                AdminButton("Expiry /xpr", () => RunAdmin("Windows activation expiry", () => LicenseAdminHelper.RunWindowsAsync("xpr", null), false)),
+                AdminButton("Install Key", InstallWindowsKey),
+                AdminButton("Activate", () => ConfirmAdmin("Activate Windows now? This contacts Microsoft/your KMS host.", () => RunAdmin("Windows activation", () => LicenseAdminHelper.RunWindowsAsync("ato", null), true))),
+                AdminButton("Uninstall Key", () => ConfirmAdmin("Uninstall the Windows product key? After restart Windows is Unlicensed until a valid key is installed.", () => RunAdmin("Windows uninstall key", () => LicenseAdminHelper.RunWindowsAsync("upk", null), true))),
+                AdminButton("Clear Registry Key", () => ConfirmAdmin("Clear the product key from the registry (/cpky)? This prevents key theft but cannot be undone here.", () => RunAdmin("Windows clear registry key", () => LicenseAdminHelper.RunWindowsAsync("cpky", null), true))),
+                AdminButton("Rearm", () => ConfirmAdmin("Rearm Windows activation timers? Use only for legitimate troubleshooting.", () => RunAdmin("Windows rearm", () => LicenseAdminHelper.RunWindowsAsync("rearm", null), true))),
+                AdminButton("Set KMS", SetWindowsKms),
+                AdminButton("Clear KMS", () => ConfirmAdmin("Clear Windows KMS host and restore auto-discovery?", () => RunAdmin("Windows clear KMS", () => LicenseAdminHelper.RunWindowsAsync("ckms", null), true))),
+                PanelUi.Label("Office:", 9.5f, Typography.Weight.Semibold, false),
+                AdminButton("Status /dstatus", () => RunAdmin("Office license status", () => LicenseAdminHelper.RunOfficeAsync("dstatus", null), false)),
+                AdminButton("Install Key", InstallOfficeKey),
+                AdminButton("Uninstall Last 5", UninstallOfficeKey),
+                AdminButton("Activate", () => ConfirmAdmin("Activate Office now? This contacts Microsoft/your KMS host.", () => RunAdmin("Office activation", () => LicenseAdminHelper.RunOfficeAsync("act", null), true))),
+                AdminButton("Set KMS", SetOfficeKms),
+                AdminButton("Remove KMS", () => ConfirmAdmin("Remove Office KMS host and reset port to 1688?", () => RunAdmin("Office remove KMS", () => LicenseAdminHelper.RunOfficeAsync("remhst", null), true))),
+                _keyInput, _kmsHostInput, _kmsPortInput, _officeLast5Input
+            });
+            root.Controls.Add(admin, 0, 2);
 
-            _licenseDetail = PanelUi.LogBox("Select a license row for detail.");
-            root.Controls.Add(_licenseDetail, 0, 3);
+            _licenseList = PanelUi.ListView(
+                new[] { "Product", "Status", "Key (own machine)" },
+                new[] { 360, 220, 360 });
+            _licenseList.SelectedIndexChanged += (s, e) => UpdateLicenseDetail();
+            root.Controls.Add(_licenseList, 0, 3);
+
+            _licenseDetail = PanelUi.LogBox("License detail / admin output (keys redacted in output).");
+            root.Controls.Add(_licenseDetail, 0, 4);
             page.Controls.Add(root);
             return page;
         }
 
+        TextBox AdminInput(string placeholder, int width, bool masked)
+        {
+            TextBox box = new TextBox
+            {
+                Width = Draw.SI(width),
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(Draw.SI(4), Draw.SI(4), Draw.SI(4), Draw.SI(4)),
+                UseSystemPasswordChar = masked
+            };
+            Hover(box, placeholder, placeholder);
+            box.AccessibleName = placeholder;
+            return box;
+        }
+
+        FluentButton AdminButton(string text, Action action)
+        {
+            FluentButton button = PanelUi.Button(text, 132, ButtonKind.Standard, action);
+            Hover(button,
+                "What it does: runs the documented Microsoft licensing action shown.\nCaution: destructive/network actions ask for confirmation; output keys are redacted.",
+                "Chạy lệnh bản quyền Microsoft theo tài liệu; hành động nguy hiểm/mạng sẽ hỏi xác nhận.");
+            return button;
+        }
+
+        void ConfirmAdmin(string message, Action action)
+        {
+            DialogResult result = MessageBox.Show(this, message, "License administration",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (result == DialogResult.Yes) action();
+        }
+
+        string TakeKeyInput()
+        {
+            string key = (_keyInput.Text ?? string.Empty).Trim().ToUpperInvariant();
+            _keyInput.Clear();
+            return key;
+        }
+
+        void InstallWindowsKey()
+        {
+            string key = TakeKeyInput();
+            if (!LicenseAdminHelper.IsValidKey(key))
+            {
+                SetStatus("Enter a valid 5x5 Windows product key first.");
+                return;
+            }
+            ConfirmAdmin("Install this Windows key (ending " + key.Substring(key.Length - 5) +
+                ")? It replaces the current key.",
+                () => RunAdmin("Windows install key",
+                    () => LicenseAdminHelper.RunWindowsAsync("ipk", key), true));
+        }
+
+        void InstallOfficeKey()
+        {
+            string key = TakeKeyInput();
+            if (!LicenseAdminHelper.IsValidKey(key))
+            {
+                SetStatus("Enter a valid 5x5 Office product key first.");
+                return;
+            }
+            ConfirmAdmin("Install this Office key (ending " + key.Substring(key.Length - 5) +
+                ")? It replaces the existing Office key.",
+                () => RunAdmin("Office install key",
+                    () => LicenseAdminHelper.RunOfficeAsync("inpkey", key), true));
+        }
+
+        void UninstallOfficeKey()
+        {
+            string last5 = (_officeLast5Input.Text ?? string.Empty).Trim().ToUpperInvariant();
+            if (!LicenseAdminHelper.IsValidLast5(last5))
+            {
+                SetStatus("Enter the Office key last 5 characters from Status first.");
+                return;
+            }
+            ConfirmAdmin("Uninstall the Office key ending " + last5 + "?",
+                () => RunAdmin("Office uninstall key",
+                    () => LicenseAdminHelper.RunOfficeAsync("unpkey", last5), true));
+        }
+
+        bool TryKmsHost(out string host, out int port)
+        {
+            host = (_kmsHostInput.Text ?? string.Empty).Trim();
+            port = 1688;
+            string portText = (_kmsPortInput.Text ?? string.Empty).Trim();
+            if (!LicenseAdminHelper.IsValidHost(host) ||
+                (portText.Length > 0 && (!int.TryParse(portText, out port) || port < 1 || port > 65535)))
+            {
+                SetStatus("Enter your organization KMS host and a valid port (1-65535).");
+                return false;
+            }
+            return true;
+        }
+
+        void SetWindowsKms()
+        {
+            string host; int port;
+            if (!TryKmsHost(out host, out port)) return;
+            ConfirmAdmin("Set Windows KMS host to " + host + ":" + port +
+                "? Auto-discovery will be disabled.",
+                () => RunAdmin("Windows set KMS",
+                    () => LicenseAdminHelper.RunWindowsAsync("skms", host + ":" + port), true));
+        }
+
+        void SetOfficeKms()
+        {
+            string host; int port;
+            if (!TryKmsHost(out host, out port)) return;
+            ConfirmAdmin("Set Office KMS host to " + host + "?",
+                () => RunAdmin("Office set KMS",
+                    () => LicenseAdminHelper.RunOfficeAsync("sethst", host), true));
+        }
+
+        async void RunAdmin(string title, Func<Task<LicenseAdminHelper.Result>> run, bool refreshAfter)
+        {
+            if (_adminBusy)
+            {
+                SetStatus("A license command is already running.");
+                return;
+            }
+            _adminBusy = true;
+            SetStatus(title + " running...");
+            try
+            {
+                LicenseAdminHelper.Result result = await run();
+                _licenseDetail.Text = title + (result.Success ? " - completed" : " - check output") +
+                    "\r\n\r\n" + LicenseAdminHelper.Redact(result.Output);
+                SetStatus(title + (result.Success ? " completed." : " finished with an error; see output."));
+                if (refreshAfter) RefreshAll();
+            }
+            catch (Exception ex)
+            {
+                _licenseDetail.Text = title + " failed safely: " + ex.GetType().Name;
+                SetStatus(title + " failed safely; app remains running.");
+            }
+            finally
+            {
+                _adminBusy = false;
+            }
+        }
+
         void RenderLicense()
         {
-            if (_licenseList == null) return;
+            if (_licenseList == null || _renderingLicense) return;
             int selected = _licenseList.SelectedIndices.Count == 1
                 ? _licenseList.SelectedIndices[0] : -1;
             PanelUi.Ui(this, () =>
             {
+                if (_renderingLicense) return;
+                _renderingLicense = true;
+                try {
                 _licenseList.BeginUpdate();
                 _licenseList.Items.Clear();
                 for (int i = 0; i < _licenses.Count; i++)
                 {
                     LicenseInfoItem item = _licenses[i];
-                    string keyText = _keyRevealed && i == selected &&
+                    string keyText = _keyRevealed &&
                         item.FullKeyInMemoryOnly.Length > 0
                         ? item.FullKeyInMemoryOnly
                         : item.MaskedKey;
@@ -311,6 +485,7 @@ namespace Optimizer {
                 if (selected >= 0 && selected < _licenseList.Items.Count)
                     _licenseList.Items[selected].Selected = true;
                 _licenseList.EndUpdate();
+                } finally { _renderingLicense = false; }
             });
         }
 
@@ -333,45 +508,34 @@ namespace Optimizer {
 
         void ToggleReveal()
         {
-            LicenseInfoItem item = SelectedLicense();
-            if (item == null)
-            {
-                SetStatus("Select a license row first.");
-                return;
-            }
-            if (item.FullKeyInMemoryOnly.Length == 0)
-            {
-                SetStatus("No full key is exposed for this row (partial/masked only).");
-                _licenseDetail.Text = item.Product + ": only a partial key is exposed " +
-                    "by Windows (" + item.MaskedKey + "). The full installed key is " +
-                    "not recovered by this app.";
-                return;
-            }
             _keyRevealed = !_keyRevealed;
             RenderLicense();
             UpdateLicenseDetail();
             SetStatus(_keyRevealed
-                ? "Key revealed on screen only. Hide it when done."
-                : "Key hidden again.");
+                ? "Own-machine keys shown on this tab only."
+                : "Keys hidden again.");
         }
 
         void CopyRevealedKey()
         {
             LicenseInfoItem item = SelectedLicense();
-            if (item == null || !_keyRevealed || item.FullKeyInMemoryOnly.Length == 0)
+            string shown = item == null ? string.Empty :
+                (item.FullKeyInMemoryOnly.Length > 0
+                    ? item.FullKeyInMemoryOnly
+                    : (item.PartialKey.Length > 0 ? item.MaskedKey : string.Empty));
+            if (shown.Length == 0)
             {
-                SetStatus("Reveal the key first, then copy. Copy is never automatic.");
+                SetStatus("Select a license row with an exposed key first.");
                 return;
             }
             try
             {
-                Clipboard.SetText(item.FullKeyInMemoryOnly);
-                SetStatus("Key copied to clipboard. Clear clipboard after use " +
-                    "(copy any harmless text).");
+                Clipboard.SetText(shown);
+                SetStatus("Selected key copied. Clear clipboard after use.");
             }
             catch (Exception ex)
             {
-                SetStatus("Clipboard copy failed: " + ex.Message);
+                SetStatus("Clipboard copy failed safely: " + ex.GetType().Name);
             }
         }
 
@@ -448,10 +612,10 @@ namespace Optimizer {
         {
             if (_busy) return;
             _busy = true;
-            _keyRevealed = false;
             SetStatus("Loading installed software + license state (read-only)...");
             Task.Run(() =>
             {
+              try {
                 List<InstalledSoftwareItem> software =
                     SoftwareLicenseHelper.CollectInstalledSoftware();
                 List<LicenseInfoItem> licenses =
@@ -466,8 +630,11 @@ namespace Optimizer {
                     RenderLicense();
                     RenderUnused();
                     SetStatus(software.Count + " program(s), " + licenses.Count +
-                        " license row(s). Keys masked; nothing exported.");
+                        " license row(s). Own-machine keys shown; nothing exported.");
                 });
+              } catch (Exception ex) {
+                PanelUi.Ui(this, () => { _busy = false; SetStatus("License load failed safely: " + ex.GetType().Name); });
+              }
             });
         }
 

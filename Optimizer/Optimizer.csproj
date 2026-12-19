@@ -172,6 +172,7 @@
     <Compile Include="AuditChainHelper.cs" />
     <Compile Include="AlertCenterHelper.cs" />
     <Compile Include="SoftwareLicenseHelper.cs" />
+    <Compile Include="LicenseAdminHelper.cs" />
     <Compile Include="PlaybookHelper.cs" />
     <Compile Include="DriverInstallHelper.cs" />
     <Compile Include="WifiEncryptedExportHelper.cs" />
