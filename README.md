@@ -38,6 +38,18 @@
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): Devices toolbar buttons no longer
+> clip (measured button sizes + auto-height wrapping toolbars across panels), YARA Findings/process
+> rows gained a colour Status column + Recommended Action + summary bar (green check No match only
+> after a completed scan; red Match — investigate; amber Incomplete/error; grey Not scanned yet;
+> no match is **not** a guarantee of safety), and Overview section failures are isolated with
+> placeholders/logging so one failing section cannot blank the tab.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **Options (tab 31, kept
+> separate) empty-tab fix** — scrollable auto-height table with static Appearance / Language /
+> Behavior / Updates / Troubleshooting / About sections, each isolated with a placeholder on
+> failure and refreshed from real settings/Windows state on open; real controls only (dark mode,
+> accent color, language, tray icon, start with Windows, High-DPI config, notify-only update
+> check + Open GitHub Releases, open logs folder, Copy diagnostics, About links).
 
 > [!NOTE]
 > **No fake features.** Anything not deployed or not measurable is labelled as such in the UI:
@@ -54,7 +66,7 @@
 | 🚫 **Execution Control** | Block script extensions and LOLBin interpreters (IFEO) with live `BLOCKED / NOT BLOCKED / PENDING` status probed from the registry, original ProgId backup and HKCU Test Mode. |
 | 📊 **Overview + Dashboard** | Live health score with printed methodology, CPU/RAM/disk/battery/driver cards, 60-second charts and clickable widgets (Benchmark, YARA, CIS, Restore, Network, Security Posture). No invented sensor values — missing sensors say so. |
 | 🌐 **Network toolkit** | Adapters, PID-mapped TCP/UDP connections, ARP, DNS cache, Wi-Fi analyzer, LAN scanner, traceroute / DNS lookup / port checker, opt-in Public IP, speed test, Wake-on-LAN, scan history. |
-| 🔎 **YARA triage** | Pinned official `yara64.exe` bundled in the release ZIP (`tools/` + `rules/`), rule-pack import with hash verification and rollback, quarantine with SHA-256 verification, weekly scheduled scan. |
+| 🔎 **YARA triage** | Pinned official `yara64.exe` bundled in the release ZIP (`tools/` + `rules/`), rule-pack import with hash verification and rollback, quarantine with SHA-256 verification, weekly scheduled scan. Findings and process rows show a colour **Status** (✓ No match only after a completed scan · ✕ Match — investigate · ⚠ Incomplete/error · ○ Not scanned yet) plus a **Recommended Action** per row; no match is not a guarantee of safety. |
 | 📋 **ISO/IEC 27001 report** | Self-contained offline HTML report (English only): Annex A assessment, risk register, CIS detail, asset inventory, posture, change diff — SHA-256 digest, redaction, dispatch to Teams / Slack / Discord / Telegram / SMTP. Mapping aid, **not certification**. |
 | ↩️ **Undo first** | Tweak undo history, Global Restore Defaults, per-item CIS restore, and verified System Restore Point creation before risky changes. |
 | 🗑️ **Uninstall Software** | Windows-style list of desktop programs (registry Uninstall keys) + Microsoft Store/UWP apps: icon, name, publisher, installed date, size, version, purpose/type, source — search, sort, confirm, shell-free uninstall. |
@@ -177,7 +189,7 @@ AIO Tools IT Helpdesk (31 tabs)
 ├─ Reporting & Future
 │  ├─ Report & Dispatch ....... ISO/IEC 27001 HTML report + Teams/Slack/Discord/Telegram/SMTP
 │  └─ Cloud Readiness ......... NOT DEPLOYED: local previews only, no server, no network
-└─ Options .................... language, theme, autostart, logs folder, update check (notify-only)
+└─ Options .................... appearance, language, behavior (tray/autostart/DPI), updates (notify-only + Releases), troubleshooting (logs, copy diagnostics), about
 ```
 
 ## 🧭 The 31 Tabs
@@ -217,7 +229,7 @@ a beginner explanation (EN+VN). Toggle state is always read from real Windows on
 | 28 | **Utilities** / Tiện ích | PDF info/images-to-PDF/extract, screenshot + annotate, batch image compression |
 | 29 | **Report & Dispatch** | Generate the ISO/IEC 27001 HTML report; dispatch to Teams/Slack/Discord/Telegram/SMTP |
 | 30 | **Cloud Readiness** / Sẵn sàng Cloud | **Not deployed** — local payload previews + signed-script verifier only; nothing is contacted |
-| 31 | **Options** / Tuỳ chọn | Language, theme/DPI, autostart, open logs folder, notify-only update check |
+| 31 | **Options** / Tuỳ chọn | Appearance (dark mode, accent color), language, behavior (tray icon, start with Windows, High-DPI), updates (version/build, notify-only check, Open GitHub Releases, update on launch), troubleshooting (logs folder, Copy diagnostics, configuration folder, Repair, Reinforce), About & support links — state read from real settings/Windows on open |
 
 ## 📖 Detailed Module Guide
 
@@ -645,7 +657,9 @@ every session is logged for exactly this purpose:
 
 - **Location:** `logs` folder **next to the exe** (`<exe folder>\logs\`); if not writable
   (e.g. Program Files), automatic fallback to `%APPDATA%\AIO_Helpdesk\logs`.
-  Logging never blocks startup. Fast access: **Options → Troubleshooting → Open logs folder**.
+  Logging never blocks startup. Fast access: **Options → Troubleshooting → Open logs folder**;
+  **Copy diagnostics** there copies version/build/Windows/language/theme/log-folder details
+  (no passwords, tokens or settings values) for a support report.
 - **Files:** `app.log` (session events, panel opens, actions, errors),
   `startup-trace.log` (step-by-step startup milestones incl. each panel init),
   `crash.log` (fatal errors with stack traces). Each log caps at 5 MB with 3 archives.
@@ -665,6 +679,9 @@ every session is logged for exactly this purpose:
 | SmartScreen warning | Unsigned ZIP — verify `SHA256SUMS.txt`, then *More info → Run anyway* only from this repo's Releases |
 | No window after launch | Check the system tray (overflow arrow); if still nothing, end `AIO_Helpdesk_Tools` in Task Manager → Details and relaunch; then read `logs\startup-trace.log` |
 | YARA engine not found | Extract the whole ZIP so `tools\yara64.exe` + `rules\` sit beside the exe, or browse to the engine in YARA Scanner → Rules & Engine |
+| YARA status is amber/grey | Amber = scan incomplete/errored (not safe to conclude — fix and rescan); grey = not scanned yet. Green ✓ No match appears only after a completed scan and is not a guarantee of safety |
+| Overview section shows Reading/failed | Sections load independently; check `<exe folder>\logs\app.log` for `overview EnsureReady` (size/root/control count/scroll) and the failing section name, then press Refresh |
+| Toolbar buttons wrap to a second row | Expected at high DPI / long VN labels: toolbars are auto-height and wrap instead of clipping button text |
 | Toggle switch disabled | The item is managed by policy, unsupported on this edition, or status-only — hover the row for the reason |
 | Weekly task stopped after upgrade | Re-create it from the renamed exe (old tasks point at the old exe name/path) |
 | Settings seem reset | Settings live in `ProgramData\Optimizer\` (legacy folder kept on purpose) — check that folder still exists |

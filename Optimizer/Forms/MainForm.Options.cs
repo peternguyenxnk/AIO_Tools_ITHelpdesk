@@ -1,115 +1,595 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Text;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace Optimizer {
     public sealed partial class MainForm {
+        // Options tab (tab 31, kept separate; General is tab 3).
+        //
+        // Empty-Options root cause (2026-12-19, code evidence): the old
+        // layout placed every control by absolute coordinates only from
+        // LayoutOptionsTab(), which ran only on the tab Layout event or
+        // from RefreshOptionsStrings(). RefreshOptionsStrings() had no
+        // null guard and was chained after nine other Refresh*Strings()
+        // calls inside one SafeInit, and InitOptionsUi() itself was one
+        // all-or-nothing SafeInit whose first step read the exe config
+        // file. Any single failure therefore left the designer leftovers
+        // hidden (or the new cards unplaced at 0,0 behind them) with no
+        // recovery when the tab was selected: no show-time EnsureReady,
+        // no BringToFront, no per-section isolation, no logging.
+        //
+        // Fix: a scrollable auto-height TableLayoutPanel root whose
+        // static sections are added immediately in InitOptionsUi, each
+        // section built in its own try/catch with a visible error
+        // placeholder, designer leftovers hidden up front, and
+        // EnsureOptionsReady() on tab select (visible + BringToFront +
+        // real state refresh + fit + AppLog control count/size), the
+        // same pattern that fixed the blank Overview tab. Every control
+        // below is real: it reuses the existing designer controls,
+        // handlers and OptionsHelper.SaveSettings() persistence; the
+        // only new buttons are Open GitHub Releases (manual, notify-
+        // only update) and Copy diagnostics (real local data, no
+        // secrets). No fake/placeholder feature is shown.
+
         sealed class OptionsAction {
             public Button Button;
             public FluentLabel Desc;
             public string DescKey, DescFallback;
         }
 
-        sealed class OptionsSection {
-            public FluentLabel Header;
-            public Control[] Blocks;
-        }
-
         readonly List<OptionsAction> _optActions = new List<OptionsAction>();
         readonly List<LinkChip> _optChips = new List<LinkChip>();
-        readonly Dictionary<Control, Func<int, int>> _optMeasure = new Dictionary<Control, Func<int, int>>();
-        OptionsSection _optGeneral, _optAppearance, _optLanguage, _optUpdates, _optTrouble, _optAbout;
-        CardPanel _optAccentCard, _optLangCard, _optUpdateCard, _optTroubleCard, _optAboutCard;
-        FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint, _optAppName, _optVersion;
+        readonly List<CardPanel> _optCards = new List<CardPanel>();
+        readonly List<TableLayoutPanel> _optCardTables = new List<TableLayoutPanel>();
+
+        TableLayoutPanel _optRoot;
+        FluentLabel _optAppearanceHeader, _optLanguageHeader, _optBehaviorHeader;
+        FluentLabel _optUpdatesHeader, _optTroubleHeader, _optAboutHeader;
+        FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint;
+        FluentLabel _optAppName, _optVersion, _optUpdateHint;
+        FluentLabel _optLogFolder, _optAboutText, _optAboutVersion;
         AccentSwatches _optSwatches;
         ToggleCard _dpiAwarenessToggle;
-        FluentButton _btnOpenLogs;
-        bool _optLayingOut, _updatingDpiAwarenessToggle;
+        FluentButton _btnOpenLogs, _btnOpenReleases, _btnCopyDiagnostics;
+        bool _optFitting, _updatingDpiAwarenessToggle;
 
         void InitOptionsUi()
         {
+            if (_optRoot != null) return;
             optionsTab.AutoScroll = true;
             optionsTab.SuspendLayout();
+            try
+            {
+                // Static root first, in front of every designer leftover,
+                // so the tab can never render as a blank page even if a
+                // section below fails.
+                _optRoot = new TableLayoutPanel
+                {
+                    Name = "optionsRoot",
+                    Dock = DockStyle.Top,
+                    ColumnCount = 1,
+                    GrowStyle = TableLayoutPanelGrowStyle.FixedSize,
+                    Margin = new Padding(0),
+                    Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(16))
+                };
+                _optRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                optionsTab.Controls.Add(_optRoot);
+                _optRoot.BringToFront();
 
+                // Hide the legacy designer layout up front (its real
+                // controls are reparented into the sections below;
+                // hiding the parents first cannot hide a reparented
+                // child, whose own Visible flag stays true).
+                foreach (Control c in new Control[] {
+                    optionsLayout, panel9, languagesL, lblTheming,
+                    pictureBox3, pictureBox5, pictureBox6, pictureBox7,
+                    pictureBox12, pictureBox13, pictureBox14, pictureBox17,
+                    pictureBox85 })
+                {
+                    if (c != null) c.Visible = false;
+                }
+
+                AddOptionsSection("Appearance", delegate { return BuildOptionsAppearance(); },
+                    delegate(FluentLabel h) { _optAppearanceHeader = h; });
+                AddOptionsSection("Language", delegate { return BuildOptionsLanguage(); },
+                    delegate(FluentLabel h) { _optLanguageHeader = h; });
+                AddOptionsSection("Behavior", delegate { return BuildOptionsBehavior(); },
+                    delegate(FluentLabel h) { _optBehaviorHeader = h; });
+                AddOptionsSection("Updates", delegate { return BuildOptionsUpdates(); },
+                    delegate(FluentLabel h) { _optUpdatesHeader = h; });
+                AddOptionsSection("Troubleshooting", delegate { return BuildOptionsTroubleshooting(); },
+                    delegate(FluentLabel h) { _optTroubleHeader = h; });
+                AddOptionsSection("About", delegate { return BuildOptionsAbout(); },
+                    delegate(FluentLabel h) { _optAboutHeader = h; });
+
+                optionsTab.Resize += delegate { FitOptionsLayout(); };
+            }
+            finally
+            {
+                optionsTab.ResumeLayout(true);
+            }
+
+            RefreshOptionsStrings();
+            RefreshOptionsState();
+            FitOptionsLayout();
+            AppLog.Info("options", "InitOptionsUi controls=" + CountOptionsControls(optionsTab) +
+                " root=" + _optRoot.Width + "x" + _optRoot.Height +
+                " sections=" + _optCards.Count);
+        }
+
+        // Header row is added immediately; the body is built isolated so
+        // one failing section shows a placeholder instead of blanking
+        // the whole tab.
+        void AddOptionsSection(string name, Func<Control> build, Action<FluentLabel> keepHeader)
+        {
+            FluentLabel header = OptionsLabel(name, 11f, Typography.Weight.Semibold, LabelTone.Primary);
+            header.Margin = new Padding(Draw.SI(2), Draw.SI(14), Draw.SI(2), Draw.SI(6));
+            keepHeader(header);
+            AddOptionsRootRow(header);
+            try
+            {
+                Control body = build();
+                if (body == null) throw new InvalidOperationException("Options section " + name + " built no control.");
+                body.Visible = true;
+                AddOptionsRootRow(body);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options." + name, ex);
+                FluentLabel placeholder = OptionsLabel(
+                    T("optSectionFailed", "This section could not be loaded. See the logs folder (Troubleshooting) for details.") +
+                    " (" + name + ": " + ex.Message + ")",
+                    9.5f, Typography.Weight.Regular, LabelTone.Danger);
+                placeholder.Margin = new Padding(Draw.SI(2), Draw.SI(4), Draw.SI(2), Draw.SI(8));
+                AddOptionsRootRow(placeholder);
+            }
+        }
+
+        void AddOptionsRootRow(Control control)
+        {
+            int row = _optRoot.RowCount;
+            _optRoot.RowCount = row + 1;
+            _optRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            control.Dock = DockStyle.Fill;
+            _optRoot.Controls.Add(control, 0, row);
+        }
+
+        static FluentLabel OptionsLabel(string text, float pt, Typography.Weight weight, LabelTone tone)
+        {
+            return new FluentLabel(Typography.Get(pt, weight), tone)
+            {
+                Text = text,
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(Draw.SI(2), Draw.SI(3), Draw.SI(2), Draw.SI(3))
+            };
+        }
+
+        static TableLayoutPanel NewOptionsTable(int columns)
+        {
+            TableLayoutPanel table = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = columns,
+                GrowStyle = TableLayoutPanelGrowStyle.FixedSize,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
+            };
+            if (columns == 1)
+            {
+                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            }
+            else
+            {
+                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            }
+            return table;
+        }
+
+        static void AddOptionsRow(TableLayoutPanel table, Control control)
+        {
+            int row = table.RowCount;
+            table.RowCount = row + 1;
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.Controls.Add(control, 0, row);
+        }
+
+        CardPanel NewOptionsCard(out TableLayoutPanel inner)
+        {
+            CardPanel card = new CardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, Draw.SI(4)),
+                Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(12))
+            };
+            inner = NewOptionsTable(1);
+            card.Controls.Add(inner);
+            _optCards.Add(card);
+            _optCardTables.Add(inner);
+            return card;
+        }
+
+        static ToggleCard PrepareOptionsToggle(ToggleCard toggle)
+        {
+            toggle.Dock = DockStyle.Fill;
+            toggle.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            toggle.Height = Math.Max(toggle.Height, Draw.SI(48));
+            toggle.Margin = new Padding(0, 0, 0, Draw.SI(6));
+            toggle.Visible = true;
+            return toggle;
+        }
+
+        static FluentButton PrepareOptionsButton(Button button)
+        {
+            FluentButton fluent = button as FluentButton;
+            button.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            button.Dock = DockStyle.None;
+            button.Font = Typography.Get(10f, Typography.Weight.Semibold);
+            button.Visible = true;
+            Size size = PanelUi.MeasuredButtonSize(button.Text, button.Font, 150, 34);
+            button.Size = size;
+            return fluent;
+        }
+
+        // ------------------------------------------------ Appearance
+        Control BuildOptionsAppearance()
+        {
+            TableLayoutPanel outer = NewOptionsTable(1);
+            AddOptionsRow(outer, PrepareOptionsToggle(themeModeToggle));
+
+            TableLayoutPanel inner;
+            CardPanel card = NewOptionsCard(out inner);
+            _optAccentTitle = OptionsLabel("Accent color", 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
+            _optAccentHint = OptionsLabel("Pick a preset or fine-tune it on the color wheel.", 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            AddOptionsRow(inner, _optAccentTitle);
+            AddOptionsRow(inner, _optAccentHint);
+
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
+            };
+            colorPicker1.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            colorPicker1.Dock = DockStyle.None;
+            colorPicker1.Size = new Size(Draw.SI(140), Draw.SI(100));
+            colorPicker1.Margin = new Padding(0, Draw.SI(6), Draw.SI(20), Draw.SI(6));
+            colorPicker1.Visible = true;
+            if (colorPicker1.Parent != null) colorPicker1.Parent.Controls.Remove(colorPicker1);
+            flow.Controls.Add(colorPicker1);
+
+            _optSwatches = new AccentSwatches(delegate { return colorPicker1.Color; });
+            _optSwatches.Picked += delegate(Color c) { colorPicker1.Color = c; };
+            _optSwatches.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            _optSwatches.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(6));
+            int swatchWidth = Draw.SI(280);
+            _optSwatches.Size = new Size(swatchWidth, _optSwatches.HeightFor(swatchWidth));
+            flow.Controls.Add(_optSwatches);
+            colorPicker1.ColorChanged += delegate { _optSwatches.Invalidate(); };
+            AddOptionsRow(inner, flow);
+
+            AddOptionsRow(outer, card);
+            return outer;
+        }
+
+        // -------------------------------------------------- Language
+        Control BuildOptionsLanguage()
+        {
+            TableLayoutPanel inner;
+            CardPanel card = NewOptionsCard(out inner);
+            _optLangTitle = OptionsLabel(CleanText(languagesL.Text), 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
+            languagesL.TextChanged += delegate
+            {
+                _optLangTitle.Text = CleanText(languagesL.Text);
+                FitOptionsLayout();
+            };
+            _optLangHint = OptionsLabel("Changes apply instantly across the app.", 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            AddOptionsRow(inner, _optLangTitle);
+            AddOptionsRow(inner, _optLangHint);
+
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
+            };
+            picFlag.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            picFlag.Dock = DockStyle.None;
+            picFlag.Size = new Size(Draw.SI(32), Draw.SI(20));
+            picFlag.Margin = new Padding(0, Draw.SI(10), Draw.SI(10), Draw.SI(6));
+            picFlag.Visible = true;
+            if (picFlag.Parent != null) picFlag.Parent.Controls.Remove(picFlag);
+            flow.Controls.Add(picFlag);
+
+            boxLang.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            boxLang.Dock = DockStyle.None;
+            boxLang.Font = Typography.Get(10f, Typography.Weight.Regular);
+            boxLang.Width = Draw.SI(230);
+            boxLang.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(6));
+            boxLang.Visible = true;
+            if (boxLang.Parent != null) boxLang.Parent.Controls.Remove(boxLang);
+            flow.Controls.Add(boxLang);
+            AddOptionsRow(inner, flow);
+            return card;
+        }
+
+        // -------------------------------------------------- Behavior
+        Control BuildOptionsBehavior()
+        {
+            // Real existing settings/handlers only: tray (EnableTray),
+            // start with Windows (AutoStart + HKCU Run value), and the
+            // PerMonitorV2 DPI config toggle.
             _dpiAwarenessToggle = new ToggleCard
             {
                 Name = "dpiAwarenessToggle",
                 Tag = "themeable",
-                LabelText = "High-DPI compatibility",
-                ToggleChecked = OptionsHelper.IsPerMonitorV2DpiEnabled()
+                LabelText = "High-DPI compatibility"
             };
-            _dpiAwarenessToggle.Label.Tag = "Adds or removes the PerMonitorV2 setting in the app config file (AIO_Helpdesk_Tools_<Version>.exe.config). Restart AIO Tools IT Helpdesk to apply the change.";
+            try { _dpiAwarenessToggle.ToggleChecked = OptionsHelper.IsPerMonitorV2DpiEnabled(); }
+            catch (Exception ex)
+            {
+                // A malformed exe.config must not blank Options (the old
+                // all-or-nothing init died exactly here).
+                AppLog.Error("MainForm.Options.DpiState", ex);
+                _dpiAwarenessToggle.ToggleChecked = false;
+            }
             _dpiAwarenessToggle.ToggleClicked += DpiAwarenessToggle_ToggleClicked;
 
-            ToggleCard[] general = { quickAccessToggle, autoStartToggle, autoUpdateToggle, _dpiAwarenessToggle };
-            foreach (ToggleCard t in general) Reparent(t, optionsTab);
-            Reparent(themeModeToggle, optionsTab);
+            TableLayoutPanel outer = NewOptionsTable(1);
+            AddOptionsRow(outer, PrepareOptionsToggle(quickAccessToggle));
+            AddOptionsRow(outer, PrepareOptionsToggle(autoStartToggle));
+            AddOptionsRow(outer, PrepareOptionsToggle(_dpiAwarenessToggle));
+            return outer;
+        }
 
-            // Appearance: dark mode + accent color card
-            _optAccentCard = NewCard(optionsTab);
-            _optAccentTitle = NewLabel(_optAccentCard, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
-            _optAccentHint = NewLabel(_optAccentCard, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            Reparent(colorPicker1, _optAccentCard);
-            _optSwatches = new AccentSwatches(() => colorPicker1.Color);
-            _optSwatches.Picked += c => colorPicker1.Color = c;
-            _optAccentCard.Controls.Add(_optSwatches);
-            colorPicker1.ColorChanged += (s, e) => _optSwatches.Invalidate();
-            _optMeasure[_optAccentCard] = LayoutOptionsAccent;
+        // --------------------------------------------------- Updates
+        Control BuildOptionsUpdates()
+        {
+            TableLayoutPanel inner;
+            CardPanel card = NewOptionsCard(out inner);
+            _optAppName = OptionsLabel(Constants.APP_NAME, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
+            _optVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optVersion.AutoEllipsis = true;
+            _optUpdateHint = OptionsLabel(
+                "Update check is notify-only: this app never downloads or installs an update by itself. Open GitHub Releases and download the ZIP manually so you can verify it.",
+                9f, Typography.Weight.Regular, LabelTone.Secondary);
+            AddOptionsRow(inner, _optAppName);
+            AddOptionsRow(inner, _optVersion);
+            AddOptionsRow(inner, _optUpdateHint);
 
-            // Language
-            _optLangCard = NewCard(optionsTab);
-            _optLangTitle = Mirror(languagesL, _optLangCard, 10.5f, Typography.Weight.Semibold, LabelTone.Primary, LayoutOptionsTab);
-            _optLangHint = NewLabel(_optLangCard, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            Reparent(boxLang, _optLangCard);
-            Reparent(picFlag, _optLangCard);
-            boxLang.Font = Typography.Get(10f, Typography.Weight.Regular);
-            _optMeasure[_optLangCard] = LayoutOptionsLanguage;
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
+            };
+            PrepareOptionsButton(btnUpdate);
+            btnUpdate.Margin = new Padding(0, Draw.SI(6), Draw.SI(8), Draw.SI(6));
+            if (btnUpdate.Parent != null) btnUpdate.Parent.Controls.Remove(btnUpdate);
+            flow.Controls.Add(btnUpdate);
 
-            // Updates
-            _optUpdateCard = NewCard(optionsTab);
-            _optAppName = NewLabel(_optUpdateCard, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
-            _optAppName.Text = Constants.APP_NAME;
-            _optVersion = NewLabel(_optUpdateCard, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            Reparent(btnUpdate, _optUpdateCard);
-            _optMeasure[_optUpdateCard] = LayoutOptionsUpdate;
+            _btnOpenReleases = new FluentButton
+            {
+                Name = "btnOpenReleases",
+                Text = "Open GitHub Releases",
+                Cursor = Cursors.Hand
+            };
+            _btnOpenReleases.Click += delegate { OpenGitHubReleases(); };
+            PrepareOptionsButton(_btnOpenReleases);
+            _btnOpenReleases.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(6));
+            flow.Controls.Add(_btnOpenReleases);
+            AddOptionsRow(inner, flow);
 
-            // Troubleshooting
-            _optTroubleCard = NewCard(optionsTab);
-            AddOptionsAction(btnViewLog, "optDescViewLog", "Review errors AIO Tools IT Helpdesk has logged on this PC.");
+            TableLayoutPanel outer = NewOptionsTable(1);
+            AddOptionsRow(outer, card);
+            AddOptionsRow(outer, PrepareOptionsToggle(autoUpdateToggle));
+            return outer;
+        }
+
+        void OpenGitHubReleases()
+        {
+            string url = Constants.GITHUB_REPO + "/releases";
+            try
+            {
+                Process.Start(url);
+                AppLog.Info("options", "opened GitHub Releases page");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.OpenReleases", ex);
+                FluentMessageBox.Show(
+                    T("optOpenReleasesFailed", "Could not open the Releases page. Visit this address manually:") +
+                    "\n" + url,
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        // -------------------------------------------- Troubleshooting
+        Control BuildOptionsTroubleshooting()
+        {
+            TableLayoutPanel inner;
+            CardPanel card = NewOptionsCard(out inner);
+            _optLogFolder = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optLogFolder.AutoEllipsis = true;
+            AddOptionsRow(inner, _optLogFolder);
+
+            TableLayoutPanel actions = NewOptionsTable(2);
+            AddOptionsAction(actions, btnViewLog, "optDescViewLog",
+                "Review errors AIO Tools IT Helpdesk has logged on this PC.");
             _btnOpenLogs = new FluentButton { Name = "btnOpenLogs", Text = "Open logs folder", Cursor = Cursors.Hand };
-            _btnOpenLogs.Click += (s, e) => AppLog.OpenLogFolder();
-            AddOptionsAction(_btnOpenLogs, "optDescOpenLogs", "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");
-            AddOptionsAction(btnOpenConf, "optDescOpenConf", "Open the folder where settings and logs are stored.");
-            AddOptionsAction(btnResetConfig, "optDescReset", "Deletes this app's data folder (settings, logs, icons, startup backups) and restarts. Applied Windows tweaks and Integrator registry entries are NOT undone.");
-            AddOptionsAction(btnReinforce, "optDescReinforce", "Re-apply the tweaks you enabled, in case Windows reverted them.");
-            _optMeasure[_optTroubleCard] = LayoutOptionsTrouble;
+            _btnOpenLogs.Click += delegate { AppLog.OpenLogFolder(); };
+            AddOptionsAction(actions, _btnOpenLogs, "optDescOpenLogs",
+                "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");
+            _btnCopyDiagnostics = new FluentButton { Name = "btnCopyDiagnostics", Text = "Copy diagnostics", Cursor = Cursors.Hand };
+            _btnCopyDiagnostics.Click += delegate { CopyOptionsDiagnostics(); };
+            AddOptionsAction(actions, _btnCopyDiagnostics, "optDescCopyDiagnostics",
+                "Copy version, build, Windows, language/theme and log-folder details to the clipboard for a support report. No passwords, tokens or settings values are included.");
+            AddOptionsAction(actions, btnOpenConf, "optDescOpenConf",
+                "Open the folder where settings and logs are stored.");
+            AddOptionsAction(actions, btnResetConfig, "optDescReset",
+                "Deletes this app's data folder (settings, logs, icons, startup backups) and restarts. Applied Windows tweaks and Integrator registry entries are NOT undone.");
+            AddOptionsAction(actions, btnReinforce, "optDescReinforce",
+                "Re-apply the tweaks you enabled, in case Windows reverted them.");
+            AddOptionsRow(inner, actions);
+            return card;
+        }
 
-            // About & support
-            _optAboutCard = NewCard(optionsTab);
-            AddOptionsChip(linkLabel7, SidebarNav.Glyph.Help, linkLabel7_LinkClicked);
-            AddOptionsChip(linkLabel1, SidebarNav.Glyph.Chat, linkLabel1_LinkClicked_1);
-            AddOptionsChip(linkLabel4, SidebarNav.Glyph.Bug, linkLabel4_LinkClicked_1);
-            AddOptionsChip(linkLabel6, SidebarNav.Glyph.Bulb, linkLabel6_LinkClicked);
-            AddOptionsChip(linkLabel2, SidebarNav.Glyph.Code, linkLabel2_LinkClicked_1);
-            AddOptionsChip(linkLabel5, SidebarNav.Glyph.Document, linkLabel5_LinkClicked);
-            AddOptionsChip(linkLabel3, SidebarNav.Glyph.Heart, linkLabel3_LinkClicked_1);
-            AddOptionsChip(l2, SidebarNav.Glyph.User, l2_LinkClicked);
-            _optMeasure[_optAboutCard] = LayoutOptionsAbout;
+        void AddOptionsAction(TableLayoutPanel table, Button button, string descKey, string descFallback)
+        {
+            OptionsAction action = new OptionsAction
+            {
+                Button = button,
+                DescKey = descKey,
+                DescFallback = descFallback,
+                Desc = OptionsLabel(descFallback, 9.5f, Typography.Weight.Regular, LabelTone.Primary)
+            };
+            PrepareOptionsButton(button);
+            button.Margin = new Padding(Draw.SI(8), Draw.SI(4), 0, Draw.SI(4));
+            if (button.Parent != null) button.Parent.Controls.Remove(button);
+            int row = table.RowCount;
+            table.RowCount = row + 1;
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.Controls.Add(action.Desc, 0, row);
+            table.Controls.Add(button, 1, row);
+            button.TextChanged += delegate { FitOptionsLayout(); };
+            _optActions.Add(action);
+        }
 
-            _optGeneral = NewOptionsSection(general);
-            _optAppearance = NewOptionsSection(themeModeToggle, _optAccentCard);
-            _optLanguage = NewOptionsSection(_optLangCard);
-            _optUpdates = new OptionsSection { Header = Mirror(lblUpdating, optionsTab, 10.5f, Typography.Weight.Semibold, LabelTone.Primary, LayoutOptionsTab), Blocks = new Control[] { _optUpdateCard } };
-            _optTrouble = new OptionsSection { Header = Mirror(lblTroubleshoot, optionsTab, 10.5f, Typography.Weight.Semibold, LabelTone.Primary, LayoutOptionsTab), Blocks = new Control[] { _optTroubleCard } };
-            _optAbout = NewOptionsSection(_optAboutCard);
+        void CopyOptionsDiagnostics()
+        {
+            try
+            {
+                string text = BuildOptionsDiagnosticsText();
+                Clipboard.SetText(text);
+                AppLog.Info("options", "diagnostics copied chars=" + text.Length);
+                FluentMessageBox.Show(
+                    T("optCopiedDiagnostics", "Diagnostics copied to the clipboard. Paste them into your support report."),
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.CopyDiagnostics", ex);
+                FluentMessageBox.Show(ex.Message, Constants.APP_NAME,
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
 
-            foreach (Control c in new Control[] { optionsLayout, panel9, languagesL, pictureBox3, pictureBox5, pictureBox6, pictureBox7, pictureBox12, pictureBox13, pictureBox14, pictureBox17, pictureBox85 })
-                c.Visible = false;
+        // Real local data only; never settings values, tokens or paths
+        // beyond the app's own log/settings folders.
+        string BuildOptionsDiagnosticsText()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(Constants.APP_NAME + " diagnostics");
+            sb.AppendLine("Version: " + Program.GetCurrentVersionTostring());
+            string build = Program.GetBuildStampString();
+            sb.AppendLine("Build: " + (string.IsNullOrEmpty(build) ? "(unknown)" : build));
+            sb.AppendLine("Windows: " + Environment.OSVersion.VersionString +
+                " (" + (Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit") + " OS, " +
+                (Environment.Is64BitProcess ? "64-bit" : "32-bit") + " process)");
+            sb.AppendLine("CLR: " + Environment.Version.ToString());
+            sb.AppendLine("Language: " + OptionsHelper.CurrentOptions.LanguageCode.ToString());
+            sb.AppendLine("Theme: " + OptionsHelper.CurrentOptions.ThemeMode.ToString());
+            sb.AppendLine("Tray icon: " + OptionsHelper.CurrentOptions.EnableTray);
+            sb.AppendLine("Start with Windows (setting): " + OptionsHelper.CurrentOptions.AutoStart);
+            sb.AppendLine("Start with Windows (registry Run): " + IsAutoStartRegistered());
+            sb.AppendLine("Update on launch: " + OptionsHelper.CurrentOptions.UpdateOnLaunch);
+            bool dpi = false;
+            try { dpi = OptionsHelper.IsPerMonitorV2DpiEnabled(); } catch { }
+            sb.AppendLine("High-DPI PerMonitorV2 config: " + dpi);
+            sb.AppendLine("Logs folder: " + AppLog.LogDirectory +
+                (AppLog.UsingFallback ? " (fallback)" : " (next to exe)"));
+            sb.AppendLine("Settings file: " + OptionsHelper.SettingsFile);
+            sb.AppendLine("Generated (UTC): " +
+                DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+            return sb.ToString();
+        }
 
-            optionsTab.ResumeLayout(false);
-            optionsTab.Layout += (s, e) => LayoutOptionsTab();
+        static bool IsAutoStartRegistered()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(
+                    "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", false))
+                {
+                    return key != null && key.GetValue("AIO_Helpdesk_Tools") != null;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // ----------------------------------------------------- About
+        Control BuildOptionsAbout()
+        {
+            TableLayoutPanel inner;
+            CardPanel card = NewOptionsCard(out inner);
+            _optAboutText = OptionsLabel(string.Empty, 9.5f, Typography.Weight.Regular, LabelTone.Primary);
+            _optAboutVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optAboutVersion.AutoEllipsis = true;
+            AddOptionsRow(inner, _optAboutText);
+            AddOptionsRow(inner, _optAboutVersion);
+
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                Margin = new Padding(0, Draw.SI(6), 0, 0),
+                Padding = new Padding(0)
+            };
+            AddOptionsChip(flow, linkLabel7, SidebarNav.Glyph.Help, linkLabel7_LinkClicked);
+            AddOptionsChip(flow, linkLabel1, SidebarNav.Glyph.Chat, linkLabel1_LinkClicked_1);
+            AddOptionsChip(flow, linkLabel4, SidebarNav.Glyph.Bug, linkLabel4_LinkClicked_1);
+            AddOptionsChip(flow, linkLabel6, SidebarNav.Glyph.Bulb, linkLabel6_LinkClicked);
+            AddOptionsChip(flow, linkLabel2, SidebarNav.Glyph.Code, linkLabel2_LinkClicked_1);
+            AddOptionsChip(flow, linkLabel5, SidebarNav.Glyph.Document, linkLabel5_LinkClicked);
+            AddOptionsChip(flow, linkLabel3, SidebarNav.Glyph.Heart, linkLabel3_LinkClicked_1);
+            AddOptionsChip(flow, l2, SidebarNav.Glyph.User, l2_LinkClicked);
+            AddOptionsRow(inner, flow);
+            return card;
+        }
+
+        void AddOptionsChip(FlowLayoutPanel flow, LinkLabel source, SidebarNav.Glyph glyph,
+            LinkLabelLinkClickedEventHandler handler)
+        {
+            LinkChip chip = new LinkChip(glyph)
+            {
+                Text = CleanText(source.Text),
+                AccessibleName = CleanText(source.Text),
+                Height = Draw.SI(36),
+                Margin = new Padding(0, 0, Draw.SI(6), Draw.SI(6))
+            };
+            chip.Width = chip.PreferredWidth;
+            source.Visible = false;
+            source.TextChanged += delegate
+            {
+                chip.Text = CleanText(source.Text);
+                chip.AccessibleName = chip.Text;
+                chip.Width = chip.PreferredWidth;
+                FitOptionsLayout();
+            };
+            chip.Click += delegate { handler(source, null); };
+            flow.Controls.Add(chip);
+            _optChips.Add(chip);
         }
 
         void DpiAwarenessToggle_ToggleClicked(object sender, EventArgs e)
@@ -148,238 +628,206 @@ namespace Optimizer {
             }
         }
 
-        OptionsSection NewOptionsSection(params Control[] blocks)
-        {
-            return new OptionsSection { Header = NewLabel(optionsTab, 10.5f, Typography.Weight.Semibold, LabelTone.Primary), Blocks = blocks };
-        }
-
-        void AddOptionsAction(Button button, string descKey, string descFallback)
-        {
-            OptionsAction a = new OptionsAction { Button = button, DescKey = descKey, DescFallback = descFallback };
-            Reparent(button, _optTroubleCard);
-            a.Desc = NewLabel(_optTroubleCard, 9.5f, Typography.Weight.Regular, LabelTone.Primary);
-            button.TextChanged += (s, e) => LayoutOptionsTab();
-            _optActions.Add(a);
-        }
-
-        void AddOptionsChip(LinkLabel source, SidebarNav.Glyph glyph, LinkLabelLinkClickedEventHandler handler)
-        {
-            LinkChip chip = new LinkChip(glyph) { Text = CleanText(source.Text), AccessibleName = CleanText(source.Text) };
-            source.Visible = false;
-            source.TextChanged += (s, e) =>
-            {
-                chip.Text = CleanText(source.Text);
-                chip.AccessibleName = chip.Text;
-                LayoutOptionsTab();
-            };
-            chip.Click += (s, e) => handler(source, null);
-            _optAboutCard.Controls.Add(chip);
-            _optChips.Add(chip);
-        }
-
+        // --------------------------------------------------- refresh
+        // Null-guarded: a failed section must never take the string
+        // refresh (or the tabs chained after it) down with it.
         void RefreshOptionsStrings()
         {
-            _optGeneral.Header.Text = T("optGeneral", "General");
-            _optAppearance.Header.Text = T("optAppearance", "Appearance");
-            _optLanguage.Header.Text = T("optLanguage", "Language");
-            _optAbout.Header.Text = T("optAbout", "About & support");
-            _optAccentTitle.Text = T("optAccent", "Accent color");
-            _optAccentHint.Text = T("optAccentHint", "Pick a preset or fine-tune it on the color wheel.");
-            _optLangHint.Text = T("optLangHint", "Changes apply instantly across the app.");
-            _optVersion.Text = string.Format(T("optVersion", "Version {0}"), Program.GetCurrentVersionTostring());
-            if (_btnOpenLogs != null) _btnOpenLogs.Text = T("optOpenLogs", "Open logs folder");
-            foreach (OptionsAction a in _optActions) a.Desc.Text = T(a.DescKey, a.DescFallback);
-            LayoutOptionsTab();
-        }
-
-        void LayoutOptionsTab()
-        {
-            if (_optLayingOut || _optAbout == null) return;
-            Size area = optionsTab.ClientSize;
-            if (area.Width <= 0 || area.Height <= 0) return;
-            _optLayingOut = true;
-            optionsTab.SuspendLayout();
             try
             {
-                int margin = Draw.SI(16), colGap = Draw.SI(20);
-                int inner = Math.Max(Draw.SI(260), area.Width - margin * 2);
-                int top = margin + optionsTab.AutoScrollPosition.Y;
-                int bottom;
+                if (_optAppearanceHeader != null) _optAppearanceHeader.Text = T("optAppearance", "Appearance");
+                if (_optLanguageHeader != null) _optLanguageHeader.Text = T("optLanguage", "Language");
+                if (_optBehaviorHeader != null) _optBehaviorHeader.Text = T("optBehavior", "Behavior");
+                if (_optUpdatesHeader != null) _optUpdatesHeader.Text = T("optUpdates", "Updates");
+                if (_optTroubleHeader != null) _optTroubleHeader.Text = CleanText(T("lblTroubleshoot", "Troubleshooting"));
+                if (_optAboutHeader != null) _optAboutHeader.Text = T("optAbout", "About & support");
+                if (_optAccentTitle != null) _optAccentTitle.Text = T("optAccent", "Accent color");
+                if (_optAccentHint != null) _optAccentHint.Text = T("optAccentHint", "Pick a preset or fine-tune it on the color wheel.");
+                if (_optLangHint != null) _optLangHint.Text = T("optLangHint", "Changes apply instantly across the app.");
+                if (_optVersion != null) _optVersion.Text = OptionsVersionText();
+                if (_optAboutVersion != null) _optAboutVersion.Text = OptionsVersionText();
+                if (_optUpdateHint != null) _optUpdateHint.Text = T("optUpdateHint",
+                    "Update check is notify-only: this app never downloads or installs an update by itself. Open GitHub Releases and download the ZIP manually so you can verify it.");
+                if (_optLogFolder != null) _optLogFolder.Text =
+                    T("optLogFolder", "Logs folder:") + " " + AppLog.LogDirectory;
+                if (_optAboutText != null) _optAboutText.Text = string.Format(
+                    T("optAboutText", "{0} by {1}. All-in-one Windows endpoint hardening, network diagnostics, execution control and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers."),
+                    Constants.APP_NAME, Constants.AUTHOR);
+                if (_btnOpenLogs != null) _btnOpenLogs.Text = T("optOpenLogs", "Open logs folder");
+                if (_btnOpenReleases != null) _btnOpenReleases.Text = T("optOpenReleases", "Open GitHub Releases");
+                if (_btnCopyDiagnostics != null) _btnCopyDiagnostics.Text = T("optCopyDiagnostics", "Copy diagnostics");
+                foreach (OptionsAction action in _optActions)
+                    action.Desc.Text = T(action.DescKey, action.DescFallback);
 
-                if (inner >= Draw.SI(820))
+                bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                themeModeToggle.LabelText = T("themeModeToggle", "Dark mode");
+                themeModeToggle.Label.Tag = vn
+                    ? "Là gì: Chế độ tối/sáng của giao diện.\n\nKhi BẬT: Giao diện tối (mặc định).\n\nKhi TẮT: Giao diện sáng. Màu nhấn vẫn giữ nguyên và lựa chọn được lưu ngay."
+                    : "What it does: Dark or light appearance.\n\nWhen ON: Dark theme (default).\n\nWhen OFF: Light theme. The accent color is kept and the choice is saved immediately.";
+                if (_dpiAwarenessToggle != null)
                 {
-                    int colW = (inner - colGap) / 2;
-                    int left = LayoutOptionsColumn(margin, top, colW, _optGeneral, _optAppearance, _optLanguage);
-                    int right = LayoutOptionsColumn(margin + colW + colGap, top, colW, _optUpdates, _optTrouble, _optAbout);
-                    bottom = Math.Max(left, right);
-                }
-                else
-                {
-                    bottom = LayoutOptionsColumn(margin, top, inner, _optGeneral, _optAppearance, _optLanguage, _optUpdates, _optTrouble, _optAbout);
+                    _dpiAwarenessToggle.LabelText = T("dpiAwarenessToggle", "High-DPI compatibility");
+                    _dpiAwarenessToggle.Label.Tag = vn
+                        ? "Là gì: Thêm/xoá cài đặt PerMonitorV2 trong file cấu hình của ứng dụng (AIO_Helpdesk_Tools_<Version>.exe.config).\n\nKhi BẬT: Windows co giãn giao diện theo từng màn hình ở độ phân giải cao.\n\nKhi TẮT: Dùng cách co giãn mặc định.\n\nLưu ý: Cần khởi động lại ứng dụng để áp dụng."
+                        : "What it does: Adds or removes the PerMonitorV2 setting in the app config file (AIO_Helpdesk_Tools_<Version>.exe.config).\n\nWhen ON: Windows scales the UI per monitor at high DPI.\n\nWhen OFF: Default scaling is used.\n\nCaution: Restart AIO Tools IT Helpdesk to apply the change.";
                 }
 
-                Size min = new Size(0, bottom - optionsTab.AutoScrollPosition.Y + margin);
-                if (optionsTab.AutoScrollMinSize != min) optionsTab.AutoScrollMinSize = min;
+                // Buttons are re-measured after every text change so a
+                // longer EN/VN label can never clip at any DPI.
+                foreach (OptionsAction action in _optActions) PrepareOptionsButton(action.Button);
+                if (_btnOpenReleases != null) PrepareOptionsButton(_btnOpenReleases);
+                PrepareOptionsButton(btnUpdate);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.RefreshStrings", ex);
+            }
+            FitOptionsLayout();
+        }
+
+        static string OptionsVersionText()
+        {
+            string build = Program.GetBuildStampString();
+            string text = string.Format(T("optVersion", "Version {0}"),
+                Program.GetCurrentVersionTostring());
+            if (!string.IsNullOrEmpty(build))
+                text += "  ·  " + string.Format(T("optBuild", "Build {0}"), build);
+            return text;
+        }
+
+        // Read the real state on show: saved settings for tray/theme/
+        // update-on-launch, the HKCU Run value for start-with-Windows,
+        // and the exe config file for DPI. Handlers are detached while
+        // refreshing so showing the tab never rewrites a setting.
+        void RefreshOptionsState()
+        {
+            try
+            {
+                quickAccessToggle.ToggleClicked -= quickAccessToggle_ToggleClicked;
+                autoStartToggle.ToggleClicked -= autoStartToggle_ToggleClicked;
+                autoUpdateToggle.ToggleClicked -= autoUpdateToggle_ToggleClicked;
+                themeModeToggle.ToggleClicked -= themeModeToggle_ToggleClicked;
+                try
+                {
+                    quickAccessToggle.ToggleChecked = OptionsHelper.CurrentOptions.EnableTray;
+                    bool registered = IsAutoStartRegistered();
+                    if (registered != OptionsHelper.CurrentOptions.AutoStart)
+                        AppLog.Warn("options", "autostart setting=" +
+                            OptionsHelper.CurrentOptions.AutoStart + " registry=" + registered +
+                            " (showing registry state)");
+                    autoStartToggle.ToggleChecked = registered;
+                    autoUpdateToggle.ToggleChecked = OptionsHelper.CurrentOptions.UpdateOnLaunch;
+                    themeModeToggle.ToggleChecked =
+                        OptionsHelper.CurrentOptions.ThemeMode == ThemeMode.Dark;
+                    if (_dpiAwarenessToggle != null)
+                    {
+                        _updatingDpiAwarenessToggle = true;
+                        try { _dpiAwarenessToggle.ToggleChecked = OptionsHelper.IsPerMonitorV2DpiEnabled(); }
+                        catch { _dpiAwarenessToggle.ToggleChecked = false; }
+                        finally { _updatingDpiAwarenessToggle = false; }
+                    }
+                }
+                finally
+                {
+                    quickAccessToggle.ToggleClicked += quickAccessToggle_ToggleClicked;
+                    autoStartToggle.ToggleClicked += autoStartToggle_ToggleClicked;
+                    autoUpdateToggle.ToggleClicked += autoUpdateToggle_ToggleClicked;
+                    themeModeToggle.ToggleClicked += themeModeToggle_ToggleClicked;
+                }
+                if (_optSwatches != null) _optSwatches.Invalidate();
+                if (_optLogFolder != null) _optLogFolder.Text =
+                    T("optLogFolder", "Logs folder:") + " " + AppLog.LogDirectory;
+                if (_optVersion != null) _optVersion.Text = OptionsVersionText();
+                if (_optAboutVersion != null) _optAboutVersion.Text = OptionsVersionText();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.RefreshState", ex);
+            }
+        }
+
+        // Show-time recovery, same contract as Overview EnsureReady:
+        // visible, in front, real state, fitted height, logged size.
+        void EnsureOptionsReady()
+        {
+            try
+            {
+                if (_optRoot == null) InitOptionsUi();
+                if (_optRoot == null) return;
+                optionsTab.AutoScroll = true;
+                optionsTab.BackColor = ThemeManager.Current.WindowBg;
+                _optRoot.Visible = true;
+                _optRoot.BringToFront();
+                RefreshOptionsState();
+                FitOptionsLayout();
+                _optRoot.Invalidate(true);
+                AppLog.Info("options", "EnsureReady tab=" + optionsTab.ClientSize.Width + "x" +
+                    optionsTab.ClientSize.Height + " root=" + _optRoot.Width + "x" + _optRoot.Height +
+                    " controls=" + CountOptionsControls(optionsTab) +
+                    " sections=" + _optCards.Count +
+                    " scrollMin=" + optionsTab.AutoScrollMinSize.Height +
+                    " scrollPos=" + optionsTab.AutoScrollPosition.X + "," +
+                    optionsTab.AutoScrollPosition.Y);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.EnsureReady", ex);
+            }
+        }
+
+        static int CountOptionsControls(Control root)
+        {
+            int count = 0;
+            foreach (Control child in root.Controls)
+                count += 1 + CountOptionsControls(child);
+            return count;
+        }
+
+        // Auto-height contract: card height = inner table preferred
+        // height at the current width/font/DPI + card padding; root
+        // height = its preferred height; the tab scrolls to that.
+        // No fixed section heights anywhere.
+        void FitOptionsLayout()
+        {
+            if (_optRoot == null || _optFitting || _optRoot.Width <= 0) return;
+            _optFitting = true;
+            try
+            {
+                if (_optSwatches != null)
+                {
+                    int available = Math.Max(Draw.SI(120),
+                        _optRoot.Width - _optRoot.Padding.Horizontal - Draw.SI(32));
+                    int width = Math.Min(Draw.SI(280), available);
+                    Size size = new Size(width, _optSwatches.HeightFor(width));
+                    if (_optSwatches.Size != size) _optSwatches.Size = size;
+                }
+                for (int i = 0; i < _optCards.Count; i++)
+                {
+                    CardPanel card = _optCards[i];
+                    TableLayoutPanel inner = _optCardTables[i];
+                    int innerWidth = Math.Max(1, card.Width - card.Padding.Horizontal);
+                    if (card.Width <= 0)
+                        innerWidth = Math.Max(1, _optRoot.Width -
+                            _optRoot.Padding.Horizontal - card.Padding.Horizontal);
+                    int height = inner.GetPreferredSize(new Size(innerWidth, 0)).Height +
+                        card.Padding.Vertical;
+                    if (height > 0 && card.Height != height) card.Height = height;
+                }
+                int rootHeight = _optRoot.GetPreferredSize(new Size(_optRoot.Width, 0)).Height;
+                if (rootHeight > 0 && _optRoot.Height != rootHeight)
+                    _optRoot.Height = rootHeight;
+                Size min = new Size(0, _optRoot.Height + Draw.SI(8));
+                if (optionsTab.AutoScrollMinSize != min)
+                    optionsTab.AutoScrollMinSize = min;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.FitLayout", ex);
             }
             finally
             {
-                optionsTab.ResumeLayout(false);
-                _optLayingOut = false;
+                _optFitting = false;
             }
-        }
-
-        int LayoutOptionsColumn(int x, int y, int w, params OptionsSection[] sections)
-        {
-            for (int s = 0; s < sections.Length; s++)
-            {
-                if (s > 0) y += Draw.SI(22);
-                OptionsSection section = sections[s];
-                int hh = Math.Max(Draw.SI(24), section.Header.PreferredHeight);
-                Place(section.Header, x + Draw.SI(2), y, w - Draw.SI(2), hh);
-                y += hh + Draw.SI(6);
-
-                for (int b = 0; b < section.Blocks.Length; b++)
-                {
-                    if (b > 0) y += Draw.SI(4);
-                    Control block = section.Blocks[b];
-                    Func<int, int> measure;
-                    int h = _optMeasure.TryGetValue(block, out measure) ? measure(w) : Draw.SI(48);
-                    Place(block, x, y, w, h);
-                    y += h;
-                }
-            }
-            return y;
-        }
-
-        int LayoutOptionsAccent(int w)
-        {
-            int pad = Draw.SI(16), inner = w - pad * 2, y = pad;
-            int th = _optAccentTitle.PreferredHeight;
-            Place(_optAccentTitle, pad, y, inner, th);
-            y += th + Draw.SI(2);
-            int hh = WrapHeight(_optAccentHint, _optAccentHint.Text, inner);
-            Place(_optAccentHint, pad, y, inner, hh);
-            y += hh + Draw.SI(14);
-
-            Size wheel = new Size(Draw.SI(140), Draw.SI(100));
-            int gap = Draw.SI(24);
-            bool side = inner - wheel.Width - gap >= Draw.SI(200);
-            if (side)
-            {
-                int sw = inner - wheel.Width - gap;
-                int sh = _optSwatches.HeightFor(sw);
-                int rowH = Math.Max(wheel.Height, sh);
-                Place(colorPicker1, pad, y + (rowH - wheel.Height) / 2, wheel.Width, wheel.Height);
-                Place(_optSwatches, pad + wheel.Width + gap, y + (rowH - sh) / 2, sw, sh);
-                return y + rowH + pad;
-            }
-
-            int sh2 = _optSwatches.HeightFor(inner);
-            Place(_optSwatches, pad, y, inner, sh2);
-            y += sh2 + Draw.SI(12);
-            Place(colorPicker1, pad, y, wheel.Width, wheel.Height);
-            return y + wheel.Height + pad;
-        }
-
-        int LayoutOptionsLanguage(int w)
-        {
-            int pad = Draw.SI(16), inner = w - pad * 2;
-            int comboW = Draw.SI(200), flagW = Draw.SI(30), flagH = Draw.SI(20);
-            int ctrlW = comboW + Draw.SI(10) + flagW;
-            int ch = boxLang.Height;
-            bool side = inner - ctrlW - Draw.SI(16) >= Draw.SI(180);
-            int textW = side ? inner - ctrlW - Draw.SI(16) : inner;
-
-            int y = pad;
-            int th = WrapHeight(_optLangTitle, _optLangTitle.Text, textW);
-            Place(_optLangTitle, pad, y, textW, th);
-            y += th + Draw.SI(2);
-            int hh = WrapHeight(_optLangHint, _optLangHint.Text, textW);
-            Place(_optLangHint, pad, y, textW, hh);
-            y += hh;
-
-            int cy;
-            if (side)
-            {
-                int textH = y - pad;
-                int rowH = Math.Max(textH, ch);
-                cy = pad + (rowH - ch) / 2;
-                y = pad + rowH;
-            }
-            else
-            {
-                y += Draw.SI(12);
-                cy = y;
-                y += ch;
-            }
-            int cx = side ? w - pad - ctrlW : pad;
-            Place(picFlag, cx, cy + (ch - flagH) / 2, flagW, flagH);
-            Place(boxLang, cx + flagW + Draw.SI(10), cy, comboW, ch);
-            return y + pad;
-        }
-
-        int LayoutOptionsUpdate(int w)
-        {
-            int pad = Draw.SI(16), inner = w - pad * 2;
-            int bw = ButtonWidth(btnUpdate, Draw.SI(150)), bh = Draw.SI(32);
-            int textW = Math.Max(Draw.SI(80), inner - bw - Draw.SI(16));
-            int th = _optAppName.PreferredHeight, vh = _optVersion.PreferredHeight;
-            int textH = th + Draw.SI(2) + vh;
-            int rowH = Math.Max(textH, bh);
-            int ty = pad + (rowH - textH) / 2;
-            Place(_optAppName, pad, ty, textW, th);
-            Place(_optVersion, pad, ty + th + Draw.SI(2), textW, vh);
-            Place(btnUpdate, w - pad - bw, pad + (rowH - bh) / 2, bw, bh);
-            return pad + rowH + pad;
-        }
-
-        int LayoutOptionsTrouble(int w)
-        {
-            int pad = Draw.SI(16), inner = w - pad * 2, bh = Draw.SI(32), y = Draw.SI(8);
-            int bw = Draw.SI(140);
-            foreach (OptionsAction a in _optActions) bw = Math.Max(bw, ButtonWidth(a.Button, Draw.SI(140)));
-            bool side = inner - bw - Draw.SI(16) >= Draw.SI(160);
-
-            for (int i = 0; i < _optActions.Count; i++)
-            {
-                OptionsAction a = _optActions[i];
-                int rowTop = y + Draw.SI(8);
-                if (side)
-                {
-                    int textW = inner - bw - Draw.SI(16);
-                    int dh = WrapHeight(a.Desc, a.Desc.Text, textW);
-                    int rowH = Math.Max(dh, bh);
-                    Place(a.Desc, pad, rowTop + (rowH - dh) / 2, textW, dh);
-                    Place(a.Button, w - pad - bw, rowTop + (rowH - bh) / 2, bw, bh);
-                    y = rowTop + rowH + Draw.SI(8);
-                }
-                else
-                {
-                    int dh = WrapHeight(a.Desc, a.Desc.Text, inner);
-                    Place(a.Desc, pad, rowTop, inner, dh);
-                    Place(a.Button, pad, rowTop + dh + Draw.SI(8), bw, bh);
-                    y = rowTop + dh + Draw.SI(8) + bh + Draw.SI(8);
-                }
-            }
-            return y + Draw.SI(8);
-        }
-
-        int LayoutOptionsAbout(int w)
-        {
-            int pad = Draw.SI(12), inner = w - pad * 2, g = Draw.SI(6);
-            int chipH = Draw.SI(36);
-            int minChip = Draw.SI(150);
-            foreach (LinkChip c in _optChips) minChip = Math.Max(minChip, c.PreferredWidth);
-            int cols = Math.Max(1, Math.Min(2, (inner + g) / (minChip + g)));
-            int cw = (inner - g * (cols - 1)) / cols;
-            int y = pad;
-            for (int i = 0; i < _optChips.Count; i++)
-            {
-                int col = i % cols, row = i / cols;
-                Place(_optChips[i], pad + col * (cw + g), pad + row * (chipH + g), cw, chipH);
-                y = pad + row * (chipH + g) + chipH;
-            }
-            return y + pad;
         }
     }
 

@@ -3884,7 +3884,7 @@ namespace Optimizer {
             {
                 page.TextChanged += (s, e) => UpdatePageTitle();
             }
-            tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); if (opened == overviewTab && _overviewPanel != null) _overviewPanel.EnsureReady(); };
+            tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); if (opened == overviewTab && _overviewPanel != null) _overviewPanel.EnsureReady(); if (opened == optionsTab) EnsureOptionsReady(); };
 
             lblPageTitle.AutoEllipsis = true;
             _titleIconInset = lblPageTitle.Padding.Left;

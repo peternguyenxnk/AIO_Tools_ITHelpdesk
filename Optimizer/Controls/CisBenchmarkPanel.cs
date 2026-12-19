@@ -282,12 +282,15 @@ namespace Optimizer {
 
         FluentButton MakeButton(string text, int width, Action onClick)
         {
+            Font font = Typography.Get(10f, Typography.Weight.Semibold);
+            Size size = PanelUi.MeasuredButtonSize(text, font, width, 34);
             var btn = new FluentButton
             {
                 Text = text,
-                Width = Draw.SI(width),
-                Height = Draw.SI(31),
-                Margin = new Padding(0, 0, Draw.SI(8), 0)
+                Width = size.Width,
+                Height = size.Height,
+                Font = font,
+                Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4))
             };
             btn.Click += (s, e) => onClick();
             return btn;

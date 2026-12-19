@@ -356,7 +356,7 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(40)));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar auto-height, never clipped
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             var dnsBar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
@@ -391,7 +391,7 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(40)));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar auto-height, never clipped
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             var wifiBar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
@@ -419,14 +419,14 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(42)));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar auto-height, never clipped
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             var scanBar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                WrapContents = true
             };
             _subnetLbl = new Label
             {
@@ -468,12 +468,15 @@ namespace Optimizer {
 
         FluentButton MakeButton(string text, int width, Action onClick)
         {
+            Font font = Typography.Get(10f, Typography.Weight.Semibold);
+            Size size = PanelUi.MeasuredButtonSize(text, font, width, 34);
             var btn = new FluentButton
             {
                 Text = text,
-                Width = Draw.SI(width),
-                Height = Draw.SI(31),
-                Margin = new Padding(0, 0, Draw.SI(6), 0)
+                Width = size.Width,
+                Height = size.Height,
+                Font = font,
+                Margin = new Padding(0, 0, Draw.SI(6), Draw.SI(4))
             };
             btn.Click += (s, e) => onClick();
             return btn;
