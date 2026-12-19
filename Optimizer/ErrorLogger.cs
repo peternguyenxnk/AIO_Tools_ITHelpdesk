@@ -34,7 +34,7 @@ namespace Optimizer {
             _silentReportLog = new StringBuilder();
 
             _silentReportLog.AppendLine(Utilities.GetWindowsDetails());
-            _silentReportLog.AppendLine(string.Format("Optimizer {0} - .NET Framework {1} - Experimental build: {2}", Program.GetCurrentVersionTostring(), Utilities.GetNETFramework(), Program.EXPERIMENTAL_BUILD));
+            _silentReportLog.AppendLine(string.Format("AIO Tools IT Helpdesk {0} - .NET Framework {1} - Experimental build: {2}", Program.GetCurrentVersionTostring(), Utilities.GetNETFramework(), Program.EXPERIMENTAL_BUILD));
             _silentReportLog.AppendLine($"{DateTime.Now.ToLongDateString()} - {DateTime.Now.ToLongTimeString()}");
 
             _silentReportLog.AppendLine();
@@ -101,7 +101,7 @@ namespace Optimizer {
                 {
                     StringBuilder header = new StringBuilder();
                     header.AppendLine(Utilities.GetWindowsDetails());
-                    header.AppendLine(string.Format("Optimizer {0} - .NET Framework {1} - Experimental build: {2}", currentVersion, Utilities.GetNETFramework(), Program.EXPERIMENTAL_BUILD));
+                    header.AppendLine(string.Format("AIO Tools IT Helpdesk {0} - .NET Framework {1} - Experimental build: {2}", currentVersion, Utilities.GetNETFramework(), Program.EXPERIMENTAL_BUILD));
                     header.AppendLine();
                     header.AppendLine();
                     File.AppendAllText(ErrorLogFile, header.ToString());
@@ -117,7 +117,7 @@ namespace Optimizer {
                     int lineLength = (lineEnd < 0 ? contents.Length : lineEnd) - lineStart;
                     string line = contents.Substring(lineStart, lineLength).TrimEnd('\r');
 
-                    const string prefix = "Optimizer ";
+                    const string prefix = "AIO Tools IT Helpdesk ";
                     if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         int versionStart = prefix.Length;

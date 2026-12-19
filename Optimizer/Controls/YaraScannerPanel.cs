@@ -428,7 +428,7 @@ namespace Optimizer {
             if (_enginePath == null)
             {
                 _engineStatus.Text = "yara64.exe not found. Download the official release, then place yara64.exe " +
-                                     "next to Optimizer.exe (or in tools\\) and press Auto-Locate.";
+                                     "next to the AIO_Helpdesk_Tools executable (or in tools\\) and press Auto-Locate.";
                 return;
             }
             _enginePathBox.Text = _enginePath;
@@ -564,7 +564,7 @@ namespace Optimizer {
                 _tabs.SelectedTab = _tabRules;
                 MessageBox.Show(this,
                     "yara64.exe was not found.\n\nDownload the official YARA release, place yara64.exe next to " +
-                    "Optimizer.exe (or in a tools\\ subfolder), then press Auto-Locate in the Rules & Engine tab.",
+                    "the AIO_Helpdesk_Tools executable (or in a tools\\ subfolder), then press Auto-Locate in the Rules & Engine tab.",
                     "YARA Engine Missing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }

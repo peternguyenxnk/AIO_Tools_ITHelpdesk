@@ -205,7 +205,7 @@ namespace Optimizer {
             }
             if (error != null)
             {
-                if (_hostsError == null) FluentMessageBox.Show(this, error, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (_hostsError == null) FluentMessageBox.Show(this, error, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 (parsed == null ? txtIP : txtDomain).Focus();
                 return false;
             }

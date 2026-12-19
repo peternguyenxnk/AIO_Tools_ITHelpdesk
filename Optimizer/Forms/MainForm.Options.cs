@@ -40,7 +40,7 @@ namespace Optimizer {
                 LabelText = "High-DPI compatibility",
                 ToggleChecked = OptionsHelper.IsPerMonitorV2DpiEnabled()
             };
-            _dpiAwarenessToggle.Label.Tag = "Adds or removes the PerMonitorV2 setting in Optimizer.exe.config. Restart Optimizer to apply the change.";
+            _dpiAwarenessToggle.Label.Tag = "Adds or removes the PerMonitorV2 setting in the app config file (AIO_Helpdesk_Tools_<Version>.exe.config). Restart AIO Tools IT Helpdesk to apply the change.";
             _dpiAwarenessToggle.ToggleClicked += DpiAwarenessToggle_ToggleClicked;
 
             ToggleCard[] general = { quickAccessToggle, autoStartToggle, autoUpdateToggle, _dpiAwarenessToggle };
@@ -77,7 +77,7 @@ namespace Optimizer {
 
             // Troubleshooting
             _optTroubleCard = NewCard(optionsTab);
-            AddOptionsAction(btnViewLog, "optDescViewLog", "Review errors Optimizer has logged on this PC.");
+            AddOptionsAction(btnViewLog, "optDescViewLog", "Review errors AIO Tools IT Helpdesk has logged on this PC.");
             _btnOpenLogs = new FluentButton { Name = "btnOpenLogs", Text = "Open logs folder", Cursor = Cursors.Hand };
             _btnOpenLogs.Click += (s, e) => AppLog.OpenLogFolder();
             AddOptionsAction(_btnOpenLogs, "optDescOpenLogs", "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");

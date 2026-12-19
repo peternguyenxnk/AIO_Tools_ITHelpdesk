@@ -67,9 +67,13 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(18)));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(30)));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(20)));
+            // Auto-height rows: header height comes from the actual
+            // font/DPI and wrapped text, never fixed 18/30/20 rows
+            // that clipped the subtitle and overlapped content
+            // below at 150-200% DPI or with long VN text.
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             Label chip = Label(category, 8.5f, Typography.Weight.Semibold, false);
             chip.Tag = "module:" + module.ToString();
@@ -82,6 +86,15 @@ namespace Optimizer {
             root.Controls.Add(chip, 0, 0);
             root.Controls.Add(head, 0, 1);
             root.Controls.Add(sub, 0, 2);
+            // Wrap header text to the available width so AutoSize
+            // rows grow instead of text running under/clipping.
+            root.Resize += (s, e) =>
+            {
+                int w = Math.Max(Draw.SI(160), root.ClientSize.Width - root.Padding.Horizontal);
+                foreach (Label label in new[] { chip, head, sub })
+                    if (label.MaximumSize.Width != w)
+                        label.MaximumSize = new Size(w, 0);
+            };
             return root;
         }
 
@@ -266,9 +279,15 @@ namespace Optimizer {
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             foreach (int h in absoluteHeights)
             {
-                root.RowStyles.Add(h > 0
-                    ? new RowStyle(SizeType.Absolute, Draw.SI(h))
-                    : new RowStyle(SizeType.Percent, 100f));
+                // 74 = legacy fixed PanelUi.Header row height used by
+                // every panel root. Header is auto-height now, so
+                // this row must be AutoSize too; a fixed 74 row
+                // clipped wrapped header text over the toolbar.
+                root.RowStyles.Add(h == 74
+                    ? new RowStyle(SizeType.AutoSize)
+                    : h > 0
+                        ? new RowStyle(SizeType.Absolute, Draw.SI(h))
+                        : new RowStyle(SizeType.Percent, 100f));
             }
             return root;
         }

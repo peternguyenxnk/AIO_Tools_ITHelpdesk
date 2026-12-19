@@ -83,6 +83,8 @@ namespace Optimizer {
         static string _argInvalidMsg = "Invalid argument! Example: AIOToolsITHelpdesk.exe /config=win10.json";
         static string _alreadyRunningMsg = Constants.APP_NAME + " is already running in the background!";
 
+        // Legacy mutex name kept so an older build and this build still
+        // detect each other as the same single-instance app.
         const string MUTEX_GUID = @"{AITOOLS-OPTIMIZER-0EFC7B8A-D1FC-467F-B4B1-0117C643FE19}";
         internal static Mutex MUTEX;
         static bool _notRunning;
@@ -258,7 +260,7 @@ namespace Optimizer {
 
             if (!_notRunning)
             {
-                MessageBox.Show(_alreadyRunningMsg + "\n\nCheck the system tray (overflow arrow). If no window appears, end AIO_Helpdesk / Optimizer in Task Manager > Details, then launch again.",
+                MessageBox.Show(_alreadyRunningMsg + "\n\nCheck the system tray (overflow arrow). If no window appears, end AIO_Helpdesk_Tools in Task Manager > Details, then launch again.",
                     Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Environment.Exit(10);
                 return;
@@ -374,7 +376,7 @@ namespace Optimizer {
                 {
                     string x = arg.Substring("/disable=".Length);
                     string[] opts = x.Split(',');
-                    string[] knownTools = { Constants.INDICIUM_TOOL, Constants.UWP_TOOL,
+                    string[] knownTools = { Constants.INDICIUM_TOOL, Constants.UNINSTALL_TOOL, Constants.UWP_TOOL,
                         Constants.APPS_TOOL, Constants.HOSTS_EDITOR, Constants.STARTUP_TOOL,
                         Constants.CLEANER_TOOL, Constants.INTEGRATOR_TOOL, Constants.PINGER_TOOL };
                     string unknownTool = opts.FirstOrDefault(o => !knownTools.Contains(o.Trim()));
@@ -389,7 +391,7 @@ namespace Optimizer {
 
                     bool? o1, o2, o3, o4, o5, o6, o7, o8;
                     if (opts.Contains(Constants.INDICIUM_TOOL)) o1 = true; else o1 = null;
-                    if (opts.Contains(Constants.UWP_TOOL)) o2 = true; else o2 = null;
+                    if (opts.Contains(Constants.UNINSTALL_TOOL) || opts.Contains(Constants.UWP_TOOL)) o2 = true; else o2 = null;
                     if (opts.Contains(Constants.APPS_TOOL)) o3 = true; else o3 = null;
                     if (opts.Contains(Constants.HOSTS_EDITOR)) o4 = true; else o4 = null;
                     if (opts.Contains(Constants.STARTUP_TOOL)) o5 = true; else o5 = null;

@@ -12,7 +12,9 @@ namespace Optimizer {
     /// folder next to the executable (portable ZIP layout), so a user can
     /// zip and send it. If the exe folder is not writable (e.g. installed
     /// under Program Files), it falls back to
-    /// %APPDATA%\AIO_Helpdesk\logs, then %TEMP%\AIO_Helpdesk\logs.
+    /// %APPDATA%\AIO_Helpdesk\logs, then %TEMP%\AIO_Helpdesk\logs
+    /// (legacy fallback folder name kept so existing logs stay in
+    /// one place across the AIO_Helpdesk_Tools rename).
     /// Logging NEVER throws and never blocks startup: every public method
     /// swallows its own failures. Secrets must never be passed in; as a
     /// second line of defence, token/password-style values and URL query

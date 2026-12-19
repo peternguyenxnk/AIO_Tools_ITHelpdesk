@@ -6,8 +6,9 @@ using System.Windows.Forms;
 
 namespace Optimizer
 {
-    // Live-state toggle catalog section appended to General / Windows
-    // Features. State is always read from Windows (ToggleStateReader),
+    // Live-state toggle catalog section inside the single General
+    // tab (General and Windows Features catalogs are separate
+    // classified sections). State is read from Windows (ToggleStateReader),
     // never from app cache.
     //
     // UI direction (owner, 2026-12-19): deliberately simple and robust.
@@ -137,8 +138,11 @@ namespace Optimizer
 
         public void RefreshLanguage()
         {
-            _header.Text = L("Toggle Catalog — live Windows state",
-                             "Danh mục Toggle — trạng thái Windows thực tế")
+            _header.Text = (_tab == "General"
+                    ? L("Toggle Catalog (General) — live Windows state",
+                        "Danh mục Toggle (Chung) — trạng thái Windows thực tế")
+                    : L("Toggle Catalog (Windows Features) — live Windows state",
+                        "Danh mục Toggle (Tính năng Windows) — trạng thái Windows thực tế"))
                 + "\r\n" + L("ON = feature enabled. State is read from Windows, not saved settings.",
                              "BẬT = tính năng đang bật. Trạng thái đọc từ Windows, không phải cài đặt đã lưu.");
             _header.ForeColor = ThemeManager.Current.TextPrimary;
@@ -441,7 +445,7 @@ namespace Optimizer
 
         string CategoryText()
         {
-            return Definition.Tab == "General" ? "General" : "Windows Features";
+            return Definition.Tab == "General" ? "General" : "General — Windows Features";
         }
 
         public void ApplyTheme(Palette palette)

@@ -139,7 +139,7 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(78)));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // wrapping driver button bar, never clipped
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 58f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 42f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(88)));

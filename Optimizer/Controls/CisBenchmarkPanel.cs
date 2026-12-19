@@ -78,7 +78,7 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(182))); // Score, filters & actions
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Score, filters & actions (auto-height, never clips buttons)
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));          // Detailed checklist table
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(196))); // Meaning & risk inspector
             Controls.Add(root);
@@ -97,11 +97,11 @@ namespace Optimizer {
                 RowCount = 5
             };
             hdrGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            hdrGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(26)));
-            hdrGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(14)));
-            hdrGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(44)));
-            hdrGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(38)));
-            hdrGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(40)));
+            hdrGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            hdrGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(14))); // progress bar
+            hdrGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            hdrGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            hdrGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _headerCard.Controls.Add(hdrGrid);
 
             var topLine = new Panel { Dock = DockStyle.Fill };
@@ -136,8 +136,17 @@ namespace Optimizer {
             {
                 Text = CisBenchmarkHelper.ScoreMethodology,
                 Dock = DockStyle.Fill,
-                AutoSize = false,
+                // AutoSize + width cap (set on resize below) so the
+                // methodology text wraps and the row grows instead
+                // of clipping inside a fixed 44px row.
+                AutoSize = true,
                 Font = Typography.Get(8.5f, Typography.Weight.Regular)
+            };
+            hdrGrid.Resize += (s, e) =>
+            {
+                int w = Math.Max(Draw.SI(200), hdrGrid.ClientSize.Width);
+                if (_scoreDetailLbl.MaximumSize.Width != w)
+                    _scoreDetailLbl.MaximumSize = new Size(w, 0);
             };
             hdrGrid.Controls.Add(_scoreDetailLbl, 0, 2);
 

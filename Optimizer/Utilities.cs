@@ -765,7 +765,10 @@ namespace Optimizer {
             {
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true))
                 {
-                    k.SetValue("Optimizer", "\"" + Assembly.GetEntryAssembly().Location + "\""); // quoted: install paths with spaces must not split
+                    // New value name; the legacy "Optimizer" value from
+                    // older builds is removed so autostart never runs twice.
+                    k.SetValue("AIO_Helpdesk_Tools", "\"" + Assembly.GetEntryAssembly().Location + "\""); // quoted: install paths with spaces must not split
+                    k.DeleteValue("Optimizer", false);
                 }
             }
             catch (Exception ex)
@@ -780,7 +783,8 @@ namespace Optimizer {
             {
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true))
                 {
-                    k.DeleteValue("Optimizer", false);
+                    k.DeleteValue("AIO_Helpdesk_Tools", false);
+                    k.DeleteValue("Optimizer", false); // legacy value name
                 }
             }
             catch (Exception ex)

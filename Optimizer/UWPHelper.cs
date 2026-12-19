@@ -83,7 +83,8 @@ namespace Optimizer {
         }
 
         static void Add(Dictionary<string, Entry> byName, List<Entry> list, string name, string fullName,
-            string location, bool isFramework, bool removable, string displayName, string logoPath)
+            string location, bool isFramework, bool removable, string displayName, string logoPath,
+            string publisher = null, string version = null, DateTime? installedOn = null, string description = null)
         {
             Entry e;
             if (!byName.TryGetValue(name, out e))
@@ -98,6 +99,10 @@ namespace Optimizer {
             if (string.IsNullOrEmpty(app.InstallLocation)) app.InstallLocation = location;
             if (string.IsNullOrWhiteSpace(app.DisplayName)) app.DisplayName = displayName;
             if (string.IsNullOrEmpty(e.LogoPath)) e.LogoPath = logoPath;
+            if (string.IsNullOrWhiteSpace(app.Publisher)) app.Publisher = publisher;
+            if (string.IsNullOrWhiteSpace(app.Version)) app.Version = version;
+            if (!app.InstalledOn.HasValue) app.InstalledOn = installedOn;
+            if (string.IsNullOrWhiteSpace(app.Description)) app.Description = description;
         }
 
         static List<Entry> EnumerateWinRt(bool showAll)
@@ -135,7 +140,11 @@ namespace Optimizer {
                     framework is bool && (bool)framework,
                     removable,
                     Prop(pkg, "DisplayName") as string,
-                    logo != null && logo.IsFile ? logo.LocalPath : null);
+                    logo != null && logo.IsFile ? logo.LocalPath : null,
+                    Prop(pkg, "PublisherDisplayName") as string ?? Prop(id, "Publisher") as string,
+                    PackageVersion(id),
+                    PackageInstalledOn(pkg),
+                    Prop(pkg, "Description") as string);
             }
 
             return list;
@@ -160,6 +169,26 @@ namespace Optimizer {
             if (v is bool) return (bool)v;
             bool parsed;
             return v != null && bool.TryParse(v.ToString(), out parsed) && parsed;
+        }
+
+        // PackageId.Version is a PackageVersion struct (Major/Minor/Build/Revision).
+        static string PackageVersion(object id)
+        {
+            object version = Prop(id, "Version");
+            if (version == null) return null;
+            object major = Prop(version, "Major");
+            if (major == null) return version.ToString();
+            return major + "." + Prop(version, "Minor") + "." +
+                   Prop(version, "Build") + "." + Prop(version, "Revision");
+        }
+
+        // Package.InstalledDate exists on Windows 10+ (DateTimeOffset).
+        static DateTime? PackageInstalledOn(object pkg)
+        {
+            object installed = Prop(pkg, "InstalledDate");
+            if (installed is DateTimeOffset) return ((DateTimeOffset)installed).DateTime;
+            if (installed is DateTime) return (DateTime)installed;
+            return null;
         }
 
         static List<Entry> EnumeratePowerShell(bool showAll)
@@ -196,8 +225,11 @@ namespace Optimizer {
                     bool removable = !PsBool(x, "NonRemovable");
                     if (!showAll && !removable) continue;
 
+                    object psVersion = PsValue(x, "Version");
                     Add(byName, list, name, fullName, PsValue(x, "InstallLocation") as string,
-                        PsBool(x, "IsFramework"), removable, null, null);
+                        PsBool(x, "IsFramework"), removable, null, null,
+                        PsValue(x, "Publisher") as string,
+                        psVersion == null ? null : psVersion.ToString());
                 }
             }
 

@@ -1,4 +1,4 @@
-﻿using System.Windows.Forms;
+using System.Windows.Forms;
 using Optimizer;
 
 namespace Optimizer
@@ -53,10 +53,10 @@ namespace Optimizer
             base.Dispose(disposing);
             if (disposing)
             {
-                if (_modernApps != null)
+                if (_installedSoftware != null)
                 {
-                    DisposeLogos(_modernApps);
-                    _modernApps.Clear();
+                    DisposeSoftwareIcons(_installedSoftware);
+                    _installedSoftware.Clear();
                 }
                 if (_placeholderAppIcon != null)
                 {
@@ -2782,7 +2782,8 @@ namespace Optimizer
             // tabCollection
             // 
             this.tabCollection.Controls.Add(this.universalTab);
-            this.tabCollection.Controls.Add(this.windows10Tab);
+            // windows10Tab intentionally NOT added: combined into the
+            // single General tab at runtime (CombineGeneralAndWindowsFeatures).
             this.tabCollection.Controls.Add(this.advancedTab);
             this.tabCollection.Controls.Add(this.modernAppsTab);
             this.tabCollection.Controls.Add(this.startupTab);
@@ -2856,7 +2857,7 @@ namespace Optimizer
             this.modernAppsTab.Padding = new System.Windows.Forms.Padding(3, 3, 3, 3);
             this.modernAppsTab.Size = new System.Drawing.Size(1274, 675);
             this.modernAppsTab.TabIndex = 11;
-            this.modernAppsTab.Text = "UWP Apps";
+            this.modernAppsTab.Text = "Uninstall Software";
             // 
             // btnRestoreUwp
             // 
@@ -2868,7 +2869,7 @@ namespace Optimizer
             this.btnRestoreUwp.Name = "btnRestoreUwp";
             this.btnRestoreUwp.Size = new System.Drawing.Size(218, 34);
             this.btnRestoreUwp.TabIndex = 55;
-            this.btnRestoreUwp.Text = "Restore all UWP";
+            this.btnRestoreUwp.Text = "Restore removed Store apps";
             this.btnRestoreUwp.Click += new System.EventHandler(this.btnRestoreUwp_Click);
             // 
             // uninstallModernAppsButton
@@ -2909,7 +2910,7 @@ namespace Optimizer
             this.txtModernAppsTitle.Size = new System.Drawing.Size(291, 28);
             this.txtModernAppsTitle.TabIndex = 47;
             this.txtModernAppsTitle.Tag = "themeable";
-            this.txtModernAppsTitle.Text = "Uninstall unwanted UWP Apps";
+            this.txtModernAppsTitle.Text = "Uninstall Software";
             // 
             // chkOnlyRemovable
             // 
@@ -2922,7 +2923,7 @@ namespace Optimizer
             this.chkOnlyRemovable.Name = "chkOnlyRemovable";
             this.chkOnlyRemovable.Size = new System.Drawing.Size(177, 25);
             this.chkOnlyRemovable.TabIndex = 53;
-            this.chkOnlyRemovable.Text = "Only uninstall-ables";
+            this.chkOnlyRemovable.Text = "Only uninstallable";
             this.chkOnlyRemovable.UseVisualStyleBackColor = true;
             this.chkOnlyRemovable.CheckedChanged += new System.EventHandler(this.chkOnlyRemovable_CheckedChanged);
             // 
@@ -7088,56 +7089,56 @@ namespace Optimizer
             // defineCommandDialog
             // 
             this.defineCommandDialog.Filter = "Executables [*.exe]|*.exe";
-            this.defineCommandDialog.Title = "Optimizer";
+            this.defineCommandDialog.Title = "AIO Tools IT Helpdesk";
             this.defineCommandDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineCmd_FileOk);
             // 
             // defineProgramDialog
             // 
             this.defineProgramDialog.Filter = "Executables [*.exe]|*.exe";
-            this.defineProgramDialog.Title = "Optimizer";
+            this.defineProgramDialog.Title = "AIO Tools IT Helpdesk";
             this.defineProgramDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineProgramDialog_FileOk);
             // 
             // 
             // defineFileDialog
             // 
             this.defineFileDialog.Filter = "All files [*.*]|*.*";
-            this.defineFileDialog.Title = "Optimizer";
+            this.defineFileDialog.Title = "AIO Tools IT Helpdesk";
             this.defineFileDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineFileDialog_FileOk);
             // 
             // DefineProgramIconDialog
             // 
             this.DefineProgramIconDialog.Filter = "Icon [*.ico]|*.ico|Executable [*.exe]|*.exe";
-            this.DefineProgramIconDialog.Title = "Optimizer";
+            this.DefineProgramIconDialog.Title = "AIO Tools IT Helpdesk";
             this.DefineProgramIconDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineProgramIconDialog_FileOk);
             // 
             // DefineFolderIconDialog
             // 
             this.DefineFolderIconDialog.Filter = "Icon [*.ico]|*.ico|Executable [*.exe]|*.exe";
-            this.DefineFolderIconDialog.Title = "Optimizer";
+            this.DefineFolderIconDialog.Title = "AIO Tools IT Helpdesk";
             this.DefineFolderIconDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineFolderIconDialog_FileOk);
             // 
             // DefineURLIconDialog
             // 
             this.DefineURLIconDialog.Filter = "Icon [*.ico]|*.ico|Executable [*.exe]|*.exe";
-            this.DefineURLIconDialog.Title = "Optimizer";
+            this.DefineURLIconDialog.Title = "AIO Tools IT Helpdesk";
             this.DefineURLIconDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineURLIconDialog_FileOk);
             // 
             // DefineFileIconDialog
             // 
             this.DefineFileIconDialog.Filter = "Icon [*.ico]|*.ico|Executable [*.exe]|*.exe";
-            this.DefineFileIconDialog.Title = "Optimizer";
+            this.DefineFileIconDialog.Title = "AIO Tools IT Helpdesk";
             this.DefineFileIconDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineFileIconDialog_FileOk);
             // 
             // DefineCommandIconDialog
             // 
             this.DefineCommandIconDialog.Filter = "Icon [*.ico]|*.ico|Executable [*.exe]|*.exe";
-            this.DefineCommandIconDialog.Title = "Optimizer";
+            this.DefineCommandIconDialog.Title = "AIO Tools IT Helpdesk";
             this.DefineCommandIconDialog.FileOk += new System.ComponentModel.CancelEventHandler(this.DefineCommandIconDialog_FileOk);
             // 
             // ExportDialog
             // 
             this.ExportDialog.Filter = "Text [*.txt]|*.txt";
-            this.ExportDialog.Title = "Optimizer";
+            this.ExportDialog.Title = "AIO Tools IT Helpdesk";
             // 
             // launcherMenu
             // 

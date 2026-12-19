@@ -36,7 +36,7 @@ namespace Optimizer {
     ///          its own strong confirmation before either call.
     ///
     /// The task runs the current executable (published name
-    /// AIO_Helpdesk_VERSION.exe; build output Optimizer.exe) with
+    /// AIO_Helpdesk_Tools_VERSION.exe; build output Optimizer.exe) with
     /// /sendreport. The exe path is always resolved from the running
     /// process, never a hard-coded file name, so the packaging rename
     /// cannot break the registered task.
@@ -82,7 +82,7 @@ namespace Optimizer {
                 catch { }
                 // Fallback must not assume the build-output name: the
                 // published exe is renamed at packaging time
-                // (AIO_Helpdesk_VERSION.exe). FriendlyName is the file
+                // (AIO_Helpdesk_Tools_VERSION.exe). FriendlyName is the file
                 // name of the running executable, whatever it is called.
                 string baseDir = AppDomain.CurrentDomain.BaseDirectory ?? Environment.CurrentDirectory;
                 string exeName = AppDomain.CurrentDomain.FriendlyName;
