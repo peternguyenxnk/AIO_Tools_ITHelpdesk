@@ -296,7 +296,7 @@ namespace Optimizer {
 
             _chart = new ThroughputChart { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Draw.SI(8)) };
             _lvAdapters = CreateListView(
-                new[] { "Adapter", "Status", "IPv4 Address", "Gateway", "Down Rate", "Up Rate", "Total RX", "Total TX", "Link Speed", "MAC" },
+                new[] { "Adapter", "Status", "IP Address (IPv4/IPv6)", "Gateway", "Down Rate", "Up Rate", "Total RX", "Total TX", "Link Speed", "MAC" },
                 new[] { 150, 75, 125, 115, 95, 95, 90, 90, 90, 130 });
 
             split.Controls.Add(_chart, 0, 0);
@@ -613,7 +613,8 @@ namespace Optimizer {
                     totalTx += a.UploadKBps;
                 }
 
-                string ip = a.IPv4Addresses.Count > 0 ? string.Join(", ", a.IPv4Addresses) : "-";
+                string ip = a.IPv4Addresses.Count + a.IPv6Addresses.Count > 0
+                    ? string.Join(", ", a.IPv4Addresses.Concat(a.IPv6Addresses).ToArray()) : "-";
                 string gw = a.Gateways.Count > 0 ? string.Join(", ", a.Gateways) : "-";
                 if (!MatchesFilter(a.Name, a.Description, a.Status, ip, a.MacAddress)) continue;
 
@@ -820,7 +821,7 @@ namespace Optimizer {
 
                 if (_scanCts.IsCancellationRequested)
                 {
-                    _scanStatusLbl.Text = "Scan cancelled.";
+                    _scanStatusLbl.Text = "Scan cancelled - partial results below (" + devices.Count + " host(s) found before cancel; unscanned hosts are unknown, not offline).";
                 }
                 else
                 {

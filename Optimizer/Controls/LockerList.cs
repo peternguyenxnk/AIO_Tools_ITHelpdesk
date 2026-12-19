@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -8,6 +8,7 @@ using System.Windows.Forms;
 namespace Optimizer {
     internal sealed class LockerRow {
         internal int Pid;
+        internal DateTime StartTime; // identity guard against PID reuse
         internal string Name;
         internal string Path;
         internal Bitmap Icon;

@@ -3,7 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Management;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Security.Principal;
+using System.Text.RegularExpressions;
 
 namespace Optimizer {
     /// <summary>
@@ -103,6 +107,8 @@ namespace Optimizer {
 
             public string GpuName { get; set; }
             public string GpuDetail { get; set; }
+            public string GpuDriver { get; set; }
+            public long GpuMemoryBytes { get; set; }
 
             public bool BatteryPresent { get; set; }
             public int BatteryPercent { get; set; }        // -1 unknown
@@ -111,6 +117,7 @@ namespace Optimizer {
             public double BatteryWearPercent { get; set; }   // -1 unknown
 
             public int DriverProblemCount { get; set; }
+            public bool DriverProbeOk { get; set; }
             public int DriverDisabledOrAbsentCount { get; set; }
             public List<string> DriverProblemNames { get; set; }
 
@@ -147,6 +154,7 @@ namespace Optimizer {
                 SystemDriveLetter = "C:";
                 GpuName = string.Empty;
                 GpuDetail = string.Empty;
+                GpuDriver = string.Empty;
                 BatteryPercent = -1;
                 BatteryStatusCode = -1;
                 BatteryHealthPercent = -1;
@@ -355,8 +363,20 @@ namespace Optimizer {
                     snap.LogicalProcessors += (int)cpu.LogicalCpus;
                 }
             }
-            if (snap.LogicalProcessors <= 0)
+            // One logical-thread source everywhere (summary, health card,
+            // live bar): Environment.ProcessorCount is what the live
+            // sampler actually measures. Some VMs (Parallels) report a
+            // single 1-core/1-thread WMI processor while Windows exposes
+            // more logical processors; showing "1 / 1" next to a live
+            // "8 logical threads" bar was contradictory. When WMI
+            // under-reports, trust ProcessorCount for threads and mark
+            // physical cores unknown (0) instead of inventing them.
+            if (snap.LogicalProcessors < Environment.ProcessorCount)
+            {
+                if (snap.PhysicalCores >= snap.LogicalProcessors)
+                    snap.PhysicalCores = 0;
                 snap.LogicalProcessors = Environment.ProcessorCount;
+            }
             snap.MaxClockMhz = ReadMaxClockMhz();
         }
 
@@ -479,16 +499,51 @@ namespace Optimizer {
                 if (name.Length == 0 || !seen.Add(name.ToLowerInvariant())) continue;
                 if (snap.GpuName.Length > 0) continue; // first adapter is the summary
                 snap.GpuName = name;
-                string driver = string.IsNullOrWhiteSpace(gpu.DriverVersion)
+                snap.GpuDriver = string.IsNullOrWhiteSpace(gpu.DriverVersion)
                     ? string.Empty : gpu.DriverVersion.Trim();
-                long mem = (long)Math.Round(gpu.Memory.Bytes);
-                // AdapterRAM is capped/unreliable on modern GPUs and shared on
-                // integrated graphics; state the reported figure as reported,
-                // never as dedicated VRAM.
-                snap.GpuDetail = (driver.Length > 0 ? "driver " + driver : "driver not exposed") +
-                    (mem > 0 ? " · reported memory " + HardwareDiagnosticsHelper.GiB(mem) +
-                        " (shared on integrated graphics)" : string.Empty);
+                snap.GpuMemoryBytes = (long)Math.Round(gpu.Memory.Bytes);
             }
+            if (snap.GpuName.Length > 0) { BuildGpuDetail(snap); return; }
+            // Fallback: some VM/basic-display adapters are missed by the
+            // Indicium collector but still listed by Win32_VideoController
+            // (documented WMI class: Name/DriverVersion/AdapterRAM).
+            // AdapterRAM is a uint32 and capped/unreliable on modern GPUs,
+            // so it is only ever shown as "reported memory".
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    "SELECT Name, DriverVersion, AdapterRAM FROM Win32_VideoController"))
+                using (ManagementObjectCollection rows = searcher.Get())
+                {
+                    foreach (ManagementBaseObject row in rows)
+                    {
+                        using (row)
+                        {
+                            string name = Clean(row["Name"]);
+                            if (name.Length == 0) continue;
+                            snap.GpuName = name;
+                            snap.GpuDriver = Clean(row["DriverVersion"]);
+                            snap.GpuMemoryBytes = SafeLong(row["AdapterRAM"], 0);
+                            break;
+                        }
+                    }
+                }
+            }
+            catch { /* no adapter exposed: panel shows Not exposed */ }
+            BuildGpuDetail(snap);
+        }
+
+        static void BuildGpuDetail(OverviewSnapshot snap)
+        {
+            // English fallback text; the panel re-formats EN/VN from the
+            // structured GpuDriver/GpuMemoryBytes fields.
+            snap.GpuDetail = (snap.GpuDriver.Length > 0
+                    ? "driver " + snap.GpuDriver : "driver not exposed") +
+                (snap.GpuMemoryBytes > 0
+                    ? " \u00b7 reported memory " +
+                      HardwareDiagnosticsHelper.GiB(snap.GpuMemoryBytes) +
+                      " (shared on integrated graphics)"
+                    : string.Empty);
         }
 
         static void CollectBattery(OverviewSnapshot snap)
@@ -535,6 +590,7 @@ namespace Optimizer {
         {
             try
             {
+                snap.DriverProbeOk = true;
                 foreach (DeviceDriverHelper.PnpDeviceInfo device
                     in DeviceDriverHelper.GetPnpDevices(true))
                 {
@@ -551,7 +607,7 @@ namespace Optimizer {
                         snap.DriverProblemNames.Add(device.Name.Trim());
                 }
             }
-            catch { /* count stays 0; card detail says check Devices tab */ }
+            catch { snap.DriverProbeOk = false; snap.DriverProblemCount = 0; }
         }
 
         static void CollectShutdowns(OverviewSnapshot snap)
@@ -898,7 +954,12 @@ namespace Optimizer {
                 });
             }
 
-            if (snap.DriverProblemCount > 0)
+            if (!snap.DriverProbeOk)
+            {
+                notEn.Add("Drivers/devices (probe failed)");
+                notVn.Add("Driver/thiết bị (kiểm tra thất bại)");
+            }
+            else if (snap.DriverProblemCount > 0)
             {
                 deductions.Add(new Deduction
                 {
@@ -1016,6 +1077,216 @@ namespace Optimizer {
         }
 
         // ---------------------------------------------------------- helpers
+
+
+        // ---------------------------------------------------------- widgets
+        // Overview widget row (Benchmark/Diagnostics, YARA, CIS,
+        // Restore/Undo, Network). Real data only, from existing
+        // helpers/stores; every field has an honest unknown state
+        // (-1 / empty / false) that the panel renders as N/A or
+        // "Not run yet" - never an invented score.
+
+        internal sealed class WidgetData {
+            // Last diagnostics suite from ScanHistoryStore (Kind=Diagnostic).
+            public bool DiagHasRun;
+            public string DiagTitle = string.Empty;
+            public string DiagStatus = string.Empty;
+            public DateTime DiagLocal;
+            public int DiagPass = -1;
+            public int DiagWarn = -1;
+            public int DiagFail = -1;
+            // YARA engine/rules/last scan.
+            public bool YaraEngineFound;
+            public string YaraEngineVersion = string.Empty;
+            public int YaraRuleCount = -1;
+            public int YaraLastFindings = -1;   // -1 = no scan recorded
+            public DateTime YaraLastLocal;
+            public bool YaraHasLast;
+            // CIS app score (CisBenchmarkHelper probe + ComputeScore).
+            public bool CisProbed;
+            public int CisPercent = -1;
+            public int CisPass;
+            public int CisApplicable;
+            public int CisFail;
+            public int CisNotApplicable;
+            // Restore points + undoable tweak changes.
+            public int RestorePointCount = -1;  // -1 = list failed
+            public DateTime RestoreLatestLocal;
+            public bool RestoreHasLatest;
+            public int UndoableCount = -1;
+            // Primary network adapter (up, with IPv4 gateway).
+            public string NetAdapter = string.Empty;
+            public string NetIp = string.Empty;
+            public string NetGateway = string.Empty;
+            public long NetLatencyMs = -1;      // gateway ping, -1 unknown
+            public long NetSpeedBps;
+        }
+
+        /// <summary>Collect widget data. Slow probes (YARA --version,
+        /// CIS probe, restore-point WMI, gateway ping) - call off the
+        /// UI thread only, together with Collect(). Each section is
+        /// isolated: one failure leaves that widget N/A, not the row.</summary>
+        internal static WidgetData CollectWidgets()
+        {
+            WidgetData w = new WidgetData();
+            try { CollectDiagWidget(w); } catch { }
+            try { CollectYaraWidget(w); } catch { }
+            try { CollectCisWidget(w); } catch { }
+            try { CollectRestoreWidget(w); } catch { }
+            try { CollectNetworkWidget(w); } catch { }
+            return w;
+        }
+
+        static void CollectDiagWidget(WidgetData w)
+        {
+            foreach (ScanHistoryEntry e in ScanHistoryStore.LoadAll())
+            {
+                if (!string.Equals(e.Kind, "Diagnostic",
+                        StringComparison.OrdinalIgnoreCase)) continue;
+                w.DiagHasRun = true;
+                w.DiagTitle = e.Title ?? string.Empty;
+                w.DiagStatus = e.Status ?? string.Empty;
+                w.DiagLocal = e.CreatedUtc.ToLocalTime();
+                // Status is recorded as "N pass, N warn, N fail" by
+                // DiagnosticsPanel; parse counts, never invent a score.
+                w.DiagPass = ParseCount(w.DiagStatus, "pass");
+                w.DiagWarn = ParseCount(w.DiagStatus, "warn");
+                w.DiagFail = ParseCount(w.DiagStatus, "fail");
+                break; // LoadAll is newest first
+            }
+        }
+
+        static int ParseCount(string text, string word)
+        {
+            if (string.IsNullOrEmpty(text)) return -1;
+            Match m = Regex.Match(text, @"(\d+)\s*" + word,
+                RegexOptions.IgnoreCase);
+            int value;
+            return m.Success && int.TryParse(m.Groups[1].Value,
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+                ? value : -1;
+        }
+
+        static void CollectYaraWidget(WidgetData w)
+        {
+            string engine = YaraScannerHelper.LocateEngine(null);
+            w.YaraEngineFound = !string.IsNullOrEmpty(engine);
+            if (w.YaraEngineFound)
+            {
+                string version = YaraScannerHelper.GetEngineVersion(engine);
+                w.YaraEngineVersion = version ?? string.Empty;
+            }
+            w.YaraRuleCount = YaraScannerHelper.ListRules().Count;
+            YaraScannerHelper.ScanResult last = YaraScannerHelper.ReportStore.Last;
+            if (last != null && last.Findings != null)
+            {
+                w.YaraHasLast = true;
+                w.YaraLastFindings = last.Findings.Count;
+                w.YaraLastLocal = last.FinishedUtc.ToLocalTime();
+                return;
+            }
+            foreach (ScanHistoryEntry e in ScanHistoryStore.LoadAll())
+            {
+                if (!string.Equals(e.Kind, "YARA",
+                        StringComparison.OrdinalIgnoreCase)) continue;
+                w.YaraHasLast = true;
+                w.YaraLastLocal = e.CreatedUtc.ToLocalTime();
+                int matches = ParseCount(e.Status, "match");
+                w.YaraLastFindings = matches;
+                break;
+            }
+        }
+
+        static void CollectCisWidget(WidgetData w)
+        {
+            List<CisBenchmarkHelper.CisControl> controls =
+                CisBenchmarkHelper.GetWindows11Controls();
+            CisBenchmarkHelper.ProbeAll(controls);
+            CisBenchmarkHelper.CisScore score =
+                CisBenchmarkHelper.ComputeScore(controls);
+            w.CisProbed = true;
+            w.CisPercent = score.Applicable > 0 ? score.Percent : -1;
+            w.CisPass = score.Pass;
+            w.CisApplicable = score.Applicable;
+            w.CisFail = score.Fail;
+            w.CisNotApplicable = score.NotApplicable;
+        }
+
+        static void CollectRestoreWidget(WidgetData w)
+        {
+            string error;
+            List<RestorePointInfo> points =
+                TweakUndoHelper.ListRestorePoints(out error);
+            if (points != null && string.IsNullOrEmpty(error))
+            {
+                w.RestorePointCount = points.Count;
+                foreach (RestorePointInfo point in points)
+                {
+                    if (!w.RestoreHasLatest ||
+                        point.CreationTimeLocal > w.RestoreLatestLocal)
+                    {
+                        w.RestoreHasLatest = true;
+                        w.RestoreLatestLocal = point.CreationTimeLocal;
+                    }
+                }
+            }
+            int undoable = 0;
+            foreach (TweakUndoEntry entry in TweakUndoHelper.LoadAll())
+            {
+                if (entry.Kind == "TweakChange" && entry.Status == "Recorded")
+                    undoable++;
+            }
+            w.UndoableCount = undoable;
+        }
+
+        static void CollectNetworkWidget(WidgetData w)
+        {
+            // System.Net.NetworkInformation (documented .NET API):
+            // first operational adapter with an IPv4 address + gateway
+            // is the primary LAN adapter for this summary.
+            foreach (NetworkInterface nic in
+                NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    continue;
+                IPInterfaceProperties props;
+                try { props = nic.GetIPProperties(); }
+                catch { continue; }
+                string ip = string.Empty;
+                foreach (UnicastIPAddressInformation addr in props.UnicastAddresses)
+                {
+                    if (addr.Address.AddressFamily == AddressFamily.InterNetwork)
+                    { ip = addr.Address.ToString(); break; }
+                }
+                string gateway = string.Empty;
+                foreach (GatewayIPAddressInformation gw in props.GatewayAddresses)
+                {
+                    if (gw.Address.AddressFamily == AddressFamily.InterNetwork &&
+                        !gw.Address.Equals(IPAddress.Any))
+                    { gateway = gw.Address.ToString(); break; }
+                }
+                if (ip.Length == 0 || gateway.Length == 0) continue;
+                w.NetAdapter = nic.Name ?? string.Empty;
+                w.NetIp = ip;
+                w.NetGateway = gateway;
+                try { w.NetSpeedBps = nic.Speed; } catch { w.NetSpeedBps = 0; }
+                break;
+            }
+            if (w.NetGateway.Length == 0) return;
+            // One short ICMP echo to the gateway (LAN only, 800 ms cap);
+            // failure/timeout stays unknown (-1), never shown as 0 ms.
+            try
+            {
+                using (Ping ping = new Ping())
+                {
+                    PingReply reply = ping.Send(w.NetGateway, 800);
+                    if (reply != null && reply.Status == IPStatus.Success)
+                        w.NetLatencyMs = reply.RoundtripTime;
+                }
+            }
+            catch { w.NetLatencyMs = -1; }
+        }
 
         static bool IsPlaceholder(string value)
         {

@@ -141,8 +141,10 @@ namespace Optimizer {
             TabPage page = new TabPage("2 · Global Restore Defaults");
             TableLayoutPanel root = PanelUi.Rows(72, 42, 0);
             root.Controls.Add(Explain(
-                "Global Restore Defaults turns every tweak switch that is currently ON back OFF, which is the " +
-                "Windows default for these switches. Nothing runs silently: first Preview lists exactly what " +
+                "Global Restore Defaults turns disable-style legacy tweak switches that are currently ON back OFF. " +
+                "OFF is NOT the Windows default for enable-style switches (Game Mode, Long Paths, UTC time...), so those are kept and listed. " +
+                "Legacy switch state comes from saved settings, not live Windows probing (the Toggle Catalog is live). " +
+                "Catalog toggles are listed for manual review and never auto-flipped (re-enabling RDP/sharing silently would be unsafe). Each flip is recorded in Undo History as a bundle you can undo item by item. Nothing runs silently: first Preview lists exactly what " +
                 "will change, then two confirmations are required. This does not uninstall apps, delete files, " +
                 "or undo Execution Control blocks. Tip: create a System Restore Point (tab 3) before a big restore.  |  " +
                 "Đưa mọi tweak đang ON về OFF (mặc định Windows), có xem trước và xác nhận hai lần."), 0, 0);

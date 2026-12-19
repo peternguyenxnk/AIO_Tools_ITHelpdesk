@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -442,15 +442,30 @@ namespace Optimizer {
             }
         }
 
-        internal static bool RestoreAllUWPApps()
+        /// <summary>Re-registers every Appx package found for all users.
+        /// Returns the number of per-package errors (0 = no errors reported);
+        /// -1 means the restore could not run at all. Packages whose files were
+        /// deleted cannot be restored this way - they need the Store.</summary>
+        internal static int RestoreAllUWPApps()
         {
-            string cmd = "Get-AppxPackage -AllUsers | Foreach {Add-AppxPackage -DisableDevelopmentMode -Register \"$($_.InstallLocation)\\AppXManifest.xml\"}";
+            string cmd = "Get-AppxPackage -AllUsers | Foreach {Add-AppxPackage -DisableDevelopmentMode -Register \"$($_.InstallLocation)\\AppXManifest.xml\" -ErrorAction Continue}";
 
-            using (PowerShell script = PowerShell.Create())
+            try
             {
-                script.AddScript(cmd);
-                script.Invoke();
-                return script.Streams.Error.Count > 0;
+                using (PowerShell script = PowerShell.Create())
+                {
+                    script.AddScript(cmd);
+                    script.Invoke();
+                    if (script.Streams.Error.Count > 0)
+                        Logger.LogError("UWPHelper.RestoreAllUWPApps",
+                            script.Streams.Error.Count + " package(s) reported errors during re-registration", string.Empty);
+                    return script.Streams.Error.Count;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("UWPHelper.RestoreAllUWPApps", ex.Message, ex.StackTrace);
+                return -1;
             }
         }
     }

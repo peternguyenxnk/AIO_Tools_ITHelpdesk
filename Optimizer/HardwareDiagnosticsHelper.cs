@@ -137,7 +137,7 @@ namespace Optimizer {
                 for (int c = 0; c < chunkCount; c++)
                 {
                     if (cancellationToken.IsCancellationRequested)
-                        return Make("RAM", "RAM pattern test", Status.Skipped, "cancelled",
+                        return Make("RAM", "RAM pattern test (sampled)", Status.Skipped, "cancelled",
                             "Test cancelled by operator.", watch);
                     chunks.Add(new byte[chunkBytes]);
                 }
@@ -148,7 +148,7 @@ namespace Optimizer {
                     for (int c = 0; c < chunks.Count; c++)
                     {
                         if (cancellationToken.IsCancellationRequested)
-                            return Make("RAM", "RAM pattern test", Status.Skipped, "cancelled",
+                            return Make("RAM", "RAM pattern test (sampled)", Status.Skipped, "cancelled",
                                 "Test cancelled by operator.", watch);
                         byte[] chunk = chunks[c];
                         byte seed = (byte)(pass * 37 + c * 11 + 3);
@@ -160,7 +160,7 @@ namespace Optimizer {
                             if (chunk[i] != expected)
                             {
                                 watch.Stop();
-                                return Make("RAM", "RAM pattern test", Status.Fail,
+                                return Make("RAM", "RAM pattern test (sampled)", Status.Fail,
                                     "mismatch in chunk " + c,
                                     "Pattern verification failed. Run Windows Memory Diagnostic / MemTest86 and reseat DIMMs.", watch);
                             }
@@ -170,16 +170,16 @@ namespace Optimizer {
                 }
                 watch.Stop();
                 double mbPerSecond = verifiedBytes / 1048576.0 / Math.Max(0.001, watch.Elapsed.TotalSeconds);
-                return Make("RAM", "RAM pattern test", Status.Pass,
+                return Make("RAM", "RAM pattern test (sampled)", Status.Pass,
                     (chunkCount * 64) + " MB × " + passes + " pass(es)",
-                    "Verified " + (verifiedBytes / 1048576).ToString("N0", CultureInfo.InvariantCulture) +
+                    "Sampled-verified " + (verifiedBytes / 1048576).ToString("N0", CultureInfo.InvariantCulture) +
                     " MB at " + mbPerSecond.ToString("N0", CultureInfo.InvariantCulture) +
                     " MB/s (sampled every 4 KB page). For a full test use Windows Memory Diagnostic.", watch);
             }
             catch (OutOfMemoryException)
             {
                 watch.Stop();
-                return Make("RAM", "RAM pattern test", Status.Warn,
+                return Make("RAM", "RAM pattern test (sampled)", Status.Warn,
                     "allocation failed",
                     "Could not allocate " + megabytes + " MB. Close heavy applications or reduce the test size; " +
                     "this usually indicates memory pressure, not defective RAM.", watch);

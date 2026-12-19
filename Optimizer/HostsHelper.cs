@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -11,17 +11,27 @@ namespace Optimizer {
         internal static string NewLine = Environment.NewLine;
         internal static readonly string HostsFile = CleanHelper.System32Folder + "\\drivers\\etc\\hosts";
 
-        internal static void RestoreDefaultHosts()
+        /// <summary>Timestamped backup of the current hosts file beside it.
+        /// Returns the backup path, or null when there was nothing to back
+        /// up. Throws when the backup cannot be written, so callers must not
+        /// overwrite hosts without a backup.</summary>
+        internal static string BackupHosts()
         {
-            try
-            {
-                WriteHostsAtomically(Properties.Resources.hosts);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("HostsHelper.RestoreDefaultHosts", ex.Message, ex.StackTrace);
-                FluentMessageBox.Show(OptionsHelper.TranslationList("dnsCacheM").ToString(), "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+            if (!File.Exists(HostsFile)) return null;
+            string backup = HostsFile + ".backup-" +
+                DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            File.Copy(HostsFile, backup, false);
+            return backup;
+        }
+
+        /// <summary>Restores the default hosts content after writing a
+        /// timestamped backup. Returns the backup path (null = no prior
+        /// file). Throws on failure; the caller reports honestly.</summary>
+        internal static string RestoreDefaultHosts()
+        {
+            string backup = BackupHosts();
+            WriteHostsAtomically(Properties.Resources.hosts);
+            return backup;
         }
 
         internal static string[] ReadHosts()

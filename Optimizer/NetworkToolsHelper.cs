@@ -153,7 +153,12 @@ namespace Optimizer {
                         return (outTask.Result + errTask.Result).Trim() + Environment.NewLine + "(stopped: " + (token.IsCancellationRequested ? "cancelled" : "timeout") + ")";
                     }
                 }
-                return (outTask.Result + errTask.Result).Trim();
+                int exitCode;
+                try { exitCode = p.ExitCode; } catch { exitCode = -1; }
+                string output = (outTask.Result + errTask.Result).Trim();
+                return output + Environment.NewLine +
+                    (exitCode == 0 ? "(exit code 0 - success)"
+                                   : "(exit code " + exitCode + " - FAILED; do not treat output above as success)");
             }
         }
     }

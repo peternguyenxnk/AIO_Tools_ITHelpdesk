@@ -223,7 +223,9 @@ namespace Optimizer {
                 Logger.LogError("SecretProtectionHelper.ReadStore",
                     "Protected secret store could not be read; contents not logged.", ex.GetType().Name);
                 warning = "Protected secret store could not be read (" + ex.GetType().Name +
-                          "). Secrets from config.js (if any) are still used.";
+                          "). This is NOT treated as 'no secrets': DPAPI secrets were not applied, " +
+                          "and saving now would replace the store. Fix/backup the store file first. " +
+                          "Plaintext secrets from config.js (if any) are still used.";
                 return null;
             }
         }

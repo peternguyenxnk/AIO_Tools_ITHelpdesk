@@ -296,7 +296,8 @@ namespace Optimizer {
 
             if (string.IsNullOrEmpty(enginePath) || !File.Exists(enginePath))
             {
-                result.Errors.Add("yara64.exe was not found. Place the official binary next to the app, " +
+                result.Errors.Add("Engine trust: only the bundled tools\\yara64.exe (hash-verified in CI) is trusted; a yara64.exe found via PATH or a custom path is executed as-is - verify its source/hash yourself. " +
+                    "yara64.exe was not found. Place the official binary next to the app, " +
                                   "in tools\\, or browse to it in the Rules & Engine tab.");
                 result.FinishedUtc = DateTime.UtcNow;
                 return result;

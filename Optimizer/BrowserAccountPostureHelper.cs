@@ -437,6 +437,21 @@ namespace Optimizer {
                 flagsEn.Add("sensitive permission(s): " + string.Join(", ", sensitive.ToArray()));
                 flagsVn.Add("quyền nhạy cảm: " + string.Join(", ", sensitive.ToArray()));
             }
+            List<string> optionalSensitive = new List<string>();
+            foreach (string p in optional)
+            {
+                if (IsBroadHost(p)) optionalSensitive.Add(p);
+                foreach (string sens in SensitivePermissions)
+                    if (string.Equals(p, sens, StringComparison.OrdinalIgnoreCase)) optionalSensitive.Add(p);
+            }
+            if (optionalSensitive.Count > 0)
+            {
+                score += 1;
+                flagsEn.Add("optional permission(s) that can be granted later: " +
+                    string.Join(", ", optionalSensitive.ToArray()));
+                flagsVn.Add("quyền tùy chọn có thể được cấp sau: " +
+                    string.Join(", ", optionalSensitive.ToArray()));
+            }
             if (updateUrl.Length == 0)
             {
                 score += 1;
@@ -618,9 +633,11 @@ namespace Optimizer {
                 }
             }
 
-            ext.Badge = score >= 4 ? "HIGH-ATTENTION" : score >= 1 ? "REVIEW" : "LOW";
+            // Permissions were not assessed, so LOW would be a fake
+            // all-clear: minimum badge is REVIEW (unknown permissions).
+            ext.Badge = score >= 4 ? "HIGH-ATTENTION" : "REVIEW";
             ext.ExplanationEn = (flagsEn.Count == 0
-                ? "No source/state concern observed. "
+                ? "No source/state concern observed, but permissions are unknown. "
                 : "Review prompt, not an accusation: " + string.Join("; ", flagsEn.ToArray()) + ". ") +
                 "Firefox granted permissions/host access were not assessed by this app.";
             ext.ExplanationVn = (flagsVn.Count == 0

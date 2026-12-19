@@ -757,8 +757,11 @@ namespace Optimizer {
                 _lvFindings.Items.Clear();
                 if (result.Findings.Count == 0)
                 {
-                    ListViewItem clean = new ListViewItem("CLEAN");
-                    clean.SubItems.Add("No rule matched");
+                    bool incomplete = result.Cancelled || result.TimedOut || result.Errors.Count > 0;
+                    ListViewItem clean = new ListViewItem(incomplete ? "INCOMPLETE" : "CLEAN");
+                    clean.SubItems.Add(incomplete
+                        ? "No match in the part scanned - scan did not complete cleanly, do NOT treat as clean"
+                        : "No rule matched (scan completed)");
                     clean.SubItems.Add(result.TargetsDescription);
                     clean.SubItems.Add(string.Empty);
                     clean.SubItems.Add(string.Empty);

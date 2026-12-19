@@ -251,8 +251,10 @@ namespace Optimizer {
                 "<code>" + E(ctx.Sha256Digest) + "</code><br>" +
                 "<span class=\"sub\">Computed over the canonical report payload " +
                 "(all sections, after redaction). If the payload changes, the " +
-                "digest changes; it proves tamper-evidence of the payload, not " +
-                "that the endpoint was secure.</span>");
+                "digest changes. It is a plain hash over the canonical payload (not " +
+                "over this HTML file bytes and not a digital signature): anyone " +
+                "can recompute it, so it proves only that a payload matches this " +
+                "digest, not who produced it or that the endpoint was secure.</span>");
             sb.AppendLine("</tbody></table>");
 
             sb.AppendLine("<h3>Top risks</h3>");
@@ -825,16 +827,19 @@ namespace Optimizer {
                 ctx.ExceptionsCount + " security exception(s) flagged");
             sb.AppendLine("</tbody></table>");
 
-            sb.AppendLine("<h3>7.1 Hardening policy toggles (A.8.9)</h3>");
+            sb.AppendLine("<h3>7.1 Hardening policy toggles (A.8.9) - saved app options, not live-probed</h3>");
+            sb.AppendLine("<p class=\"sub\">Source: this app's saved Options (toggles the operator set in this app). " +
+                "These rows are NOT a live registry/service probe: a toggle changed outside this app, reverted by policy, " +
+                "or needing a restart may differ from live Windows state. Live evidence is in the collector sections.</p>");
             sb.AppendLine("<table><thead><tr><th>Domain</th><th>Control</th>" +
                 "<th>State</th><th>ISO</th><th>CIS ref</th></tr></thead><tbody>");
             foreach (ReportPolicyRow row in ctx.PolicyRows)
             {
                 string state = !row.IsApplied
-                    ? "<span class=\"badge b-off\">OS Default</span>"
+                    ? "<span class=\"badge b-off\">Not set in app (saved)</span>"
                     : row.IsSecurityExceptionWhenApplied
-                        ? Badge("Partial") + " Applied (exception)"
-                        : Badge("Pass") + " Applied";
+                        ? Badge("Partial") + " Set in app (exception, saved)"
+                        : Badge("Partial") + " Set in app (saved, not live-verified)";
                 sb.AppendFormat("<tr><td>{0}</td><td>{1}</td><td>{2}</td>" +
                     "<td><code>{3}</code></td><td>{4}</td></tr>\n",
                     E(row.Domain), E(row.ControlName), state,

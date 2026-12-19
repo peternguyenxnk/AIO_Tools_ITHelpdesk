@@ -38,7 +38,7 @@ namespace Optimizer {
                 Padding = cleanerTab.Padding,
                 UseVisualStyleBackColor = false,
                 AutoScroll = true,
-                Text = T("daTitle", "Disk Activity")
+                Text = T("daTitle", "Folder Activity")
             };
             diskActivityTab.SuspendLayout();
 
@@ -213,8 +213,8 @@ namespace Optimizer {
 
         void RefreshDiskActivityStrings()
         {
-            diskActivityTab.Text = T("daTitle", "Disk Activity");
-            trayDiskActivity.Text = T("daTitle", "Disk Activity");
+            diskActivityTab.Text = T("daTitle", "Folder Activity");
+            trayDiskActivity.Text = T("daTitle", "Folder Activity");
             _daWatchCap.Text = T("daWatchCaption", "Watch a folder");
             _daHint.Text = T("daHint", "See which files and folders are created, modified, deleted or renamed inside a folder and all of its subfolders.");
             SetCue(_daPath, T("daPathCue", "Folder to watch"));

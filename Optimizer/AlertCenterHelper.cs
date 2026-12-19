@@ -80,6 +80,9 @@ namespace Optimizer {
         [JsonProperty("dismissed")]
         public bool Dismissed { get; set; }
 
+        [JsonProperty("dismissedUtc")]
+        public DateTime? DismissedUtc { get; set; }
+
         [JsonProperty("snoozedUntilUtc")]
         public DateTime? SnoozedUntilUtc { get; set; }
     }
@@ -263,7 +266,7 @@ namespace Optimizer {
 
         internal static void Dismiss(string id)
         {
-            Mutate(id, e => { e.Dismissed = true; e.Read = true; });
+            Mutate(id, e => { e.Dismissed = true; e.DismissedUtc = DateTime.UtcNow; e.Read = true; });
         }
 
         internal static void Snooze(string id, int hours)
@@ -370,7 +373,7 @@ namespace Optimizer {
                 if (!string.Equals(e.Key, key, StringComparison.OrdinalIgnoreCase)) continue;
                 if (IsActive(e, nowUtc)) return true;
                 if (e.SnoozedUntilUtc.HasValue && e.SnoozedUntilUtc.Value > nowUtc) return true;
-                if (e.Dismissed && (nowUtc - e.CreatedUtc).TotalDays < 7) return true;
+                if (e.Dismissed && (nowUtc - (e.DismissedUtc ?? e.CreatedUtc)).TotalDays < 7) return true; // 7 days from dismissal (legacy entries: creation)
             }
             return false;
         }

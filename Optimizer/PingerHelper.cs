@@ -84,53 +84,116 @@ namespace Optimizer {
             }
         }
 
-        internal static void SetDNS(string nic, string[] dnsv4, string[] dnsv6)
+        // DNS changer: validate every address, quote the adapter name,
+        // and run netsh.exe directly (no cmd shell), so adapter names /
+        // custom DNS text can never inject shell commands. Returns an
+        // error string (empty = all netsh calls exited 0).
+        internal static string ValidateDns(string[] v4, string[] v6)
         {
-            string cmdv4Alternate = string.Empty;
-            string cmdv6Alternate = string.Empty;
-
-            string cmdv4Primary = $"netsh interface ipv4 set dnsservers {nic} static {dnsv4[0]} primary";
-            if (dnsv4.Length == 2)
+            foreach (string s in v4 ?? new string[0])
             {
-                cmdv4Alternate = $"netsh interface ipv4 add dnsservers {nic} {dnsv4[1]} index=2";
+                if (string.IsNullOrWhiteSpace(s)) continue;
+                IPAddress ip;
+                if (!IPAddress.TryParse(s.Trim(), out ip) ||
+                    ip.AddressFamily != AddressFamily.InterNetwork)
+                    return "Invalid IPv4 DNS address: " + s;
             }
-
-            string cmdv6Primary = $"netsh interface ipv6 set dnsservers {nic} static {dnsv6[0]} primary";
-            if (dnsv6.Length == 2)
+            foreach (string s in v6 ?? new string[0])
             {
-                cmdv6Alternate = $"netsh interface ipv6 add dnsservers {nic} {dnsv6[1]} index=2";
+                if (string.IsNullOrWhiteSpace(s)) continue;
+                IPAddress ip;
+                if (!IPAddress.TryParse(s.Trim(), out ip) ||
+                    ip.AddressFamily != AddressFamily.InterNetworkV6)
+                    return "Invalid IPv6 DNS address: " + s;
             }
-
-
-            Utilities.RunCommand(cmdv4Primary);
-            Utilities.RunCommand(cmdv4Alternate);
-            Utilities.RunCommand(cmdv6Primary);
-            Utilities.RunCommand(cmdv6Alternate);
+            return string.Empty;
         }
 
-        internal static void ResetDefaultDNS(string nic)
+        static string RunNetsh(string args)
         {
-            string cmdv4 = $"netsh interface ipv4 set dnsservers {nic} dhcp";
-            string cmdv6 = $"netsh interface ipv6 set dnsservers {nic} dhcp";
-
-            Utilities.RunCommand(cmdv4);
-            Utilities.RunCommand(cmdv6);
+            try
+            {
+                System.Diagnostics.ProcessStartInfo psi =
+                    new System.Diagnostics.ProcessStartInfo("netsh.exe", args)
+                    {
+                        UseShellExecute = false, CreateNoWindow = true,
+                        RedirectStandardOutput = true, RedirectStandardError = true
+                    };
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi))
+                {
+                    string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                    if (!p.WaitForExit(20000)) { try { p.Kill(); } catch { } return "netsh timed out: " + args; }
+                    return p.ExitCode == 0 ? string.Empty
+                        : "netsh failed (exit " + p.ExitCode + "): " + output.Trim();
+                }
+            }
+            catch (Exception ex) { return "netsh could not run: " + ex.Message; }
         }
 
-        internal static void ResetDefaultDNSForAllNICs()
+        static string QuoteName(string nic)
         {
+            return "\"" + (nic ?? string.Empty).Replace("\"", string.Empty) + "\"";
+        }
+
+        internal static string SetDNS(string nic, string[] dnsv4, string[] dnsv6)
+        {
+            string invalid = ValidateDns(dnsv4, dnsv6);
+            if (!string.IsNullOrEmpty(invalid)) return invalid;
+            string name = QuoteName(nic);
+            List<string> errors = new List<string>();
+            string[] v4 = (dnsv4 ?? new string[0]).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).ToArray();
+            string[] v6 = (dnsv6 ?? new string[0]).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).ToArray();
+            if (v4.Length > 0)
+            {
+                string e = RunNetsh("interface ipv4 set dnsservers name=" + name + " static " + v4[0] + " primary");
+                if (!string.IsNullOrEmpty(e)) errors.Add(e);
+                if (v4.Length > 1)
+                {
+                    e = RunNetsh("interface ipv4 add dnsservers name=" + name + " " + v4[1] + " index=2");
+                    if (!string.IsNullOrEmpty(e)) errors.Add(e);
+                }
+            }
+            if (v6.Length > 0)
+            {
+                string e = RunNetsh("interface ipv6 set dnsservers name=" + name + " static " + v6[0] + " primary");
+                if (!string.IsNullOrEmpty(e)) errors.Add(e);
+                if (v6.Length > 1)
+                {
+                    e = RunNetsh("interface ipv6 add dnsservers name=" + name + " " + v6[1] + " index=2");
+                    if (!string.IsNullOrEmpty(e)) errors.Add(e);
+                }
+            }
+            return string.Join("\n", errors.ToArray());
+        }
+
+        internal static string ResetDefaultDNS(string nic)
+        {
+            string name = QuoteName(nic);
+            string a = RunNetsh("interface ipv4 set dnsservers name=" + name + " dhcp");
+            string b = RunNetsh("interface ipv6 set dnsservers name=" + name + " dhcp");
+            return string.Join("\n", new[] { a, b }.Where(x => !string.IsNullOrEmpty(x)).ToArray());
+        }
+
+        internal static string ResetDefaultDNSForAllNICs()
+        {
+            List<string> errors = new List<string>();
             foreach (string nic in NetworkAdapters.Select(x => x.Name))
             {
-                ResetDefaultDNS(nic);
+                string e = ResetDefaultDNS(nic);
+                if (!string.IsNullOrEmpty(e)) errors.Add(nic + ": " + e);
             }
+            return string.Join("\n", errors.ToArray());
         }
 
-        internal static void SetDNSForAllNICs(string[] dnsv4, string[] dnsv6)
+        internal static string SetDNSForAllNICs(string[] dnsv4, string[] dnsv6)
         {
+            List<string> errors = new List<string>();
             foreach (string nic in NetworkAdapters.Select(x => x.Name))
             {
-                SetDNS(nic, dnsv4, dnsv6);
+                string e = SetDNS(nic, dnsv4, dnsv6);
+                if (!string.IsNullOrEmpty(e)) errors.Add(nic + ": " + e);
             }
+            return string.Join("\n", errors.ToArray());
         }
 
         internal static PingReply PingHost(string nameOrAddress)

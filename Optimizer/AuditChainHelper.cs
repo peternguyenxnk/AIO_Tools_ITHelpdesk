@@ -89,6 +89,15 @@ namespace Optimizer {
             get { return Path.Combine(SecretProtectionHelper.AppDataFolder, "audit-chain-key.dpapi"); }
         }
 
+        // Head anchor (seq|hash|HMAC) written after every append. Deleting
+        // tail entries (truncation) leaves the log shorter than the anchor,
+        // which Verify detects. Deleting log+anchor+key together remains
+        // possible for the same user - stated in the class limits.
+        static string HeadPath
+        {
+            get { return Path.Combine(SecretProtectionHelper.AppDataFolder, "audit-chain-head.txt"); }
+        }
+
         /// <summary>Appends one entry. Returns false (never throws) on failure.</summary>
         internal static bool Append(string action, string detail)
         {
@@ -118,9 +127,28 @@ namespace Optimizer {
                         Detail = Redact(detail),
                         PrevHash = last == null ? GenesisHash : last.Hash
                     };
-                    entry.Hash = ComputeHash(entry);
                     byte[] key = LoadOrCreateKeyLocked();
-                    entry.Hmac = key == null ? string.Empty : ComputeHmac(key, entry.Hash);
+                    if (key == null)
+                    {
+                        // Never write a blank-HMAC entry: it would be
+                        // indistinguishable from a forged one.
+                        Logger.LogError("AuditChainHelper.Append",
+                            "Audit key unavailable; entry not appended (no blank-HMAC entries).", string.Empty);
+                        return false;
+                    }
+                    // Refuse to extend a truncated log (anchor ahead of log).
+                    long anchorSeq; string anchorHash;
+                    if (TryReadHeadLocked(key, out anchorSeq, out anchorHash) &&
+                        (existing.Count < anchorSeq ||
+                         (anchorSeq > 0 && existing.Count >= anchorSeq &&
+                          !string.Equals(existing[(int)anchorSeq - 1].Hash, anchorHash, StringComparison.Ordinal))))
+                    {
+                        Logger.LogError("AuditChainHelper.Append",
+                            "Audit log is shorter than its head anchor (truncated?); entry not appended.", string.Empty);
+                        return false;
+                    }
+                    entry.Hash = ComputeHash(entry);
+                    entry.Hmac = ComputeHmac(key, entry.Hash);
                     string line = JsonConvert.SerializeObject(entry, Formatting.None);
                     byte[] bytes = new UTF8Encoding(false).GetBytes(line + "\n");
                     using (FileStream fs = new FileStream(LogPath, FileMode.Append,
@@ -130,6 +158,7 @@ namespace Optimizer {
                         fs.Write(bytes, 0, bytes.Length);
                         fs.Flush(true);
                     }
+                    WriteHeadLocked(key, entry.Seq, entry.Hash);
                     return true;
                 }
             }
@@ -202,7 +231,10 @@ namespace Optimizer {
                             "(entry inserted, removed or reordered)";
                     else if (!string.Equals(e.Hash, ComputeHash(e), StringComparison.Ordinal))
                         problem = "entry hash mismatch (content was edited)";
-                    else if (key != null && e.Hmac.Length > 0 &&
+                    else if (string.IsNullOrEmpty(e.Hmac))
+                        problem = "blank HMAC (entries written by this app always " +
+                            "carry one; a blank HMAC is treated as forged)";
+                    else if (key != null &&
                              !FixedTimeEquals(e.Hmac, ComputeHmac(key, e.Hash)))
                         problem = "HMAC mismatch (entry was not written with this " +
                             "machine/user audit key)";
@@ -217,6 +249,27 @@ namespace Optimizer {
                     }
                     expectedPrev = e.Hash;
                 }
+                // Truncation check against the head anchor.
+                string anchorNote = string.Empty;
+                long anchorSeq; string anchorHash;
+                if (key != null && TryReadHeadLocked(key, out anchorSeq, out anchorHash))
+                {
+                    if (entries.Count < anchorSeq ||
+                        !string.Equals(entries[(int)anchorSeq - 1].Hash, anchorHash, StringComparison.Ordinal))
+                    {
+                        result.Ok = false;
+                        result.FirstBadSeq = entries.Count + 1;
+                        result.Message = "CHAIN TRUNCATED: head anchor expects " + anchorSeq +
+                            " entries but the log has " + entries.Count +
+                            " (tail entries were deleted or the log was replaced).";
+                        return result;
+                    }
+                    anchorNote = " Head anchor matches (no truncation).";
+                }
+                else
+                {
+                    anchorNote = " No readable head anchor, so tail truncation cannot be ruled out for this log.";
+                }
                 result.Ok = true;
                 result.Message = "Chain verified: " + entries.Count +
                     " entr" + (entries.Count == 1 ? "y" : "ies") +
@@ -224,7 +277,7 @@ namespace Optimizer {
                     (key == null
                         ? " (HMAC key not readable on this user/machine, so HMACs were not checked)."
                         : ", HMACs valid for this user/machine key.") +
-                    " Head hash: " + expectedPrev.Substring(0, 16) + "...";
+                    " Head hash: " + expectedPrev.Substring(0, 16) + "..." + anchorNote;
                 return result;
             }
         }
@@ -326,10 +379,58 @@ namespace Optimizer {
             return diff == 0;
         }
 
+        static void WriteHeadLocked(byte[] key, long seq, string hash)
+        {
+            try
+            {
+                string material = seq.ToString(CultureInfo.InvariantCulture) + "|" + hash;
+                string content = material + "|" + ComputeHmac(key, material) + "\n";
+                string temp = HeadPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, content, new UTF8Encoding(false));
+                    if (File.Exists(HeadPath)) File.Replace(temp, HeadPath, null);
+                    else File.Move(temp, HeadPath);
+                }
+                finally { if (File.Exists(temp)) File.Delete(temp); }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("AuditChainHelper.Head",
+                    "Head anchor could not be written; truncation detection degraded.",
+                    ex.GetType().Name);
+            }
+        }
+
+        static bool TryReadHeadLocked(byte[] key, out long seq, out string hash)
+        {
+            seq = 0; hash = string.Empty;
+            try
+            {
+                if (!File.Exists(HeadPath)) return false;
+                string[] parts = File.ReadAllText(HeadPath, Encoding.UTF8).Trim().Split('|');
+                if (parts.Length != 3) return false;
+                if (!long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out seq) || seq < 1)
+                    return false;
+                hash = parts[1];
+                return FixedTimeEquals(parts[2], ComputeHmac(key, parts[0] + "|" + parts[1]));
+            }
+            catch { return false; }
+        }
+
         static byte[] LoadOrCreateKeyLocked()
         {
             byte[] existing = TryLoadKeyLocked();
             if (existing != null) return existing;
+            if (File.Exists(KeyPath))
+            {
+                // Key file exists but cannot be unprotected (other user/
+                // machine or corrupt). NEVER overwrite it: that would make
+                // every existing HMAC unverifiable and enable forgery.
+                Logger.LogError("AuditChainHelper.Key",
+                    "Audit key file exists but is unreadable; refusing to overwrite it.", string.Empty);
+                return null;
+            }
             try
             {
                 byte[] key = new byte[32];
@@ -343,8 +444,7 @@ namespace Optimizer {
                 try
                 {
                     File.WriteAllBytes(temp, blob);
-                    if (File.Exists(KeyPath)) File.Replace(temp, KeyPath, null);
-                    else File.Move(temp, KeyPath);
+                    File.Move(temp, KeyPath); // create-only; never replace an existing key
                 }
                 finally
                 {

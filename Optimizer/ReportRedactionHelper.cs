@@ -37,7 +37,7 @@ namespace Optimizer {
             return "IPs " + OnOff(MaskIpAddresses) +
                    ", usernames " + OnOff(MaskUsernames) +
                    ", Wi-Fi SSID/passwords " + OnOff(MaskWifi) +
-                   ", serials " + OnOff(MaskSerials) + " (masked = hidden)";
+                   ", serials/MACs " + OnOff(MaskSerials) + ", hostname with usernames (masked = hidden)";
         }
 
         static string OnOff(bool masked)
@@ -101,8 +101,12 @@ namespace Optimizer {
             if (options.MaskWifi)
             {
                 // Labeled Wi-Fi values first (SSID / password / WPA key).
+                // SSIDs can contain spaces: consume to end of line/tag.
                 result = Regex.Replace(result,
-                    @"(?i)\b(SSID|Wi-?Fi\s+password|WPA\s*key|key\s+content)\b(\s*[:=]\s*)\S+",
+                    @"(?i)\b(SSID)\b(\s*[:=]\s*)[^\r\n<>|]+",
+                    "$1$2[Wi-Fi redacted]");
+                result = Regex.Replace(result,
+                    @"(?i)\b(Wi-?Fi\s+password|WPA\s*key|key\s+content)\b(\s*[:=]\s*)\S+",
                     "$1$2[Wi-Fi redacted]");
                 // Generic password assignments anywhere in the report.
                 result = Regex.Replace(result,
@@ -115,6 +119,10 @@ namespace Optimizer {
                 result = Regex.Replace(result,
                     @"(?i)\b(serial(?:\s+number)?|S/N|service\s+tag)\b(\s*[:=]\s*)[A-Za-z0-9][A-Za-z0-9\-]*",
                     "$1$2[serial redacted]");
+                // MAC addresses (colon or hyphen form) are device identifiers.
+                result = Regex.Replace(result,
+                    @"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b",
+                    "[MAC redacted]");
             }
 
             if (options.MaskUsernames)
@@ -132,6 +140,13 @@ namespace Optimizer {
                     @"(?<![\\\\/:A-Za-z0-9_\-\.])[A-Za-z0-9_\-\.]+\\[A-Za-z0-9_\-]+(?![\\\\A-Za-z0-9_\-\.])",
                     "[user redacted]");
                 // The current account name as a standalone word.
+                string hostName = Environment.MachineName;
+                if (!string.IsNullOrWhiteSpace(hostName) && hostName.Length >= 2)
+                {
+                    result = Regex.Replace(result,
+                        @"\b" + Regex.Escape(hostName) + @"\b",
+                        "[host redacted]", RegexOptions.IgnoreCase);
+                }
                 string userName = Environment.UserName;
                 if (!string.IsNullOrWhiteSpace(userName) && userName.Length >= 2)
                 {

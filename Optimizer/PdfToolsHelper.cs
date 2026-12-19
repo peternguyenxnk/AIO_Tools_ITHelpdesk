@@ -334,6 +334,17 @@ namespace Optimizer {
             ImagesToPdfResult result = new ImagesToPdfResult { OutputPath = outputPath };
             List<byte[]> jpegs = new List<byte[]>();
             List<Size> sizes = new List<Size>();
+            // Caps (stated in the UI): a runaway queue must not exhaust memory.
+            const int MaxImages = 200;
+            const long MaxImageBytes = 64L * 1024 * 1024;
+            const long MaxTotalBytes = 256L * 1024 * 1024;
+            long totalBytes = 0;
+            if (imagePaths != null && imagePaths.Count > MaxImages)
+            {
+                result.Error = "Too many images: " + imagePaths.Count +
+                    " selected, cap is " + MaxImages + " pages per PDF. Split the batch.";
+                return result;
+            }
             try
             {
                 foreach (string path in imagePaths)
@@ -341,6 +352,12 @@ namespace Optimizer {
                     token.ThrowIfCancellationRequested();
                     try
                     {
+                        long fileBytes = new FileInfo(path).Length;
+                        if (fileBytes > MaxImageBytes)
+                        {
+                            result.Skipped.Add(Path.GetFileName(path) + ": over the 64 MiB per-image cap");
+                            continue;
+                        }
                         byte[] jpeg;
                         Size size;
                         if (IsJpegFile(path))
@@ -358,6 +375,12 @@ namespace Optimizer {
                         {
                             result.Skipped.Add(Path.GetFileName(path) + ": could not decode");
                             continue;
+                        }
+                        totalBytes += jpeg.Length;
+                        if (totalBytes > MaxTotalBytes)
+                        {
+                            result.Skipped.Add(Path.GetFileName(path) + ": 256 MiB total cap reached, remaining images skipped");
+                            break;
                         }
                         jpegs.Add(jpeg);
                         sizes.Add(size);

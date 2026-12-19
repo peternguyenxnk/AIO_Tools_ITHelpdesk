@@ -389,7 +389,15 @@ namespace Optimizer {
                     object raw = key != null ? key.GetValue(c.ValueName, null) : null;
                     if (raw == null)
                     {
-                        if (c.PassWhenNotEqual)
+                        if (c.PassWhenNotEqual && c.CisId == "18.9.47.1" && !DefenderServicePresent())
+                        {
+                            // Absent policy + absent Defender is NOT a
+                            // pass; there is no protection to verify.
+                            c.IsCompliant = false;
+                            c.IsNotApplicable = true;
+                            c.CurrentValueText = "(Defender service not found - not assessed)";
+                        }
+                        else if (c.PassWhenNotEqual)
                         {
                             c.IsCompliant = true;
                             c.CurrentValueText = "(Not Set — Active)";
@@ -427,6 +435,17 @@ namespace Optimizer {
             }
         }
 
+        static bool DefenderServicePresent()
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Services\WinDefend", false))
+                    return key != null;
+            }
+            catch { return false; }
+        }
+
         internal static bool ApplyControl(CisControl c, out string error)
         {
             error = string.Empty;
@@ -436,7 +455,18 @@ namespace Optimizer {
                 {
                     using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + c.ServiceName, true))
                     {
-                        if (key != null) key.SetValue("Start", 4, RegistryValueKind.DWord);
+                        if (key == null)
+                        {
+                            error = "Service '" + c.ServiceName + "' is not installed; nothing was applied.";
+                            return false;
+                        }
+                        key.SetValue("Start", 4, RegistryValueKind.DWord);
+                        object verify = key.GetValue("Start");
+                        if (verify == null || Convert.ToInt32(verify) != 4)
+                        {
+                            error = "Service '" + c.ServiceName + "' Start value did not verify as Disabled (4).";
+                            return false;
+                        }
                     }
                     try
                     {
@@ -457,6 +487,12 @@ namespace Optimizer {
                 using (var key = root.CreateSubKey(c.SubKey))
                 {
                     key.SetValue(c.ValueName, c.CompliantValue, RegistryValueKind.DWord);
+                    object verify = key.GetValue(c.ValueName);
+                    if (verify == null || Convert.ToInt32(verify) != c.CompliantValue)
+                    {
+                        error = "Registry value did not verify after write (policy may override it).";
+                        return false;
+                    }
                 }
                 return true;
             }
@@ -477,7 +513,12 @@ namespace Optimizer {
                 {
                     using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + c.ServiceName, true))
                     {
-                        if (key != null) key.SetValue("Start", c.DefaultServiceStart, RegistryValueKind.DWord);
+                        if (key == null)
+                        {
+                            error = "Service '" + c.ServiceName + "' is not installed; nothing was restored.";
+                            return false;
+                        }
+                        key.SetValue("Start", c.DefaultServiceStart, RegistryValueKind.DWord);
                     }
                     return true;
                 }

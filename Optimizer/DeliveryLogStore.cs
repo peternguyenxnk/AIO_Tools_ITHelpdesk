@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Text.RegularExpressions;
 
 namespace Optimizer {
@@ -49,6 +50,9 @@ namespace Optimizer {
         [JsonProperty("nextRetryUtc")]
         public DateTime? NextRetryUtc { get; set; }
 
+        [JsonProperty("claimedUntilUtc")]
+        public DateTime? ClaimedUntilUtc { get; set; }
+
         [JsonProperty("attempts")]
         public int Attempts { get; set; }
 
@@ -87,6 +91,39 @@ namespace Optimizer {
     }
 
     internal static class DeliveryLogStore {
+        // GUI and the silent scheduled process share delivery-log.json.
+        // A named mutex (per Windows user session) serializes the
+        // read-modify-write across processes; the in-process Gate alone
+        // allowed lost updates and duplicate retries.
+        sealed class CrossProcessGuard : IDisposable {
+            Mutex _mutex;
+            bool _held;
+            internal static CrossProcessGuard Acquire()
+            {
+                CrossProcessGuard guard = new CrossProcessGuard();
+                try
+                {
+                    guard._mutex = new Mutex(false, "AIO_Tools_ITHelpdesk.DeliveryLog.v1");
+                    try { guard._held = guard._mutex.WaitOne(10000); }
+                    catch (AbandonedMutexException) { guard._held = true; }
+                    if (!guard._held)
+                        Logger.LogError("DeliveryLogStore.Lock",
+                            "Cross-process delivery-log lock timed out; proceeding unlocked.", string.Empty);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("DeliveryLogStore.Lock",
+                        "Cross-process delivery-log lock unavailable: " + ex.GetType().Name, string.Empty);
+                }
+                return guard;
+            }
+            public void Dispose()
+            {
+                try { if (_held && _mutex != null) _mutex.ReleaseMutex(); } catch { }
+                try { if (_mutex != null) _mutex.Dispose(); } catch { }
+            }
+        }
+
         internal const int MaxAttempts = 5;
         const int MaxEntries = 200;
         static readonly object Gate = new object();
@@ -106,7 +143,7 @@ namespace Optimizer {
 
         internal static List<DeliveryLogEntry> LoadAll()
         {
-            lock (Gate)
+            using (CrossProcessGuard.Acquire()) lock (Gate)
             {
                 StoreFile store = ReadStoreLocked();
                 List<DeliveryLogEntry> copy = new List<DeliveryLogEntry>(store.Entries);
@@ -118,7 +155,7 @@ namespace Optimizer {
         internal static DeliveryLogEntry Find(string id)
         {
             if (string.IsNullOrWhiteSpace(id)) return null;
-            lock (Gate)
+            using (CrossProcessGuard.Acquire()) lock (Gate)
             {
                 foreach (DeliveryLogEntry e in ReadStoreLocked().Entries)
                 {
@@ -153,7 +190,7 @@ namespace Optimizer {
         internal static DeliveryLogEntry RecordAttempt(
             string channelKey, ChannelDeliveryResult result, GeneratedAuditReport report, bool isTest)
         {
-            lock (Gate)
+            using (CrossProcessGuard.Acquire()) lock (Gate)
             {
                 StoreFile store = ReadStoreLocked();
                 DateTime now = DateTime.UtcNow;
@@ -186,10 +223,32 @@ namespace Optimizer {
             }
         }
 
+        /// <summary>Claims a retry lease (15 min) so GUI + silent process
+        /// cannot both resend the same entry. False = already claimed or
+        /// already succeeded; caller must NOT send.</summary>
+        internal static bool TryClaimRetry(string entryId)
+        {
+            using (CrossProcessGuard.Acquire()) lock (Gate)
+            {
+                StoreFile store = ReadStoreLocked();
+                foreach (DeliveryLogEntry e in store.Entries)
+                {
+                    if (!string.Equals(e.Id, entryId, StringComparison.Ordinal)) continue;
+                    if (e.Status == "Succeeded") return false;
+                    DateTime now = DateTime.UtcNow;
+                    if (e.ClaimedUntilUtc.HasValue && e.ClaimedUntilUtc.Value > now) return false;
+                    e.ClaimedUntilUtc = now.AddMinutes(15);
+                    WriteStoreLocked(store);
+                    return true;
+                }
+                return false;
+            }
+        }
+
         /// <summary>Updates an existing queued entry after a retry attempt.</summary>
         internal static DeliveryLogEntry RecordRetryOutcome(string entryId, ChannelDeliveryResult result)
         {
-            lock (Gate)
+            using (CrossProcessGuard.Acquire()) lock (Gate)
             {
                 StoreFile store = ReadStoreLocked();
                 DeliveryLogEntry entry = null;
@@ -200,6 +259,7 @@ namespace Optimizer {
                 if (entry == null) return null;
 
                 DateTime now = DateTime.UtcNow;
+                entry.ClaimedUntilUtc = null;
                 entry.Attempts = entry.Attempts + 1;
                 entry.LastAttemptUtc = now;
                 entry.Detail = SanitizeDetail(result != null ? result.Message : "Unknown result.");
@@ -238,7 +298,7 @@ namespace Optimizer {
 
         internal static void ClearFinished()
         {
-            lock (Gate)
+            using (CrossProcessGuard.Acquire()) lock (Gate)
             {
                 StoreFile store = ReadStoreLocked();
                 store.Entries.RemoveAll(e => e.Status == "Succeeded" || e.Status == "Failed");
@@ -248,7 +308,7 @@ namespace Optimizer {
 
         internal static void ClearAll()
         {
-            lock (Gate)
+            using (CrossProcessGuard.Acquire()) lock (Gate)
             {
                 WriteStoreLocked(new StoreFile());
             }

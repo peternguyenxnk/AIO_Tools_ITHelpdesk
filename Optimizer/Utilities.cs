@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -765,7 +765,7 @@ namespace Optimizer {
             {
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true))
                 {
-                    k.SetValue("Optimizer", Assembly.GetEntryAssembly().Location);
+                    k.SetValue("Optimizer", "\"" + Assembly.GetEntryAssembly().Location + "\""); // quoted: install paths with spaces must not split
                 }
             }
             catch (Exception ex)

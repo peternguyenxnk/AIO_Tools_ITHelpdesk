@@ -62,6 +62,8 @@ namespace Optimizer {
         // Home: Modern Overview dashboard (v1.0.3 Batch 5) - first tab
         TabPage overviewTab;
         OverviewPanel _overviewPanel;
+        ToggleCatalogSection _catalogGeneral;
+        ToggleCatalogSection _catalogWindows;
 
         // Remaining R2: alerts/audit, software/license, playbooks
         TabPage alertsAuditTab;
@@ -191,7 +193,7 @@ namespace Optimizer {
 
         string _noNewVersionMessage = "You already have the latest version!";
         string _betaVersionMessage = "You are using an experimental version!";
-        string _newVersionMessage = "There is a new version available! Do you want to download it now?\nApp will restart in a few seconds.";
+        string _newVersionMessage = "A new version is available. Open the GitHub Releases page to download the ZIP manually?\n(This app does not auto-download or replace itself: releases ship as a ZIP with no published hash to verify against.)";
 
         readonly string _blockedIP = "0.0.0.0";
 
@@ -201,7 +203,7 @@ namespace Optimizer {
         string _removeDesktopItemsMessage = "Are you sure you want to delete all desktop items?";
         string _removeModernAppsMessage = "Are you sure you want to uninstall the following app(s)?";
         string _errorModernAppsMessage = "The following app(s) couldn't be uninstalled:\n";
-        string _repairMessage = "Are you sure you want to reset configuration?\n\nThis will reset all your preferences, including any icons you extracted or downloaded using Integrator, but will not touch anything on your computer!";
+        string _repairMessage = "Reset this app's own data and restart?\n\nThis permanently deletes the app data folder (ProgramData\\Optimizer): settings/preferences, app logs, extracted icons, ready-made menu/script files, and startup-item backups.\n\nIt does NOT undo Windows tweaks already applied, does not remove registry/context-menu entries Integrator created, and does not touch your documents or other programs.";
         string _flushDNSMessage = "Are you sure you wish to flush the DNS cache of Windows?\n\nThis will cause internet disconnection for a moment and it may be needed a restart to function properly.";
         string _uwpRestoreMessage = "Are you sure you want to do this?";
         string _reinforcePoliciesMessage = "Are you sure you want to re-apply your current active policies?";
@@ -451,15 +453,16 @@ namespace Optimizer {
             }
         }
 
-        private void CheckForUpdate(bool silentCheck = false)
+        private async void CheckForUpdate(bool silentCheck = false)
         {
             string latestVersion;
             try
             {
-                using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
+                latestVersion = await Task.Run(() =>
                 {
-                    latestVersion = client.DownloadString(_latestVersionLink).Trim();
-                }
+                    using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
+                        return client.DownloadString(_latestVersionLink).Trim();
+                });
             }
             catch (WebException ex)
             {
@@ -507,74 +510,19 @@ namespace Optimizer {
                 _updateForm = new UpdateForm(_newVersionMessage, true, ParseChangelog(), latestVersion);
                 if (_updateForm.ShowDialog() == DialogResult.Yes)
                 {
-                    string tempFile = null;
+                    // Honest notify-only: the release asset is
+                    // AIO_Helpdesk_<Version>.zip and no hash is published, so
+                    // this app must not download/replace itself. Open the
+                    // official Releases page for a manual, verifiable update.
                     try
                     {
-                        Assembly currentAssembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
-                        if (currentAssembly == null || string.IsNullOrWhiteSpace(currentAssembly.Location))
-                        {
-                            throw new InvalidOperationException("Could not determine the current executable path.");
-                        }
-
-                        string appFile = currentAssembly.Location;
-                        string appFolder = Path.GetDirectoryName(appFile);
-                        string appExtension = Path.GetExtension(appFile);
-                        string archiveFile = Path.Combine(appFolder, "AIOTools_old" + appExtension);
-                        tempFile = Path.Combine(appFolder, "AIOTools_tmp" + appExtension);
-
-                        // Download before moving the running executable. Prefer the stable name,
-                        // and only use the legacy versioned name when the preferred asset is 404.
-                        DownloadUpdateExecutable(latestVersion, tempFile);
-
-                        bool originalMoved = false;
-                        try
-                        {
-                            if (File.Exists(archiveFile)) File.Delete(archiveFile);
-                            File.Move(appFile, archiveFile);
-                            originalMoved = true;
-                            File.Move(tempFile, appFile);
-                        }
-                        catch (Exception updateException)
-                        {
-                            if (originalMoved && !File.Exists(appFile) && File.Exists(archiveFile))
-                            {
-                                try
-                                {
-                                    File.Move(archiveFile, appFile);
-                                }
-                                catch (Exception restoreException)
-                                {
-                                    throw new IOException(
-                                        "The update failed and the original executable could not be restored. " +
-                                        "The backup remains at: " + archiveFile,
-                                        new AggregateException(updateException, restoreException));
-                                }
-                            }
-
-                            throw;
-                        }
-
-                        // BYPASS SINGLE-INSTANCE MECHANISM
-                        _trayMenu = false;
-                        if (Program.MUTEX != null)
-                        {
-                            Program.MUTEX.ReleaseMutex();
-                            Program.MUTEX.Dispose();
-                            Program.MUTEX = null;
-                        }
-
-                        Application.Restart();
+                        System.Diagnostics.Process.Start(
+                            "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases");
                     }
                     catch (Exception ex)
                     {
-                        if (!string.IsNullOrEmpty(tempFile)) TryDeleteFile(tempFile);
-                        WebException webException = ex as WebException;
-                        string message = webException == null
-                            ? ex.Message
-                            : GetWebExceptionMessage("Could not download the update", webException,
-                                webException.Data["RequestUrl"] as string);
-                        Logger.LogError("MainForm.CheckForUpdate", ex.ToString() + Environment.NewLine + message, string.Empty);
-                        FluentMessageBox.Show(message);
+                        Logger.LogError("MainForm.CheckForUpdate.OpenReleases", ex.Message, ex.StackTrace);
+                        FluentMessageBox.Show("Could not open the Releases page. Visit github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases manually.");
                     }
                 }
             }
@@ -721,6 +669,46 @@ namespace Optimizer {
                 _tweakLastKnownState[captured.Name] = captured.ToggleChecked;
                 captured.ToggleClicked += (s, e) => RecordTweakToggleChange(captured);
             }
+            MarkObsoleteLegacyTweaks();
+        }
+
+        // Legacy 69 switches load from saved Options, not live Windows
+        // state (unlike the Toggle Catalog). Obsolete features are
+        // disabled + labelled instead of pretending to work; the rest
+        // carry the saved-state honesty note in their hover (see
+        // FeatureDescriptions) and in Restore & Undo / docs.
+        void MarkObsoleteLegacyTweaks()
+        {
+            int build = 0;
+            try
+            {
+                object v = Microsoft.Win32.Registry.GetValue(
+                    @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+                    "CurrentBuild", null);
+                if (v != null) int.TryParse(v.ToString(), out build);
+            }
+            catch { }
+            bool win11 = Utilities.CurrentWindowsVersion == WindowsVersion.Windows11 || build >= 22000;
+            // HomeGroup removed in Windows 10 1803 (build 17134).
+            if (build >= 17134) DisableObsolete(homegroupSw, "HomeGroup was removed from Windows 10 1803+; this switch has no effect.");
+            // My People removed in Windows 11.
+            if (win11) DisableObsolete(peopleSw, "My People was removed from Windows 11; this switch has no effect.");
+            // Cortana app removed / unsupported on Windows 11 24H2+.
+            if (build >= 26100) DisableObsolete(cortanaSw, "Cortana was removed from Windows 11 24H2+; this switch has no effect.");
+            // Chat (Teams consumer) taskbar icon removed in Windows 11 23H2 (22631)+.
+            if (build >= 22631) DisableObsolete(chatSw, "The Chat taskbar icon was removed in Windows 11 23H2+; this switch has no effect.");
+            // News & Interests is Windows 10 only; Windows 11 uses Widgets.
+            if (win11) DisableObsolete(newsInterestsSw, "News & Interests is Windows 10 only; Windows 11 uses Widgets instead.");
+        }
+
+        void DisableObsolete(ToggleCard card, string reason)
+        {
+            if (card == null) return;
+            card.Enabled = false;
+            if (card.LabelText.IndexOf("(obsolete", StringComparison.OrdinalIgnoreCase) < 0)
+                card.LabelText = card.LabelText + " (obsolete on this Windows)";
+            card.Label.Tag = reason + " Kept visible for history; use Restore & Undo / Global Restore notes. | " +
+                "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng.";
         }
 
         static string TweakCategory(ToggleCard card)
@@ -775,6 +763,26 @@ namespace Optimizer {
                 message = "This history entry has no recorded before-state, so it cannot be undone.";
                 return false;
             }
+            if (entry.TweakId.StartsWith("catalog:", StringComparison.Ordinal))
+            {
+                string catalogId = entry.TweakId.Substring("catalog:".Length);
+                ToggleDefinition def = null;
+                foreach (ToggleDefinition candidate in ToggleCatalog.All)
+                    if (candidate.Id == catalogId) def = candidate;
+                if (def == null || def.GuidanceOnly)
+                {
+                    message = "Catalog toggle '" + catalogId + "' cannot be undone here.";
+                    return false;
+                }
+                string applyMessage;
+                bool appliedCatalog = ToggleStateReader.Apply(def, entry.OldState.Value, out applyMessage);
+                message = appliedCatalog
+                    ? "Undone: '" + def.NameEn + "' restored from live Windows state."
+                    : applyMessage;
+                if (_catalogGeneral != null) _catalogGeneral.RefreshStates();
+                if (_catalogWindows != null) _catalogWindows.RefreshStates();
+                return appliedCatalog;
+            }
             ToggleCard card;
             if (!_tweakCardsById.TryGetValue(entry.TweakId, out card) || card == null)
             {
@@ -801,18 +809,63 @@ namespace Optimizer {
                           ", for example because a confirmation was declined). The entry stays recorded.";
                 return false;
             }
-            message = "Undone: '" + name + "' is back to " + TweakUndoHelper.StateText(entry.OldState) +
-                      ". Some tweaks need a restart to fully apply.";
+            // Switch position alone is not proof the tweak reverted:
+            // handlers write Options + registry/services. At minimum the
+            // saved option must agree with the switch; live Windows state
+            // for these 69 legacy tweaks is not individually re-probed,
+            // and the message must say so instead of claiming verified.
+            message = "Switch set back: '" + name + "' is " + TweakUndoHelper.StateText(entry.OldState) +
+                      " and its handler ran. Legacy tweak state is saved-settings based and was not " +
+                      "re-probed live from Windows; some tweaks need a restart/sign-out to fully apply. " +
+                      "If the feature still behaves as before, check the tweak tab / Windows Settings.";
             return true;
         }
+
+        // Legacy switch OFF is not always the Windows default (some
+        // switches are "enable X" features whose default is ON, e.g.
+        // Game Mode / Long Paths). Global restore therefore turns OFF
+        // the "disable"-style tweaks and lists enable-style ones as
+        // kept, instead of claiming OFF == default for all 69.
+        static readonly HashSet<string> EnableStyleTweaks = new HashSet<string>
+        {
+            "gameModeSw", "longPathsSw", "enableUtcSw", "regBackupSw",
+            "loginVerboseSw", "classicPhotoViewerSw", "performanceSw"
+        };
 
         List<string> PreviewGlobalRestoreDefaults()
         {
             List<string> lines = new List<string>();
             foreach (ToggleCard card in _tweakCardsById.Values)
             {
-                if (card.ToggleChecked)
+                if (!card.ToggleChecked) continue;
+                if (EnableStyleTweaks.Contains(card.Name))
+                    lines.Add("KEPT (enable-style switch; OFF is not the Windows default): " +
+                              card.LabelText + " (" + TweakCategory(card) + ")");
+                else
                     lines.Add(card.LabelText + " (" + TweakCategory(card) + ")");
+            }
+            // Catalog toggles were previously excluded entirely. List
+            // live non-default catalog states too (read from Windows).
+            foreach (ToggleDefinition def in ToggleCatalog.All)
+            {
+                if (!def.Render || def.GuidanceOnly) continue;
+                ToggleReading reading = ToggleStateReader.Read(def);
+                bool isOn = reading.State == ToggleLiveState.On ||
+                    (reading.State == ToggleLiveState.Managed && reading.ForcedOn == true);
+                bool isOff = reading.State == ToggleLiveState.Off ||
+                    (reading.State == ToggleLiveState.Managed && reading.ForcedOn == false);
+                // Only "disable-style" catalog entries are restored by
+                // turning them ON again is wrong; catalog ON = feature
+                // enabled, so restore means returning privacy/security
+                // features that are OFF back ON is a user choice. To
+                // avoid silently re-enabling risky features (RDP,
+                // sharing), catalog items are listed for manual review
+                // and never flipped by Global Restore.
+                if (isOff)
+                    lines.Add("CATALOG (manual review, not auto-flipped): " + def.NameEn +
+                              " is OFF [" + def.Tab + "]");
+                else if (!isOn)
+                    lines.Add("CATALOG (state " + reading.State + ", not auto-flipped): " + def.NameEn);
             }
             lines.Sort(StringComparer.CurrentCultureIgnoreCase);
             return lines;
@@ -828,12 +881,24 @@ namespace Optimizer {
             {
                 if (card.ToggleChecked) onCards.Add(card);
             }
+            int keptEnableStyle = 0;
             foreach (ToggleCard card in onCards)
             {
+                if (EnableStyleTweaks.Contains(card.Name))
+                {
+                    keptEnableStyle++;
+                    results.Add("KEPT ON (enable-style; OFF is not the Windows default): " + card.LabelText);
+                    continue;
+                }
+                // Bundle undo: record each flip as its own undoable entry
+                // before flipping, so Global Restore can be undone item
+                // by item from Undo History (previously suppressed).
+                TweakUndoHelper.RecordChange(card.Name, card.LabelText,
+                    TweakCategory(card) + " (Global Restore bundle)", true, false);
                 if (SetTweakChecked(card, false))
                 {
                     succeeded++;
-                    results.Add("Restored to OFF: " + card.LabelText);
+                    results.Add("Set OFF (handler ran; legacy state not live-verified): " + card.LabelText);
                 }
                 else
                 {
@@ -841,6 +906,10 @@ namespace Optimizer {
                     results.Add("FAILED (still ON): " + card.LabelText);
                 }
             }
+            if (keptEnableStyle > 0)
+                results.Add(keptEnableStyle + " enable-style switch(es) kept ON (see Preview).");
+            results.Add("Catalog toggles are not auto-flipped by Global Restore (re-enabling RDP/sharing/recording silently would be unsafe); " +
+                        "Preview lists OFF catalog items for manual review in General / Windows Features.");
             if (includeCisDefaults)
             {
                 int cisRestored = 0;
@@ -858,6 +927,19 @@ namespace Optimizer {
             }
             OptionsHelper.SaveSettings();
             return results;
+        }
+
+        // Toggle Catalog (owner task 4): appended sections, tab order unchanged.
+        // State is read live from Windows on show/refresh, never from options.
+        void InitToggleCatalog()
+        {
+            _catalogGeneral = new ToggleCatalogSection("General");
+            universalTabLayout.Controls.Add(_catalogGeneral);
+            _catalogWindows = new ToggleCatalogSection("WindowsFeatures");
+            windows10TabLayout.Controls.Add(_catalogWindows);
+            AppLog.Info("toggle", "catalog sections added: General=" +
+                ToggleCatalog.ForTab("General").Count + " WindowsFeatures=" +
+                ToggleCatalog.ForTab("WindowsFeatures").Count);
         }
 
         private void RegBackupSw_ToggleClicked(object sender, EventArgs e)
@@ -1860,6 +1942,7 @@ namespace Optimizer {
             //InitNetworkMonitoring();
             SafeInit("LoadTranslation", LoadTranslation);
             SafeInit("EnableToggleEvents", EnableToggleEvents);
+            SafeInit("InitToggleCatalog", InitToggleCatalog);
 
             if (_initFailures.Count > 0)
                 AppLog.Warn("startup", _initFailures.Count + " init phase(s) failed and were skipped: " + string.Join(", ", _initFailures.ToArray()) + ". See app.log for stack traces.");
@@ -2040,30 +2123,26 @@ namespace Optimizer {
         }
         private void SetDNS(string[] v4, string[] v6)
         {
-            if (chkAllNics.Checked)
-            {
-                PingerHelper.SetDNSForAllNICs(v4, v6);
-            }
-            else
-            {
-                PingerHelper.SetDNS(PingerHelper.NetworkAdapters[boxAdapter.SelectedIndex].Name, v4, v6);
-            }
+            string error = chkAllNics.Checked
+                ? PingerHelper.SetDNSForAllNICs(v4, v6)
+                : PingerHelper.SetDNS(PingerHelper.NetworkAdapters[boxAdapter.SelectedIndex].Name, v4, v6);
             PingerHelper.GetActiveNetworkAdapters();
             DisplayCurrentDNS();
+            if (!string.IsNullOrEmpty(error))
+                FluentMessageBox.Show("DNS was not fully applied:\n" + error,
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void ResetDNS()
         {
-            if (chkAllNics.Checked)
-            {
-                PingerHelper.ResetDefaultDNSForAllNICs();
-            }
-            else
-            {
-                PingerHelper.ResetDefaultDNS(PingerHelper.NetworkAdapters[boxAdapter.SelectedIndex].Name);
-            }
+            string error = chkAllNics.Checked
+                ? PingerHelper.ResetDefaultDNSForAllNICs()
+                : PingerHelper.ResetDefaultDNS(PingerHelper.NetworkAdapters[boxAdapter.SelectedIndex].Name);
             PingerHelper.GetActiveNetworkAdapters();
             DisplayCurrentDNS();
+            if (!string.IsNullOrEmpty(error))
+                FluentMessageBox.Show("DNS reset was not fully applied:\n" + error,
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void ApplyCustomDNS()
@@ -2079,8 +2158,14 @@ namespace Optimizer {
                 txtDns6B.Text
             };
 
-            if (Array.Exists(customDns4, x => string.IsNullOrEmpty(x)) || Array.Exists(customDns6, x => string.IsNullOrEmpty(x)))
+            string invalid = PingerHelper.ValidateDns(customDns4, customDns6);
+            bool anyAddress = Array.Exists(customDns4, x => !string.IsNullOrWhiteSpace(x)) ||
+                              Array.Exists(customDns6, x => !string.IsNullOrWhiteSpace(x));
+            if (!anyAddress || !string.IsNullOrEmpty(invalid))
             {
+                FluentMessageBox.Show(
+                    !anyAddress ? "Enter at least one DNS address." : invalid,
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -2946,6 +3031,8 @@ namespace Optimizer {
             SetVersionLabel();
             RefreshMenuBarLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
+            if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
+            if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
         }
 
         private void GetFootprint()
@@ -3446,9 +3533,9 @@ namespace Optimizer {
                 () => { try { System.Diagnostics.Process.Start(AppLog.LogDirectory); } catch { } }));
             file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add(MenuItem("Exit", "Thoát",
-                "Closes this app. Settings already applied stay applied.",
-                "Đóng ứng dụng này. Các thiết lập đã áp dụng vẫn giữ nguyên.",
-                () => Close()));
+                "Exits this app completely (even when minimize-to-tray is on; the window X only hides to tray). Settings already applied stay applied.",
+                "Thoát hẳn ứng dụng (kể cả khi bật thu nhỏ xuống khay; nút X chỉ ẩn xuống khay). Các thiết lập đã áp dụng vẫn giữ nguyên.",
+                () => exitItem_Click(this, EventArgs.Empty)));
 
             ToolStripMenuItem view = MenuItem("View", "Xem",
                 "Jump to a main tab or show/hide the sidebar menu.",
@@ -4704,8 +4791,27 @@ namespace Optimizer {
 
         private void linkLabel4_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            HostsHelper.RestoreDefaultHosts();
-            GetHostsEntries();
+            bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            string confirm = vn
+                ? "Khôi phục tệp hosts về mặc định? Mọi mục tùy chỉnh sẽ bị xóa. Một bản sao lưu có dấu thời gian sẽ được tạo cạnh tệp hosts trước."
+                : "Restore the hosts file to default? All custom entries will be removed. A timestamped backup is written beside the hosts file first.";
+            if (FluentMessageBox.Show(confirm, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            try
+            {
+                string backup = HostsHelper.RestoreDefaultHosts();
+                GetHostsEntries();
+                FluentMessageBox.Show(vn
+                    ? "Đã khôi phục hosts mặc định." + (backup == null ? string.Empty : "\nBản sao lưu: " + backup)
+                    : "Default hosts restored." + (backup == null ? string.Empty : "\nBackup: " + backup),
+                    "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("MainForm.RestoreDefaultHosts", ex.Message, ex.StackTrace);
+                FluentMessageBox.Show((vn ? "Không khôi phục được hosts (bản sao lưu hoặc ghi tệp thất bại): " : "Hosts restore failed (backup or write failed; hosts was not overwritten without a backup): ") + ex.Message,
+                    "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void button47_Click(object sender, EventArgs e)
@@ -4816,8 +4922,15 @@ namespace Optimizer {
         {
             if (listDesktopItems.SelectedItems.Count == 1)
             {
-                IntegratorHelper.RemoveItem(listDesktopItems.SelectedItem.ToString());
+                string item = listDesktopItems.SelectedItem.ToString();
+                bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                if (FluentMessageBox.Show(vn
+                        ? "Xóa mục menu chuột phải \"" + item + "\"? Thao tác này xóa khóa registry của mục đó."
+                        : "Delete the right-click menu item \"" + item + "\"? This removes its registry key.",
+                        "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                IntegratorHelper.RemoveItem(item);
                 GetDesktopItems();
+                LoadReadyMenusState();
             }
         }
 
@@ -5195,7 +5308,13 @@ namespace Optimizer {
         {
             if (listCustomCommands.SelectedItems.Count == 1)
             {
-                IntegratorHelper.DeleteCustomCommand(listCustomCommands.SelectedItem.ToString());
+                string cmd = listCustomCommands.SelectedItem.ToString();
+                bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                if (FluentMessageBox.Show(vn
+                        ? "Xóa lệnh Run tùy chỉnh \"" + cmd + "\"? Win+R sẽ không còn chạy lệnh này."
+                        : "Delete the custom Run command \"" + cmd + "\"? Win+R will no longer launch it.",
+                        "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                IntegratorHelper.DeleteCustomCommand(cmd);
                 GetCustomCommands();
             }
         }
@@ -5769,6 +5888,15 @@ namespace Optimizer {
                         if (!string.Equals(extension, ".exe", StringComparison.OrdinalIgnoreCase) &&
                             !string.Equals(extension, ".msi", StringComparison.OrdinalIgnoreCase)) continue;
 
+                        string signer;
+                        if (!HasAuthenticodeSignature(installer, out signer))
+                        {
+                            // Never auto-run an unsigned/unverifiable download.
+                            downloadLog += "• " + Path.GetFileName(installer) + ":" + Environment.NewLine +
+                                "Downloaded but NOT auto-installed: no verifiable Authenticode signature. Verify the publisher yourself before running it." +
+                                Environment.NewLine + Environment.NewLine;
+                            continue;
+                        }
                         try
                         {
                             using (Process process = new Process())
@@ -5781,13 +5909,23 @@ namespace Optimizer {
                                 if (Path.GetFileNameWithoutExtension(installer).IndexOf("sumatra", StringComparison.OrdinalIgnoreCase) >= 0)
                                     process.StartInfo.Arguments = " -install";
 
-                                txtDownloadStatus.Text = string.Format("{0}/{1} - {2} {3} ...", installCount, downloadedInstallers.Count, OptionsHelper.TranslationList["installing"], Path.GetFileNameWithoutExtension(installer));
+                                txtDownloadStatus.Text = string.Format("{0}/{1} - {2} {3} ({4}) ...", installCount, downloadedInstallers.Count, OptionsHelper.TranslationList["installing"], Path.GetFileNameWithoutExtension(installer), signer);
                                 await process.RunAsync();
+                                int exitCode;
+                                try { exitCode = process.ExitCode; } catch { exitCode = -1; }
+                                if (exitCode != 0)
+                                {
+                                    downloadLog += "• " + Path.GetFileName(installer) + ":" + Environment.NewLine +
+                                        "Installer exited with code " + exitCode + " (not a clean success; 3010/1641 mean restart required, 1602/1223 mean cancelled)." +
+                                        Environment.NewLine + Environment.NewLine;
+                                }
                             }
                         }
                         catch (Exception ex)
                         {
                             Logger.LogError("MainForm.AutoInstall", installer + Environment.NewLine + ex.Message, ex.StackTrace);
+                            downloadLog += "• " + Path.GetFileName(installer) + ":" + Environment.NewLine +
+                                "Auto-install failed to start: " + ex.Message + Environment.NewLine + Environment.NewLine;
                         }
                     }
                 }
@@ -5809,6 +5947,25 @@ namespace Optimizer {
             }
         }
 
+        // Authenticode presence check: a signed file yields a certificate;
+        // unsigned/corrupt files throw. This proves a signature exists and
+        // names the publisher; it is not a full chain/revocation verdict,
+        // which Windows SmartScreen/UAC still performs at launch.
+        private static bool HasAuthenticodeSignature(string path, out string signer)
+        {
+            signer = string.Empty;
+            try
+            {
+                using (System.Security.Cryptography.X509Certificates.X509Certificate cert =
+                    System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(path))
+                {
+                    signer = cert.Subject;
+                    return !string.IsNullOrWhiteSpace(signer);
+                }
+            }
+            catch { return false; }
+        }
+
         private async Task<string> DownloadApp(AppInfo app, bool pref64, string downloadFolder, int appNumber, int appCount)
         {
             string temporaryFile = null;
@@ -5818,8 +5975,8 @@ namespace Optimizer {
                 if (string.IsNullOrWhiteSpace(downloadLink)) throw new InvalidOperationException("No download URL was provided.");
 
                 Uri downloadUri = new Uri(downloadLink, UriKind.Absolute);
-                if (downloadUri.Scheme != Uri.UriSchemeHttp && downloadUri.Scheme != Uri.UriSchemeHttps)
-                    throw new InvalidOperationException("Only HTTP and HTTPS installer downloads are supported.");
+                if (downloadUri.Scheme != Uri.UriSchemeHttps)
+                    throw new InvalidOperationException("Refused non-HTTPS installer download (plain HTTP can be tampered with in transit): " + downloadUri.Host);
 
                 string extension = downloadLink.IndexOf(".msi", StringComparison.OrdinalIgnoreCase) >= 0 ? ".msi" : ".exe";
                 string safeTitle = Utilities.SanitizeFileFolderName(app.Title).Trim();
@@ -6635,6 +6792,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void AddOwnerB_ToggleClicked(object sender, EventArgs e)
@@ -6649,6 +6807,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void AddCMDB_ToggleClicked(object sender, EventArgs e)
@@ -6663,6 +6822,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void DSB_ToggleClicked(object sender, EventArgs e)
@@ -6677,6 +6837,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void STB_ToggleClicked(object sender, EventArgs e)
@@ -6691,6 +6852,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void WAB_ToggleClicked(object sender, EventArgs e)
@@ -6705,6 +6867,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void SSB_ToggleClicked(object sender, EventArgs e)
@@ -6719,6 +6882,7 @@ namespace Optimizer {
             }
 
             GetDesktopItems();
+            LoadReadyMenusState(); // switch must reflect live registry, not the click
         }
 
         private void trayUnlocker_Click(object sender, EventArgs e)
@@ -6799,12 +6963,29 @@ namespace Optimizer {
             TipBubble.Toggle(picLab, null, translationList["lblLab"].ToString());
         }
 
-        private void btnRestoreUwp_Click(object sender, EventArgs e)
+        private async void btnRestoreUwp_Click(object sender, EventArgs e)
         {
-            if (FluentMessageBox.Show(_uwpRestoreMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_uwpRestoreMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            btnRestoreUwp.Enabled = false;
+            try
             {
-                UWPHelper.RestoreAllUWPApps();
+                int errors = await Task.Run(() => UWPHelper.RestoreAllUWPApps());
+                bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                string msg = errors < 0
+                    ? (vn ? "Không chạy được khôi phục ứng dụng UWP. Xem log để biết chi tiết."
+                          : "UWP restore could not run. See the log for details.")
+                    : errors == 0
+                        ? (vn ? "Đã đăng ký lại các gói UWP còn trên máy, không có lỗi. Ứng dụng đã bị xóa hẳn tệp cần cài lại từ Microsoft Store."
+                              : "Re-registered the UWP packages still on this PC with no errors. Apps whose files were deleted must be reinstalled from the Microsoft Store.")
+                        : string.Format(vn
+                            ? "Khôi phục UWP hoàn tất nhưng có {0} gói báo lỗi (thường do tệp đã bị xóa). Cài lại các ứng dụng đó từ Microsoft Store. Chi tiết trong log."
+                            : "UWP restore finished but {0} package(s) reported errors (usually deleted files). Reinstall those apps from the Microsoft Store. Details are in the log.", errors);
+                FluentMessageBox.Show(msg, "Optimizer", MessageBoxButtons.OK,
+                    errors == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                GetModernApps(!chkOnlyRemovable.Checked);
             }
+            finally { btnRestoreUwp.Enabled = true; }
         }
 
         private void btnRestartSafe_Click(object sender, EventArgs e)
@@ -6941,6 +7122,12 @@ namespace Optimizer {
         {
             if (listSystemVariables.SelectedItems.Count == 1)
             {
+                string entry = listSystemVariables.SelectedItem.ToString();
+                bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                if (FluentMessageBox.Show(vn
+                        ? "Xóa mục PATH hệ thống này?\n\n" + entry + "\n\nChương trình dựa vào mục này có thể không còn chạy được từ dòng lệnh."
+                        : "Delete this system PATH entry?\n\n" + entry + "\n\nPrograms relying on it may stop launching from the command line.",
+                        "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
                 var indexToDelete = _systemVariables.FindIndex(x => x.Equals(listSystemVariables.SelectedItem.ToString(), StringComparison.OrdinalIgnoreCase));
                 if (indexToDelete != -1)
                 {
@@ -7060,11 +7247,20 @@ namespace Optimizer {
         void InitOverviewTab()
         {
             _overviewPanel = new OverviewPanel();
+            // Quick Cleanup + Overview widget cards navigate to their
+            // existing owning tabs only; sidebar/tab order untouched.
             _overviewPanel.NavigateRequested += target =>
             {
-                if (target == "cleaner" && cleanerTab != null &&
-                    tabCollection.TabPages.Contains(cleanerTab))
-                    tabCollection.SelectedTab = cleanerTab;
+                TabPage page = null;
+                if (target == "cleaner") page = cleanerTab;
+                else if (target == "diagnostics") page = diagnosticsTab;
+                else if (target == "yara") page = yaraScannerTab;
+                else if (target == "cis") page = cisBenchmarkTab;
+                else if (target == "restore") page = restoreUndoTab;
+                else if (target == "network") page = networkMonitorTab;
+                else if (target == "security") page = browserAccountTab;
+                if (page != null && tabCollection.TabPages.Contains(page))
+                    tabCollection.SelectedTab = page;
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";
@@ -7111,7 +7307,7 @@ namespace Optimizer {
         }
 
         // Playbook step links reuse existing tabs; no duplicated tools.
-        void NavigateToPlaybookTarget(string target)
+        bool NavigateToPlaybookTarget(string target)
         {
             TabPage page = null;
             if (target == "overview") page = overviewTab;
@@ -7122,8 +7318,9 @@ namespace Optimizer {
             else if (target == "drivers") page = deviceDriverTab;
             else if (target == "software") page = softwareLicenseTab;
             else if (target == "alerts") page = alertsAuditTab;
-            if (page != null && tabCollection.TabPages.Contains(page))
-                tabCollection.SelectedTab = page;
+            if (page == null || !tabCollection.TabPages.Contains(page)) return false;
+            tabCollection.SelectedTab = page;
+            return tabCollection.SelectedTab == page;
         }
 
         void InitDeviceDriverTab()

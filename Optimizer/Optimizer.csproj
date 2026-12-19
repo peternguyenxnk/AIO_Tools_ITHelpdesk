@@ -151,6 +151,9 @@
     </Compile>
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
+    <Compile Include="ToggleCatalog.cs" />
+    <Compile Include="ToggleStateReader.cs" />
+    <Compile Include="Controls\ToggleCatalogPanel.cs" />
     <Compile Include="NetworkToolsHelper.cs" />
     <Compile Include="NetworkExtrasHelper.cs" />
     <Compile Include="Controls\NetworkToolsPanel.cs">

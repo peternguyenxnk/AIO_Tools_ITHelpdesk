@@ -180,9 +180,9 @@ namespace Optimizer {
                         foreach (var ua in ipProps.UnicastAddresses)
                         {
                             if (ua.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                            {
                                 adapter.IPv4Addresses.Add(ua.Address.ToString());
-                            }
+                            else if (ua.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+                                adapter.IPv6Addresses.Add(ua.Address.ToString());
                         }
                         foreach (var gateway in ipProps.GatewayAddresses)
                         {
@@ -881,6 +881,7 @@ namespace Optimizer {
             public bool IsReceiveOnly { get; set; }
             public bool SupportsMulticast { get; set; }
             public List<string> IPv4Addresses { get; set; } = new List<string>();
+            public List<string> IPv6Addresses { get; set; } = new List<string>();
             public List<string> Gateways { get; set; } = new List<string>();
             public List<string> DnsServers { get; set; } = new List<string>();
         }

@@ -156,8 +156,22 @@ $packageFull = [System.IO.Path]::GetFullPath($PackageDir)
 $zipFull = [System.IO.Path]::GetFullPath($ZipPath)
 $repoFull = [System.IO.Path]::GetFullPath($repoRoot)
 
-if ($packageFull -eq $repoFull -or $packageFull -eq [System.IO.Path]::GetPathRoot($packageFull)) {
-    throw "Refusing to use unsafe package directory: $packageFull"
+# Delete guard: $packageFull is recursively deleted below, so refuse
+# anything that could wipe the repo, the build output, the ZIP location,
+# a drive root, or a shallow/unrelated directory.
+function Test-IsSameOrAncestor([string] $ancestor, [string] $path) {
+    $a = $ancestor.TrimEnd('\', '/') + '\'
+    $p = $path.TrimEnd('\', '/') + '\'
+    return $p.StartsWith($a, [System.StringComparison]::OrdinalIgnoreCase)
+}
+$packageLeaf = [System.IO.Path]::GetFileName($packageFull.TrimEnd('\', '/'))
+if ($packageFull -eq [System.IO.Path]::GetPathRoot($packageFull) -or
+    (Test-IsSameOrAncestor $packageFull $repoFull) -or
+    (Test-IsSameOrAncestor $packageFull $buildOutputFull) -or
+    (Test-IsSameOrAncestor $packageFull $zipFull) -or
+    ($packageFull.TrimEnd('\', '/').Split('\').Count -lt 3) -or
+    ($packageLeaf -notmatch '^AIO_Helpdesk_\d+\.\d+\.\d+$' -and $packageLeaf -ne 'package')) {
+    throw "Refusing to use unsafe package directory (it is recursively deleted): $packageFull. Use a dedicated folder named AIO_Helpdesk_<Version>."
 }
 
 $zipLeaf = [System.IO.Path]::GetFileName($zipFull)
@@ -172,6 +186,15 @@ foreach ($required in @($optimizerExe, $optimizerConfig)) {
         throw "Build output not found: $required"
     }
 }
+
+# FileVersion must match version.txt, or the ZIP name would lie about
+# the binary inside it.
+$exeFileVersion = (Get-Item -LiteralPath $optimizerExe).VersionInfo.FileVersion
+if ([string]::IsNullOrWhiteSpace($exeFileVersion) -or
+    $exeFileVersion.Trim() -ne "$resolvedVersion.0") {
+    throw "Optimizer.exe FileVersion '$exeFileVersion' does not match version.txt '$resolvedVersion.0'. Bump AssemblyInfo/version.txt together before packaging."
+}
+Write-Host "Optimizer.exe FileVersion verified: $exeFileVersion"
 
 $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('aio-tools-yara-' + [System.Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempDir | Out-Null

@@ -11,7 +11,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       # version.txt is the single source of truth for published names:
       # exe inside ZIP AIO_Helpdesk_VERSION.exe (clean), config
@@ -39,19 +39,19 @@ jobs:
           Write-Host "Published version: $version, build stamp (UTC): $stamp"
           Write-Host "Exe inside ZIP: AIO_Helpdesk_$version.exe | CI ZIP/artifact: $zipName"
 
-      - uses: microsoft/setup-msbuild@v2
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
 
-      - uses: NuGet/setup-nuget@v2
+      - uses: NuGet/setup-nuget@296fd3ccf8528660c91106efefe2364482f86d6f # v1 (verified SHA; v2 tag unverified)
 
-      - name: Find solution file
+      - name: Resolve solution file (explicit path)
         id: find_sln
         shell: pwsh
         run: |
-          $sln = Get-ChildItem -Recurse -Filter "Optimizer.sln" | Select-Object -First 1
-          if ($null -eq $sln) { throw "Solution file Optimizer.sln not found in repository" }
-          echo "SLN_PATH=$($sln.FullName)" >> $env:GITHUB_OUTPUT
-          echo "SLN_DIR=$($sln.DirectoryName)" >> $env:GITHUB_OUTPUT
-          Write-Host "Found solution: $($sln.FullName)"
+          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'Optimizer.sln'
+          if (-not (Test-Path -LiteralPath $slnPath -PathType Leaf)) { throw "Explicit solution not found: $slnPath" }
+          echo "SLN_PATH=$slnPath" >> $env:GITHUB_OUTPUT
+          echo "SLN_DIR=$env:GITHUB_WORKSPACE" >> $env:GITHUB_OUTPUT
+          Write-Host "Solution (explicit): $slnPath"
 
       - name: Restore NuGet packages
         shell: pwsh
@@ -82,11 +82,29 @@ jobs:
             -BuildStamp $stamp
           if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
 
+
+      - name: Smoke-check packaged ZIP contents
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:GITHUB_WORKSPACE "package/${{ steps.version.outputs.ZIP_NAME }}"
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Packaged ZIP missing: $zip" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names = $archive.Entries | ForEach-Object { $_.FullName.Replace('\\','/') }
+            $version = '${{ steps.version.outputs.VERSION }}'
+            foreach ($required in @("AIO_Helpdesk_$version.exe", "AIO_Helpdesk_$version.exe.config", "tools/yara64.exe", "rules/helpdesk_template.yar", "SHA256SUMS.txt")) {
+              if ($names -notcontains $required) { throw "ZIP smoke failed, missing entry: $required" }
+            }
+            if ($names -contains 'Optimizer.exe') { throw 'ZIP smoke failed: build-name Optimizer.exe must not ship.' }
+            Write-Host "ZIP smoke OK: $($names.Count) entries"
+          } finally { $archive.Dispose() }
+
       # Artifact name = ZIP name without .zip (GitHub appends .zip when
       # downloading the artifact), so the downloaded file is uniquely
       # stamped too and never overwrites a previous build download.
       - name: Upload AIO Helpdesk CI ZIP artifact (build-stamped)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.version.outputs.ARTIFACT_NAME }}
           path: package/${{ steps.version.outputs.ZIP_NAME }}

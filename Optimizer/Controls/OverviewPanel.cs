@@ -23,7 +23,11 @@ namespace Optimizer {
     /// amber-to-red gradient plus badge when near-full/overloaded.
     /// </summary>
     public sealed class OverviewPanel : UserControl, IThemeable {
-        /// <summary>Raised with "cleaner" when Quick Cleanup is clicked.</summary>
+        /// <summary>Raised with a navigation target when Quick Cleanup
+        /// ("cleaner") or a widget card/button is clicked. Targets:
+        /// cleaner, diagnostics, yara, cis, restore, network, security.
+        /// MainForm maps each target to its existing tab; tab order is
+        /// never changed by navigation.</summary>
         public event Action<string> NavigateRequested;
 
         readonly ToolTip _tips = new ToolTip();
@@ -44,17 +48,22 @@ namespace Optimizer {
         TableLayoutPanel _summaryGrid;
         TableLayoutPanel _scoreHealth;
         TableLayoutPanel _healthGrid;
+        TableLayoutPanel _widgetsGrid;
         TableLayoutPanel _barsGrid;
         TableLayoutPanel _chartsGrid;
 
         OverviewCard[] _summaryCards;
         OverviewCard[] _healthCards;
+        OverviewCard[] _widgetCards;
+        FluentButton[] _widgetButtons;
+        Panel[] _widgetHosts;
         LiveBar[] _bars;
         ScoreCard _scoreCard;
         DualChart _chartCpu;
         DualChart _chartEnv;
 
         OverviewHealthHelper.OverviewSnapshot _snapshot;
+        OverviewHealthHelper.WidgetData _widgets;
         bool _collecting;
         bool _sampling;
         bool _paused;
@@ -93,15 +102,28 @@ namespace Optimizer {
 
             _timer.Interval = 1000;
             _timer.Tick += (s, e) => SampleLive();
-            _timer.Start();
+            // Realtime 1 s sampling runs only while Overview is the
+            // visible tab: the timer itself stops when hidden (not
+            // just guarded in SampleLive), so a background tab costs
+            // no wake-ups, WMI queries or chart churn.
+            if (Visible) _timer.Start();
             // No async work in the constructor before the handle exists
             // (Dashboard stuck-"Sampling..." lesson): start on handle /
             // visibility, and every entry point re-checks its guards.
             HandleCreated += (s, e) => { ApplyLayout(); EnsureStatic(); SampleLive(); };
             VisibleChanged += (s, e) =>
             {
-                if (Visible) { EnsureStatic(); SampleLive(); }
-                else _needsWarmup = true;
+                if (Visible)
+                {
+                    if (!_timer.Enabled) _timer.Start();
+                    EnsureStatic();
+                    SampleLive();
+                }
+                else
+                {
+                    _timer.Stop();
+                    _needsWarmup = true;
+                }
             };
             Resize += (s, e) => ApplyLayout();
         }
@@ -115,12 +137,12 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 6,
+                RowCount = 7,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
             };
             _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 7; i++)
                 _root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(60)));
 
             _header = BuildHeader();
@@ -159,11 +181,51 @@ namespace Optimizer {
             };
             _root.Controls.Add(_scoreHealth, 0, 2);
 
+            // Widget row: Benchmark/Diagnostics, YARA, CIS, Restore/
+            // Undo, Network, Security posture. Real data only (see
+            // OverviewHealthHelper.CollectWidgets); click card or its
+            // button to open the owning tab. Classified separately
+            // from the health cards so each widget is easy to trace.
+            _widgetsGrid = Grid();
+            _widgetCards = new OverviewCard[6];
+            _widgetButtons = new FluentButton[6];
+            _widgetHosts = new Panel[6];
+            Color[] widgetAccents =
+            {
+                Color.FromArgb(167, 139, 250), Color.FromArgb(244, 114, 182),
+                Color.FromArgb(56, 189, 248), Color.FromArgb(74, 222, 128),
+                Color.FromArgb(34, 211, 238), Color.FromArgb(251, 191, 36)
+            };
+            string[] widgetTargets =
+                { "diagnostics", "yara", "cis", "restore", "network", "security" };
+            for (int i = 0; i < _widgetCards.Length; i++)
+            {
+                string target = widgetTargets[i];
+                _widgetCards[i] = new OverviewCard(widgetAccents[i], false)
+                { Dock = DockStyle.Fill, Cursor = Cursors.Hand };
+                _widgetCards[i].Click += (sender, e) => Navigate(target);
+                _widgetButtons[i] = PanelUi.Button(
+                    WidgetButtonText(i), 150, ButtonKind.Subtle,
+                    () => Navigate(target));
+                _widgetButtons[i].Dock = DockStyle.Bottom;
+                _widgetButtons[i].Height = Draw.SI(30);
+                _widgetButtons[i].Margin = new Padding(Draw.SI(5), 0, Draw.SI(5), Draw.SI(5));
+                _widgetHosts[i] = new Panel
+                {
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(0),
+                    Padding = new Padding(0)
+                };
+                _widgetHosts[i].Controls.Add(_widgetCards[i]);
+                _widgetHosts[i].Controls.Add(_widgetButtons[i]);
+            }
+            _root.Controls.Add(_widgetsGrid, 0, 3);
+
             _barsGrid = Grid();
             _bars = new LiveBar[6];
             for (int i = 0; i < _bars.Length; i++)
                 _bars[i] = new LiveBar { Dock = DockStyle.Fill };
-            _root.Controls.Add(_barsGrid, 0, 3);
+            _root.Controls.Add(_barsGrid, 0, 4);
 
             _chartsGrid = Grid();
             _chartCpu = new DualChart { Dock = DockStyle.Fill };
@@ -174,14 +236,14 @@ namespace Optimizer {
             Hover(_chartEnv,
                 "Last 60 seconds: temperature (disk sensor or ACPI thermal zone when exposed, otherwise no line), RAM load (%) and disk throughput (MB/s). A missing temperature line means no sensor is exposed - it is never estimated.",
                 "60 giây gần nhất: nhiệt độ (cảm biến ổ đĩa hoặc vùng nhiệt ACPI nếu có, không có thì không vẽ đường), tải RAM (%) và thông lượng ổ đĩa (MB/s). Thiếu đường nhiệt độ nghĩa là không có cảm biến - không bao giờ ước lượng.");
-            _root.Controls.Add(_chartsGrid, 0, 4);
+            _root.Controls.Add(_chartsGrid, 0, 5);
 
             _statusLabel = PanelUi.Label(L("Loading overview…", "Đang tải tổng quan…"), 9f, Typography.Weight.Regular, true);
             _statusLabel.AutoSize = false;
             _statusLabel.Dock = DockStyle.Fill;
             _statusLabel.AutoEllipsis = true;
             _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _root.Controls.Add(_statusLabel, 0, 5);
+            _root.Controls.Add(_statusLabel, 0, 6);
 
             Controls.Add(_root);
             SetPlaceholderCards();
@@ -252,11 +314,8 @@ namespace Optimizer {
             Hover(_adminBadge,
                 "Whether this app is running with administrator rights (checked with WindowsPrincipal). Some readings and fixes need admin; this app normally runs elevated.",
                 "Ứng dụng có đang chạy với quyền quản trị hay không (kiểm tra bằng WindowsPrincipal). Một số thông tin và sửa chữa cần quyền admin; ứng dụng này thường chạy nâng quyền.");
-            _cleanupBtn = PanelUi.Button("Quick Cleanup", 150, ButtonKind.Primary, () =>
-            {
-                Action<string> handler = NavigateRequested;
-                if (handler != null) handler("cleaner");
-            });
+            _cleanupBtn = PanelUi.Button("Quick Cleanup", 150, ButtonKind.Primary,
+                () => Navigate("cleaner"));
             Hover(_cleanupBtn,
                 "Open the Cleaner tab to free space (temp files, browser caches, recycle bin). Nothing is deleted by this button itself.",
                 "Mở tab Cleaner để giải phóng dung lượng (file tạm, cache trình duyệt, thùng rác). Nút này tự nó không xóa gì cả.");
@@ -275,6 +334,25 @@ namespace Optimizer {
 
             header.Tag = new Control[] { titles, actions };
             return header;
+        }
+
+        void Navigate(string target)
+        {
+            Action<string> handler = NavigateRequested;
+            if (handler != null) handler(target);
+        }
+
+        static string WidgetButtonText(int index)
+        {
+            switch (index)
+            {
+                case 0: return L("Open Diagnostics", "Mở Chẩn đoán");
+                case 1: return L("Open YARA Scanner", "Mở Máy quét YARA");
+                case 2: return L("Open CIS Checklist", "Mở Danh sách CIS");
+                case 3: return L("Open Restore & Undo", "Mở Khôi phục & Hoàn tác");
+                case 4: return L("Open Network Monitor", "Mở Giám sát mạng");
+                default: return L("Open Account Security", "Mở Bảo mật tài khoản");
+            }
         }
 
         void Hover(Control control, string en, string vn)
@@ -310,7 +388,7 @@ namespace Optimizer {
                 _header.Controls.Clear();
                 _header.ColumnStyles.Clear();
                 _header.RowStyles.Clear();
-                int headerH, summaryH, scoreHealthH, barsH, chartsH;
+                int headerH, summaryH, scoreHealthH, widgetsH, barsH, chartsH;
                 if (mode == 0)
                 {
                     _header.ColumnCount = 1;
@@ -322,10 +400,12 @@ namespace Optimizer {
                     _header.Controls.Add(headerParts[1], 0, 1);
                     headerH = 118;
                     FillGrid(_summaryGrid, _summaryCards, 2);
-                    summaryH = 4 * 82;
+                    summaryH = 4 * 98;
                     FillScoreHealth(1);
-                    scoreHealthH = 238 + 3 * 122;
+                    scoreHealthH = 258 + 3 * 132;
                     FillGrid(_healthGrid, _healthCards, 2);
+                    FillGrid(_widgetsGrid, _widgetHosts, 2);
+                    widgetsH = 3 * 150;
                     FillGrid(_barsGrid, _bars, 2);
                     barsH = 3 * 104;
                     FillGrid(_chartsGrid, new Control[] { _chartCpu, _chartEnv }, 1);
@@ -344,10 +424,12 @@ namespace Optimizer {
                     if (mode == 2)
                     {
                         FillGrid(_summaryGrid, _summaryCards, 8);
-                        summaryH = 96;
+                        summaryH = 118;
                         FillScoreHealth(2);
-                        scoreHealthH = 252;
+                        scoreHealthH = 272;
                         FillGrid(_healthGrid, _healthCards, 3);
+                        FillGrid(_widgetsGrid, _widgetHosts, 6);
+                        widgetsH = 158;
                         FillGrid(_barsGrid, _bars, 6);
                         barsH = 118;
                         FillGrid(_chartsGrid, new Control[] { _chartCpu, _chartEnv }, 2);
@@ -356,17 +438,19 @@ namespace Optimizer {
                     else
                     {
                         FillGrid(_summaryGrid, _summaryCards, 4);
-                        summaryH = 2 * 88;
+                        summaryH = 2 * 104;
                         FillScoreHealth(2);
-                        scoreHealthH = 268;
+                        scoreHealthH = 288;
                         FillGrid(_healthGrid, _healthCards, 3);
+                        FillGrid(_widgetsGrid, _widgetHosts, 3);
+                        widgetsH = 2 * 150;
                         FillGrid(_barsGrid, _bars, 3);
                         barsH = 2 * 108;
                         FillGrid(_chartsGrid, new Control[] { _chartCpu, _chartEnv }, 2);
                         chartsH = 248;
                     }
                 }
-                int[] heights = { headerH, summaryH, scoreHealthH, barsH, chartsH, 30 };
+                int[] heights = { headerH, summaryH, scoreHealthH, widgetsH, barsH, chartsH, 30 };
                 int total = 0;
                 for (int i = 0; i < heights.Length; i++)
                 {
@@ -443,8 +527,11 @@ namespace Optimizer {
             UpdateAdminBadge(_snapshot != null
                 ? _snapshot.IsAdministrator
                 : OverviewHealthHelper.IsAdministrator());
+            for (int i = 0; i < _widgetButtons.Length; i++)
+                _widgetButtons[i].Text = WidgetButtonText(i);
             if (_snapshot != null) RenderSnapshot();
             else SetPlaceholderCards();
+            RenderWidgets();
             _chartCpu.SetTitle(L("CPU load + reported clock - last 60 s",
                 "Tải CPU + xung nhịp báo cáo - 60 giây gần nhất"));
             _chartEnv.SetTitle(L("Temperature + RAM + disk throughput - last 60 s",
@@ -485,6 +572,17 @@ namespace Optimizer {
                     L("Reading…", "Đang đọc…"), "INFO", 3, null);
             _scoreCard.SetData(-1, L("Reading machine…", "Đang đọc thông tin máy…"),
                 new string[0], string.Empty);
+            string[] widgetTitles =
+            {
+                L("Benchmark / Diagnostics", "Benchmark / Chẩn đoán"),
+                "YARA", L("CIS Score", "Điểm CIS"),
+                L("Restore / Undo", "Khôi phục / Hoàn tác"),
+                L("Network", "Mạng"),
+                L("Security Posture", "Tư thế bảo mật")
+            };
+            for (int i = 0; i < _widgetCards.Length; i++)
+                _widgetCards[i].SetData(widgetTitles[i], "—",
+                    L("Reading…", "Đang đọc…"), "INFO", 3, null);
             SetBarPlaceholders();
         }
 
@@ -538,6 +636,7 @@ namespace Optimizer {
                 ApplyTheme(ThemeManager.Current);
                 _layoutMode = -1;
                 ApplyLayout();
+                if (Visible && !_timer.Enabled) _timer.Start();
                 EnsureStatic();
                 SampleLive();
                 Invalidate(true);
@@ -567,8 +666,13 @@ namespace Optimizer {
             Task.Run(() =>
             {
                 OverviewHealthHelper.OverviewSnapshot snap = null;
+                OverviewHealthHelper.WidgetData widgets = null;
                 Exception error = null;
-                try { snap = OverviewHealthHelper.Collect(); }
+                try
+                {
+                    snap = OverviewHealthHelper.Collect();
+                    widgets = OverviewHealthHelper.CollectWidgets();
+                }
                 catch (Exception ex) { error = ex; }
                 PanelUi.Ui(this, () =>
                 {
@@ -583,10 +687,12 @@ namespace Optimizer {
                         return;
                     }
                     _snapshot = snap;
+                    _widgets = widgets;
                     _staticLoaded = true;
                     OverviewHealthHelper.Score(_snapshot, _lastRamPercent);
                     _lastScore = -1;
                     RenderSnapshot();
+                    RenderWidgets();
                     if (manual)
                         _statusLabel.Text = L("Refreshed ", "Đã làm mới ") +
                             snap.CollectedLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -632,8 +738,17 @@ namespace Optimizer {
                     : L("capacity not exposed", "không đọc được dung lượng")));
             SetSummary(5, "GPU",
                 s.GpuName.Length > 0 ? s.GpuName : L("Not exposed", "Không đọc được"),
-                s.GpuDetail.Length > 0 ? s.GpuDetail
-                    : L("adapter detail not exposed", "không đọc được chi tiết card"));
+                s.GpuName.Length == 0
+                    ? L("adapter not exposed by WMI (VM/basic display?) - not estimated",
+                        "WMI không cung cấp card (VM/màn hình cơ bản?) - không ước lượng")
+                    : (s.GpuDriver.Length > 0
+                          ? L("driver ", "driver ") + s.GpuDriver
+                          : L("driver not exposed", "không đọc được driver")) +
+                      (s.GpuMemoryBytes > 0
+                          ? " · " + L("reported memory ", "bộ nhớ báo cáo ") +
+                            GiB(s.GpuMemoryBytes) + giB +
+                            L(" (shared on integrated)", " (chia sẻ nếu tích hợp)")
+                          : string.Empty));
             SetSummary(6, L("Battery", "Pin"),
                 !s.BatteryPresent ? L("No battery", "Không có pin")
                     : s.BatteryPercent >= 0 ? s.BatteryPercent + "%" : "—",
@@ -673,25 +788,29 @@ namespace Optimizer {
                 s.PhysicalCores > 0
                     ? s.PhysicalCores + " / " + s.LogicalProcessors
                     : s.LogicalProcessors.ToString(CultureInfo.InvariantCulture),
-                L("physical cores / logical threads. Live load in the bar below.",
-                  "lõi vật lý / luồng logic. Tải trực tiếp ở thanh bên dưới."),
-                "PASS", 0, null);
+                L("physical cores / logical threads. Identity only - not a health verdict; live load in the bar below.",
+                  "lõi vật lý / luồng logic. Chỉ là thông tin - không phải kết luận sức khỏe; tải trực tiếp ở thanh bên dưới."),
+                "INFO", 3, null);
             _healthCards[1].SetData("RAM",
                 s.RamTotalBytes > 0 ? GiB(s.RamTotalBytes) + " GiB" : "—",
                 (s.RamModules > 0 ? s.RamModules + L(" stick(s). ", " thanh. ") : string.Empty) +
                 L("Live use in the bar below.", "Mức dùng trực tiếp ở thanh bên dưới."),
-                _lastRamPercent.HasValue && _lastRamPercent.Value >= 95 ? "CRIT"
-                    : _lastRamPercent.HasValue && _lastRamPercent.Value >= 90 ? "WARN" : "PASS",
-                _lastRamPercent.HasValue && _lastRamPercent.Value >= 95 ? 2
-                    : _lastRamPercent.HasValue && _lastRamPercent.Value >= 90 ? 1 : 0,
+                !_lastRamPercent.HasValue ? "INFO"
+                    : _lastRamPercent.Value >= 95 ? "CRIT"
+                    : _lastRamPercent.Value >= 90 ? "WARN" : "PASS",
+                !_lastRamPercent.HasValue ? 3
+                    : _lastRamPercent.Value >= 95 ? 2
+                    : _lastRamPercent.Value >= 90 ? 1 : 0,
                 _lastRamPercent.HasValue ? (double?)(_lastRamPercent.Value / 100.0) : null);
 
             string diskBadge; int diskSeverity;
             if (s.SmartFailurePredicted || s.DiskHealthStatus == 2)
             { diskBadge = "CRIT"; diskSeverity = 2; }
             else if (s.DiskHealthStatus == 1) { diskBadge = "WARN"; diskSeverity = 1; }
-            else if (s.DiskHealthStatus == 0 || s.SmartExposed)
+            else if (s.DiskHealthStatus == 0)
             { diskBadge = "PASS"; diskSeverity = 0; }
+            else if (s.SmartExposed)
+            { diskBadge = "INFO"; diskSeverity = 3; }
             else { diskBadge = "INFO"; diskSeverity = 3; }
             _healthCards[2].SetData(L("Disk health", "Sức khỏe ổ đĩa"),
                 diskBadge == "PASS" ? L("Healthy", "Khỏe")
@@ -754,11 +873,14 @@ namespace Optimizer {
                 s.BatteryPresent && s.BatteryPercent >= 0
                     ? (double?)(s.BatteryPercent / 100.0) : null);
 
-            string drvBadge = s.DriverProblemCount >= 3 ? "CRIT"
+            string drvBadge = !s.DriverProbeOk ? "INFO"
+                : s.DriverProblemCount >= 3 ? "CRIT"
                 : s.DriverProblemCount > 0 ? "WARN" : "PASS";
-            int drvSeverity = drvBadge == "CRIT" ? 2 : drvBadge == "WARN" ? 1 : 0;
+            int drvSeverity = drvBadge == "CRIT" ? 2 : drvBadge == "WARN" ? 1 : drvBadge == "INFO" ? 3 : 0;
             _healthCards[5].SetData(L("Drivers", "Driver"),
-                s.DriverProblemCount == 0
+                !s.DriverProbeOk
+                    ? L("Probe failed", "Kiểm tra thất bại")
+                    : s.DriverProblemCount == 0
                     ? L("No errors", "Không có lỗi")
                     : s.DriverProblemCount + L(" problem(s)", " lỗi"),
                 (s.DriverProblemNames.Count > 0
@@ -804,6 +926,218 @@ namespace Optimizer {
                   "  ·  bắt đầu 100, chỉ trừ vấn đề đo được"),
                 lines.ToArray(), notText);
             _lastScore = s.Score;
+        }
+
+
+        // ---------------------------------------------------------- widgets
+        // One card per widget, classified in the same order as the
+        // buttons/targets in BuildUi. Every value comes from
+        // OverviewHealthHelper.CollectWidgets / the snapshot; unknown
+        // renders as INFO + "Not run yet"/N/A, never a guessed score.
+
+        void RenderWidgets()
+        {
+            if (_widgetCards == null) return;
+            OverviewHealthHelper.WidgetData w = _widgets;
+            OverviewHealthHelper.OverviewSnapshot s = _snapshot;
+            if (w == null)
+            {
+                // Placeholders already set; keep titles in current language.
+                if (s == null) return;
+                w = new OverviewHealthHelper.WidgetData();
+            }
+
+            // 0 Benchmark / Diagnostics: last stored suite result.
+            if (!w.DiagHasRun)
+            {
+                SetWidget(0, L("Benchmark / Diagnostics", "Benchmark / Chẩn đoán"),
+                    L("Not run yet", "Chưa chạy"),
+                    L("No diagnostics suite recorded. Open Diagnostics and run a suite; the last result will appear here.",
+                      "Chưa ghi nhận bộ chẩn đoán nào. Mở Chẩn đoán và chạy một bộ; kết quả gần nhất sẽ hiện ở đây."),
+                    "INFO", 3, null);
+            }
+            else
+            {
+                int total = (w.DiagPass > 0 ? w.DiagPass : 0) +
+                    (w.DiagWarn > 0 ? w.DiagWarn : 0) +
+                    (w.DiagFail > 0 ? w.DiagFail : 0);
+                int sev = total == 0 ? 3 : w.DiagFail > 0 ? 2 : w.DiagWarn > 0 ? 1 : 0;
+                SetWidget(0, L("Benchmark / Diagnostics", "Benchmark / Chẩn đoán"),
+                    w.DiagStatus.Length > 0 ? w.DiagStatus : w.DiagTitle,
+                    w.DiagTitle + " · " +
+                    w.DiagLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) +
+                    L(". Pass rate is shown, not an invented benchmark score.",
+                      ". Hiển thị tỉ lệ đạt, không phải điểm benchmark bịa."),
+                    sev == 2 ? "CRIT" : sev == 1 ? "WARN" : sev == 3 ? "INFO" : "PASS", sev,
+                    total > 0 && w.DiagPass >= 0
+                        ? (double?)(w.DiagPass / (double)total) : null);
+            }
+
+            // 1 YARA: engine, rules, last recorded findings.
+            if (!w.YaraEngineFound)
+            {
+                SetWidget(1, "YARA",
+                    L("Engine not found", "Không tìm thấy engine"),
+                    L("yara64.exe not found in tools\\ or PATH. Rules found: ",
+                      "Không thấy yara64.exe trong tools\\ hoặc PATH. Số rule: ") +
+                    (w.YaraRuleCount >= 0 ? w.YaraRuleCount.ToString(CultureInfo.InvariantCulture) : "—") +
+                    L(". Open the scanner to set it up.", ". Mở máy quét để thiết lập."),
+                    "WARN", 1, null);
+            }
+            else if (!w.YaraHasLast)
+            {
+                SetWidget(1, "YARA",
+                    L("Not scanned yet", "Chưa quét"),
+                    (w.YaraEngineVersion.Length > 0 ? w.YaraEngineVersion + " · " : string.Empty) +
+                    w.YaraRuleCount + L(" rule file(s). No scan recorded yet.",
+                        " file rule. Chưa ghi nhận lần quét nào."),
+                    "INFO", 3, null);
+            }
+            else
+            {
+                int sev = w.YaraLastFindings > 0 ? 2 : w.YaraLastFindings == 0 ? 0 : 3;
+                SetWidget(1, "YARA",
+                    w.YaraLastFindings >= 0
+                        ? w.YaraLastFindings + L(" match(es)", " kết quả khớp")
+                        : L("Last scan recorded", "Đã ghi nhận lần quét"),
+                    (w.YaraEngineVersion.Length > 0 ? w.YaraEngineVersion + " · " : string.Empty) +
+                    w.YaraRuleCount + L(" rule file(s) · last ", " file rule · lần cuối ") +
+                    w.YaraLastLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    sev == 2 ? "CRIT" : sev == 0 ? "PASS" : "INFO", sev, null);
+            }
+
+            // 2 CIS app score (existing helper probe, equal weights).
+            if (!w.CisProbed || w.CisPercent < 0)
+            {
+                SetWidget(2, L("CIS Score", "Điểm CIS"), "N/A",
+                    L("CIS probe returned no applicable controls. Open the checklist to see why.",
+                      "Kiểm tra CIS không có mục áp dụng nào. Mở danh sách để xem lý do."),
+                    "INFO", 3, null);
+            }
+            else
+            {
+                int sev = w.CisPercent >= 80 ? 0 : w.CisPercent >= 60 ? 1 : 2;
+                SetWidget(2, L("CIS Score", "Điểm CIS"),
+                    w.CisPercent + " / 100",
+                    w.CisPass + L(" pass · ", " đạt · ") + w.CisFail +
+                    L(" fail · ", " không đạt · ") + w.CisNotApplicable +
+                    L(" N/A (excluded). App score over probed controls, not a CIS compliance claim.",
+                      " N/A (đã loại). Điểm ứng dụng trên các mục đã kiểm, không phải tuyên bố tuân thủ CIS."),
+                    sev == 0 ? "PASS" : sev == 1 ? "WARN" : "CRIT", sev,
+                    w.CisPercent / 100.0);
+            }
+
+            // 3 Restore points + undoable changes.
+            if (w.RestorePointCount < 0 && w.UndoableCount < 0)
+            {
+                SetWidget(3, L("Restore / Undo", "Khôi phục / Hoàn tác"), "N/A",
+                    L("Restore-point list could not be read. Open Restore & Undo for detail.",
+                      "Không đọc được danh sách điểm khôi phục. Mở Khôi phục & Hoàn tác để xem chi tiết."),
+                    "INFO", 3, null);
+            }
+            else
+            {
+                bool restoreStale = w.RestoreHasLatest &&
+                    (DateTime.Now - w.RestoreLatestLocal).TotalDays > 30;
+                int sev = w.RestorePointCount == 0 || restoreStale ? 1 : 0;
+                SetWidget(3, L("Restore / Undo", "Khôi phục / Hoàn tác"),
+                    w.RestorePointCount >= 0
+                        ? w.RestorePointCount + L(" restore point(s)", " điểm khôi phục")
+                        : L("Points unknown", "Không rõ điểm khôi phục"),
+                    (w.RestoreHasLatest
+                        ? L("Latest ", "Mới nhất ") +
+                          w.RestoreLatestLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " · "
+                        : string.Empty) +
+                    (w.UndoableCount >= 0
+                        ? w.UndoableCount + L(" undoable tweak change(s).",
+                              " thay đổi tweak có thể hoàn tác.")
+                        : L("Undo history unknown.", "Không rõ lịch sử hoàn tác.")),
+                    sev == 1 ? "WARN" : "PASS", sev, null);
+            }
+
+            // 4 Network: primary adapter IP/gateway/gateway latency.
+            if (w.NetIp.Length == 0)
+            {
+                SetWidget(4, L("Network", "Mạng"),
+                    L("No active adapter", "Không có adapter hoạt động"),
+                    L("No up adapter with IPv4 + gateway was found. Open Network Monitor for detail.",
+                      "Không thấy adapter đang hoạt động có IPv4 + gateway. Mở Giám sát mạng để xem chi tiết."),
+                    "WARN", 1, null);
+            }
+            else
+            {
+                SetWidget(4, L("Network", "Mạng"), w.NetIp,
+                    w.NetAdapter + L(" · gateway ", " · gateway ") + w.NetGateway +
+                    (w.NetLatencyMs >= 0
+                        ? " · " + w.NetLatencyMs + L(" ms to gateway", " ms tới gateway")
+                        : L(" · gateway latency unknown", " · không rõ độ trễ gateway")) +
+                    (w.NetSpeedBps > 0
+                        ? " · " + (w.NetSpeedBps / 1000000) + " Mbps"
+                        : string.Empty),
+                    w.NetLatencyMs < 0 ? "INFO" : w.NetLatencyMs > 100 ? "WARN" : "PASS",
+                    w.NetLatencyMs < 0 ? 3 : w.NetLatencyMs > 100 ? 1 : 0, null);
+            }
+
+            // 5 Security posture summary from probed snapshot + widgets.
+            if (s == null)
+            {
+                SetWidget(5, L("Security Posture", "Tư thế bảo mật"), "—",
+                    L("Reading…", "Đang đọc…"), "INFO", 3, null);
+            }
+            else
+            {
+                int issues = 0;
+                List<string> notes = new List<string>();
+                notes.Add(s.IsAdministrator
+                    ? L("running as administrator", "đang chạy quyền quản trị")
+                    : L("standard user", "người dùng thường"));
+                if (s.TpmEnabled.HasValue && s.TpmActivated.HasValue)
+                {
+                    bool tpmOk = s.TpmEnabled.Value && s.TpmActivated.Value;
+                    if (!tpmOk) issues++;
+                    notes.Add(tpmOk ? L("TPM on", "TPM bật")
+                        : L("TPM off/not activated", "TPM tắt/chưa kích hoạt"));
+                }
+                else notes.Add(L("TPM not counted", "TPM không tính"));
+                if (s.DriverProblemCount > 0)
+                {
+                    issues++;
+                    notes.Add(s.DriverProblemCount +
+                        L(" driver problem(s)", " lỗi driver"));
+                }
+                if (w.CisProbed && w.CisFail > 0)
+                {
+                    // CIS fails must count toward the posture verdict;
+                    // previously they were noted but severity stayed PASS.
+                    issues++;
+                    notes.Add(w.CisFail + L(" CIS fail(s)", " mục CIS không đạt"));
+                }
+                if (!s.DriverProbeOk)
+                    notes.Add(L("driver probe failed (not counted)", "kiểm tra driver thất bại (không tính)"));
+                if (w.YaraLastFindings > 0)
+                {
+                    issues++;
+                    notes.Add(w.YaraLastFindings + L(" YARA match(es)", " kết quả YARA khớp"));
+                }
+                int sev = issues >= 2 ? 2 : issues == 1 ? 1 : 0;
+                SetWidget(5, L("Security Posture", "Tư thế bảo mật"),
+                    sev == 0 ? L("No probed issues", "Không có vấn đề đo được")
+                        : issues + L(" issue(s) to review", " vấn đề cần xem"),
+                    string.Join(" · ", notes.ToArray()) +
+                    L(". Summary of probed signals only - open Account Security / CIS / YARA for detail.",
+                      ". Chỉ tóm tắt tín hiệu đo được - mở Bảo mật tài khoản / CIS / YARA để xem chi tiết."),
+                    sev == 0 ? "PASS" : sev == 1 ? "WARN" : "CRIT", sev, null);
+            }
+        }
+
+        void SetWidget(int index, string title, string value, string detail,
+            string badge, int severity, double? fraction)
+        {
+            _widgetCards[index].SetData(title, value, detail, badge, severity, fraction);
+            _tips.SetToolTip(_widgetCards[index],
+                title + " [" + badge + "]\r\n" + value + "\r\n" + detail +
+                L("\r\nClick to open the owning tab.",
+                  "\r\nBấm để mở tab tương ứng."));
         }
 
         static string GiB(long bytes)
@@ -878,7 +1212,10 @@ namespace Optimizer {
                 snap.CpuPercent.HasValue ? (double?)(snap.CpuPercent.Value / 100.0) : null,
                 snap.CpuPercent.HasValue ? Pct(snap.CpuPercent.Value) : "—",
                 snap.CpuPercent.HasValue
-                    ? Environment.ProcessorCount + L(" logical threads", " luồng logic")
+                    ? (_snapshot != null && _snapshot.LogicalProcessors > 0
+                          ? _snapshot.LogicalProcessors
+                          : Environment.ProcessorCount) +
+                      L(" logical threads", " luồng logic")
                     : L("warming up / unavailable", "đang khởi động / không đọc được"));
 
             _bars[1].SetValue(
@@ -994,6 +1331,7 @@ namespace Optimizer {
                     (snap.Warnings.Count > 0
                         ? " · " + snap.Warnings.Count + L(" sampling warning(s)", " cảnh báo lấy mẫu")
                         : string.Empty);
+                _tips.SetToolTip(_statusLabel, _statusLabel.Text);
             }
         }
 
@@ -1179,16 +1517,25 @@ namespace Optimizer {
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
 
             int barH = _fraction.HasValue ? Draw.SI(8) : 0;
-            int detailH = Math.Max(Draw.SI(26), b.Height - Draw.SI(66) - barH);
+            // Value wraps to two lines (long machine/GPU/disk names were
+            // ellipsised to "Parallels Internationa..." on one line) and
+            // the font shrinks one step when the value is long, so the
+            // full name stays readable; tooltip still carries full text.
+            float valueSize = _compact ? 12.5f : 15f;
+            if (CardValue.Length > 34) valueSize -= 2f;
+            else if (CardValue.Length > 24) valueSize -= 1f;
+            int detailY = b.Y + Draw.SI(66);
+            int detailH = Math.Max(Draw.SI(22),
+                b.Height - Draw.SI(74) - barH);
             OverviewPaint.Text(g, CardValue,
-                Typography.Get(_compact ? 12.5f : 15f, Typography.Weight.Display),
-                new Rectangle(x, b.Y + Draw.SI(29), w, Draw.SI(26)),
+                Typography.Get(valueSize, Typography.Weight.Display),
+                new Rectangle(x, b.Y + Draw.SI(28), w, Draw.SI(38)),
                 _severity == 2 && Badge.Length > 0 ? p.Danger : p.TextPrimary,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.Left | TextFormatFlags.Top |
+                TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
             OverviewPaint.Text(g, CardDetail,
                 Typography.Get(9f, Typography.Weight.Regular),
-                new Rectangle(x, b.Y + Draw.SI(56), w, detailH),
+                new Rectangle(x, detailY, w, detailH),
                 p.TextSecondary,
                 TextFormatFlags.Left | TextFormatFlags.Top |
                 TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
@@ -1317,21 +1664,28 @@ namespace Optimizer {
                 TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
 
             int lineY = textY + Draw.SI(64);
-            int lineH = Draw.SI(30);
-            int maxLines = Math.Max(0, (b.Bottom - Draw.SI(44) - lineY) / lineH);
-            int shown = Math.Min(_lines.Length, maxLines);
-            for (int i = 0; i < shown; i++)
+            int linesBottom = b.Bottom - Draw.SI(46);
+            Font lineFont = Typography.Get(9.5f, Typography.Weight.Regular);
+            for (int i = 0; i < _lines.Length; i++)
             {
-                bool last = i == shown - 1 && _lines.Length > shown;
-                string text = last
-                    ? _lines[i] + "  (+" + (_lines.Length - shown) + " more)"
-                    : _lines[i];
-                OverviewPaint.Text(g, text,
-                    Typography.Get(9f, Typography.Weight.Regular),
-                    new Rectangle(textX, lineY + i * lineH, textW, lineH),
+                if (lineY >= linesBottom) break;
+                string text = _lines[i];
+                int remaining = _lines.Length - i;
+                Size measured = TextRenderer.MeasureText(text, lineFont,
+                    new Size(Math.Max(1, textW), int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                int lineH = Math.Max(Draw.SI(18), measured.Height + Draw.SI(3));
+                bool last = lineY + lineH > linesBottom && remaining > 1;
+                if (last)
+                    text = text + "  (+" + (remaining - 1) + " more)";
+                OverviewPaint.Text(g, text, lineFont,
+                    new Rectangle(textX, lineY, textW,
+                        Math.Min(lineH, Math.Max(0, linesBottom - lineY))),
                     p.TextSecondary,
                     TextFormatFlags.Left | TextFormatFlags.Top |
                     TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+                lineY += lineH;
+                if (last) break;
             }
             if (_notCounted.Length > 0)
             {
@@ -1339,7 +1693,9 @@ namespace Optimizer {
                     Typography.Get(8.5f, Typography.Weight.Regular),
                     new Rectangle(b.X + pad, b.Bottom - Draw.SI(40),
                         Math.Max(0, b.Width - pad * 2), Draw.SI(34)),
-                    p.TextDisabled,
+                    // TextSecondary, not TextDisabled: not-counted must
+                    // stay readable on the light theme.
+                    p.TextSecondary,
                     TextFormatFlags.Left | TextFormatFlags.Top |
                     TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
             }
@@ -1495,7 +1851,7 @@ namespace Optimizer {
                 g.DrawPath(edge, path);
 
             OverviewPaint.Text(g, _detail,
-                Typography.Get(8.5f, Typography.Weight.Regular),
+                Typography.Get(9f, Typography.Weight.Regular),
                 new Rectangle(x, track.Bottom + Draw.SI(4), w,
                     Math.Max(0, b.Bottom - track.Bottom - Draw.SI(8))),
                 p.TextSecondary,
