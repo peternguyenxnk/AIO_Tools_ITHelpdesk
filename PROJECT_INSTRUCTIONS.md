@@ -234,14 +234,16 @@ Based on MyLabs monitoring requirements, prioritize:
 agent repeats it. Read this section before writing code.**
 
 <details>
-<summary><strong>2026-12-19 - Tab merges (Apps & Startup 31->30, Hardware 30->29): host-wrapper prevention</strong></summary>
+<summary><strong>2026-12-19 - Tab merges (Apps & Startup 31->30, Hardware 30->29, Network 29->27): host-wrapper prevention</strong></summary>
 
 - **Risk:** Merging two standalone tabs by rewriting panels or moving controls one-by-one breaks
   handlers, hover, i18n names, theme walks and disable gates; selecting the moved page via
   `tabCollection.SelectedTab` silently does nothing once it is a subtab; the generic Translate
   loop overwrites subtab titles with the old standalone names (and SafeSetTabText warns/skips
   because the subtab parent is the inner MoonTabs, not tabCollection).
-- **Fix pattern (both merges):** Keep one existing page as host (internal name, glyph, module,
+- **Fix pattern (all merges; Network 29->27 merged TWO pages - Monitor + Hosts - into the
+  pingerTab host as Toolbox | Monitor | Hosts, with the existing netTools reparented into
+  the new Toolbox subtab):** Keep one existing page as host (internal name, glyph, module,
   nav slot unchanged), reparent the existing panel/root into a new subtab page, move the other
   standalone TabPage itself into an inner MoonTabs (Remove + Add only, Text set while parentless),
   put inner tabs in the host before the move so a failure never orphans content, and leave both

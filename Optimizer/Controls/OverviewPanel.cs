@@ -388,7 +388,7 @@ namespace Optimizer {
                 case 1: return L("Open YARA Scanner", "Mở Máy quét YARA");
                 case 2: return L("Open CIS Checklist", "Mở Danh sách CIS");
                 case 3: return L("Open Restore & Undo", "Mở Khôi phục & Hoàn tác");
-                case 4: return L("Open Network Monitor", "Mở Giám sát mạng");
+                case 4: return L("Open Network > Monitor", "Mở Mạng > Giám sát");
                 default: return L("Open Account Security", "Mở Bảo mật tài khoản");
             }
         }
@@ -1223,7 +1223,7 @@ namespace Optimizer {
             {
                 SetWidget(4, L("Network", "Mạng"),
                     L("No active adapter", "Không có adapter hoạt động"),
-                    L("No up adapter with IPv4 + gateway was found. Open Network Monitor for detail.",
+                    L("No up adapter with IPv4 + gateway was found. Open Network > Monitor for detail.",
                       "Không thấy adapter đang hoạt động có IPv4 + gateway. Mở Giám sát mạng để xem chi tiết."),
                     "WARN", 1, null);
             }

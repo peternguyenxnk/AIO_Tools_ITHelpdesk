@@ -21,7 +21,7 @@ and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers</strong>
   <a href="#-highlights">Highlights</a> ·
   <a href="#-install--run">Install &amp; Run</a> ·
   <a href="#-feature-map">Feature Map</a> ·
-  <a href="#-the-29-tabs">29 Tabs</a> ·
+  <a href="#-the-27-tabs">27 Tabs</a> ·
   <a href="#-safety-undo--honesty-rules">Safety</a> ·
   <a href="#-report--dispatch">Report &amp; Dispatch</a> ·
   <a href="#-build-ci--packaging">Build &amp; CI</a> ·
@@ -38,6 +38,16 @@ and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers</strong>
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **Network + Network
+> Monitor + Hosts merged into one Network tab** — subtabs **Toolbox | Monitor | Hosts**
+> (nav 29 -> 27). Toolbox keeps the DNS switcher, Pinger and the Tools page (Overview /
+> Traceroute / DNS Lookup / Port Checker / Quick Fix / Public IP / Speed Test / Wake-on-LAN /
+> Scan History); Monitor keeps adapters + live throughput, connections/ports/processes, ARP,
+> DNS cache, Wi-Fi analyzer and LAN scanner; Hosts keeps the HOSTS editor with
+> backup-before-overwrite. Menu Tools, tray Network/Hosts, Overview widget, playbook steps and
+> the Toolbox LAN/Wi-Fi/Connections buttons open the correct subtab (and Monitor section);
+> disabling Pinger or the Hosts editor removes only that subtab. Backup:
+> `_backup_Pre_1.0.3_network-merge_2026-12-19/` (local only, never commit).
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): **Hardware + Hardware
 > Diagnostics merged into one Hardware tab** — subtabs **Inventory | Diagnostics** (nav 30 -> 29).
 > Inventory keeps the grouped hardware inventory (Overview / CPU / RAM / Storage /
@@ -126,7 +136,7 @@ automation for workstation imaging, per-panel startup isolation with full run lo
 - [Install & Run](#-install--run)
 - [Screenshots](#-screenshots)
 - [Feature Map](#-feature-map) — classified feature tree
-- [The 29 Tabs](#-the-29-tabs) — usage guide per tab
+- [The 27 Tabs](#-the-27-tabs) — usage guide per tab
 - [Detailed Module Guide](#-detailed-module-guide)
 - [Safety, Undo & Honesty Rules](#-safety-undo--honesty-rules)
 - [Report & Dispatch](#-report--dispatch)
@@ -196,12 +206,12 @@ project banner (`banner.png`).
 ## 🗂️ Feature Map
 
 ```text
-AIO Tools IT Helpdesk (29 tabs)
+AIO Tools IT Helpdesk (27 tabs)
 ├─ Home & Monitoring
 │  ├─ Overview ................ health score, live cards/charts, clickable widgets
 │  ├─ Dashboard & History ..... live gauges, reliability timeline, scan history
-│  ├─ Network Monitor ......... adapters, connections+PID, ARP, DNS, Wi-Fi, LAN scan, toolbox
-│  ├─ Network (Pinger/DNS) .... ping + quick DNS switcher
+│  ├─ Network ................. Toolbox | Monitor | Hosts subtabs: DNS/Pinger/tools,
+│  │                            adapters/connections/ARP/Wi-Fi/LAN scan, HOSTS editor
 │  └─ Folder Activity ......... folder watcher (not disk I/O)
 ├─ Hardening & Policy
 │  ├─ General ................. privacy/telemetry/performance/UI toggles + ALL former
@@ -224,7 +234,6 @@ AIO Tools IT Helpdesk (29 tabs)
 │  ├─ Apps & Startup ............. Installed Apps | Startup Apps subtabs
 │  ├─ Cleaner ................. temp/BSOD dumps/browser caches, Recycle Bin
 │  ├─ File Handles ............ locked-file finder/unlocker
-│  ├─ Hosts ................... HOSTS editor with backup-before-overwrite
 │  ├─ Registry ................ registry repair (verified-restored count)
 │  ├─ Integrator .............. context-menu integration
 │  ├─ Software & License ...... inventory CSV, Windows/Office activation posture
@@ -236,7 +245,7 @@ AIO Tools IT Helpdesk (29 tabs)
 └─ Options .................... appearance, language, behavior (tray/autostart/DPI), updates (notify-only + Releases), troubleshooting (logs, copy diagnostics), about
 ```
 
-## 🧭 The 29 Tabs
+## 🧭 The 27 Tabs
 
 Sidebar order is fixed as below (Overview first, Options last). Hover any non-obvious control for
 a beginner explanation (EN+VN). Toggle state is always read from real Windows on open/refresh.
@@ -254,24 +263,22 @@ a beginner explanation (EN+VN). Toggle state is always read from real Windows on
 | 9 | **YARA Scanner** | Scan folder/file/Downloads/Temp/Startup/process, rule packs, quarantine, weekly scan |
 | 10 | **Secure Erase** / Xóa an toàn | NIST SP 800-88 decision helper, file/folder Clear, free-space wipe, records |
 | 11 | **Alerts & Audit** / Cảnh báo & Kiểm toán | Opt-in threshold alerts (default OFF), tamper-evident hash-chained audit log |
-| 12 | **Network Monitor** / Giám sát mạng | Throughput chart, connections+PID, ARP, DNS cache, Wi-Fi analyzer, LAN scanner, toolbox |
-| 13 | **Network** / Mạng | Pinger + quick DNS switcher |
-| 14 | **Folder Activity** | Watch a folder's file activity (not raw disk I/O) |
-| 15 | **Hardware** / Phần cứng | Subtabs: Inventory (classified CPU/RAM/storage/GPU/board/network/battery, export) \| Diagnostics (Quick/Full/Stress profiles, SMART, disk speed, battery wear, CSV export) |
-| 16 | **Devices & Drivers** / Thiết bị & Driver | PnP errors, driver backup/install/rollback guidance, Wi-Fi profile backup, admin launchers |
-| 17 | **Apps** / Ứng dụng | Curated app downloader (`feed.json`); unsigned installers are never auto-run |
-| 18 | **Apps & Startup** / Ứng dụng & Khởi động | Subtabs: Installed Apps (desktop + Store/UWP, search/sort/uninstall) \| Startup Apps (entries, approval state, backup/restore) |
-| 19 | **Cleaner** / Dọn dẹp | Temp, BSOD dumps, browser caches, Recycle Bin (with confirmation) |
-| 20 | **File Handles** | Find which process locks a file; guarded kill with PID/path confirmation |
-| 21 | **Hosts** | Edit the HOSTS file with timestamped backup before overwrite |
-| 22 | **Registry** | Registry repair with verified-restored count |
-| 23 | **Integrator** / Tích hợp | Explorer context-menu shortcuts |
-| 24 | **Software & License** / Phần mềm & Giấy phép | Installed-software CSV (no keys), Windows/Office activation posture, masked OA3 key |
-| 25 | **Playbooks** / Sổ tay xử lý sự cố | Guided incident flows that link the existing tools, with verify + rollback steps |
-| 26 | **Utilities** / Tiện ích | PDF info/images-to-PDF/extract, screenshot + annotate, batch image compression |
-| 27 | **Report & Dispatch** | Generate the ISO/IEC 27001 HTML report; dispatch to Teams/Slack/Discord/Telegram/SMTP |
-| 28 | **Cloud Readiness** / Sẵn sàng Cloud | **Not deployed** — local payload previews + signed-script verifier only; nothing is contacted |
-| 29 | **Options** / Tuỳ chọn | Appearance (dark mode, accent color), language, behavior (tray icon, start with Windows, High-DPI), updates (version/build, notify-only check, Open GitHub Releases, update on launch), troubleshooting (logs folder, Copy diagnostics, configuration folder, Repair, Reinforce), About & support links — state read from real settings/Windows on open |
+| 12 | **Network** / Mạng | Subtabs: Toolbox (DNS switcher, Pinger, Tools: traceroute/DNS lookup/port checker/quick fix/public IP/speed test/Wake-on-LAN/scan history) \| Monitor (throughput chart, connections+PID, ARP, DNS cache, Wi-Fi analyzer, LAN scanner) \| Hosts (edit the HOSTS file with timestamped backup before overwrite) |
+| 13 | **Folder Activity** | Watch a folder's file activity (not raw disk I/O) |
+| 14 | **Hardware** / Phần cứng | Subtabs: Inventory (classified CPU/RAM/storage/GPU/board/network/battery, export) \| Diagnostics (Quick/Full/Stress profiles, SMART, disk speed, battery wear, CSV export) |
+| 15 | **Devices & Drivers** / Thiết bị & Driver | PnP errors, driver backup/install/rollback guidance, Wi-Fi profile backup, admin launchers |
+| 16 | **Apps** / Ứng dụng | Curated app downloader (`feed.json`); unsigned installers are never auto-run |
+| 17 | **Apps & Startup** / Ứng dụng & Khởi động | Subtabs: Installed Apps (desktop + Store/UWP, search/sort/uninstall) \| Startup Apps (entries, approval state, backup/restore) |
+| 18 | **Cleaner** / Dọn dẹp | Temp, BSOD dumps, browser caches, Recycle Bin (with confirmation) |
+| 19 | **File Handles** | Find which process locks a file; guarded kill with PID/path confirmation |
+| 20 | **Registry** | Registry repair with verified-restored count |
+| 21 | **Integrator** / Tích hợp | Explorer context-menu shortcuts |
+| 22 | **Software & License** / Phần mềm & Giấy phép | Installed-software CSV (no keys), Windows/Office activation posture, masked OA3 key |
+| 23 | **Playbooks** / Sổ tay xử lý sự cố | Guided incident flows that link the existing tools, with verify + rollback steps |
+| 24 | **Utilities** / Tiện ích | PDF info/images-to-PDF/extract, screenshot + annotate, batch image compression |
+| 25 | **Report & Dispatch** | Generate the ISO/IEC 27001 HTML report; dispatch to Teams/Slack/Discord/Telegram/SMTP |
+| 26 | **Cloud Readiness** / Sẵn sàng Cloud | **Not deployed** — local payload previews + signed-script verifier only; nothing is contacted |
+| 27 | **Options** / Tuỳ chọn | Appearance (dark mode, accent color), language, behavior (tray icon, start with Windows, High-DPI), updates (version/build, notify-only check, Open GitHub Releases, update on launch), troubleshooting (logs folder, Copy diagnostics, configuration folder, Repair, Reinforce), About & support links — state read from real settings/Windows on open |
 
 ## 📖 Detailed Module Guide
 
@@ -319,7 +326,7 @@ Click a module to expand its full detail, limits and honesty notes.
 </details>
 
 <details>
-<summary><strong>3. Network Monitor & Diagnostics (`NetworkMonitorPanel`)</strong></summary>
+<summary><strong>3. Network — Toolbox | Monitor | Hosts (`NetworkToolsPanel` / `NetworkMonitorPanel` / Hosts editor)</strong></summary>
 
 - **Adapters:** Real-time GDI+ Download/Upload throughput chart (KB/s, MB/s) and NIC IPv4/Gateway/MAC/Link
   Speed details.
@@ -332,10 +339,11 @@ Click a module to expand its full detail, limits and honesty notes.
 - **Wi-Fi Analyzer:** Nearby SSID, Signal `%` , Channel, `802.11*` radio type, Authentication, and BSSID
   discovery.
 - **LAN Subnet Scanner:** Async `/24` ICMP + ARP + Reverse DNS host discovery with Cancel support.
-- **Network Toolbox** (Toolbox tab beside Ping/DNS, `NetworkToolsHelper` + `NetworkToolsPanel` ): Overview
+- **Network Toolbox** (Network > Toolbox subtabs DNS | Pinger | Tools, `NetworkToolsHelper` +
+  `NetworkToolsPanel` ): Overview
   (IP/gateway/DNS), Traceroute, DNS Lookup (A/AAAA/CNAME/MX/TXT/NS), TCP Port Checker, Quick Fix (Flush DNS,
   DHCP renew, Winsock/TCP-IP reset with confirmation) — beginner hover explanations, async/cancellable.
-- **Public IP / Speed Test / Wake-on-LAN / Scan History** (Batch E items 14-16, Toolbox tabs 6-9, logic in
+- **Public IP / Speed Test / Wake-on-LAN / Scan History** (Batch E items 14-16, Tools sections 6-9, logic in
   `NetworkExtrasHelper` ): **Public IP** is opt-in button only (never auto on tab open, privacy note shown
   first) — HTTPS to ipify `api.ipify.org` (officially documented plain-text public IP) with Cloudflare
   `cloudflare.com/cdn-cgi/trace` (`ip=`/`colo=`/`loc=`) fallback, strict parsing, 10 s timeout, 4 KB response
@@ -352,7 +360,7 @@ Click a module to expand its full detail, limits and honesty notes.
     default, MAC validation/normalization, subnet broadcast pre-filled), with saved devices in
     `%APPDATA%\AIO_Tools_ITHelpdesk\wol-devices.json` (add/remove/send, beginner BIOS/adapter guidance; sending
     never claims the target woke).
-- **Scan History** persists finished Network Monitor LAN scans
+- **Scan History** persists finished Network > Monitor LAN scans
     (timestamp/subnet/IP/MAC/hostname/vendor/latency, last 30, cancelled scans excluded) to
     `%APPDATA%\AIO_Tools_ITHelpdesk\scan-history.json` with history view, CSV export and clear.
 
@@ -1131,7 +1139,8 @@ log location) and requirements line.
 ## 🗺️ Roadmap & Waiting List
 
 **Now (Preview 1.0.3):** owner commit/push → CI green → Windows 10/11 smoke from the packaged
-ZIP (UAC first; 29 tabs; General combined; Apps & Startup + Hardware subtabs; menu/buttons not clipped at
+ZIP (UAC first; 27 tabs; General combined; Apps & Startup + Hardware + Network
+(Toolbox/Monitor/Hosts) subtabs; menu/buttons not clipped at
 100/150/200% DPI, light+dark; `logs\startup-trace.log` has no `FAILED` lines) → owner
 confirmation → publish the GitHub Release from the draft notes.
 

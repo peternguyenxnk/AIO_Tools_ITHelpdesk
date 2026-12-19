@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Optimizer {
@@ -125,23 +125,23 @@ namespace Optimizer {
                 "Wi-Fi/cáp đã kết nối? Thử thiết bị khác cùng mạng. Ghi nhận chỉ máy này bị hay cả mạng.",
                 string.Empty, string.Empty, string.Empty));
             p.Steps.Add(Step("Run network diagnostics", "Chạy chẩn đoán mạng",
-                "Network Monitor tab: adapter state, gateway/DNS reachability, latency. Screenshot or note the failing hop.",
-                "Tab Network Monitor: trạng thái adapter, gateway/DNS, độ trễ. Ghi lại điểm lỗi.",
-                "network", "Open Network Monitor", string.Empty));
+                "Network > Monitor: adapter state, gateway/DNS reachability, latency. Screenshot or note the failing hop.",
+                "Mạng > Giám sát: trạng thái adapter, gateway/DNS, độ trễ. Ghi lại điểm lỗi.",
+                "network", "Open Network > Monitor", string.Empty));
             p.Steps.Add(Step("Flush DNS, then renew DHCP", "Xóa cache DNS, rồi xin lại IP",
-                "Network tools Quick Fix: Flush DNS first (safe), test, then DHCP renew if needed. One change at a time.",
-                "Quick Fix mạng: Flush DNS trước (an toàn), kiểm tra, rồi mới DHCP renew nếu cần.",
-                "network", "Open Network Monitor",
+                "Network > Toolbox > Tools > Quick Fix: Flush DNS first (safe), test, then DHCP renew if needed. One change at a time.",
+                "Mạng > Hộp công cụ > Công cụ > Quick Fix: Flush DNS trước (an toàn), kiểm tra, rồi mới DHCP renew nếu cần.",
+                "networkToolbox", "Open Network > Toolbox",
                 "DNS cache rebuilds itself; DHCP renew can be repeated. No settings are permanently changed."));
             p.Steps.Add(Step("Reset Winsock/TCP-IP (last resort)", "Reset Winsock/TCP-IP (cuối cùng)",
-                "Only if the above fail: Winsock/TCP-IP reset from Quick Fix, then RESTART. VPN/filter drivers may need reinstall.",
-                "Chỉ khi các bước trên thất bại: reset Winsock/TCP-IP rồi KHỞI ĐỘNG LẠI. VPN có thể cần cài lại.",
-                "network", "Open Network Monitor",
+                "Only if the above fail: Winsock/TCP-IP reset from Network > Toolbox > Tools > Quick Fix, then RESTART. VPN/filter drivers may need reinstall.",
+                "Chỉ khi các bước trên thất bại: reset Winsock/TCP-IP trong Mạng > Hộp công cụ > Công cụ > Quick Fix rồi KHỞI ĐỘNG LẠI. VPN có thể cần cài lại.",
+                "networkToolbox", "Open Network > Toolbox",
                 "Use the restore point created at playbook start, or reinstall the VPN/filter driver."));
             p.Steps.Add(Step("Verify", "Kiểm chứng",
-                "Browse two sites, run the latency/DNS check again, and confirm the originally failing app connects.",
-                "Mở hai trang web, chạy lại kiểm tra DNS/độ trễ, xác nhận ứng dụng ban đầu kết nối được.",
-                "network", "Open Network Monitor", string.Empty));
+                "Browse two sites, run the latency/DNS check again in Network > Monitor, and confirm the originally failing app connects.",
+                "Mở hai trang web, chạy lại kiểm tra DNS/độ trễ trong Mạng > Giám sát, xác nhận ứng dụng ban đầu kết nối được.",
+                "network", "Open Network > Monitor", string.Empty));
             return p;
         }
 

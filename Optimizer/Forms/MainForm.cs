@@ -1795,6 +1795,10 @@ namespace Optimizer {
             // before navigation setup, so the sidebar/menu only
             // ever see the single host entry (nav 30 -> 29).
             SafeInit("InitHardwareHost", InitHardwareHost);
+            // Merge Network Monitor + Hosts into the Network host
+            // before navigation setup, so the sidebar/menu only
+            // ever see the single host entry (nav 29 -> 27).
+            SafeInit("InitNetworkHost", InitNetworkHost);
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -1983,14 +1987,15 @@ namespace Optimizer {
                 launcherMenu.Items.RemoveByKey("trayStartup");
             }
 
-            // HOSTS EDITOR
+            // HOSTS EDITOR (Hosts subtab of the Network host;
+            // disabling it never removes Toolbox/Monitor)
             if (!_disableHostsEditor)
             {
                 GetHostsEntries();
             }
             else
             {
-                tabCollection.TabPages.Remove(hostsEditorTab);
+                RemoveHostsSubTab();
                 launcherMenu.Items.RemoveByKey("trayHosts");
             }
 
@@ -2042,7 +2047,8 @@ namespace Optimizer {
                 launcherMenu.Items.RemoveByKey("trayHW");
             }
 
-            // PINGER
+            // PINGER (Toolbox subtab of the Network host;
+            // disabling it never removes Monitor/Hosts)
             if (!_disablePinger)
             {
                 boxDNS.Items.AddRange(PingerHelper.DNSOptions);
@@ -2052,7 +2058,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(pingerTab);
+                RemoveNetworkToolboxSubTab();
                 launcherMenu.Items.RemoveByKey("trayPinger");
             }
 
@@ -3173,14 +3179,20 @@ namespace Optimizer {
                 foreach (var x in translationList)
                 {
                     if (x.Key == null || x.Key == string.Empty) continue;
-                    // Apps & Startup / Hardware hosts own these
-                    // titles (the translation values are the old
-                    // standalone "Uninstall Software" / "Startup" /
-                    // "Hardware Diagnostics" names);
+                    // Apps & Startup / Hardware / Network hosts own
+                    // these titles (the translation values are the
+                    // old standalone "Uninstall Software" /
+                    // "Startup" / "Hardware Diagnostics" /
+                    // "Network Monitor" names);
                     // RefreshAppsStartupLanguage /
-                    // RefreshHardwareLanguage set them below.
+                    // RefreshHardwareLanguage /
+                    // RefreshNetworkLanguage set them below.
                     if (x.Key == "modernAppsTab" || x.Key == "startupTab" ||
-                        x.Key == "diagnosticsTab") continue;
+                        x.Key == "diagnosticsTab" ||
+                        x.Key == "networkMonitorTab" ||
+                        x.Key == "networkToolboxSubTab" ||
+                        x.Key == "networkMonitorSubTab" ||
+                        x.Key == "hostsEditorSubTab") continue;
                     element = this.Controls.Find(x.Key, true).FirstOrDefault();
 
                     if (element == null) continue;
@@ -3218,6 +3230,7 @@ namespace Optimizer {
             RefreshUninstallSoftwareLanguage();
             RefreshAppsStartupLanguage();
             RefreshHardwareLanguage();
+            RefreshNetworkLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
@@ -3542,6 +3555,8 @@ namespace Optimizer {
                 FixTabHeaderWidth(_appsStartupTabs);
             if (_hardwareTabs != null && _hardwareTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_hardwareTabs);
+            if (_networkTabs != null && _networkTabs.TabPages.Count > 0)
+                FixTabHeaderWidth(_networkTabs);
 
             if (OptionsHelper.CurrentOptions.AutoStart && OptionsHelper.CurrentOptions.EnableTray)
             {
@@ -3765,6 +3780,18 @@ namespace Optimizer {
                 "Opens Hardware > Diagnostics: hardware checks (disk, battery, GPU, peripherals).",
                 "Mở Phần cứng > Chẩn đoán: kiểm tra phần cứng (ổ đĩa, pin, GPU, thiết bị ngoại vi).",
                 () => ShowDiagnosticsSubTab()));
+            tools.DropDownItems.Add(MenuItem("Network Toolbox", "Hộp công cụ mạng",
+                "Opens Network > Toolbox > Tools: traceroute, DNS lookup, port checker, quick fix, public IP, speed test, Wake-on-LAN and scan history. DNS switcher and Pinger are the other Toolbox pages.",
+                "Mở Mạng > Hộp công cụ > Công cụ: traceroute, tra cứu DNS, kiểm tra cổng, sửa nhanh, IP công cộng, đo tốc độ, Wake-on-LAN và lịch sử quét. Đổi DNS và Ping là các trang còn lại của Hộp công cụ.",
+                () => ShowNetworkToolboxSubTab(true)));
+            tools.DropDownItems.Add(MenuItem("Network Monitor", "Giám sát mạng",
+                "Opens Network > Monitor: adapters, live throughput, connections, listening ports, ARP, DNS cache, Wi-Fi analyzer and LAN scanner.",
+                "Mở Mạng > Giám sát: adapter, lưu lượng trực tiếp, kết nối, cổng đang nghe, ARP, bộ nhớ đệm DNS, phân tích Wi-Fi và quét LAN.",
+                () => ShowNetworkMonitorSubTab()));
+            tools.DropDownItems.Add(MenuItem("Hosts Editor", "Trình chỉnh sửa Hosts",
+                "Opens Network > Hosts: edit the Windows hosts file (a timestamped backup is made before overwrite).",
+                "Mở Mạng > Hosts: sửa tệp hosts của Windows (có bản sao lưu theo thời gian trước khi ghi đè).",
+                () => ShowHostsSubTab()));
             tools.DropDownItems.Add(MenuItem("YARA Scanner", "Quét YARA",
                 "Opens the YARA malware-pattern scanner.",
                 "Mở trình quét mẫu mã độc YARA.",
@@ -3975,7 +4002,6 @@ namespace Optimizer {
                 case "secureEraseTab":
                 case "alertsAuditTab":
                     return ModuleKind.Security;
-                case "networkMonitorTab":
                 case "pingerTab":
                 case "diskActivityTab":
                 case "indiciumTab":
@@ -4006,10 +4032,10 @@ namespace Optimizer {
                 "universalTab", "advancedTab", "executionControlTab",
                 "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
                 "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
-                "networkMonitorTab", "pingerTab", "diskActivityTab",
+                "pingerTab", "diskActivityTab",
                 "indiciumTab", "deviceDriverTab",
                 "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
-                "hostsEditorTab", "registryFixerTab", "integratorTab",
+                "registryFixerTab", "integratorTab",
                 "softwareLicenseTab", "playbooksTab", "utilitiesTab",
                 "applicationConfigTab", "cloudTab",
                 "optionsTab"
@@ -4064,8 +4090,9 @@ namespace Optimizer {
             sidebarNav.SetGlyph(cleanerTab, SidebarNav.Glyph.Broom);
             sidebarNav.SetGlyph(fileHandlesTab, SidebarNav.Glyph.Lock);
             sidebarNav.SetGlyph(diskActivityTab, SidebarNav.Glyph.Drive);
+            // Network host (pingerTab) also contains the Monitor
+            // and Hosts subtabs; no separate sidebar glyphs.
             sidebarNav.SetGlyph(pingerTab, SidebarNav.Glyph.Pulse);
-            sidebarNav.SetGlyph(hostsEditorTab, SidebarNav.Glyph.Globe);
             sidebarNav.SetGlyph(registryFixerTab, SidebarNav.Glyph.Wrench);
             sidebarNav.SetGlyph(indiciumTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
@@ -4076,7 +4103,6 @@ namespace Optimizer {
             sidebarNav.SetGlyph(browserAccountTab, SidebarNav.Glyph.Lock);
             sidebarNav.SetGlyph(secureEraseTab, SidebarNav.Glyph.Drive);
             sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Chip);
-            sidebarNav.SetGlyph(networkMonitorTab, SidebarNav.Glyph.Pulse);
             sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Heart);
             sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
             // Hardware host (indiciumTab, Chip above) also contains
@@ -5047,9 +5073,9 @@ namespace Optimizer {
 
         private void aio_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (tabCollection.SelectedTab == hostsEditorTab) txtIP.Focus();
+            if (NetworkPageIsSelected(hostsEditorTab)) txtIP.Focus();
 
-            if (tabCollection.SelectedTab == pingerTab) txtPingInput.Focus();
+            if (NetworkPageIsSelected(_networkToolboxSubTab ?? pingerTab)) txtPingInput.Focus();
         }
 
         private void button48_Click(object sender, EventArgs e)
@@ -6359,16 +6385,16 @@ namespace Optimizer {
 
         private void pingerItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = pingerTab;
+            bool shown = ShowNetworkToolboxSubTab();
             RestoreWindow();
-            txtPingInput.Focus();
+            if (shown) txtPingInput.Focus();
         }
 
         private void hostsItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = hostsEditorTab;
+            bool shown = ShowHostsSubTab();
             RestoreWindow();
-            txtIP.Focus();
+            if (shown) txtIP.Focus();
         }
 
         private void appsItem_Click(object sender, EventArgs e)
@@ -6855,6 +6881,8 @@ namespace Optimizer {
             FixTabHeaderWidth(tabCollection);
             FixTabHeaderWidth(synapse);
             FixTabHeaderWidth(netTools);
+            if (_networkTabs != null && _networkTabs.TabPages.Count > 0)
+                FixTabHeaderWidth(_networkTabs);
 
             btnUpdate.Focus();
         }
@@ -7418,12 +7446,12 @@ namespace Optimizer {
             {
                 if (target == "diagnostics") { ShowDiagnosticsSubTab(); return; }
                 if (target == "hardware") { ShowHardwareInventorySubTab(); return; }
+                if (target == "network") { ShowNetworkMonitorSubTab(); return; }
                 TabPage page = null;
                 if (target == "cleaner") page = cleanerTab;
                 else if (target == "yara") page = yaraScannerTab;
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
-                else if (target == "network") page = networkMonitorTab;
                 else if (target == "security") page = browserAccountTab;
                 if (page != null && tabCollection.TabPages.Contains(page))
                     tabCollection.SelectedTab = page;
@@ -7486,7 +7514,9 @@ namespace Optimizer {
             if (target == "overview") page = overviewTab;
             else if (target == "cleaner") page = cleanerTab;
             else if (target == "startup") return ShowStartupAppsSubTab();
-            else if (target == "network") page = networkMonitorTab;
+            else if (target == "network") return ShowNetworkMonitorSubTab();
+            else if (target == "networkToolbox") return ShowNetworkToolboxSubTab(true);
+            else if (target == "hosts") return ShowHostsSubTab();
             else if (target == "diagnostics") return ShowDiagnosticsSubTab();
             else if (target == "hardware") return ShowHardwareInventorySubTab();
             else if (target == "drivers") page = deviceDriverTab;

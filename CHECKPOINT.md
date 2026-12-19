@@ -2065,3 +2065,45 @@ commit/push any backup).
 - Commit: `Preview_1.0.3_Merge Hardware Diagnostics into Hardware` (explicit paths only, never
   git add ., forbidden-staged grep must print nothing; Dashboard + earlier uncommitted 1.0.3
   batches share docs - verify staged vs unstaged; combine with Dashboard commit if uncommitted).
+
+## Network merge - FINAL (2026-12-19, local only, pending CI + Windows smoke)
+
+- Backup: one verified `_backup_Pre_1.0.3_network-merge_2026-12-19/` (Optimizer +
+  version.txt 1.0.3 + README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS; 6 entries;
+  exclusions original/docs/owner/config/backups/.git/bin/obj verified; never commit/push).
+  Keep-5 note: nothing pruned (needs verified replacement + owner-confirmed list).
+  Preview 1.0.3 NOT released; baseline 1.0.2.
+- Merge: Network Monitor + Hosts standalone tabs removed, nav 29 -> 27. Network host =
+  `pingerTab` (Pulse glyph, Monitoring module, Network/Mạng) with inner MoonTabs subtabs
+  **Toolbox | Monitor | Hosts** (Hộp công cụ | Giám sát | Hosts). Toolbox = existing
+  `netTools` (DNS | Pinger | Tools) reparented unchanged (Tools: Overview/Traceroute/DNS
+  Lookup/Port Checker/Quick Fix/Public IP/Speed Test/Wake-on-LAN/Scan History; inner page
+  relabelled Toolbox -> Tools/Công cụ). Monitor = former `networkMonitorTab` page moved in
+  unchanged (8 sections, live/history/actions). Hosts = designer `hostsEditorTab` page
+  moved in unchanged (editor/actions/backup/lock; LayoutHostsTab on subtab switch). New
+  `Forms/MainForm.Network.cs` host wrapper (Hardware/Apps & Startup pattern); csproj
+  Compile include added.
+- Gates: `DisablePinger` removes only Toolbox + trayPinger; `DisableHostsEditor` removes
+  only Hosts + trayHosts; Monitor has no disable gate; host removed only when empty.
+  Failsafe: if any page/panel init failed, host is not built and all three tabs stay
+  standalone (logged).
+- Deep links: menu Tools Network Toolbox/Monitor/Hosts Editor, tray Network/Hosts,
+  Overview widget -> Network > Monitor, playbook diagnostics -> Monitor / Quick Fix ->
+  Toolbox, Toolbox LAN/Wi-Fi/Connections buttons -> Monitor section
+  (`NetworkMonitorPanel.ShowSection`). Translate skips moved-page keys;
+  `RefreshNetworkLanguage` owns host/subtab titles EN/VN (i18n 665/665).
+- Files changed (15): new Optimizer/Forms/MainForm.Network.cs; Optimizer/Forms/MainForm.cs,
+  Optimizer/Forms/MainForm.ModernTabs.cs, Optimizer/Optimizer.csproj,
+  Optimizer/Controls/NetworkMonitorPanel.cs, Optimizer/Controls/NetworkToolsPanel.cs,
+  Optimizer/Controls/OverviewPanel.cs, Optimizer/FeatureDescriptions.cs,
+  Optimizer/PlaybookHelper.cs, Optimizer/Resources/i18n/EN.json,
+  Optimizer/Resources/i18n/VN.json, README.md, CHANGELOG.md, CHECKPOINT.md,
+  PROJECT_INSTRUCTIONS.md.
+- Verification: nav order array 27 (overview first, options last, no
+  networkMonitorTab/hostsEditorTab), glyphs 27, i18n EN/VN 665/665 equal, Roslyn net48
+  /warnaserror 186 csproj files exit 0 (workspace mirror). NOT CI/Windows/DPI verified -
+  Windows smoke required (27 tabs; Toolbox/Monitor/Hosts subtabs; deep links; gates;
+  EN/VN titles; light/dark).
+- Commit: `Preview_1.0.3_Merge Network Monitor Hosts tabs` (explicit paths only, never
+  git add ., forbidden-staged grep must print nothing; earlier uncommitted 1.0.3 batches
+  share docs - verify staged vs unstaged).
