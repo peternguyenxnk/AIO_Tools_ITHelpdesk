@@ -288,3 +288,24 @@ _backup_*/
 /AIO-Tools-ITHelpdesk-*.zip
 # Locally packaged ZIPs (clean release name + build-stamped CI name)
 /AIO_Helpdesk_*.zip
+
+# Private project-management / AI-handoff documentation (local only).
+# Public docs stay tracked: README, CHANGELOG, FEATURES_*, RELEASE_NOTES_*,
+# SECURITY, AUTOMATION, FAQ, CONFS, FEED, docs/DESIGN_SYSTEM,
+# docs/YARA_BEST_PRACTICE and tools/README.
+/PROJECT_INSTRUCTIONS.md
+/CHECKPOINT.md
+/CHECKPOINT_*.md
+/WAITING_LIST.md
+/ROADMAP.md
+/CLOUD_ROADMAP.md
+/IMAGES.md
+/LEGACY.md
+/VERSION_DIFF_*.md
+/RELEASE_NOTES_*_DRAFT.md
+/*HANDOFF*.md
+/OWNER_*.md
+/docs/PROJECT_GOVERNANCE.md
+/01_Knowledge_Wiki/
+/00_Project_MGMT/
+/02_ProjectDocuments/

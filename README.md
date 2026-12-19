@@ -232,9 +232,6 @@ not the product name.
 | [RELEASE_NOTES_1.0.1.md](RELEASE_NOTES_1.0.1.md) | Release notes for version 1.0.1 |
 | [FEATURES_1.0.1.md](FEATURES_1.0.1.md) | Full feature table for version 1.0.1 |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
-| [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md) | Agent working rules, build-issue log and pre-push checklist |
-| [docs/PROJECT_GOVERNANCE.md](docs/PROJECT_GOVERNANCE.md) | Owner-approved commit, backup, Overview-protection and release rules |
-| [CHECKPOINT.md](CHECKPOINT.md) | Batch history, verification evidence and pending gates |
 | [AUTOMATION.md](AUTOMATION.md) | CLI switches and silent JSON automation |
 | [SECURITY.md](SECURITY.md) | Security and secret-handling policy |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI tokens, typography, cards and layout rules |
