@@ -140,6 +140,17 @@ if ($CleanZipName) {
 }
 Write-Host "Published names for version $resolvedVersion : $publishedExeName, $publishedConfigName, $publishedZipName" 
 
+# PDFsharp-GDI is pinned to 6.2.4, the last MIT-licensed release.
+# 6.5.0 and later are AGPL/commercial dual-licensed; fail packaging
+# if the pin ever moves. (This guard lives here because the packaging
+# script runs in both the CI and Release workflows.)
+[xml] $packagesConfig = Get-Content -LiteralPath (Join-Path $repoRoot 'Optimizer\packages.config') -Raw
+$pdfsharpPin = @($packagesConfig.packages.package | Where-Object { $_.id -eq 'PDFsharp-GDI' })
+if ($pdfsharpPin.Count -ne 1 -or $pdfsharpPin[0].version -ne '6.2.4') {
+    throw "PDFsharp-GDI must be pinned to exactly 6.2.4 (last MIT release); found: $($pdfsharpPin.version -join ', ')"
+}
+Write-Host 'PDFsharp-GDI pin verified: 6.2.4'
+
 $manifestPath = Join-Path $repoRoot 'tools\yara-release.json'
 $licensePath = Join-Path $repoRoot 'LICENSES\YARA-COPYING.txt'
 $rulesDir = Join-Path $repoRoot 'rules'
@@ -250,6 +261,49 @@ try {
     Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $packageFull 'tools\yara-release.json')
     Copy-Item -Path (Join-Path $rulesDir '*') -Destination (Join-Path $packageFull 'rules') -Recurse -Force
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageFull 'LICENSES\YARA-COPYING.txt')
+
+    # PDFsharp-GDI 6.2.4 (last MIT release; 6.5.0+ is AGPL/commercial,
+    # never upgrade past 6.2.4) plus its NuGet dependency closure ship
+    # as DLLs next to the exe, copied from the restored packages folder
+    # so the ZIP contents do not depend on MSBuild copy-local behavior.
+    $pdfDlls = @(
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Shared.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.System.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Cryptography.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.BarCodes-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Charting-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Quality-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Snippets-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.WPFonts.dll',
+        'Microsoft.Extensions.Logging.Abstractions.8.0.3\lib\net462\Microsoft.Extensions.Logging.Abstractions.dll',
+        'Microsoft.Extensions.DependencyInjection.Abstractions.8.0.2\lib\net462\Microsoft.Extensions.DependencyInjection.Abstractions.dll',
+        'Microsoft.Bcl.AsyncInterfaces.8.0.0\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll',
+        'System.Threading.Tasks.Extensions.4.5.4\lib\net461\System.Threading.Tasks.Extensions.dll',
+        'System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll',
+        'System.Buffers.4.5.1\lib\net461\System.Buffers.dll',
+        'System.Memory.4.5.5\lib\net461\System.Memory.dll',
+        'System.Numerics.Vectors.4.4.0\lib\net46\System.Numerics.Vectors.dll',
+        'System.Security.Cryptography.Pkcs.8.0.1\lib\net462\System.Security.Cryptography.Pkcs.dll'
+    )
+    foreach ($pdfDll in $pdfDlls) {
+        $pdfDllSource = Join-Path $repoRoot (Join-Path 'packages' $pdfDll)
+        if (-not (Test-Path -LiteralPath $pdfDllSource -PathType Leaf)) {
+            throw "Bundled PDF DLL not found (run nuget restore first): $pdfDllSource"
+        }
+        Copy-Item -LiteralPath $pdfDllSource -Destination $packageFull
+    }
+    $pdfLicensePath = Join-Path $repoRoot 'LICENSES\PDFSHARP-MIT.txt'
+    if (-not (Test-Path -LiteralPath $pdfLicensePath -PathType Leaf)) {
+        throw "Required packaging file not found: $pdfLicensePath"
+    }
+    Copy-Item -LiteralPath $pdfLicensePath -Destination (Join-Path $packageFull 'LICENSES\PDFSHARP-MIT.txt')
+    foreach ($pdfDll in $pdfDlls) {
+        $stagedDll = Join-Path $packageFull ([System.IO.Path]::GetFileName($pdfDll))
+        if (-not (Test-Path -LiteralPath $stagedDll -PathType Leaf)) {
+            throw "Packaged PDF DLL missing: $stagedDll"
+        }
+    }
 
     $packagedYara = Join-Path $packageFull 'tools\yara64.exe'
     $packagedTemplate = Join-Path $packageFull 'rules\helpdesk_template.yar'
