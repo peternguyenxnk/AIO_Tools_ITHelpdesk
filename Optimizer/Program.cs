@@ -16,14 +16,51 @@ namespace Optimizer {
         internal readonly static float Minor = 2;
         internal readonly static bool EXPERIMENTAL_BUILD = false;
 
+        // Single source of truth for the displayed version is the
+        // assembly version (Properties/AssemblyInfo.cs, kept in sync
+        // with version.txt and the published exe name). The legacy
+        // Major/Minor floats above said 1.2 while the product was
+        // 1.0.3, so the header/status bar showed the wrong version
+        // (owner report 2026-12-19); never display them again.
         internal static string GetCurrentVersionTostring()
         {
-            return string.Format(CultureInfo.InvariantCulture, "{0}.{1}", Major, Minor);
+            try
+            {
+                Version v = Assembly.GetExecutingAssembly().GetName().Version;
+                if (v != null)
+                    return string.Format(CultureInfo.InvariantCulture,
+                        "{0}.{1}.{2}", v.Major, v.Minor, Math.Max(0, v.Build));
+            }
+            catch { }
+            return "1.0.3";
+        }
+
+        // Build stamp shown next to the version: exe file write time
+        // (UTC), so the owner can tell two 1.0.3 downloads apart.
+        internal static string GetBuildStampString()
+        {
+            try
+            {
+                string path = Assembly.GetExecutingAssembly().Location;
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                    return File.GetLastWriteTimeUtc(path).ToString(
+                        "yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+            }
+            catch { }
+            return string.Empty;
         }
 
         internal static float GetCurrentVersionToFloat()
         {
-            return float.Parse(GetCurrentVersionTostring(), CultureInfo.InvariantCulture);
+            // Legacy float form (major.minor) only; the full x.y.z
+            // string does not parse as a float.
+            try
+            {
+                Version v = Assembly.GetExecutingAssembly().GetName().Version;
+                if (v != null) return v.Major + v.Minor / 10f;
+            }
+            catch { }
+            return Major + Minor / 10f;
         }
 
         internal static bool SILENT_MODE = false;

@@ -433,3 +433,8 @@ No commit/push/build claim is made by the agent for this final checkpoint.
 7. `Preview_1.0.3_Enhance P3 cloud readiness repo hygiene final checkpoint`
 
 (Pre-enhance, if not yet committed, first: `Preview_1.0.3_Fix Windows startup crash logging guards`, `Preview_1.0.3_Build stamped artifact naming rule`, `Preview_1.0.3_App run logs in exe folder troubleshooting`.)
+
+
+## §1ak UI fix batch (2026-12-19, pending CI + Windows smoke)
+
+Owner feedback fixed locally after local-only backup `_backup_v1.0.3_pre-uifix_2026-12-19/` (version.txt 1.0.3, exclusions clean): (1) classic File/View/Tools/Help menu bar restored EN/VN + sidebar visible/expanded; (2) version label from assembly version 1.0.3 + build stamp, placeholder/legacy-1.2 removed; (3) Overview blank-white fixed (layout width-0 fallback, loading/error state, EnsureReady on Shown/selection, AppLog); (4) Windows 11 tab renamed Windows Features / Tính năng Windows, 9 Win11-only toggles suffixed `(Windows 11)` EN/VN, hover catalog entry added, duplicate scan clean, i18n 619/619. Verification: Roslyn app 191 Compile files `/warn:4 /warnaserror` exit 0 (edited current files overlaid on staged sources), test harness 265/265 PASS. Not verified: MSBuild/CI, Windows GUI smoke. Commit: `Preview_1.0.3_Fix menu version overview Windows Features rename`.

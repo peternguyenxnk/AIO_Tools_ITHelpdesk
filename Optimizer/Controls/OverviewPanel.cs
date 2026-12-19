@@ -84,6 +84,7 @@ namespace Optimizer {
         {
             DoubleBuffered = true;
             Dock = DockStyle.Fill;
+            BackColor = ThemeManager.Current.WindowBg;
             _tips.InitialDelay = 450;
             _tips.AutoPopDelay = 14000;
             BuildUi();
@@ -175,7 +176,7 @@ namespace Optimizer {
                 "60 giây gần nhất: nhiệt độ (cảm biến ổ đĩa hoặc vùng nhiệt ACPI nếu có, không có thì không vẽ đường), tải RAM (%) và thông lượng ổ đĩa (MB/s). Thiếu đường nhiệt độ nghĩa là không có cảm biến - không bao giờ ước lượng.");
             _root.Controls.Add(_chartsGrid, 0, 4);
 
-            _statusLabel = PanelUi.Label(string.Empty, 9f, Typography.Weight.Regular, true);
+            _statusLabel = PanelUi.Label(L("Loading overview…", "Đang tải tổng quan…"), 9f, Typography.Weight.Regular, true);
             _statusLabel.AutoSize = false;
             _statusLabel.Dock = DockStyle.Fill;
             _statusLabel.AutoEllipsis = true;
@@ -292,7 +293,12 @@ namespace Optimizer {
         {
             if (_root == null || IsDisposed) return;
             int width = ClientSize.Width;
-            if (width <= 0) return;
+            // Blank-white Overview fix: at first handle creation the
+            // panel can still report width 0 (tab not yet laid out at
+            // DPI 192), which used to leave every card un-added and
+            // the tab empty. Fall back to a medium width so cards are
+            // always populated; the real Resize re-runs layout.
+            if (width <= 0) width = Draw.SI(1100);
             int mode = width >= Draw.SI(1150) ? 2 : width >= Draw.SI(780) ? 1 : 0;
             if (mode == _layoutMode) return;
             _layoutMode = mode;
@@ -521,6 +527,30 @@ namespace Optimizer {
 
         // ---------------------------------------------------------- static collect
 
+        /// <summary>Called by MainForm on Shown / tab selection:
+        /// force layout + theme + data so Overview is never blank.</summary>
+        public void EnsureReady()
+        {
+            if (IsDisposed) return;
+            try
+            {
+                BackColor = ThemeManager.Current.WindowBg;
+                ApplyTheme(ThemeManager.Current);
+                _layoutMode = -1;
+                ApplyLayout();
+                EnsureStatic();
+                SampleLive();
+                Invalidate(true);
+                AppLog.Info("overview", "EnsureReady size=" + ClientSize.Width + "x" +
+                    ClientSize.Height + " staticLoaded=" + _staticLoaded);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("OverviewPanel.EnsureReady", ex);
+                _statusLabel.Text = L("Overview failed to load: ", "Tổng quan tải thất bại: ") + ex.Message;
+            }
+        }
+
         void EnsureStatic()
         {
             if (!_staticLoaded && !_collecting && IsHandleCreated)
@@ -547,6 +577,7 @@ namespace Optimizer {
                     _refreshBtn.Enabled = true;
                     if (error != null)
                     {
+                        AppLog.Error("OverviewPanel.RefreshStatic", error);
                         _statusLabel.Text = L("Overview read failed: ", "Đọc tổng quan thất bại: ") +
                             error.Message;
                         return;
