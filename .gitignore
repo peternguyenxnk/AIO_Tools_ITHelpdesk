@@ -309,3 +309,6 @@ _backup_*/
 /01_Knowledge_Wiki/
 /00_Project_MGMT/
 /02_ProjectDocuments/
+
+# Local tooling configuration
+/.agents/
