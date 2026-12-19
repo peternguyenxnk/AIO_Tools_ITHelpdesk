@@ -14,6 +14,8 @@ namespace Optimizer {
     ///  2 Accounts &amp; Sign-in — local users/administrators, password &amp; lockout
     ///    policy, honest limits for Microsoft-account and Windows Hello checks.
     ///  3 Guidance — MFA/account posture recommendations in the app language only.
+    ///  4 BitLocker — read-only volume/protection/key-protector-type status;
+    ///    recovery key values only via explicit confirmed masked dialog.
     /// UI only: all collection/parsing lives in BrowserAccountPostureHelper.
     /// Profiles are never modified; cookies/passwords/history are never read.
     /// </summary>
@@ -36,6 +38,14 @@ namespace Optimizer {
         PanelUi.BufferedListView _accountList;
         TextBox _accountDetail;
         TextBox _policyBox;
+
+        PanelUi.BufferedListView _bitLockerList;
+        TextBox _bitLockerDetail;
+        FluentButton _bitLockerRefreshBtn;
+        FluentButton _viewRecoveryKeyBtn;
+        BitLockerStatusResult _bitLockerResult;
+        bool _bitLockerBusy;
+        bool _bitLockerLoadedOnce;
 
         public BrowserAccountSecurityPanel()
         {
@@ -64,7 +74,18 @@ namespace Optimizer {
                 I18n.T("Browser & Account Security"),
                 I18n.T("Read-only extension audit + local account/MFA posture. Badges are review prompts, not accusations.")), 0, 0);
 
-            _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab());
+            _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab(),
+                BuildBitLockerTab());
+            _tabs.SelectedIndexChanged += (s, e) =>
+            {
+                // BitLocker WMI can be slow / need elevation: collect lazily
+                // the first time its tab is opened, never at panel startup.
+                if (_tabs.SelectedIndex == 3 && !_bitLockerLoadedOnce)
+                {
+                    _bitLockerLoadedOnce = true;
+                    RefreshBitLocker();
+                }
+            };
             root.Controls.Add(_tabs, 0, 1);
 
             _status = PanelUi.Label(I18n.T("Ready. Open this tab to collect (read-only)."),
@@ -252,6 +273,348 @@ namespace Optimizer {
             en = en.Substring(0, split).TrimEnd();
             return I18n.Pick(en, vn);
         }
+
+        TabPage BuildBitLockerTab()
+        {
+            TabPage page = new TabPage(I18n.T("4 · BitLocker"));
+            TableLayoutPanel root = PanelUi.Rows(64, 42, 0, 170);
+            root.Controls.Add(Explain(L(
+                "Read-only BitLocker status per volume (WMI Win32_EncryptableVolume): protection on/off, " +
+                "encryption %, conversion status and key protector TYPES only. Recovery key values are " +
+                "never shown, exported or logged by default — viewing one needs administrator rights, an " +
+                "explicit confirmation, and opens a masked dialog that hides itself. Nothing here enables, " +
+                "disables or re-keys BitLocker.",
+                "Trạng thái BitLocker chỉ đọc theo từng ổ (WMI Win32_EncryptableVolume): bảo vệ bật/tắt, % mã " +
+                "hóa, trạng thái chuyển đổi và chỉ LOẠI key protector. Giá trị recovery key không bao giờ " +
+                "hiển thị, xuất hay ghi log mặc định — xem key cần quyền administrator, xác nhận rõ ràng, và " +
+                "mở hộp thoại che key tự ẩn. Tại đây không bật, tắt hay đổi key BitLocker.")), 0, 0);
+
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            _bitLockerRefreshBtn = PanelUi.Button(I18n.T("Refresh BitLocker (read-only)"),
+                240, ButtonKind.Primary, RefreshBitLocker);
+            _viewRecoveryKeyBtn = PanelUi.Button(I18n.T("View recovery key…"),
+                200, ButtonKind.Standard, ViewRecoveryKey);
+            _viewRecoveryKeyBtn.Enabled = false;
+            Hover(_bitLockerRefreshBtn,
+                "Re-reads BitLocker volume status. Read-only; administrator rights give the full view.",
+                "Đọc lại trạng thái ổ BitLocker. Chỉ đọc; quyền administrator cho xem đầy đủ.");
+            Hover(_viewRecoveryKeyBtn,
+                "Shows the selected volume's recovery password in a masked, auto-hiding dialog. " +
+                "Requires administrator rights and explicit confirmation; never copied or logged.",
+                "Hiện recovery password của ổ đã chọn trong hộp thoại che key, tự ẩn. Cần quyền " +
+                "administrator và xác nhận rõ ràng; không sao chép hay ghi log.");
+            bar.Controls.Add(_bitLockerRefreshBtn);
+            bar.Controls.Add(_viewRecoveryKeyBtn);
+            root.Controls.Add(bar, 0, 1);
+
+            _bitLockerList = PanelUi.ListView(
+                new[] { I18n.T("Volume"), I18n.T("Protection"), I18n.T("Encrypted"),
+                    I18n.T("Conversion"), I18n.T("Key protectors (types only)"),
+                    I18n.T("Recovery password") },
+                new[] { 110, 110, 100, 190, 380, 170 });
+            _bitLockerList.SelectedIndexChanged += (s, e) => ShowSelectedVolume();
+            root.Controls.Add(_bitLockerList, 0, 2);
+
+            _bitLockerDetail = PanelUi.LogBox(L(
+                "Open this tab or press Refresh BitLocker to collect (read-only).",
+                "Mở tab này hoặc bấm Làm mới BitLocker để thu thập (chỉ đọc)."));
+            root.Controls.Add(_bitLockerDetail, 0, 3);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        void RefreshBitLocker()
+        {
+            if (_bitLockerBusy) return;
+            _bitLockerBusy = true;
+            _bitLockerRefreshBtn.Enabled = false;
+            SetStatus(L("Collecting BitLocker status (read-only)…",
+                "Đang thu thập trạng thái BitLocker (chỉ đọc)…"));
+            Task.Run(() =>
+            {
+                BitLockerStatusResult result = null;
+                string error = null;
+                try { result = BitLockerStatusHelper.Collect(); }
+                catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
+                PanelUi.Ui(this, () =>
+                {
+                    _bitLockerBusy = false;
+                    if (IsDisposed) return;
+                    _bitLockerRefreshBtn.Enabled = true;
+                    if (error != null)
+                    {
+                        _bitLockerDetail.Text = L("BitLocker status N/A: ",
+                            "Trạng thái BitLocker không khả dụng: ") + error;
+                        SetStatus(_bitLockerDetail.Text);
+                        return;
+                    }
+                    _bitLockerResult = result;
+                    RenderBitLocker();
+                    SetStatus(result.Available
+                        ? L("BitLocker: ", "BitLocker: ") + result.Volumes.Count +
+                          L(" volume(s) collected ", " ổ đã thu thập ") +
+                          result.CollectedAt.ToString("HH:mm:ss") +
+                          (result.IsAdministrator ? "." :
+                              L(" (not administrator — view may be partial).",
+                                " (không phải administrator — có thể thiếu thông tin)."))
+                        : result.Note);
+                });
+            });
+        }
+
+        void RenderBitLocker()
+        {
+            _bitLockerList.BeginUpdate();
+            try
+            {
+                _bitLockerList.Items.Clear();
+                if (_bitLockerResult != null)
+                {
+                    foreach (BitLockerVolumeInfo volume in _bitLockerResult.Volumes)
+                    {
+                        ListViewItem item = new ListViewItem(volume.DisplayName);
+                        item.SubItems.Add(I18n.T(
+                            BitLockerStatusHelper.ProtectionText(volume.ProtectionStatus)));
+                        item.SubItems.Add(volume.EncryptionPercentage.HasValue
+                            ? volume.EncryptionPercentage.Value + "%" : "—");
+                        item.SubItems.Add(I18n.T(
+                            BitLockerStatusHelper.ConversionText(volume.ConversionStatus)));
+                        item.SubItems.Add(ProtectorSummary(volume));
+                        item.SubItems.Add(!volume.KeyProtectorsKnown ? "N/A"
+                            : volume.HasRecoveryPassword
+                                ? I18n.T("Yes — back it up")
+                                : I18n.T("No — add one"));
+                        item.Tag = volume;
+                        _bitLockerList.Items.Add(item);
+                    }
+                }
+            }
+            finally { _bitLockerList.EndUpdate(); }
+            _viewRecoveryKeyBtn.Enabled = false;
+            StringBuilder sb = new StringBuilder();
+            if (_bitLockerResult != null && _bitLockerResult.Note.Length > 0)
+                sb.AppendLine(_bitLockerResult.Note).AppendLine();
+            sb.Append(BitLockerGuidanceText());
+            _bitLockerDetail.Text = sb.ToString();
+        }
+
+        static string ProtectorSummary(BitLockerVolumeInfo volume)
+        {
+            if (!volume.KeyProtectorsKnown) return "N/A";
+            if (volume.KeyProtectorTypes.Count == 0)
+                return I18n.T("None returned");
+            StringBuilder sb = new StringBuilder();
+            foreach (int type in volume.KeyProtectorTypes)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(I18n.T(BitLockerStatusHelper.ProtectorTypeText(type)));
+            }
+            return sb.ToString();
+        }
+
+        BitLockerVolumeInfo SelectedVolume()
+        {
+            if (_bitLockerList == null || _bitLockerList.SelectedItems.Count == 0)
+                return null;
+            return _bitLockerList.SelectedItems[0].Tag as BitLockerVolumeInfo;
+        }
+
+        void ShowSelectedVolume()
+        {
+            BitLockerVolumeInfo volume = SelectedVolume();
+            _viewRecoveryKeyBtn.Enabled = volume != null &&
+                volume.KeyProtectorsKnown && volume.HasRecoveryPassword;
+            if (volume == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(I18n.T("Volume") + ": " + volume.DisplayName +
+                " · " + I18n.T("Protection") + ": " + I18n.T(
+                    BitLockerStatusHelper.ProtectionText(volume.ProtectionStatus)) +
+                " · " + I18n.T("Encrypted") + ": " +
+                (volume.EncryptionPercentage.HasValue
+                    ? volume.EncryptionPercentage.Value + "%" : "—") +
+                " · " + I18n.T(
+                    BitLockerStatusHelper.ConversionText(volume.ConversionStatus)) +
+                " · " + I18n.T(
+                    BitLockerStatusHelper.EncryptionMethodText(volume.EncryptionMethod)));
+            sb.AppendLine(I18n.T("Key protectors (types only)") + ": " +
+                ProtectorSummary(volume));
+            if (volume.Note.Length > 0) sb.AppendLine(volume.Note);
+            if (volume.KeyProtectorsKnown && !volume.HasRecoveryPassword &&
+                volume.ProtectionStatus == 1)
+                sb.AppendLine(L(
+                    "REMINDER: protection is ON but no recovery-password protector exists. " +
+                    "If the TPM/PIN path fails you may lose access to this volume — add a " +
+                    "recovery password (Windows Settings / manage-bde) and back it up.",
+                    "NHẮC NHỞ: bảo vệ đang BẬT nhưng không có recovery-password protector. " +
+                    "Nếu đường TPM/PIN hỏng, bạn có thể mất quyền truy cập ổ này — hãy thêm " +
+                    "recovery password (Windows Settings / manage-bde) và sao lưu."));
+            sb.AppendLine();
+            sb.Append(BitLockerGuidanceText());
+            _bitLockerDetail.Text = sb.ToString();
+        }
+
+        static string BitLockerGuidanceText()
+        {
+            return L(
+                "Recovery-key backup guidance (do this in Windows, not here):\r\n" +
+                "- Microsoft account: save to your Microsoft account (account.microsoft.com/devices/recoverykey).\r\n" +
+                "- Work/school PC: escrow to Active Directory or Microsoft Entra ID per your IT policy.\r\n" +
+                "- Print it or save to a USB drive stored separately from the PC. Never store the only copy on the encrypted volume itself, in email, or in a ticket.\r\n" +
+                "- One recovery password per volume; re-check after re-keying or motherboard/TPM changes.\r\n" +
+                "Retiring or transferring this PC? See Secure Erase > Purge/Destroy Guidance: removing key protectors / crypto-erase is a Purge-class step only when every copy of the key is destroyed.",
+                "Hướng dẫn sao lưu recovery key (thực hiện trong Windows, không phải tại đây):\r\n" +
+                "- Tài khoản Microsoft: lưu vào tài khoản Microsoft (account.microsoft.com/devices/recoverykey).\r\n" +
+                "- Máy công ty/trường: lưu vào Active Directory hoặc Microsoft Entra ID theo chính sách IT.\r\n" +
+                "- In ra giấy hoặc lưu vào USB cất riêng khỏi máy. Không bao giờ để bản duy nhất trên chính ổ đã mã hóa, trong email hay ticket.\r\n" +
+                "- Mỗi ổ một recovery password; kiểm tra lại sau khi đổi key hoặc thay mainboard/TPM.\r\n" +
+                "Thanh lý/chuyển giao máy này? Xem Secure Erase > Hướng dẫn Purge/Destroy: xóa key protector / crypto-erase chỉ là bước Purge khi mọi bản sao của key đều bị hủy.");
+        }
+
+        void ViewRecoveryKey()
+        {
+            BitLockerVolumeInfo volume = SelectedVolume();
+            if (volume == null) return;
+            if (!BitLockerStatusHelper.IsAdministrator())
+            {
+                FluentMessageBox.Show(this, L(
+                    "Viewing a recovery key requires administrator rights. " +
+                    "Re-run this app elevated, then try again.",
+                    "Xem recovery key cần quyền administrator. " +
+                    "Hãy chạy lại ứng dụng với quyền nâng cao rồi thử lại."),
+                    I18n.T("View recovery key…"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            DialogResult confirm = FluentMessageBox.Show(this,
+                L("Show the BitLocker recovery password for ",
+                    "Hiện recovery password BitLocker cho ") + volume.DisplayName +
+                L("?\r\n\r\nAnyone who sees or copies this key can unlock the volume. " +
+                  "Make sure nobody is watching or screen-sharing. The key opens masked, " +
+                  "is never copied to the clipboard or logged, and the dialog hides itself " +
+                  "after 30 seconds.",
+                  "?\r\n\r\nBất kỳ ai thấy hoặc sao chép key này đều mở được ổ. Hãy chắc chắn không ai " +
+                  "đang nhìn hay chia sẻ màn hình. Key mở ở dạng che, không sao chép vào " +
+                  "clipboard hay ghi log, và hộp thoại tự ẩn sau 30 giây."),
+                I18n.T("View recovery key…"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (confirm != DialogResult.Yes) return;
+
+            _viewRecoveryKeyBtn.Enabled = false;
+            string deviceId = volume.DeviceId;
+            string displayName = volume.DisplayName;
+            Task.Run(() =>
+            {
+                System.Collections.Generic.List<string> keys = null;
+                string error = null;
+                try { keys = BitLockerStatusHelper.GetRecoveryPasswords(deviceId); }
+                catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    ShowSelectedVolume(); // re-enable button state
+                    if (error != null)
+                    {
+                        SetStatus(L("Recovery key N/A: ", "Recovery key không khả dụng: ") + error);
+                        return;
+                    }
+                    if (keys == null || keys.Count == 0)
+                    {
+                        SetStatus(L("No recovery password returned for ",
+                            "Không nhận được recovery password cho ") + displayName + ".");
+                        return;
+                    }
+                    using (RecoveryKeyDialog dialog =
+                        new RecoveryKeyDialog(displayName, keys))
+                    {
+                        dialog.ShowDialog(this);
+                    }
+                    // Keys go out of scope here; nothing was logged or stored.
+                });
+            });
+        }
+
+        /// <summary>Masked recovery-key viewer: starts hidden, reveal is an
+        /// explicit toggle, auto-hides (clears + closes) after 30 s, and
+        /// offers no copy path (shortcuts disabled, no clipboard use).</summary>
+        sealed class RecoveryKeyDialog : Form {
+            readonly TextBox _keyBox;
+            readonly CheckBox _reveal;
+            readonly Timer _autoHide;
+
+            internal RecoveryKeyDialog(string volumeName,
+                System.Collections.Generic.List<string> keys)
+            {
+                Text = I18n.T("View recovery key…") + " " + volumeName;
+                FormBorderStyle = FormBorderStyle.FixedDialog;
+                StartPosition = FormStartPosition.CenterParent;
+                MaximizeBox = false;
+                MinimizeBox = false;
+                ShowInTaskbar = false;
+                AutoScaleMode = AutoScaleMode.Dpi;
+                ClientSize = new Size(Draw.SI(560), Draw.SI(230));
+                MinimumSize = new Size(Draw.SI(420), Draw.SI(200));
+
+                TableLayoutPanel root = PanelUi.Rows(64, 42, 42, 42);
+                root.Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
+                Label warning = new Label {
+                    Text = L(
+                        "Keep this key private. It is not copied or logged, and this dialog clears and closes itself after 30 seconds.",
+                        "Hãy giữ key này bí mật. Key không được sao chép hay ghi log, và hộp thoại tự xóa và đóng sau 30 giây."),
+                    Dock = DockStyle.Fill,
+                    AutoSize = false,
+                    Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                    Tag = "secondary",
+                    TextAlign = ContentAlignment.TopLeft
+                };
+                root.Controls.Add(warning, 0, 0);
+
+                // Single-line on purpose: UseSystemPasswordChar is ignored
+                // by a multiline TextBox, which would show the key.
+                _keyBox = new TextBox {
+                    Dock = DockStyle.Fill,
+                    Multiline = false,
+                    ReadOnly = true,
+                    ShortcutsEnabled = false, // no Ctrl+C path by default
+                    Font = Typography.GetMono(11f, FontStyle.Regular),
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Text = string.Join("   |   ", keys.ToArray()),
+                    UseSystemPasswordChar = true
+                };
+                root.Controls.Add(_keyBox, 0, 1);
+
+                _reveal = PanelUi.Check(I18n.T("Show key"), false);
+                _reveal.CheckedChanged += (s, e) =>
+                    _keyBox.UseSystemPasswordChar = !_reveal.Checked;
+                root.Controls.Add(_reveal, 0, 2);
+
+                FlowLayoutPanel bar = PanelUi.Toolbar();
+                FluentButton close = PanelUi.Button(I18n.T("Close"), 140,
+                    ButtonKind.Primary, Close);
+                bar.Controls.Add(close);
+                root.Controls.Add(bar, 0, 3);
+                Controls.Add(root);
+                PanelUi.ApplyTheme(this, ThemeManager.Current);
+
+                _autoHide = new Timer { Interval = 30000 };
+                _autoHide.Tick += (s, e) => { HideKey(); Close(); };
+                _autoHide.Start();
+                FormClosed += (s, e) => { _autoHide.Stop(); HideKey(); };
+            }
+
+            void HideKey()
+            {
+                _reveal.Checked = false;
+                _keyBox.UseSystemPasswordChar = true;
+                _keyBox.Clear();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) _autoHide.Dispose();
+                base.Dispose(disposing);
+            }
+        }
+
 
         void RefreshAll()
         {
