@@ -257,6 +257,7 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Controls\MoonMenuRenderer.cs" />
+    <Compile Include="AppLog.cs" />
     <Compile Include="ErrorLogger.cs" />
     <Compile Include="Models\AppInfo.cs" />
     <Compile Include="ByteSize\BinaryByteSize.cs" />

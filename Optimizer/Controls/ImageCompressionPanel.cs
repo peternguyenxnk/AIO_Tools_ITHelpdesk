@@ -260,6 +260,7 @@ namespace Optimizer {
 
         async void RunCompression()
         {
+            AppLog.Info("utilities", "image compression start queued=" + _queue.Count);
             if (_busy) return;
             if (_queue.Count == 0)
             {

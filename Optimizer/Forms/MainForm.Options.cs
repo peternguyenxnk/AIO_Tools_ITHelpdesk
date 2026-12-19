@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -25,6 +25,7 @@ namespace Optimizer {
         FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint, _optAppName, _optVersion;
         AccentSwatches _optSwatches;
         ToggleCard _dpiAwarenessToggle;
+        FluentButton _btnOpenLogs;
         bool _optLayingOut, _updatingDpiAwarenessToggle;
 
         void InitOptionsUi()
@@ -77,6 +78,9 @@ namespace Optimizer {
             // Troubleshooting
             _optTroubleCard = NewCard(optionsTab);
             AddOptionsAction(btnViewLog, "optDescViewLog", "Review errors Optimizer has logged on this PC.");
+            _btnOpenLogs = new FluentButton { Name = "btnOpenLogs", Text = "Open logs folder", Cursor = Cursors.Hand };
+            _btnOpenLogs.Click += (s, e) => AppLog.OpenLogFolder();
+            AddOptionsAction(_btnOpenLogs, "optDescOpenLogs", "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");
             AddOptionsAction(btnOpenConf, "optDescOpenConf", "Open the folder where settings and logs are stored.");
             AddOptionsAction(btnResetConfig, "optDescReset", "Reset Optimizer's settings if something misbehaves.");
             AddOptionsAction(btnReinforce, "optDescReinforce", "Re-apply the tweaks you enabled, in case Windows reverted them.");
@@ -183,6 +187,7 @@ namespace Optimizer {
             _optAccentHint.Text = T("optAccentHint", "Pick a preset or fine-tune it on the color wheel.");
             _optLangHint.Text = T("optLangHint", "Changes apply instantly across the app.");
             _optVersion.Text = string.Format(T("optVersion", "Version {0}"), Program.GetCurrentVersionTostring());
+            if (_btnOpenLogs != null) _btnOpenLogs.Text = T("optOpenLogs", "Open logs folder");
             foreach (OptionsAction a in _optActions) a.Desc.Text = T(a.DescKey, a.DescFallback);
             LayoutOptionsTab();
         }

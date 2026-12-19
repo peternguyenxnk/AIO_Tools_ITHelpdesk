@@ -369,7 +369,9 @@ namespace Optimizer {
         internal static async Task<ChannelDeliveryResult> SendChannelAsync(
             string channelKey, ReportAppConfig rootCfg, GeneratedAuditReport report, bool isTest)
         {
+            AppLog.Info("dispatch", (isTest ? "test send" : "send") + " start channel=" + (channelKey ?? "?"));
             ChannelDeliveryResult result = await DispatchAsync(channelKey, rootCfg, report).ConfigureAwait(false);
+            AppLog.Info("dispatch", (isTest ? "test send" : "send") + " finish channel=" + (channelKey ?? "?") + " success=" + result.Success);
             DeliveryLogStore.RecordAttempt(channelKey, result, report, isTest);
             // R2: dispatch audit entry - channel + outcome only, never the
             // webhook URL/token/recipient (detail is redacted again inside).

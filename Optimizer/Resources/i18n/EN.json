@@ -551,6 +551,8 @@
 	"optLangHint": "Changes apply instantly across the app.",
 	"optVersion": "Version {0}",
 	"optDescViewLog": "Review errors Optimizer has logged on this PC.",
+	"optOpenLogs": "Open logs folder",
+	"optDescOpenLogs": "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.",
 	"optDescOpenConf": "Open the folder where settings and logs are stored.",
 	"optDescReset": "Reset Optimizer's settings if something misbehaves.",
 	"optDescReinforce": "Re-apply the tweaks you enabled, in case Windows reverted them.",

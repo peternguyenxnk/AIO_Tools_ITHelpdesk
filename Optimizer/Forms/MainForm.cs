@@ -1502,35 +1502,61 @@ namespace Optimizer {
             OptionsHelper.CurrentOptions.DisableFaxService = faxSw.ToggleChecked;
         }
 
+        readonly List<string> _initFailures = new List<string>();
+
+        // One panel/phase must never kill startup (owner incident
+        // 2026-12-19: ArgumentOutOfRangeException index -1 inside the
+        // MainForm constructor, deterministic, no stack in the trace).
+        // Every eager init runs isolated, is traced before/after so the
+        // log names the exact culprit, and failures are logged with the
+        // full stack trace while the rest of the app still opens.
+        void SafeInit(string name, Action init)
+        {
+            AppLog.Trace("MainForm ctor: " + name + " start");
+            try
+            {
+                init();
+                AppLog.Trace("MainForm ctor: " + name + " ok");
+            }
+            catch (Exception ex)
+            {
+                _initFailures.Add(name);
+                AppLog.Error("MainForm.SafeInit." + name, ex);
+                AppLog.Trace("MainForm ctor: " + name + " FAILED (continuing): " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
         //ROOT
         public MainForm(bool? disableIndicium = null, bool? disableHostsEditor = null, bool? disableCommonApps = null, bool? disableUWPApps = null, bool? disableStartups = null, bool? disableCleaner = null, bool? disableIntegrator = null, bool? disablePinger = null)
         {
+            AppLog.Trace("MainForm ctor: InitializeComponent start");
             InitializeComponent();
+            AppLog.Trace("MainForm ctor: InitializeComponent ok");
             _updateToolTip = new ToolTip(components)
             {
                 InitialDelay = 400,
                 ReshowDelay = 100,
                 AutoPopDelay = 10000
             };
-            InitOverviewTab();
-            InitModernTabs();
-            InitExecutionControlTab();
-            InitCisBenchmarkTab();
-            InitRestoreUndoTab();
-            InitBrowserAccountTab();
-            InitSecureEraseTab();
-            InitDeviceDriverTab();
-            InitNetworkMonitorTab();
-            InitDashboardTab();
-            InitYaraScannerTab();
-            InitDiagnosticsTab();
-            InitApplicationConfigTab();
-            InitAlertsAuditTab();
-            InitSoftwareLicenseTab();
-            InitPlaybooksTab();
-            InitCloudTab();
-            InitUtilitiesTab();
-            InitHardwarePanel(); 
+            SafeInit("InitOverviewTab", InitOverviewTab);
+            SafeInit("InitModernTabs", InitModernTabs);
+            SafeInit("InitExecutionControlTab", InitExecutionControlTab);
+            SafeInit("InitCisBenchmarkTab", InitCisBenchmarkTab);
+            SafeInit("InitRestoreUndoTab", InitRestoreUndoTab);
+            SafeInit("InitBrowserAccountTab", InitBrowserAccountTab);
+            SafeInit("InitSecureEraseTab", InitSecureEraseTab);
+            SafeInit("InitDeviceDriverTab", InitDeviceDriverTab);
+            SafeInit("InitNetworkMonitorTab", InitNetworkMonitorTab);
+            SafeInit("InitDashboardTab", InitDashboardTab);
+            SafeInit("InitYaraScannerTab", InitYaraScannerTab);
+            SafeInit("InitDiagnosticsTab", InitDiagnosticsTab);
+            SafeInit("InitApplicationConfigTab", InitApplicationConfigTab);
+            SafeInit("InitAlertsAuditTab", InitAlertsAuditTab);
+            SafeInit("InitSoftwareLicenseTab", InitSoftwareLicenseTab);
+            SafeInit("InitPlaybooksTab", InitPlaybooksTab);
+            SafeInit("InitCloudTab", InitCloudTab);
+            SafeInit("InitUtilitiesTab", InitUtilitiesTab);
+            SafeInit("InitHardwarePanel", InitHardwarePanel); 
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -1580,7 +1606,7 @@ namespace Optimizer {
             _disableIntegrator = (disableIntegrator.HasValue) ? disableIntegrator.Value : OptionsHelper.CurrentOptions.DisableIntegrator;
 
             // theming
-            OptionsHelper.ApplyTheme(this);
+            SafeInit("ApplyTheme", () => OptionsHelper.ApplyTheme(this));
             LogoArt.Apply(pictureBox1);
             // the theme was just applied; only re-theme if the picker normalized the stored color
             colorPicker1.ColorChanged -= colorPicker1_ColorChanged;
@@ -1591,7 +1617,7 @@ namespace Optimizer {
             TagMenuGlyphs();
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
-            SetupNavigation();
+            SafeInit("SetupNavigation", SetupNavigation);
             // Overview is the home tab: land on it at launch.
             if (overviewTab != null) tabCollection.SelectedTab = overviewTab;
 
@@ -1703,7 +1729,7 @@ namespace Optimizer {
                 txtOS.Text += string.Format(" ({0})", Utilities.GetWindows10Build());
             }
 
-            InitStartupUi();
+            SafeInit("InitStartupUi", InitStartupUi);
 
             specsTree.ImageList = imagesHw;
 
@@ -1827,9 +1853,12 @@ namespace Optimizer {
             }
 
             //InitNetworkMonitoring();
-            LoadTranslation();
-            EnableToggleEvents();
+            SafeInit("LoadTranslation", LoadTranslation);
+            SafeInit("EnableToggleEvents", EnableToggleEvents);
 
+            if (_initFailures.Count > 0)
+                AppLog.Warn("startup", _initFailures.Count + " init phase(s) failed and were skipped: " + string.Join(", ", _initFailures.ToArray()) + ". See app.log for stack traces.");
+            AppLog.Trace("MainForm ctor: complete, initFailures=" + _initFailures.Count);
             WindowState = FormWindowState.Maximized;
         }
 
@@ -3435,11 +3464,19 @@ namespace Optimizer {
             for (int i = 0; i < sorted.Count; i++)
                 if (!ReferenceEquals(sorted[i], current[i])) { same = false; break; }
             if (same) return;
+            TabPage selectedBefore = tabCollection.SelectedTab;
             tabCollection.SuspendLayout();
             try
             {
                 tabCollection.TabPages.Clear();
                 foreach (TabPage page in sorted) tabCollection.TabPages.Add(page);
+                // Clear() drops the selection (SelectedIndex becomes -1);
+                // restore it explicitly instead of leaving -1 behind for
+                // later index-based code (index -1 startup incident).
+                if (selectedBefore != null && tabCollection.TabPages.Contains(selectedBefore))
+                    tabCollection.SelectedTab = selectedBefore;
+                else if (tabCollection.TabPages.Count > 0)
+                    tabCollection.SelectedIndex = 0;
             }
             finally { tabCollection.ResumeLayout(false); }
             sidebarNav.RefreshItems();
@@ -3490,7 +3527,7 @@ namespace Optimizer {
             {
                 page.TextChanged += (s, e) => UpdatePageTitle();
             }
-            tabCollection.SelectedIndexChanged += (s, e) => UpdatePageTitle();
+            tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); };
 
             _titleIconInset = lblPageTitle.Padding.Left;
             Padding titlePadding = lblPageTitle.Padding;
@@ -3585,7 +3622,7 @@ namespace Optimizer {
             }
             listDesktopItems.EndUpdate();
 
-            if (_desktopItems.Count > 0) listDesktopItems.SelectedIndex = 0;
+            if (listDesktopItems.Items.Count > 0) listDesktopItems.SelectedIndex = 0;
             UpdateIntegratorCounts();
         }
 
@@ -4372,7 +4409,7 @@ namespace Optimizer {
             }
             listCustomCommands.EndUpdate();
 
-            if (_customCommands.Count > 0) listCustomCommands.SelectedIndex = 0;
+            if (listCustomCommands.Items.Count > 0) listCustomCommands.SelectedIndex = 0;
             UpdateIntegratorCounts();
         }
 
