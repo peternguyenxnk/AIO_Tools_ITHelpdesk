@@ -1058,23 +1058,26 @@ namespace Optimizer {
                     foreach (PdfPage page in doc.Pages)
                     {
                         token.ThrowIfCancellationRequested();
-                        PdfSharp.Pdf.Advanced.PdfDictionary resources =
-                            page.Resources;
+                        PdfDictionary resources =
+                            page.Elements.GetDictionary("/Resources");
                         if (resources == null) continue;
-                        PdfSharp.Pdf.Advanced.PdfDictionary xobjects =
+                        PdfDictionary xobjects =
                             resources.Elements.GetDictionary("/XObject");
                         if (xobjects == null) continue;
                         foreach (string key in xobjects.Elements.Keys)
                         {
                             token.ThrowIfCancellationRequested();
-                            PdfSharp.Pdf.Advanced.PdfDictionary image =
+                            PdfDictionary image =
                                 xobjects.Elements.GetDictionary(key);
                             if (image == null || image.Stream == null) continue;
                             string subtype = image.Elements.GetName("/Subtype");
                             if (subtype != "/Image") continue;
-                            string id = image.Reference != null
-                                ? image.Reference.ObjectID.ToString()
-                                : key + "@" + page.Reference.ObjectID;
+                            PdfSharp.Pdf.Advanced.PdfReference reference =
+                                xobjects.Elements[key] as
+                                    PdfSharp.Pdf.Advanced.PdfReference;
+                            string id = reference != null
+                                ? reference.ToString()
+                                : key + "@" + page.GetHashCode();
                             if (!seen.Add(id)) continue;
                             if (TryRecompressImage(image, preset))
                                 recompressed++;
@@ -1099,7 +1102,7 @@ namespace Optimizer {
         // or images already small enough that re-encoding would grow
         // them.
         static bool TryRecompressImage(
-            PdfSharp.Pdf.Advanced.PdfDictionary image, CompressPreset preset)
+            PdfDictionary image, CompressPreset preset)
         {
             try
             {
