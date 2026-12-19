@@ -12,6 +12,13 @@
       - PE rules require MZ magic uint16(0) == 0x5A4D + a filesize cap.
       - String rules require combinations, never a single generic word.
       - Every declared string is referenced in the condition.
+      - YARA grammar guard (2026-12-19 owner error, YARA 4.5.5): a
+        parenthesised "(expr & mask)" is a boolean primary in YARA, so
+        "(expr & mask) == mask" is a syntax error ("unexpected ==").
+        Test each named pe.SECTION_MEM_* flag with "& flag != 0"
+        inside the for-loop body parentheses instead. CI packaging
+        (scripts/package-release.ps1) compiles every rules/*.yar with
+        the bundled engine, so an invalid rule fails the build.
 */
 
 import "pe"
@@ -47,8 +54,11 @@ rule Baseline_PE_RWX_Section
         uint16(0) == 0x5A4D and
         filesize < 20MB and
         pe.number_of_sections > 0 and
-        for any i in (0..pe.number_of_sections - 1) :
-            (pe.sections[i].characteristics & 0xE0000000) == 0xE0000000
+        for any i in (0..pe.number_of_sections - 1) : (
+            pe.sections[i].characteristics & pe.SECTION_MEM_READ != 0 and
+            pe.sections[i].characteristics & pe.SECTION_MEM_WRITE != 0 and
+            pe.sections[i].characteristics & pe.SECTION_MEM_EXECUTE != 0
+        )
 }
 
 rule Baseline_PE_Encoded_PowerShell

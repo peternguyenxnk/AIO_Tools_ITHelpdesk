@@ -40,14 +40,50 @@ and every declared string is referenced in its condition:
    bitsadmin `/transfer`, mshta+http, or regsvr32 `/i:http`
    combinations.
 
+## Rule syntax guard (2026-12-19 owner error, YARA 4.5.5)
+
+Owner scan ended Incomplete: `rules/windows_baseline.yar` line 51,
+`Baseline_PE_RWX_Section`, `syntax error, unexpected ==, expecting '}'`.
+Root cause: in YARA grammar a parenthesised `(expr & mask)` is a
+boolean primary, so `(pe.sections[i].characteristics & 0xE0000000)
+== 0xE0000000` does not parse (C-style grouping is not YARA grouping),
+and the `for` body parentheses were consumed by that group. Fix: test
+each documented PE-module flag inside the loop body —
+`for any i in (0..pe.number_of_sections - 1) : (
+pe.sections[i].characteristics & pe.SECTION_MEM_READ != 0 and
+... & pe.SECTION_MEM_WRITE != 0 and ... & pe.SECTION_MEM_EXECUTE
+!= 0 )` — same RWX intent, named constants instead of a raw mask.
+All 5 baseline rules audited (`import "pe"`, meta, strings all
+referenced, MZ + filesize caps, `pe.imports(...)` trio): only line 51
+was invalid. Local proof: libyara via yara-python 4.5.4 reproduced
+the exact error on the old file, compiles the fixed file, a synthetic
+RWX-section PE matches `Baseline_PE_RWX_Section`, an RX-only PE and
+clean text match nothing, LOLBin/encoded-PowerShell samples match
+their rules. That is grammar evidence, not a Windows claim — the
+bundled 4.5.5 engine on Windows is still the proof (smoke below).
+
+Prevention (static guard): `scripts/package-release.ps1` used to
+probe-compile only `helpdesk_template.yar`, so the broken baseline
+shipped. It now requires `rules/windows_baseline.yar` in the package
+and compile-probes **every** packaged `rules/*.yar`/`*.yara` with the
+bundled engine — any syntax error fails CI packaging before a ZIP
+exists. `build.yml` ZIP smoke also requires
+`rules/windows_baseline.yar`. Never add a rule file without this
+probe covering it; never write `(expr & mask) == mask` in YARA.
+
 ## Smoke checklist (Windows, fresh stamped ZIP)
 
 - [ ] **Missing engine:** rename `tools\yara64.exe` away, scan a
       folder → amber Incomplete "yara64.exe was not found", no green,
       no crash; restore the file.
-- [ ] **Clean folder:** empty/new folder with only
-      `windows_baseline.yar` ticked → completes, green No match
-      ("not a guarantee of safety" wording visible).
+- [ ] **Validate rules:** Validate with `windows_baseline.yar` +
+      template ticked → both load, no syntax error (regression:
+      line 51 `unexpected ==`).
+- [ ] **Clean folder / Temp scan:** empty/new folder (and Temp quick
+      target) with only `windows_baseline.yar` ticked → completes
+      (not Incomplete), green No match ("not a guarantee of safety"
+      wording visible) or red Match with rule names — never a
+      syntax-error Incomplete.
 - [ ] **Harmless match:** text file containing the two lines
       `certutil -urlcache` and `bitsadmin /transfer` in a folder
       whose path contains spaces → red Match,
