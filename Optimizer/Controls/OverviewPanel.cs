@@ -144,16 +144,23 @@ namespace Optimizer {
             // colors in both themes, docked top above the card root.
             // Even if card layout ever collapses, Overview is never a
             // blank page (owner report 2026-12-19).
-            Palette palette = ThemeManager.Current;
+            // High-contrast diagnostic header: light background + dark
+            // text in BOTH themes, explicit height, docked top, always
+            // in front. If Overview content ever fails, this bar (with
+            // size/control diagnostic + log path on error) is what the
+            // owner screenshots - the tab can never look silently blank.
             _plainHeader = new Label
             {
+                Name = "overviewPlainHeader",
                 Dock = DockStyle.Top,
-                Height = Draw.SI(38),
+                Height = Draw.SI(42),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Font = Typography.Get(13f, Typography.Weight.Semibold),
-                ForeColor = palette.TextPrimary,
-                BackColor = palette.WindowBg,
+                ForeColor = Color.FromArgb(15, 23, 42),
+                BackColor = Color.FromArgb(224, 242, 254),
+                BorderStyle = BorderStyle.FixedSingle,
+                Padding = new Padding(Draw.SI(14), 0, 0, 0),
                 Text = L("Overview - machine health at a glance",
                     "Tổng quan - sức khỏe máy trong một màn hình")
             };
@@ -402,12 +409,12 @@ namespace Optimizer {
         {
             if (_root == null || IsDisposed) return;
             int width = ClientSize.Width;
-            // Blank-white Overview fix: at first handle creation the
-            // panel can still report width 0 (tab not yet laid out at
-            // DPI 192), which used to leave every card un-added and
-            // the tab empty. Fall back to a medium width so cards are
-            // always populated; the real Resize re-runs layout.
-            if (width <= 0) width = Draw.SI(1100);
+            // Blank Overview fix: before hosting/layout the panel can
+            // report width 0 or the UserControl default 200x100 (owner
+            // log: EnsureReady size=200x100, root 1200x4916). Treat
+            // anything under a real content width as not laid out and
+            // fall back to a medium width; the real Resize re-runs.
+            if (width < Draw.SI(400)) width = Draw.SI(1100);
             int mode = width >= Draw.SI(1150) ? 2 : width >= Draw.SI(780) ? 1 : 0;
             bool modeChanged = mode != _layoutMode;
             _layoutMode = mode;
@@ -520,7 +527,7 @@ namespace Optimizer {
         void PlaceRoot(int totalLogical)
         {
             int width = ClientSize.Width;
-            if (width <= 0) width = Draw.SI(1100);
+            if (width < Draw.SI(400)) width = Draw.SI(1100);
             int rootWidth = Math.Max(Draw.SI(600),
                 width - Padding.Horizontal);
             _root.Location = new Point(Padding.Left,
@@ -716,29 +723,42 @@ namespace Optimizer {
                 BackColor = ThemeManager.Current.WindowBg;
                 ForeColor = ThemeManager.Current.TextPrimary;
                 ApplyTheme(ThemeManager.Current);
-                if (_plainHeader != null)
-                {
-                    _plainHeader.ForeColor =
-                        ThemeManager.Current.TextPrimary;
-                    _plainHeader.BackColor =
-                        ThemeManager.Current.WindowBg;
-                    _plainHeader.Visible = true;
-                    _plainHeader.BringToFront();
-                }
                 _layoutMode = -1;
                 ApplyLayout();
                 AutoScrollPosition = Point.Empty;
                 _root.Visible = true;
                 _root.BringToFront();
+                if (_plainHeader != null)
+                {
+                    _plainHeader.ForeColor = Color.FromArgb(15, 23, 42);
+                    _plainHeader.BackColor = Color.FromArgb(224, 242, 254);
+                    _plainHeader.Visible = true;
+                    _plainHeader.BringToFront();
+                    _plainHeader.Text = L(
+                        "Overview - machine health at a glance",
+                        "Tổng quan - sức khỏe máy trong một màn hình") +
+                        "  |  " + ClientSize.Width + "x" + ClientSize.Height +
+                        "  ·  " + CountControls(this) +
+                        L(" controls  ·  ", " điều khiển  ·  ") +
+                        (Visible ? L("visible", "đang hiển thị")
+                                 : L("hidden - send logs: ", "đang ẩn - gửi log: ") +
+                                   AppLog.LogDirectory);
+                }
                 if (Visible && !_timer.Enabled) _timer.Start();
                 EnsureStatic();
                 SampleLive();
                 Invalidate(true);
                 AppLog.Info("overview", "EnsureReady size=" + ClientSize.Width + "x" +
-                    ClientSize.Height + " root=" + _root.Width + "x" + _root.Height +
+                    ClientSize.Height + " bounds=" + Bounds +
+                    " parent=" + (Parent == null ? "null" : Parent.Name) +
+                    " root=" + _root.Width + "x" + _root.Height +
+                    " rootBounds=" + _root.Bounds +
                     " rootControls=" + _root.Controls.Count +
                     " controls=" + CountControls(this) +
                     " visible=" + Visible + " rootVisible=" + _root.Visible +
+                    " headerVisible=" + (_plainHeader != null && _plainHeader.Visible) +
+                    " headerBounds=" + (_plainHeader == null ? "null" : _plainHeader.Bounds.ToString()) +
+                    " fore=" + ForeColor + " back=" + BackColor +
                     " scrollMin=" + AutoScrollMinSize.Height +
                     " scrollPos=" + AutoScrollPosition.X + "," + AutoScrollPosition.Y +
                     " staticLoaded=" + _staticLoaded);
@@ -746,7 +766,18 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 AppLog.Error("OverviewPanel.EnsureReady", ex);
-                _statusLabel.Text = L("Overview failed to load: ", "Tổng quan tải thất bại: ") + ex.Message;
+                if (_plainHeader != null)
+                {
+                    _plainHeader.BackColor = Color.FromArgb(254, 226, 226);
+                    _plainHeader.ForeColor = Color.FromArgb(127, 29, 29);
+                    _plainHeader.Visible = true;
+                    _plainHeader.BringToFront();
+                    _plainHeader.Text = L("Overview failed to load: ",
+                        "Tổng quan tải thất bại: ") + ex.Message +
+                        L("  |  Logs: ", "  |  Log: ") + AppLog.LogDirectory;
+                }
+                if (_statusLabel != null)
+                    _statusLabel.Text = L("Overview failed to load: ", "Tổng quan tải thất bại: ") + ex.Message;
             }
         }
 
@@ -1251,6 +1282,29 @@ namespace Optimizer {
                     issues++;
                     notes.Add(w.YaraLastFindings + L(" YARA match(es)", " kết quả YARA khớp"));
                 }
+                // Devices + Windows updates (real probed data only):
+                if (s.DriverProbeOk && s.DriverProblemCount == 0)
+                    notes.Add(L("devices OK", "thiết bị OK"));
+                if (w.HotfixCount >= 0)
+                {
+                    notes.Add(w.HotfixCount +
+                        L(" Windows update(s) listed", " bản cập nhật Windows") +
+                        (w.HotfixHasLatest
+                            ? L(", latest ", ", mới nhất ") +
+                              (w.HotfixLatestId.Length > 0
+                                  ? w.HotfixLatestId + " " : string.Empty) +
+                              w.HotfixLatestLocal.ToString("yyyy-MM-dd",
+                                  CultureInfo.InvariantCulture)
+                            : string.Empty));
+                    if (w.HotfixHasLatest &&
+                        (DateTime.Now - w.HotfixLatestLocal).TotalDays > 60)
+                    {
+                        issues++;
+                        notes.Add(L("no update installed in 60+ days - check Windows Update",
+                            "60+ ngày chưa cài cập nhật - kiểm tra Windows Update"));
+                    }
+                }
+                else notes.Add(L("updates not counted", "cập nhật không tính"));
                 int sev = issues >= 2 ? 2 : issues == 1 ? 1 : 0;
                 SetWidget(5, L("Security Posture", "Tư thế bảo mật"),
                     sev == 0 ? L("No probed issues", "Không có vấn đề đo được")
@@ -1478,8 +1532,12 @@ namespace Optimizer {
             PanelUi.ApplyTheme(this, palette);
             if (_plainHeader != null)
             {
-                _plainHeader.ForeColor = palette.TextPrimary;
-                _plainHeader.BackColor = palette.WindowBg;
+                // Diagnostic header keeps fixed high contrast in both
+                // themes (never recolored into invisibility).
+                _plainHeader.ForeColor = Color.FromArgb(15, 23, 42);
+                _plainHeader.BackColor = Color.FromArgb(224, 242, 254);
+                _plainHeader.Visible = true;
+                _plainHeader.BringToFront();
             }
             UpdateAdminBadge(_snapshot != null
                 ? _snapshot.IsAdministrator

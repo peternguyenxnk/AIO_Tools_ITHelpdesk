@@ -556,3 +556,19 @@ Preview 1.0.3 is still **NOT released/confirmed**; last owner-confirmed baseline
 - Verification (static only): Roslyn csc net48 `/warn:4 /warnaserror`, 183 csproj Compile files, exit 0; i18n EN/VN 662/662 parity; hover catalog 203 entries / 324 scope+label pairs, duplicates none; nav order 31 tabs unchanged (Overview first, Options last).
 - NOT verified: MSBuild/CI, Windows runtime/smoke, report generation EN/VN/other language, Before capture timing, print one-page fit, DPI/light-dark Overview+Options layout. 1.0.3 remains Preview, baseline 1.0.2.
 - Suggested commit: `Preview_1.0.3_Computer health report app language Overview Options contact` (explicit paths only, never `git add .`, forbidden-staged grep must print nothing; earlier uncommitted 1.0.3 batches share files - verify staged vs unstaged before commit).
+
+
+## Overview/Options failsafe batch - FREEZE (2026-12-19)
+
+- Backup first: `_backup_Pre_1.0.3_overview-options-failsafe_2026-12-19/` local-only, 481 entries scanned, 33 top-level items; exclusions verified (no 01_OriginalSourceCode, no nested _backup_, no config.js). Never commit/push the backup.
+- Owner evidence: Overview/Options still blank on Windows; app.log/startup-trace.log (build folder b20261219.0420.43) show 8 init failures: InitOverviewTab / RefreshExecutionControlStrings x2 / LoadTranslation ArgumentOutOfRange index -1 at TabControl.SetTabPage/UpdateTab/TabPage.UpdateParent, InitDiskActivityUi index 12, RefreshDiskActivityStrings x2 NRE, InitToggleCatalog NRE in ToggleCatalogSection.OnResize during ctor. Overview EnsureReady size=200x100 visible=False staticLoaded=False; Options init ok controls=106.
+- Freeze state: 1.0.3 Preview only, last owner-confirmed baseline 1.0.2; no CI/Windows claim for this batch until owner push + CI green + Windows smoke with initFailures=0.
+
+## Overview/Options failsafe + light default - FINAL (2026-12-19, local only)
+
+- Root cause: TabPages.Insert(0, overviewTab) pre-handle phantom page; see CHANGELOG top entry + PROJECT_INSTRUCTIONS Build Issues Log row. All 8 failures traced to that + ToggleCatalog ctor Width-before-header.
+- Implemented: append-only tabs, Text-before-Add, SafeSetTabText, Translate isolation, Overview landing selected/highlighted (ctor/after removals/Shown), membership logging, Disk/FileHandles append-only, Disk refresh guards, ToggleCatalog guards, high-contrast diagnostic headers + error/log-path placeholder on Overview/Options, EnsureReady bounds/colors/scroll logging, light modern default + one-time migration (dark in Options), Overview updates/devices real-data widget detail.
+- Files changed: Optimizer/Forms/MainForm.cs, MainForm.ModernTabs.cs, MainForm.DiskActivity.cs, MainForm.FileHandles.cs, MainForm.Options.cs, Optimizer/Controls/OverviewPanel.cs, ToggleCatalogPanel.cs, Optimizer/OverviewHealthHelper.cs, Optimizer/Models/Options.cs, Optimizer/OptionsHelper.cs, Optimizer/Theme/Palette.cs, ThemeManager.cs, README.md, CHANGELOG.md, CHECKPOINT.md, PROJECT_INSTRUCTIONS.md. No new files, csproj unchanged (183 Compile).
+- Verification (local): Roslyn net48 /warn:4 /warnaserror 183 exit 0; i18n 662/662; hover 203/324 dup none; nav 31 Overview first Options last.
+- NOT verified: CI/MSBuild, Windows runtime. Next: owner combined push (see report), CI green, download newest build-stamped ZIP, Windows smoke: initFailures=0, Overview landing visible+highlighted, Options visible, light default, dark toggle works, send app.log/startup-trace.log + screenshot if blank.
+- Suggested commit: `Preview_1.0.3_Overview Options failsafe light default landing`.

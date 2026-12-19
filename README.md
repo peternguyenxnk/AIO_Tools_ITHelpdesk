@@ -38,6 +38,14 @@
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **Overview/Options blank
+> root cause found in owner logs** — `TabPages.Insert(0, overviewTab)` before the handle exists
+> created a phantom page (Parent set, not in Controls), so setting its Text threw index -1 and
+> cascaded into 8 init failures (Disk Activity, Execution strings, translation, Toggle Catalog).
+> Tabs are now append-only with text set before adding, guarded tab-text updates, Overview is the
+> selected landing tab, and both Overview/Options have a high-contrast diagnostic header.
+> **Light modern theme is the new default** (one-time migration; dark stays in Options).
+> Overview also shows Windows updates/devices from real probes. Target on Windows: `initFailures=0`.
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): Devices toolbar buttons no longer
 > clip (measured button sizes + auto-height wrapping toolbars across panels), YARA Findings/process
 > rows gained a colour Status column + Recommended Action + summary bar (green check No match only

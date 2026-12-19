@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -219,9 +219,11 @@ namespace Optimizer {
                 }
                 else
                 {
-                    // DEFAULT OPTIONS (Pro Dark Mode + English default)
+                    // DEFAULT OPTIONS (light modern theme + English default;
+                    // dark remains selectable in Options)
                     CurrentOptions.Theme = Palette.DefaultAccent;
-                    CurrentOptions.ThemeMode = ThemeMode.Dark;
+                    CurrentOptions.ThemeMode = ThemeMode.Light;
+                    CurrentOptions.ThemeDefaultVersion = 1;
                     CurrentOptions.AppsFolder = string.Empty;
                     CurrentOptions.EnableTray = false;
                     CurrentOptions.AutoStart = false;
@@ -335,6 +337,18 @@ namespace Optimizer {
             if (CurrentOptions.BlockedInterpreters == null) CurrentOptions.BlockedInterpreters = new List<string>();
             if (CurrentOptions.BlockedLOLBins == null) CurrentOptions.BlockedLOLBins = new List<string>();
             if (string.IsNullOrEmpty(CurrentOptions.BlockExtensionAction)) CurrentOptions.BlockExtensionAction = "OpenWithNotepad";
+
+            // One-time light-default migration (owner 2026-12-19):
+            // settings written before this change carry ThemeMode=Dark
+            // as the old enum default. Switch to Light once, stamp the
+            // marker, and never override the user's later choice.
+            if (CurrentOptions.ThemeDefaultVersion < 1)
+            {
+                CurrentOptions.ThemeMode = ThemeMode.Light;
+                CurrentOptions.ThemeDefaultVersion = 1;
+                try { SaveSettings(); } catch { }
+                AppLog.Info("theme", "light-default migration applied (dark still available in Options)");
+            }
 
             // prevent options from corruption
             if (CurrentOptions.Theme == Color.Empty || CurrentOptions.Theme == Color.FromArgb(0, 0, 0, 0))

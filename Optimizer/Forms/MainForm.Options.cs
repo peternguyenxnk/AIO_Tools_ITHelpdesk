@@ -77,17 +77,19 @@ namespace Optimizer {
                 // least the original Options visibility contract
                 // (owner-authorized narrow read of original Options
                 // configuration only; no original code copied).
-                Palette palette = ThemeManager.Current;
+                // High-contrast diagnostic header (light bg, dark text
+                // in both themes): Options can never look silently blank.
                 _optPlainHeader = new Label
                 {
                     Name = "optionsPlainHeader",
                     Dock = DockStyle.Top,
-                    Height = Draw.SI(38),
+                    Height = Draw.SI(42),
                     AutoSize = false,
                     TextAlign = ContentAlignment.MiddleLeft,
                     Font = Typography.Get(13f, Typography.Weight.Semibold),
-                    ForeColor = palette.TextPrimary,
-                    BackColor = palette.WindowBg,
+                    ForeColor = Color.FromArgb(15, 23, 42),
+                    BackColor = Color.FromArgb(224, 242, 254),
+                    BorderStyle = BorderStyle.FixedSingle,
                     Padding = new Padding(Draw.SI(16), 0, 0, 0),
                     Text = T("optPlainHeader",
                         "Options - appearance, language, behavior, updates, troubleshooting, about")
@@ -701,8 +703,8 @@ namespace Optimizer {
                 bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
                 themeModeToggle.LabelText = T("themeModeToggle", "Dark mode");
                 themeModeToggle.Label.Tag = vn
-                    ? "Là gì: Chế độ tối/sáng của giao diện.\n\nKhi BẬT: Giao diện tối (mặc định).\n\nKhi TẮT: Giao diện sáng. Màu nhấn vẫn giữ nguyên và lựa chọn được lưu ngay."
-                    : "What it does: Dark or light appearance.\n\nWhen ON: Dark theme (default).\n\nWhen OFF: Light theme. The accent color is kept and the choice is saved immediately.";
+                    ? "Là gì: Chế độ tối/sáng của giao diện.\n\nKhi BẬT: Giao diện tối.\n\nKhi TẮT: Giao diện sáng hiện đại (mặc định). Màu nhấn vẫn giữ nguyên và lựa chọn được lưu ngay."
+                    : "What it does: Dark or light appearance.\n\nWhen ON: Dark theme.\n\nWhen OFF: Light modern theme (default). The accent color is kept and the choice is saved immediately.";
                 if (_dpiAwarenessToggle != null)
                 {
                     _dpiAwarenessToggle.LabelText = T("dpiAwarenessToggle", "High-DPI compatibility");
@@ -799,22 +801,33 @@ namespace Optimizer {
                 // Re-theme the whole Options tree on show: labels built
                 // before a theme change must never stay white-on-light.
                 ThemeManager.Apply(_optRoot);
-                if (_optPlainHeader != null)
-                {
-                    _optPlainHeader.ForeColor =
-                        ThemeManager.Current.TextPrimary;
-                    _optPlainHeader.BackColor =
-                        ThemeManager.Current.WindowBg;
-                    _optPlainHeader.Visible = true;
-                }
+                optionsTab.AutoScrollPosition = Point.Empty;
                 _optRoot.Visible = true;
                 _optRoot.BringToFront();
-                if (_optPlainHeader != null) _optPlainHeader.BringToFront();
+                if (_optPlainHeader != null)
+                {
+                    _optPlainHeader.ForeColor = Color.FromArgb(15, 23, 42);
+                    _optPlainHeader.BackColor = Color.FromArgb(224, 242, 254);
+                    _optPlainHeader.Visible = true;
+                    _optPlainHeader.BringToFront();
+                }
                 RefreshOptionsState();
                 FitOptionsLayout();
                 _optRoot.Invalidate(true);
+                if (_optPlainHeader != null)
+                    _optPlainHeader.Text = T("optPlainHeader",
+                        "Options - appearance, language, behavior, updates, troubleshooting, about") +
+                        "  |  " + optionsTab.ClientSize.Width + "x" +
+                        optionsTab.ClientSize.Height + "  ·  " +
+                        CountOptionsControls(optionsTab) + " controls";
                 AppLog.Info("options", "EnsureReady tab=" + optionsTab.ClientSize.Width + "x" +
-                    optionsTab.ClientSize.Height + " root=" + _optRoot.Width + "x" + _optRoot.Height +
+                    optionsTab.ClientSize.Height + " tabBounds=" + optionsTab.Bounds +
+                    " root=" + _optRoot.Width + "x" + _optRoot.Height +
+                    " rootBounds=" + _optRoot.Bounds +
+                    " rootVisible=" + _optRoot.Visible +
+                    " headerVisible=" + (_optPlainHeader != null && _optPlainHeader.Visible) +
+                    " headerBounds=" + (_optPlainHeader == null ? "null" : _optPlainHeader.Bounds.ToString()) +
+                    " fore=" + optionsTab.ForeColor + " back=" + optionsTab.BackColor +
                     " controls=" + CountOptionsControls(optionsTab) +
                     " sections=" + _optCards.Count +
                     " scrollMin=" + optionsTab.AutoScrollMinSize.Height +
@@ -824,6 +837,15 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 AppLog.Error("MainForm.Options.EnsureReady", ex);
+                if (_optPlainHeader != null)
+                {
+                    _optPlainHeader.BackColor = Color.FromArgb(254, 226, 226);
+                    _optPlainHeader.ForeColor = Color.FromArgb(127, 29, 29);
+                    _optPlainHeader.Visible = true;
+                    _optPlainHeader.BringToFront();
+                    _optPlainHeader.Text = "Options failed to load: " +
+                        ex.Message + "  |  Logs: " + AppLog.LogDirectory;
+                }
             }
         }
 

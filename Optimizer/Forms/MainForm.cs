@@ -981,7 +981,8 @@ namespace Optimizer {
             // Win11-only panel stays Win11-only inside General.
             panelWin11Tweaks.Visible =
                 Utilities.CurrentWindowsVersion == WindowsVersion.Windows11;
-            tabCollection.TabPages.Remove(windows10Tab);
+            if (tabCollection.TabPages.Contains(windows10Tab))
+                tabCollection.TabPages.Remove(windows10Tab);
             AppLog.Info("ui", "General + Windows Features combined into one General tab; sections moved=" +
                 moved.Length + " visible=" + win10Or11);
         }
@@ -1784,8 +1785,8 @@ namespace Optimizer {
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
             SafeInit("SetupNavigation", SetupNavigation);
-            // Overview is the home tab: land on it at launch.
-            if (overviewTab != null) tabCollection.SelectedTab = overviewTab;
+            // Overview is the home/landing tab: land on it at launch.
+            EnsureOverviewSelected("ctor after SetupNavigation");
 
             // quick access
             _trayMenu = OptionsHelper.CurrentOptions.EnableTray;
@@ -2020,6 +2021,10 @@ namespace Optimizer {
             }
 
             //InitNetworkMonitoring();
+            // OS/disable removals above ran after SetupNavigation:
+            // refresh the sidebar mirror and restore a valid landing
+            // selection before translation touches tab texts.
+            EnsureOverviewSelected("ctor after tab removals");
             SafeInit("LoadTranslation", LoadTranslation);
             SafeInit("EnableToggleEvents", EnableToggleEvents);
             SafeInit("InitToggleCatalog", InitToggleCatalog);
@@ -3106,7 +3111,21 @@ namespace Optimizer {
                         continue;
                     }
 
-                    element.Text = x.Value;
+                    // A TabPage found by name may be detached/phantom;
+                    // its Text setter throws index -1 and used to abort
+                    // the whole translation (LoadTranslation failure).
+                    TabPage tabPage = element as TabPage;
+                    if (tabPage != null)
+                    {
+                        SafeSetTabText(tabPage, x.Value);
+                        continue;
+                    }
+
+                    try { element.Text = x.Value; }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("MainForm.Translate." + x.Key, ex);
+                    }
                 }
             }
 
@@ -3489,6 +3508,7 @@ namespace Optimizer {
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            EnsureOverviewSelected("OnShown");
             if (_overviewPanel != null) _overviewPanel.EnsureReady();
             SetVersionLabel();
             RevealAfterFirstPaint();
@@ -3736,6 +3756,106 @@ namespace Optimizer {
                 tabCollection.SelectedTab = page;
         }
 
+        // TabPage.Text/Image setters call TabPage.UpdateParent(), which
+        // throws ArgumentOutOfRange index -1 when the page's Parent is
+        // the TabControl but the page is not in its Controls/TabPages
+        // (owner app.log 2026-12-19: InitOverviewTab, RefreshExecution-
+        // ControlStrings, LoadTranslation). That phantom state came
+        // from TabPages.Insert(0, overviewTab) before the handle
+        // existed - Insert is broken pre-handle (see DiskActivity /
+        // FileHandles comments); Add is not. Rules from now on:
+        //  1. Never TabPages.Insert / RemoveAt+re-add pre-handle.
+        //     Append with Add only; ReorderTabsForNavigation (Clear +
+        //     Add in nav order) gives the final order.
+        //  2. Set a new page's Text BEFORE adding it (Parent == null,
+        //     setter only stores the value).
+        //  3. Every later tab-text update goes through here: a page
+        //     that is not a real member is skipped and logged, never
+        //     thrown, so one detached page cannot abort a refresh.
+        void SafeSetTabText(TabPage page, string text)
+        {
+            if (page == null) return;
+            try
+            {
+                if (page.Parent == null)
+                {
+                    page.Text = text;
+                    return;
+                }
+                int index = tabCollection.TabPages.IndexOf(page);
+                if (page.Parent != tabCollection || index < 0 ||
+                    !tabCollection.Controls.Contains(page))
+                {
+                    AppLog.Warn("tabs", "SafeSetTabText skipped detached page " +
+                        page.Name + " parent=" +
+                        (page.Parent == null ? "null" : page.Parent.Name) +
+                        " index=" + index);
+                    return;
+                }
+                page.Text = text;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.SafeSetTabText." + page.Name, ex);
+            }
+        }
+
+        void LogTabMembership(string where)
+        {
+            try
+            {
+                List<string> names = new List<string>();
+                foreach (Control c in tabCollection.Controls)
+                {
+                    TabPage page = c as TabPage;
+                    if (page != null) names.Add(page.Name);
+                }
+                AppLog.Info("tabs", where + " tabPages=" +
+                    tabCollection.TabPages.Count + " controls=" +
+                    tabCollection.Controls.Count + " sidebarItems=" +
+                    names.Count + " selected=" +
+                    (tabCollection.SelectedTab == null ? "null"
+                        : tabCollection.SelectedTab.Name) +
+                    " selectedIndex=" + tabCollection.SelectedIndex +
+                    " order=" + string.Join(",", names.ToArray()));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.LogTabMembership", ex);
+            }
+        }
+
+        // Default landing tab: Overview, selected + highlighted in the
+        // sidebar (sidebar paints from SelectedTab), with membership
+        // verified instead of assumed.
+        void EnsureOverviewSelected(string where)
+        {
+            try
+            {
+                if (overviewTab != null &&
+                    tabCollection.TabPages.Contains(overviewTab) &&
+                    tabCollection.Controls.Contains(overviewTab))
+                {
+                    if (tabCollection.SelectedTab != overviewTab)
+                        tabCollection.SelectedTab = overviewTab;
+                }
+                else
+                {
+                    AppLog.Warn("tabs", where +
+                        ": overviewTab is not a tab member; selecting first page");
+                    if (tabCollection.TabPages.Count > 0)
+                        tabCollection.SelectedIndex = 0;
+                }
+                sidebarNav.RefreshItems();
+                sidebarNav.Invalidate();
+                LogTabMembership(where);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.EnsureOverviewSelected", ex);
+            }
+        }
+
         // Header version under the logo: assembly version + build
         // stamp, independent of translation placeholder replacement.
         void SetVersionLabel()
@@ -3837,6 +3957,7 @@ namespace Optimizer {
             }
             finally { tabCollection.ResumeLayout(false); }
             sidebarNav.RefreshItems();
+            LogTabMembership("ReorderTabsForNavigation");
         }
 
         private void SetupNavigation()
@@ -7110,11 +7231,8 @@ namespace Optimizer {
 
             executionControlTab.ResumeLayout(false);
 
-            // Add to tab collection
-            tabCollection.TabPages.Add(executionControlTab);
-
-            // Apply translation
             executionControlTab.Text = Translate("executionControlTab");
+            tabCollection.TabPages.Add(executionControlTab);
         }
 
         // Grouped Hardware inventory replaces the single long designer tree (owner feedback
@@ -7146,8 +7264,8 @@ namespace Optimizer {
 
             applicationConfigTab.ResumeLayout(false);
 
-            tabCollection.TabPages.Add(applicationConfigTab);
             applicationConfigTab.Text = Translate("applicationConfigTab");
+            tabCollection.TabPages.Add(applicationConfigTab);
         }
 
         void InitNetworkMonitorTab()
@@ -7162,8 +7280,8 @@ namespace Optimizer {
 
             networkMonitorTab.ResumeLayout(false);
 
-            tabCollection.TabPages.Add(networkMonitorTab);
             networkMonitorTab.Text = Translate("networkMonitorTab");
+            tabCollection.TabPages.Add(networkMonitorTab);
         }
 
         void InitCisBenchmarkTab()
@@ -7178,8 +7296,8 @@ namespace Optimizer {
 
             cisBenchmarkTab.ResumeLayout(false);
 
-            tabCollection.TabPages.Add(cisBenchmarkTab);
             cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
+            tabCollection.TabPages.Add(cisBenchmarkTab);
         }
 
         void InitRestoreUndoTab()
@@ -7233,8 +7351,12 @@ namespace Optimizer {
             _overviewPanel.BackColor = ThemeManager.Current.WindowBg;
             overviewTab.Controls.Add(_overviewPanel);
             overviewTab.ResumeLayout(false);
-            tabCollection.TabPages.Insert(0, overviewTab);
+            // Text BEFORE Add (detached setter is safe), Add only -
+            // never Insert pre-handle (phantom page, index -1 crash,
+            // blank Overview; owner app.log 2026-12-19). Final first
+            // position comes from ReorderTabsForNavigation.
             overviewTab.Text = Translate("overviewTab");
+            tabCollection.TabPages.Add(overviewTab);
         }
 
         void InitAlertsAuditTab()
@@ -7297,8 +7419,8 @@ namespace Optimizer {
 
             deviceDriverTab.ResumeLayout(false);
 
-            tabCollection.TabPages.Add(deviceDriverTab);
             deviceDriverTab.Text = Translate("deviceDriverTab");
+            tabCollection.TabPages.Add(deviceDriverTab);
         }
 
         // Phase 2 panels share one tab-creation path so classification/order stays consistent:
@@ -7311,8 +7433,8 @@ namespace Optimizer {
             tab.AutoScroll = true;
             tab.Controls.Add(panel);
             tab.ResumeLayout(false);
-            tabCollection.TabPages.Add(tab);
             tab.Text = Translate(name);
+            tabCollection.TabPages.Add(tab);
             return tab;
         }
 

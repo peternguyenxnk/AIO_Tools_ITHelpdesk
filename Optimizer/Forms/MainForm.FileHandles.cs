@@ -83,17 +83,10 @@ namespace Optimizer {
                 c.DragDrop += FileHandles_DragDrop;
             }
 
-            // TabPages.Insert is broken before the handle exists, so re-append the pages that follow Cleaner
-            int at = tabCollection.TabPages.IndexOf(cleanerTab);
-            List<TabPage> tail = new List<TabPage>();
-            if (at >= 0)
-                for (int i = tabCollection.TabPages.Count - 1; i > at; i--)
-                {
-                    tail.Insert(0, tabCollection.TabPages[i]);
-                    tabCollection.TabPages.RemoveAt(i);
-                }
+            // Append only (see DiskActivity): Insert/RemoveAt pre-handle
+            // desyncs TabPages from Controls. Final nav position comes
+            // from ReorderTabsForNavigation.
             tabCollection.TabPages.Add(fileHandlesTab);
-            foreach (TabPage page in tail) tabCollection.TabPages.Add(page);
 
             fileHandlesTab.ResumeLayout(false);
             fileHandlesTab.Layout += (s, e) => LayoutFileHandlesTab();
@@ -101,7 +94,7 @@ namespace Optimizer {
 
         void RefreshFileHandlesStrings()
         {
-            fileHandlesTab.Text = T("trayUnlocker", "File Handles");
+            SafeSetTabText(fileHandlesTab, T("trayUnlocker", "File Handles"));
             _fhPickCap.Text = T("fhPickCaption", "Find what's locking a file");
             _fhHint.Text = T("fhHint", "Choose a file or drop it here to see which processes keep it open. End them to release the file.");
             SetCue(_fhPath, T("fhPathCue", "Path to a file"));
