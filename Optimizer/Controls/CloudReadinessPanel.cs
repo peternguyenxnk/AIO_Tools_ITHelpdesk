@@ -55,7 +55,7 @@ namespace Optimizer {
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(7), Draw.SI(12), 0)
             };
-            _endpointBox = MakeTextBox(360, "https://your-future-fleet-server (optional, empty by default)");
+            _endpointBox = MakeTextBox(360, "https://fleet.example.com (your future server)");
             _groupBox = MakeTextBox(170, "Device group (optional)");
             _saveBtn = PanelUi.Button("Save Settings Locally", 190,
                 ButtonKind.Primary, SaveSettings);
@@ -65,8 +65,8 @@ namespace Optimizer {
                 "What it does: saves the endpoint/group to a local JSON file.\nCaution: saving never contacts the server; this build has no sync code.",
                 "Lưu cục bộ, không kết nối mạng. Bản này chưa có mã đồng bộ.");
             Hover(_enabledChk,
-                "What it does: records intent for a future cloud design.\nWhen OFF (default): standalone offline behaviour, unchanged.\nCaution: enabling requires a valid https endpoint (no query, no localhost, no example placeholder); still nothing is sent in this build.",
-                "Mặc định TẮT: chạy offline độc lập như cũ. Bật thì phải có endpoint https hợp lệ; bản này vẫn không gửi dữ liệu.");
+                "What it does: records intent for a future cloud design.\nWhen OFF (default): standalone offline behaviour, unchanged.",
+                "Mặc định TẮT: chạy offline độc lập như cũ.");
             settingsBar.Controls.AddRange(new Control[]
             {
                 _enabledChk, _endpointBox, _groupBox, _saveBtn, _validateBtn

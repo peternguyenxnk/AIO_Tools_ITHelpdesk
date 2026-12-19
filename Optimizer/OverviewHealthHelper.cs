@@ -484,37 +484,10 @@ namespace Optimizer {
                 long mem = (long)Math.Round(gpu.Memory.Bytes);
                 // AdapterRAM is capped/unreliable on modern GPUs and shared on
                 // integrated graphics; state the reported figure as reported,
-                // never as dedicated VRAM. P2: DXGI 1.1 supplies the accurate
-                // dedicated/shared split when available (matched by adapter
-                // name, else first hardware adapter).
+                // never as dedicated VRAM.
                 snap.GpuDetail = (driver.Length > 0 ? "driver " + driver : "driver not exposed") +
                     (mem > 0 ? " · reported memory " + HardwareDiagnosticsHelper.GiB(mem) +
                         " (shared on integrated graphics)" : string.Empty);
-                try
-                {
-                    System.Collections.Generic.List<DxgiAdapterHelper.AdapterInfo> adapters;
-                    string dxgiError;
-                    if (DxgiAdapterHelper.TryGetAdapters(out adapters, out dxgiError))
-                    {
-                        DxgiAdapterHelper.AdapterInfo match = null;
-                        foreach (DxgiAdapterHelper.AdapterInfo adapter in adapters)
-                        {
-                            if (string.Equals(adapter.Description, name,
-                                    StringComparison.OrdinalIgnoreCase))
-                            { match = adapter; break; }
-                        }
-                        if (match == null) match = DxgiAdapterHelper.FirstHardware(adapters);
-                        if (match != null && !match.IsSoftware)
-                            snap.GpuDetail += " · dedicated VRAM " +
-                                DxgiAdapterHelper.FormatMemory(match.DedicatedVideoMemory) +
-                                " · shared " +
-                                DxgiAdapterHelper.FormatMemory(match.SharedSystemMemory) +
-                                " (DXGI)";
-                        else if (match != null)
-                            snap.GpuDetail += " · software adapter (DXGI)";
-                    }
-                }
-                catch { /* WMI detail above already states what is known */ }
             }
         }
 

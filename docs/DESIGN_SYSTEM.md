@@ -21,7 +21,7 @@ owner-approved batch and a Build Issues Log entry.
 - **Module accents** (`ModuleKind` + `Palette.ModuleColor`, contrast-checked
   ≥3:1 against `Layer1`): Overview = user accent, Hardening = sky,
   Security = violet, Monitoring = emerald, Utilities = amber,
-  Reporting = pink, System = slate (Options group, P2). Used for: sidebar selected bar + glyph, panel category
+  Reporting = pink. Used for: sidebar selected bar + glyph, panel category
   chip (`PanelUi.Header(..., module)`), chart series identity. Never for body
   text, never as the only status signal (always pair with a text label).
 - **Light/dark:** every token has a light and a dark value; dark is the
@@ -52,12 +52,7 @@ wrapped into two lines that shift layout.
 - Sidebar: 240 px expanded / 56 px collapsed, 40 px items, pinned menu button,
   mouse-wheel scrolling with a thin thumb, keyboard Up/Down keeps the selected
   item visible. Order: Overview → Hardening → Security → Monitoring →
-  Utilities → Reporting → Options. **Group headers (P2):** non-interactive
-  module header rows (accent dot + semibold caption, EN/VN, ellipsis) derived
-  from contiguous module runs by pure `NavGroupLayout`; collapsed mode shows a
-  separator line instead of text. Headers are never clickable/selectable and
-  never change nav order, keyboard behaviour or lazy loading. Options is its
-  own **System** group so no header repeats after Reporting.
+  Utilities → Reporting → Options.
 
 ## 4. Iconography
 
@@ -79,10 +74,7 @@ drawn in `TextPrimary`, module color when selected. Every tab gets a glyph
 ## 6. Empty, loading, error states
 
 - Empty list/table: one secondary-text sentence saying what will appear and
-  which button produces it (never a blank grid). Implemented as the shared
-  `PanelUi.EmptyState` / `PanelUi.HostWithEmptyState` overlay (P2): centered
-  secondary text over the list, EN+VN, toggled by row count (CIS checklist,
-  Diagnostics results, Dashboard scan history, Browser extensions). Loading: status label +
+  which button produces it (never a blank grid). Loading: status label +
   disabled action buttons + `WaitCursor` only on the panel, never a frozen
   window. Error: status chip FAIL/ERROR + log line with the exception message,
   secrets redacted; the app never claims success it did not verify.
@@ -108,13 +100,6 @@ ensure-visible + clip under pinned menu) and module-colored selected
 bar/glyph; logical tab reorder at startup; Cloud tab glyph; status-bar font
 8.5 → 9.5 pt; EN/VN tab keys for Alerts/Software/Playbooks.
 
-P2 batch (2026-12-19, pending CI + screenshot smoke): sidebar group headers
-(above), shared empty-state overlay (above), DPI-192 truncation fixes —
-`PanelUi.Button` auto-widens to measured caption, `PanelUi.Header` docks +
-ellipsizes, sidebar ellipsized captions get full-text tooltips when expanded,
-`MoonToggle` minimum size DPI-scaled. Static audit only; 200 % screenshot
-evidence still pending.
-
 Utilities batch (2026-12-19, pending CI + screenshot smoke): the new
 Utilities tab uses the amber module accent (`ModuleKind.Utilities`) on the
 sidebar bar/glyph and the `PanelUi.Header(..., ModuleKind.Utilities)` chip,
@@ -125,8 +110,7 @@ frozen capture (no layered-window/blur P/Invoke).
 
 ## 9. Future (owner-approved batches only)
 
-Animated gauge interpolation on the existing timer, card hover elevation,
-per-module header gradient, high-DPI screenshot pass at 100/125/150/200 %,
-RTL layout review with native speakers. (Sidebar group headers shipped in
-P2; screenshot evidence still pending.) Each needs Windows screenshot
-evidence before/after.
+Group headers inside the sidebar, animated gauge interpolation on the
+existing timer, card hover elevation, per-module header gradient, high-DPI
+screenshot pass at 100/125/150 %, RTL layout review with native speakers.
+Each needs Windows screenshot evidence before/after.

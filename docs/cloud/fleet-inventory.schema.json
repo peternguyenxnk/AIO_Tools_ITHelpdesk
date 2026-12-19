@@ -3,55 +3,28 @@
   "$id": "aio.fleet-inventory/1",
   "title": "AIO Tools fleet inventory payload (readiness contract, no server yet)",
   "type": "object",
-  "required": [
-    "schema",
-    "schemaVersion",
-    "generatedUtc",
-    "device"
-  ],
+  "required": ["schema", "schemaVersion", "generatedUtc", "device"],
   "properties": {
-    "schema": {
-      "const": "aio.fleet-inventory"
-    },
-    "schemaVersion": {
-      "const": 1
-    },
-    "generatedUtc": {
-      "type": "string",
-      "format": "date-time"
-    },
+    "schema": { "const": "aio.fleet-inventory" },
+    "schemaVersion": { "const": 1 },
+    "generatedUtc": { "type": "string", "format": "date-time" },
     "device": {
       "type": "object",
-      "required": [
-        "machineName"
-      ],
+      "required": ["machineName"],
       "properties": {
-        "machineName": {
-          "type": "string"
-        },
-        "os": {
-          "type": "string"
-        },
-        "group": {
-          "type": "string"
-        },
-        "agentVersion": {
-          "type": "string"
-        }
+        "machineName": { "type": "string" },
+        "os": { "type": "string" },
+        "group": { "type": "string" },
+        "agentVersion": { "type": "string" }
       },
       "additionalProperties": false
     },
     "inventory": {
       "type": "object",
       "description": "Field-level allow-list is a future privacy decision; see CLOUD_ROADMAP.md. Preview builds emit only a note here.",
-      "properties": {
-        "note": {
-          "type": "string"
-        }
-      },
+      "properties": { "note": { "type": "string" } },
       "additionalProperties": true
     }
   },
-  "additionalProperties": false,
-  "description": "Readiness contract v1 (P3-hardened 2026-12-19). No server exists and nothing is transmitted; previews are generated locally. schemaVersion is const 1: additive optional fields may extend v1, removing/redefining a field requires schemaVersion 2 with a dual-read period. Unknown schema/version must be rejected, never guessed. See docs/cloud/README.md."
+  "additionalProperties": false
 }

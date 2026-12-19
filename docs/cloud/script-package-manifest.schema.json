@@ -3,26 +3,11 @@
   "$id": "aio.script-package/1",
   "title": "Signed-script package manifest (local verifier contract)",
   "type": "object",
-  "required": [
-    "name",
-    "version",
-    "sha256"
-  ],
+  "required": ["name", "version", "sha256"],
   "properties": {
-    "name": {
-      "type": "string"
-    },
-    "version": {
-      "type": "string"
-    },
-    "sha256": {
-      "type": "string",
-      "pattern": "^[0-9a-fA-F]{64}$"
-    },
-    "scriptFile": {
-      "type": "string",
-      "description": "Optional plain file name (no path) of the script this manifest describes; when present it must match the selected script file."
-    },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
     "signerThumbprint": {
       "type": "string",
       "description": "Self-claimed by the package; proves nothing alone. Approval requires the same thumbprint pinned out-of-band by an admin."
@@ -32,6 +17,5 @@
       "description": "PLACEHOLDER for a future detached-signature design. The local verifier ignores this field for trust decisions; Authenticode on the script file plus a pinned signer is the current trust anchor."
     }
   },
-  "additionalProperties": false,
-  "description": "Local verifier contract v1 (P3-hardened 2026-12-19). Trust requires ALL of: sha256 match, Windows-trusted Authenticode (WinVerifyTrust), and signer thumbprint pinned out-of-band by an admin. signerThumbprint/signature inside the package are never trust inputs. Verified scripts are never executed by this build. See docs/cloud/README.md."
+  "additionalProperties": true
 }
