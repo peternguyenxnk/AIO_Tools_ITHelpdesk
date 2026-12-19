@@ -18,6 +18,9 @@ namespace Optimizer {
         LinkLabel _appsClear;
         int _appsTileW;
         bool _appsLayingOut, _appsBulk;
+        FluentButton _appsModeDownload, _appsModeWinget;
+        WingetPanel _wingetPanel;
+        bool _appsWingetMode;
 
         bool UpdateGoToDownloadsButtonState()
         {
@@ -108,6 +111,18 @@ namespace Optimizer {
             };
             linkWarnings.VisibleChanged += (s, e) => LayoutAppsTab();
 
+            // Winget view: a second mode of the Apps workspace. The
+            // downloader controls keep their existing layout/behavior;
+            // the mode buttons only switch which view is visible.
+            _appsModeDownload = PanelUi.Button(string.Empty, 130, ButtonKind.Primary,
+                () => SetAppsWingetMode(false));
+            _appsModeWinget = PanelUi.Button(string.Empty, 110, ButtonKind.Standard,
+                () => SetAppsWingetMode(true));
+            appsTab.Controls.Add(_appsModeDownload);
+            appsTab.Controls.Add(_appsModeWinget);
+            _wingetPanel = new WingetPanel { Visible = false };
+            appsTab.Controls.Add(_wingetPanel);
+
             appsTab.ResumeLayout(false);
             appsTab.Layout += (s, e) => LayoutAppsTab();
             _appsHost.Resize += (s, e) => LayoutAppsCards();
@@ -124,7 +139,33 @@ namespace Optimizer {
                 _modernTips.SetToolTip(changeDownDirB, T("appsBrowseFolder", "Choose the download folder"));
                 _modernTips.SetToolTip(btnGetFeed, T("appsRefreshTip", "Download the latest app list"));
             }
+            if (_appsModeDownload != null)
+            {
+                SetAppsModeButton(_appsModeDownload,
+                    I18n.Pick("App downloader", "Tải ứng dụng"), 130);
+                SetAppsModeButton(_appsModeWinget, "Winget", 110);
+            }
+            if (_wingetPanel != null) _wingetPanel.RefreshLanguage();
             UpdateAppsSelection();
+        }
+
+        static void SetAppsModeButton(FluentButton btn, string text, int minWidth)
+        {
+            btn.Text = text;
+            Size size = PanelUi.MeasuredButtonSize(text, btn.Font, minWidth, 34);
+            btn.Width = size.Width;
+            btn.Height = size.Height;
+        }
+
+        void SetAppsWingetMode(bool winget)
+        {
+            _appsWingetMode = winget;
+            if (_appsModeDownload != null)
+                _appsModeDownload.Kind = winget ? ButtonKind.Standard : ButtonKind.Primary;
+            if (_appsModeWinget != null)
+                _appsModeWinget.Kind = winget ? ButtonKind.Primary : ButtonKind.Standard;
+            LayoutAppsTab();
+            if (winget && _wingetPanel != null) _wingetPanel.EnsureChecked();
         }
 
         IEnumerable<AppCard> AppTiles(int category)
@@ -249,6 +290,41 @@ namespace Optimizer {
                 Place(btnGetFeed, area.Width - margin - rb, y, rb, bh);
                 y += bh + Draw.SI(10);
 
+                // Mode switch row (downloader / winget). Buttons are
+                // measured to their text, so they cannot clip; in a very
+                // narrow window the winget button simply sits beside the
+                // downloader button and the views below shrink.
+                if (_appsModeDownload != null && _appsModeWinget != null)
+                {
+                    int mw1 = _appsModeDownload.Width, mw2 = _appsModeWinget.Width;
+                    int mh = Math.Max(bh, Math.Max(_appsModeDownload.Height, _appsModeWinget.Height));
+                    Place(_appsModeDownload, margin, y, mw1, mh);
+                    Place(_appsModeWinget, margin + mw1 + Draw.SI(8), y, mw2, mh);
+                    y += mh + Draw.SI(10);
+                }
+
+                if (_appsWingetMode && _wingetPanel != null)
+                {
+                    _appsHost.Visible = false;
+                    _appsBar.Visible = false;
+                    _appsSearch.Visible = false;
+                    _appsSelected.Visible = false;
+                    _appsClear.Visible = false;
+                    btnGetFeed.Visible = false;
+                    _wingetPanel.Visible = true;
+                    Place(_wingetPanel, margin, y, innerW,
+                        Math.Max(Draw.SI(200), area.Height - margin - y));
+                    appsTab.AutoScrollMinSize = new Size(0, y + Draw.SI(200) + margin);
+                    return;
+                }
+                if (_wingetPanel != null) _wingetPanel.Visible = false;
+                _appsHost.Visible = true;
+                _appsBar.Visible = true;
+                _appsSearch.Visible = true;
+                _appsSelected.Visible = true;
+                btnGetFeed.Visible = true;
+                // _appsClear visibility is owned by UpdateAppsSelection.
+
                 int sh = _appsSearch.PreferredHeight;
                 int sw = Math.Max(Draw.SI(160), Math.Min(Draw.SI(320), innerW / 2));
                 Place(_appsSearch, margin, y + (bh - sh) / 2, sw, sh);
@@ -275,7 +351,7 @@ namespace Optimizer {
                 appsTab.ResumeLayout(false);
                 _appsLayingOut = false;
             }
-            LayoutAppsCards();
+            if (!_appsWingetMode) LayoutAppsCards();
         }
 
         int AppsCategoryHeight(int category, int w)

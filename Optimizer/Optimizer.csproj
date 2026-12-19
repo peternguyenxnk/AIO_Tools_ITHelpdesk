@@ -196,6 +196,7 @@
     <Compile Include="PdfExportHelper.cs" />
     <Compile Include="PdfToolsHelper.cs" />
     <Compile Include="PdfEngine.cs" />
+    <Compile Include="WingetHelper.cs" />
     <Compile Include="ScreenshotHelper.cs" />
     <Compile Include="ImageCompressionHelper.cs" />
     <Compile Include="Controls\NotificationAuditPanel.cs">
@@ -214,6 +215,9 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\PdfToolsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\WingetPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\ScreenshotPanel.cs">
