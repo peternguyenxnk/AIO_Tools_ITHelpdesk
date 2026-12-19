@@ -18,8 +18,8 @@ namespace Optimizer {
     /// pure CSS/SVG charts, collapsible long tables (&lt;details&gt;),
     /// print stylesheet (light, TOC hidden, page breaks per section,
     /// details auto-expanded before printing), plain-language beginner
-    /// explanation at the top of every section, English primary with a
-    /// Vietnamese summary section.
+    /// explanation at the top of every section. Report text is
+    /// English only (owner order 2026-12-19).
     /// </summary>
     internal sealed class ReportRenderContext {
         public string ReportId { get; set; }
@@ -83,7 +83,6 @@ namespace Optimizer {
             AppendHeader(sb, ctx);
 
             AppendCover(sb, ctx);
-            AppendVietnameseSummary(sb, ctx);
             AppendIsoSection(sb, ctx);
             AppendRiskSection(sb, ctx);
             AppendCisSection(sb, ctx);
@@ -140,7 +139,6 @@ namespace Optimizer {
             sb.AppendFormat("<div class=\"brand\">{0}<small>Comprehensive system report<br>ISO sections first, then technical detail</small></div>\n",
                 E(ctx.Organization));
             NavLink(sb, "s0", "0. Cover & executive summary");
-            NavLink(sb, "s-vn", "Tóm tắt tiếng Việt");
             NavLink(sb, "s1", "1. ISO/IEC 27001 Annex A assessment");
             NavLink(sb, "s2", "2. Risk & vulnerability register");
             NavLink(sb, "s3", "3. CIS Benchmark detail");
@@ -312,44 +310,6 @@ namespace Optimizer {
                 "font-weight=\"700\" fill=\"currentColor\">" + score + "</text>" +
                 "<text x=\"70\" y=\"90\" text-anchor=\"middle\" font-size=\"11\" " +
                 "fill=\"#94a3b8\">/ 100</text></svg>";
-        }
-
-        static void AppendVietnameseSummary(StringBuilder sb, ReportRenderContext ctx)
-        {
-            SystemReportAssessment a = ctx.Assessment;
-            sb.AppendLine("<section id=\"s-vn\" class=\"sec\">");
-            sb.AppendLine("<h2>Tóm tắt tiếng Việt (Vietnamese summary)</h2>");
-            sb.AppendLine("<p class=\"plain\">Báo cáo này kiểm tra một máy tính " +
-                "tại một thời điểm: mức độ an toàn tổng thể, các rủi ro lớn " +
-                "nhất và việc cần làm trước. Đây là công cụ hỗ trợ đối chiếu " +
-                "tiêu chuẩn ISO/IEC 27001, <strong>không phải</strong> chứng " +
-                "nhận ISO và không khẳng định tuân thủ.</p>");
-            sb.AppendFormat("<p>Điểm tổng thể (thang nội bộ của công cụ): " +
-                "<strong>{0}/100</strong>. Kiểm tra CIS đạt {1}/{2}. " +
-                "Rủi ro mức Critical/High: {3}/{4}.</p>\n",
-                a.Score.Score, a.CisPass, a.CisTotal,
-                a.Risks.Count(r => r.Band == "Critical"),
-                a.Risks.Count(r => r.Band == "High"));
-            if (a.Risks.Count > 0)
-            {
-                sb.AppendLine("<p><strong>Việc nên làm trước:</strong></p><ol>");
-                foreach (RiskItem risk in a.Risks.Take(3))
-                {
-                    sb.AppendFormat("<li>{0} - {1}</li>\n",
-                        E(risk.Title), E(risk.Recommendation));
-                }
-                sb.AppendLine("</ol>");
-            }
-            else
-            {
-                sb.AppendLine("<p>Không phát hiện rủi ro từ dữ liệu đã thu " +
-                    "thập. Vẫn cần cập nhật bản vá, sao lưu và kiểm tra lại " +
-                    "sau khi thay đổi hệ thống.</p>");
-            }
-            sb.AppendLine("<p class=\"sub\">Chi tiết kỹ thuật ở các mục " +
-                "1-10 bên dưới (tiếng Anh). Mục ghi \"Not Assessed\" nghĩa " +
-                "là chưa đánh giá, không phải đạt.</p>");
-            sb.AppendLine("</section>");
         }
 
         // --------------------------------------------------------------- ISO

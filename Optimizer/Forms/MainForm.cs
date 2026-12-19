@@ -7266,7 +7266,10 @@ namespace Optimizer {
             overviewTab.Name = "overviewTab";
             overviewTab.BackColor = ThemeManager.Current.WindowBg;
             overviewTab.SuspendLayout();
-            overviewTab.AutoScroll = true;
+            // OverviewPanel owns scrolling (AutoScroll on the panel,
+            // root docked Top); an AutoScroll tab + Dock=Fill panel +
+            // huge MinimumSize rendered Overview blank for the owner.
+            overviewTab.AutoScroll = false;
             _overviewPanel.Dock = DockStyle.Fill;
             _overviewPanel.BackColor = ThemeManager.Current.WindowBg;
             overviewTab.Controls.Add(_overviewPanel);

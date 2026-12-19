@@ -93,10 +93,16 @@ namespace Optimizer {
         {
             DoubleBuffered = true;
             Dock = DockStyle.Fill;
+            // The panel itself scrolls; the host tab must not. Dock=Fill
+            // inside an AutoScroll TabPage plus a huge MinimumSize made
+            // the whole Overview render blank/off-screen on the owner
+            // build. Root is docked Top with an explicit height below.
+            AutoScroll = true;
             BackColor = ThemeManager.Current.WindowBg;
             _tips.InitialDelay = 450;
             _tips.AutoPopDelay = 14000;
             BuildUi();
+            ApplyLayout();
             ApplyTheme(ThemeManager.Current);
             RefreshLanguage();
 
@@ -135,7 +141,7 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             _root = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Top,
                 ColumnCount = 1,
                 RowCount = 7,
                 Margin = new Padding(0),
@@ -378,8 +384,23 @@ namespace Optimizer {
             // always populated; the real Resize re-runs layout.
             if (width <= 0) width = Draw.SI(1100);
             int mode = width >= Draw.SI(1150) ? 2 : width >= Draw.SI(780) ? 1 : 0;
-            if (mode == _layoutMode) return;
+            bool modeChanged = mode != _layoutMode;
             _layoutMode = mode;
+            if (!modeChanged)
+            {
+                // Same breakpoint: keep the populated grids, but still
+                // refresh root height + scroll range for this width.
+                int[] same = RowHeights(mode);
+                int sameTotal = 0;
+                for (int i = 0; i < same.Length; i++)
+                {
+                    _root.RowStyles[i].Height = Draw.SI(same[i]);
+                    sameTotal += same[i];
+                }
+                _root.Height = Draw.SI(sameTotal);
+                AutoScrollMinSize = new Size(0, Draw.SI(sameTotal + 24));
+                return;
+            }
 
             _root.SuspendLayout();
             try
@@ -457,10 +478,22 @@ namespace Optimizer {
                     _root.RowStyles[i].Height = Draw.SI(heights[i]);
                     total += heights[i];
                 }
-                MinimumSize = new Size(0, Draw.SI(total + 24));
-                _root.MinimumSize = new Size(0, Draw.SI(total));
+                // No MinimumSize on the panel/root: that fought the
+                // host tab's scrolling. Explicit root height + the
+                // panel's own AutoScrollMinSize is the whole contract.
+                MinimumSize = Size.Empty;
+                _root.MinimumSize = Size.Empty;
+                _root.Height = Draw.SI(total);
+                AutoScrollMinSize = new Size(0, Draw.SI(total + 24));
             }
             finally { _root.ResumeLayout(true); }
+        }
+
+        static int[] RowHeights(int mode)
+        {
+            if (mode == 0) return new[] { 118, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
+            if (mode == 2) return new[] { 74, 118, 272, 158, 118, 248, 30 };
+            return new[] { 74, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
         }
 
         void FillScoreHealth(int columns)
@@ -636,12 +669,17 @@ namespace Optimizer {
                 ApplyTheme(ThemeManager.Current);
                 _layoutMode = -1;
                 ApplyLayout();
+                AutoScrollPosition = Point.Empty;
+                _root.Visible = true;
+                _root.BringToFront();
                 if (Visible && !_timer.Enabled) _timer.Start();
                 EnsureStatic();
                 SampleLive();
                 Invalidate(true);
                 AppLog.Info("overview", "EnsureReady size=" + ClientSize.Width + "x" +
-                    ClientSize.Height + " staticLoaded=" + _staticLoaded);
+                    ClientSize.Height + " root=" + _root.Width + "x" + _root.Height +
+                    " scrollMin=" + AutoScrollMinSize.Height +
+                    " staticLoaded=" + _staticLoaded);
             }
             catch (Exception ex)
             {

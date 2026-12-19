@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -9,16 +8,25 @@ namespace Optimizer
 {
     // Live-state toggle catalog section appended to General / Windows
     // Features. State is always read from Windows (ToggleStateReader),
-    // never from app cache. Cards show state + risk/admin/restart badges;
-    // guidance-only items get a status button instead of a switch.
-    internal sealed class ToggleCatalogSection : Panel
+    // never from app cache.
+    //
+    // UI direction (owner, 2026-12-19): deliberately simple and robust.
+    // Standard TableLayoutPanel rows that size themselves from the
+    // actual font/DPI - no fixed card heights, no absolute label
+    // positions (those clipped/overlapped vertically at 200% DPI).
+    // Each feature shows exactly one toggle switch plus a small
+    // ON/OFF text. Policy/edition/probe detail stays in the hover
+    // explanation only; a switch that cannot be changed is simply
+    // disabled and its hover says why. Status-only items get one
+    // Guide button instead of a switch.
+    internal sealed class ToggleCatalogSection : TableLayoutPanel
     {
         readonly string _tab;
         readonly List<CatalogCard> _cards = new List<CatalogCard>();
-        readonly StackPanel _stack = new StackPanel();
         readonly Label _header;
         readonly FluentButton _refresh;
         bool _refreshing;
+        bool _sizing;
 
         static bool Vn { get { return OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
         static string L(string en, string vn) { return Vn ? vn : en; }
@@ -27,29 +35,32 @@ namespace Optimizer
         {
             _tab = tab;
             Name = "toggleCatalog" + tab;
-            Margin = new Padding(0, 0, 0, 16);
-            Width = 475;
-            _stack.Dock = DockStyle.Top;
-            _stack.Width = 475;
-            _stack.Resize += (s2, e2) => { if (Height != _stack.Height) Height = _stack.Height; };
-            Controls.Add(_stack);
+            Margin = new Padding(0, 0, 0, Draw.SI(16));
+            Padding = new Padding(0);
+            ColumnCount = 1;
+            GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
+            ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            Width = Draw.SI(475);
 
             _header = new Label
             {
-                AutoSize = false, Height = 54, Dock = DockStyle.None,
-                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                AutoSize = true,
+                Dock = DockStyle.Fill,
                 Font = Typography.Get(11f, Typography.Weight.Semibold),
-                Margin = new Padding(4, 8, 4, 2)
+                Margin = new Padding(Draw.SI(4), Draw.SI(8), Draw.SI(4), Draw.SI(2))
             };
-            _stack.Controls.Add(_header);
+            AddRow(_header);
 
             _refresh = new FluentButton
             {
-                Height = 34, Width = 220, Kind = ButtonKind.Subtle,
-                Anchor = AnchorStyles.Left, Margin = new Padding(4, 2, 4, 8)
+                Height = Draw.SI(34),
+                Width = Draw.SI(220),
+                Kind = ButtonKind.Subtle,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(Draw.SI(4), Draw.SI(2), Draw.SI(4), Draw.SI(8))
             };
             _refresh.Click += (s, e) => RefreshStates();
-            _stack.Controls.Add(_refresh);
+            AddRow(_refresh);
 
             string lastCategory = null;
             foreach (ToggleDefinition def in ToggleCatalog.ForTab(tab))
@@ -57,22 +68,57 @@ namespace Optimizer
                 if (def.Category != lastCategory)
                 {
                     lastCategory = def.Category;
-                    _stack.Controls.Add(new Label
+                    AddRow(new Label
                     {
                         Text = CategoryName(lastCategory),
-                        AutoSize = false, Height = 26,
-                        Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                        AutoSize = true,
+                        Dock = DockStyle.Fill,
                         Font = Typography.Get(10.5f, Typography.Weight.Semibold),
                         ForeColor = ThemeManager.Current.AccentText,
-                        Margin = new Padding(4, 10, 4, 4),
+                        Margin = new Padding(Draw.SI(4), Draw.SI(10), Draw.SI(4), Draw.SI(4)),
                         Tag = "catalogCategory:" + lastCategory
                     });
                 }
                 CatalogCard card = new CatalogCard(def);
                 _cards.Add(card);
-                _stack.Controls.Add(card);
+                AddRow(card);
             }
             RefreshLanguage();
+            FitHeight();
+        }
+
+        void AddRow(Control control)
+        {
+            int row = RowCount;
+            RowCount = row + 1;
+            RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(control, 0, row);
+        }
+
+        // Height always comes from the layout engine's preferred size
+        // at the current width/font/DPI - never a fixed number.
+        void FitHeight()
+        {
+            if (_sizing || Width <= 0) return;
+            _sizing = true;
+            try
+            {
+                int height = GetPreferredSize(new Size(Width, 0)).Height;
+                if (height > 0 && Height != height) Height = height;
+            }
+            finally { _sizing = false; }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (Width > 0)
+            {
+                int textWidth = Math.Max(Draw.SI(160), Width - Draw.SI(12));
+                if (_header.MaximumSize.Width != textWidth)
+                    _header.MaximumSize = new Size(textWidth, 0);
+            }
+            FitHeight();
         }
 
         static string CategoryName(string category)
@@ -97,13 +143,14 @@ namespace Optimizer
                              "BẬT = tính năng đang bật. Trạng thái đọc từ Windows, không phải cài đặt đã lưu.");
             _header.ForeColor = ThemeManager.Current.TextPrimary;
             _refresh.Text = L("Refresh live state", "Làm mới trạng thái");
-            foreach (Control c in _stack.Controls)
+            foreach (Control c in Controls)
             {
                 Label label = c as Label;
                 if (label != null && label.Tag is string && ((string)label.Tag).StartsWith("catalogCategory:"))
                     label.Text = CategoryName(((string)label.Tag).Substring("catalogCategory:".Length));
             }
             foreach (CatalogCard card in _cards) card.RefreshLanguage();
+            FitHeight();
         }
 
         public void RefreshStates()
@@ -130,6 +177,7 @@ namespace Optimizer
                     if (task.Result.TryGetValue(card.Definition.Id, out reading))
                         card.SetReading(reading);
                 }
+                FitHeight();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -140,11 +188,13 @@ namespace Optimizer
         }
     }
 
-    internal sealed class CatalogCard : Panel, IThemeable
+    // One feature = one auto-height row: wrapping name label on the
+    // left, a single toggle switch and small ON/OFF text on the right
+    // (or one Guide button for status-only items). No other text lines.
+    internal sealed class CatalogCard : TableLayoutPanel, IThemeable
     {
         public readonly ToggleDefinition Definition;
         readonly Label _name;
-        readonly Label _badges;
         readonly Label _state;
         readonly MoonToggle _toggle;
         readonly FluentButton _guidance;
@@ -160,141 +210,159 @@ namespace Optimizer
         {
             Definition = def;
             Name = "catalog_" + def.Id;
-            Height = 86;
-            Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            Margin = new Padding(0, 0, 0, 8);
+            Dock = DockStyle.Fill;
+            Margin = new Padding(0, 0, 0, Draw.SI(8));
+            Padding = new Padding(Draw.SI(14), Draw.SI(8), Draw.SI(12), Draw.SI(8));
+            ColumnCount = 2;
+            RowCount = 2;
+            GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
+            ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            RowStyles.Add(new RowStyle(SizeType.AutoSize));
             DoubleBuffered = true;
 
             _name = new Label
             {
-                AutoSize = false, Font = Typography.Get(10.5f, Typography.Weight.Semibold),
-                Location = new Point(14, 8), Size = new Size(320, 24)
-            };
-            _badges = new Label
-            {
-                AutoSize = false, Font = Typography.Get(8.5f, Typography.Weight.Regular),
-                Location = new Point(14, 34), Size = new Size(360, 20)
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                Font = Typography.Get(10.5f, Typography.Weight.Semibold),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Margin = new Padding(0)
             };
             _state = new Label
             {
-                AutoSize = false, Font = Typography.Get(9f, Typography.Weight.Regular),
-                Location = new Point(14, 55), Size = new Size(360, 26)
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                Font = Typography.Get(9f, Typography.Weight.Semibold),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Margin = new Padding(0, Draw.SI(2), 0, 0)
             };
-            _toggle = new MoonToggle { Size = new Size(52, 26), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            _toggle.Location = new Point(Width - 66, 28);
+            _toggle = new MoonToggle
+            {
+                Size = new Size(Draw.SI(52), Draw.SI(28)),
+                Anchor = AnchorStyles.None,
+                Margin = new Padding(Draw.SI(10), 0, 0, 0),
+                Visible = !def.GuidanceOnly
+            };
             _toggle.CheckedChanged += Toggle_CheckedChanged;
             _guidance = new FluentButton
             {
-                Size = new Size(104, 32), Kind = ButtonKind.Subtle,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right, Visible = def.GuidanceOnly
+                Size = new Size(Draw.SI(104), Draw.SI(32)),
+                Kind = ButtonKind.Subtle,
+                Anchor = AnchorStyles.None,
+                Margin = new Padding(Draw.SI(10), 0, 0, 0),
+                Visible = def.GuidanceOnly
             };
-            _guidance.Location = new Point(Width - 118, 26);
             _guidance.Click += Guidance_Click;
-            _toggle.Visible = !def.GuidanceOnly;
 
-            Controls.Add(_name);
-            Controls.Add(_badges);
-            Controls.Add(_state);
-            Controls.Add(_toggle);
-            Controls.Add(_guidance);
+            Controls.Add(_name, 0, 0);
+            SetRowSpan(_name, 2);
+            Controls.Add(_toggle, 1, 0);
+            Controls.Add(_guidance, 1, 0);
+            SetRowSpan(_guidance, 2);
+            Controls.Add(_state, 1, 1);
 
-            foreach (Control c in new Control[] { this, _name, _badges, _state })
+            foreach (Control c in new Control[] { this, _name, _state })
             {
-                c.MouseEnter += (s, e) => { _hover = true; _tipTimer.Start(); Invalidate(); };
-                c.MouseLeave += (s, e) => { _hover = false; _tipTimer.Stop(); TipBubble.HideHover(_name); Invalidate(); };
+                c.MouseEnter += (s, e) => { _hover = true; _tipTimer.Start(); };
+                c.MouseLeave += (s, e) => { _hover = false; _tipTimer.Stop(); TipBubble.HideHover(_name); };
             }
             _tipTimer.Tick += (s, e) =>
             {
                 _tipTimer.Stop();
                 if (_hover) TipBubble.ShowHover(_name, Definition.Name(Vn), HoverText());
             };
-            Resize += (s, e) =>
-            {
-                _toggle.Location = new Point(Width - 66, 28);
-                _guidance.Location = new Point(Width - 118, 26);
-                int textWidth = Math.Max(180, Width - 140);
-                _name.Width = textWidth;
-                _badges.Width = textWidth + 40;
-                _state.Width = textWidth + 40;
-            };
             RefreshLanguage();
-            SetReading(new ToggleReading { State = ToggleLiveState.Unknown, DetailEn = "Reading…", DetailVn = "Đang đọc…" });
+            SetReading(new ToggleReading
+            {
+                State = ToggleLiveState.Unknown,
+                DetailEn = "Reading the real Windows state…",
+                DetailVn = "Đang đọc trạng thái Windows thực tế…"
+            });
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            // Constrain the wrapping name label to the space left of
+            // the switch so the auto-size row grows instead of clipping.
+            if (Width > 0)
+            {
+                int textWidth = Math.Max(Draw.SI(140),
+                    Width - Padding.Horizontal - Draw.SI(130));
+                if (_name.MaximumSize.Width != textWidth)
+                    _name.MaximumSize = new Size(textWidth, 0);
+            }
         }
 
         string HoverText()
         {
             string what = Vn ? Definition.WhatVn : Definition.WhatEn;
             string caution = Vn ? Definition.CautionVn : Definition.CautionEn;
+            string detail = _reading == null ? string.Empty
+                : (Vn ? _reading.DetailVn : _reading.DetailEn);
+            List<string> notes = new List<string>();
+            notes.Add(Definition.Risk == ToggleRiskLevel.High ? L("Risk: High", "Rủi ro: Cao")
+                : Definition.Risk == ToggleRiskLevel.Medium ? L("Risk: Medium", "Rủi ro: Trung bình")
+                : L("Risk: Low", "Rủi ro: Thấp"));
+            if (Definition.RequiresAdmin) notes.Add("Admin");
+            if (Definition.RequiresRestart) notes.Add(L("Restart needed", "Cần khởi động lại"));
+            if (Definition.RequiresExplorerRestart) notes.Add(L("Explorer restart needed", "Cần khởi động lại Explorer"));
+            if (Definition.GuidanceOnly) notes.Add(L("Status only — the app does not change this", "Chỉ xem trạng thái — ứng dụng không thay đổi mục này"));
+            else if (!_toggle.Enabled) notes.Add(L("Cannot be changed here — see the detail below", "Không đổi được tại đây — xem chi tiết bên dưới"));
+            notes.Add(L("Supported: ", "Hỗ trợ: ") + Definition.SupportedOs);
+
+            string text;
             if (Vn)
-                return "Là gì: " + what
+                text = "Là gì: " + what
                     + "\n\nKhi BẬT: Tính năng được bật trên Windows."
                     + "\n\nKhi TẮT: Tính năng bị tắt; trạng thái luôn đọc lại từ Windows thực tế."
-                    + "\n\nLưu ý: " + caution
-                    + "\n\nHỗ trợ: " + Definition.SupportedOs;
-            return "What it does: " + what
-                + "\n\nWhen ON: The feature is enabled in Windows."
-                + "\n\nWhen OFF: The feature is disabled; state is always re-read from real Windows."
-                + "\n\nCaution: " + caution
-                + "\n\nSupported: " + Definition.SupportedOs;
+                    + "\n\nLưu ý: " + caution;
+            else
+                text = "What it does: " + what
+                    + "\n\nWhen ON: The feature is enabled in Windows."
+                    + "\n\nWhen OFF: The feature is disabled; state is always re-read from real Windows."
+                    + "\n\nCaution: " + caution;
+            text += "\n\n" + string.Join("  •  ", notes.ToArray());
+            if (!string.IsNullOrEmpty(detail))
+                text += "\n\n" + L("Current Windows detail: ", "Chi tiết Windows hiện tại: ") + detail;
+            return text;
         }
 
         public void RefreshLanguage()
         {
             _name.Text = Definition.Name(Vn);
-            _guidance.Text = L("Guidance", "Hướng dẫn");
-            List<string> badges = new List<string>();
-            badges.Add(Definition.Risk == ToggleRiskLevel.High ? L("Risk: High", "Rủi ro: Cao")
-                : Definition.Risk == ToggleRiskLevel.Medium ? L("Risk: Medium", "Rủi ro: Trung bình")
-                : L("Risk: Low", "Rủi ro: Thấp"));
-            if (Definition.RequiresAdmin) badges.Add("Admin");
-            if (Definition.RequiresRestart) badges.Add(L("Restart", "Khởi động lại"));
-            if (Definition.RequiresExplorerRestart) badges.Add("Explorer restart");
-            if (Definition.GuidanceOnly) badges.Add(L("Status only", "Chỉ trạng thái"));
-            _badges.Text = string.Join("  •  ", badges.ToArray());
+            _guidance.Text = L("Guide", "Hướng dẫn");
             ApplyTheme(ThemeManager.Current);
             if (_reading != null) SetReading(_reading);
         }
 
+        // The switch and the small text show only the actual ON/OFF
+        // read from Windows. Anything that cannot be changed here is
+        // a disabled switch; the reason lives in the hover detail.
         public void SetReading(ToggleReading reading)
         {
             _reading = reading;
-            string stateText;
-            Color color;
+            bool on = reading.State == ToggleLiveState.On
+                || (reading.State == ToggleLiveState.Managed && reading.ForcedOn == true);
+            bool known = reading.State != ToggleLiveState.Unknown;
             Palette p = ThemeManager.Current;
-            switch (reading.State)
-            {
-                case ToggleLiveState.On: stateText = L("● ON", "● BẬT"); color = p.Success; break;
-                case ToggleLiveState.Off: stateText = L("○ OFF", "○ TẮT"); color = p.TextSecondary; break;
-                case ToggleLiveState.Managed:
-                    stateText = reading.ForcedOn.HasValue
-                        ? (reading.ForcedOn.Value ? L("◆ Managed — forced ON", "◆ Managed — ép BẬT")
-                                                  : L("◆ Managed — forced OFF", "◆ Managed — ép TẮT"))
-                        : L("◆ Managed (policy)", "◆ Managed (policy)");
-                    color = p.Warning; break;
-                case ToggleLiveState.Unsupported: stateText = L("✕ Unsupported", "✕ Không hỗ trợ"); color = p.Danger; break;
-                default: stateText = L("? Unknown", "? Không rõ"); color = p.Warning; break;
-            }
-            string detail = Vn ? reading.DetailVn : reading.DetailEn;
-            _state.Text = string.IsNullOrEmpty(detail) ? stateText : stateText + " — " + detail;
-            _state.ForeColor = color;
+            _state.Text = !known ? "—" : on ? L("ON", "BẬT") : L("OFF", "TẮT");
+            _state.ForeColor = on ? p.Success : p.TextSecondary;
 
             _suppress = true;
-            // Managed forced ON must show the switch ON (it previously
-            // showed OFF, inviting a wrong-direction flip).
-            try { _toggle.Checked = reading.State == ToggleLiveState.On
-                || (reading.State == ToggleLiveState.Managed && reading.ForcedOn == true); }
+            try { _toggle.Checked = on; }
             finally { _suppress = false; }
             _toggle.Enabled = !Definition.GuidanceOnly
-                && reading.State != ToggleLiveState.Unsupported
-                && reading.State != ToggleLiveState.Unknown;
-            // Managed items that the app itself sets via policy stay
-            // toggleable; reader marks them Managed for transparency.
+                && (reading.State == ToggleLiveState.On
+                    || reading.State == ToggleLiveState.Off
+                    || reading.State == ToggleLiveState.Managed);
         }
 
         void Guidance_Click(object sender, EventArgs e)
         {
-            string detail = _reading == null ? "" : (Vn ? _reading.DetailVn : _reading.DetailEn);
-            FluentMessageBox.Show(HoverText() + (string.IsNullOrEmpty(detail) ? "" : "\n\n" + detail),
+            FluentMessageBox.Show(HoverText(),
                 Definition.Name(Vn), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -381,24 +449,10 @@ namespace Optimizer
             BackColor = palette.Layer1;
             _name.ForeColor = palette.TextPrimary;
             _name.BackColor = palette.Layer1;
-            _badges.ForeColor = palette.TextSecondary;
-            _badges.BackColor = palette.Layer1;
             _state.BackColor = palette.Layer1;
             _toggle.ApplyTheme(palette);
             _guidance.ApplyTheme(palette);
             Invalidate();
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Palette p = ThemeManager.Current;
-            Graphics g = e.Graphics;
-            g.Clear(Parent != null ? Parent.BackColor : p.WindowBg);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = Draw.RoundedRect(r, Draw.S(7)))
-            using (SolidBrush b = new SolidBrush(_hover ? p.Layer1Hover : p.Layer1))
-                g.FillPath(b, path);
         }
     }
 }
