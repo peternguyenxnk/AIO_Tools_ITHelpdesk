@@ -39,7 +39,10 @@ namespace Optimizer {
         TabPage deviceDriverTab;
         DeviceDriverPanel _deviceDriverPanel;
 
-        // Phase 2: Monitoring / Security Triage / Hardware Diagnostics tabs
+        // Phase 2: Security Triage / Hardware Diagnostics tabs.
+        // dashboardTab is the System & Scan History subtab of the
+        // History & Recovery host (see MainForm.HistoryRecovery.cs);
+        // the field name is kept for the moved page.
         TabPage dashboardTab;
         DashboardPanel _dashboardPanel;
         TabPage yaraScannerTab;
@@ -47,7 +50,9 @@ namespace Optimizer {
         TabPage diagnosticsTab;
         DiagnosticsPanel _diagnosticsPanel;
 
-        // Safety: Global Restore Default / undo + restore points (v1.0.3 Batch 1)
+        // Safety: History & Recovery host page (internal name
+        // restoreUndoTab): System & Scan History + Restore & Undo
+        // (Global Restore Default / undo + restore points).
         TabPage restoreUndoTab;
         RestoreUndoPanel _restoreUndoPanel;
 
@@ -714,8 +719,8 @@ namespace Optimizer {
             bool vnObsolete = OptionsHelper.CurrentOptions != null &&
                 OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
             card.SetObsolete(vnObsolete
-                ? "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng. Giữ hiển thị để tra cứu; xem ghi chú Restore & Undo / Global Restore."
-                : reason + " Kept visible for history; use Restore & Undo / Global Restore notes.");
+                ? "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng. Giữ hiển thị để tra cứu; xem ghi chú Lịch sử & Khôi phục > Khôi phục & Hoàn tác / Global Restore."
+                : reason + " Kept visible for history; use History & Recovery > Restore & Undo / Global Restore notes.");
         }
 
         // General standard sizing (owner 2026-12-19: previous pass
@@ -1802,6 +1807,13 @@ namespace Optimizer {
             // before navigation setup, so the sidebar/menu only
             // ever see the single host entry (nav 29 -> 27).
             SafeInit("InitNetworkHost", InitNetworkHost);
+            // Merge Dashboard & History into the Restore & Undo
+            // host before navigation setup, so the sidebar/menu
+            // only ever see the single History & Recovery entry
+            // (nav 27 -> 26). The Real-Time Dashboard live tab is
+            // removed; System/Scan History and Restore & Undo are
+            // preserved as subtabs.
+            SafeInit("InitHistoryRecoveryHost", InitHistoryRecoveryHost);
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -3182,16 +3194,21 @@ namespace Optimizer {
                 foreach (var x in translationList)
                 {
                     if (x.Key == null || x.Key == string.Empty) continue;
-                    // Apps & Startup / Hardware / Network hosts own
-                    // these titles (the translation values are the
-                    // old standalone "Uninstall Software" /
-                    // "Startup" / "Hardware Diagnostics" /
-                    // "Network Monitor" names);
+                    // Apps & Startup / Hardware / Network / History &
+                    // Recovery hosts own these titles (the
+                    // translation values are the old standalone
+                    // "Uninstall Software" / "Startup" /
+                    // "Hardware Diagnostics" / "Network Monitor" /
+                    // "Restore & Undo" names);
                     // RefreshAppsStartupLanguage /
                     // RefreshHardwareLanguage /
                     // RefreshNetworkLanguage set them below.
                     if (x.Key == "modernAppsTab" || x.Key == "startupTab" ||
                         x.Key == "diagnosticsTab" ||
+                        x.Key == "restoreUndoTab" || x.Key == "dashboardTab" ||
+                        x.Key == "historyRecoveryTab" ||
+                        x.Key == "historySubTab" ||
+                        x.Key == "restoreUndoSubTab" ||
                         x.Key == "networkMonitorTab" ||
                         x.Key == "networkToolboxSubTab" ||
                         x.Key == "networkMonitorSubTab" ||
@@ -3234,6 +3251,7 @@ namespace Optimizer {
             RefreshAppsStartupLanguage();
             RefreshHardwareLanguage();
             RefreshNetworkLanguage();
+            RefreshHistoryRecoveryLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
@@ -3560,6 +3578,8 @@ namespace Optimizer {
                 FixTabHeaderWidth(_hardwareTabs);
             if (_networkTabs != null && _networkTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_networkTabs);
+            if (_historyRecoveryTabs != null && _historyRecoveryTabs.TabPages.Count > 0)
+                FixTabHeaderWidth(_historyRecoveryTabs);
 
             if (OptionsHelper.CurrentOptions.AutoStart && OptionsHelper.CurrentOptions.EnableTray)
             {
@@ -3758,10 +3778,10 @@ namespace Optimizer {
                 "Opens the Overview home tab (health summary). Nothing is changed.",
                 "Mở tab Tổng quan (tóm tắt tình trạng máy). Không có gì bị thay đổi.",
                 () => SelectTab(overviewTab)));
-            view.DropDownItems.Add(MenuItem("Dashboard & History", "Bảng điều khiển & Lịch sử",
-                "Opens live CPU/RAM/disk/network gauges and history.",
-                "Mở đồng hồ đo trực tiếp CPU/RAM/ổ đĩa/mạng và lịch sử.",
-                () => SelectTab(dashboardTab)));
+            view.DropDownItems.Add(MenuItem("History & Recovery", "Lịch sử & Khôi phục",
+                "Opens History & Recovery > System & Scan History: system history and the scan-history timeline. Restore & Undo (undo history, global restore, restore points) is the other subtab. Live gauges are on Overview.",
+                "Mở Lịch sử & Khôi phục > Lịch sử hệ thống & quét: lịch sử hệ thống và dòng thời gian quét. Khôi phục & Hoàn tác (lịch sử hoàn tác, khôi phục mặc định, điểm khôi phục) là tab con còn lại. Đồng hồ đo trực tiếp nằm ở Tổng quan.",
+                () => ShowSystemHistorySubTab()));
             view.DropDownItems.Add(MenuItem("General", "Chung",
                 "Opens the General tab: general tweaks plus the Windows Features sections in one place. Items marked (Windows 11) only exist on Windows 11.",
                 "Mở tab Chung: tinh chỉnh chung và các mục Tính năng Windows trong cùng một tab. Mục ghi (Windows 11) chỉ có trên Windows 11.",
@@ -4014,7 +4034,6 @@ namespace Optimizer {
                 case "cloudTab":
                     return ModuleKind.Reporting;
                 case "overviewTab":
-                case "dashboardTab":
                     return ModuleKind.Overview;
                 case "utilitiesTab":
                     return ModuleKind.Utilities;
@@ -4031,7 +4050,7 @@ namespace Optimizer {
         {
             string[] order =
             {
-                "overviewTab", "dashboardTab",
+                "overviewTab",
                 "universalTab", "advancedTab", "executionControlTab",
                 "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
                 "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
@@ -4102,11 +4121,13 @@ namespace Optimizer {
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
             sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Checklist);
+            // History & Recovery host (restoreUndoTab) also
+            // contains the System & Scan History subtab; no
+            // separate sidebar glyph.
             sidebarNav.SetGlyph(restoreUndoTab, SidebarNav.Glyph.History);
             sidebarNav.SetGlyph(browserAccountTab, SidebarNav.Glyph.Globe);
             sidebarNav.SetGlyph(secureEraseTab, SidebarNav.Glyph.Eraser);
             sidebarNav.SetGlyph(deviceDriverTab, SidebarNav.Glyph.Devices);
-            sidebarNav.SetGlyph(dashboardTab, SidebarNav.Glyph.Gauge);
             sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
             // Hardware host (indiciumTab, Chip above) also contains
             // the Diagnostics subtab; no separate sidebar glyph.
@@ -7547,7 +7568,9 @@ namespace Optimizer {
         }
 
         // Phase 2 panels share one tab-creation path so classification/order stays consistent:
-        // Monitoring (Dashboard) -> Security Triage (YARA) -> Hardware Diagnostics.
+        // History (DashboardPanel) -> Security Triage (YARA) -> Hardware Diagnostics.
+        // dashboardTab is moved into the History & Recovery host by
+        // InitHistoryRecoveryHost before navigation setup.
         TabPage AddPanelTab(string name, Control panel)
         {
             TabPage tab = new TabPage();
@@ -7636,8 +7659,14 @@ namespace Optimizer {
             if (key == "executionControlTab")
                 return "Execution Control";
             if (key == "cisBenchmarkTab")
-                return "CIS Benchmark Win11";
+                return "CIS Benchmark";
             if (key == "restoreUndoTab")
+                return "History & Recovery";
+            if (key == "historyRecoveryTab")
+                return "History & Recovery";
+            if (key == "historySubTab")
+                return "System & Scan History";
+            if (key == "restoreUndoSubTab")
                 return "Restore & Undo";
             if (key == "browserAccountTab")
                 return "Browser & Account Security";
@@ -7650,7 +7679,7 @@ namespace Optimizer {
             if (key == "networkMonitorTab")
                 return "Network Monitor";
             if (key == "dashboardTab")
-                return "Dashboard & History";
+                return "System & Scan History";
             if (key == "yaraScannerTab")
                 return "YARA Scanner";
             if (key == "diagnosticsTab")

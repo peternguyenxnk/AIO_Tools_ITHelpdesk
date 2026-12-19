@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -41,6 +41,8 @@ namespace Optimizer {
         CardPanel _intFontCurCard, _intFontListCard;
         FluentLabel _intFontCurCap, _intFontsCap, _intPreviewCap, _intPreview;
         Font _intPreviewFont;
+        string _intPreviewFamily;
+        float _intPreviewPt = 16f;
 
         void InitIntegratorUi()
         {
@@ -80,6 +82,7 @@ namespace Optimizer {
             _intCcEmpty.Text = T("integratorNoCommands", "No custom commands yet");
             _intPreviewCap.Text = T("fontsPreviewTitle", "Preview");
             _intPreview.Text = T("fontsPreview", "The quick brown fox jumps over the lazy dog 0123456789");
+            if (tabPage3 != null) tabPage3.PerformLayout(); // re-measure wrapped preview per language
             SetCue(txtSearchFonts, T("fontsSearch", "Search fonts"));
             if (_modernTips != null) _modernTips.SetToolTip(_intVarBrowse, T("sysVarBrowse", "Browse for a folder"));
             _intPivot.Relayout();
@@ -671,6 +674,20 @@ namespace Optimizer {
             ListInCard(listFonts, panel8, _intFontListCard);
             _intPreviewCap = Caption(_intFontListCard);
             _intPreview = NewLabel(_intFontListCard, 16f, Typography.Weight.Regular, LabelTone.Primary);
+            // Measured AutoSize preview: MaximumSize (set per layout pass)
+            // caps the width so the sample wraps, and layout allocates
+            // the measured wrapped height. Before, absolute bounds
+            // (pw x listH-28 / fixed 100px, fixed 16pt, no re-layout on
+            // font change) clipped the sample and left huge blank.
+            // Primary tone = TextPrimary on the card surface in both
+            // light/dark; transparent back so no mismatched rectangle.
+            _intPreview.AutoSize = true;
+            _intPreview.AutoEllipsis = false;
+            _intPreview.TextAlign = ContentAlignment.TopLeft;
+            _intPreview.Tone = LabelTone.Primary;
+            _intPreview.BackColor = Color.Transparent;
+            _intPreview.Margin = new Padding(0);
+            _intPreview.Padding = new Padding(0); // measured height == text height
             Reparent(btnSetGlobalFont, _intFontListCard);
             btnSetGlobalFont.Kind = ButtonKind.Primary;
             lblFontsCount.Visible = false;
@@ -690,6 +707,7 @@ namespace Optimizer {
 
                 int rb = ButtonWidthStatic(btnRestoreFont);
                 int cy = pad;
+                _intFontCurCap.MaximumSize = new Size(Math.Max(1, inner - rb - Draw.SI(12)), 0);
                 cy = PlaceLine(_intFontCurCap, pad, cy, inner - rb - Draw.SI(12)) + Draw.SI(4);
                 int fh = lblCurrentFont.GetPreferredSize(Size.Empty).Height;
                 Place(lblCurrentFont, pad, cy, inner - rb - Draw.SI(12), fh);
@@ -699,65 +717,137 @@ namespace Optimizer {
                 y += cy + gap;
 
                 int ly = pad, fb = ButtonWidthStatic(btnRefreshFonts);
-                Place(btnRefreshFonts, pad + inner - fb, ly, fb, bh);
                 int sw = Math.Max(Draw.SI(160), Math.Min(Draw.SI(280), inner / 3));
                 int sh = txtSearchFonts.PreferredHeight;
-                Place(txtSearchFonts, pad + inner - fb - Draw.SI(8) - sw, ly + (bh - sh) / 2, sw, sh);
-                Place(_intFontsCap, pad, ly + (bh - Draw.SI(24)) / 2, Math.Max(0, inner - fb - sw - Draw.SI(24)), Draw.SI(24));
-                ly += bh + Draw.SI(12);
+                // Caption is AutoSize: cap it to its column and let the
+                // header row grow to its measured wrapped height instead
+                // of a fixed 24px row it can overlap out of.
+                int capW = Math.Max(1, inner - fb - sw - Draw.SI(24));
+                _intFontsCap.MaximumSize = new Size(capW, 0);
+                int headerH = Math.Max(bh, Math.Max(
+                    _intFontsCap.GetPreferredSize(new Size(capW, 0)).Height,
+                    PanelUi.PreferredTextHeight(_intFontsCap, capW))); // measured, not fixed 24
+                Place(btnRefreshFonts, pad + inner - fb, ly + (headerH - bh) / 2, fb, bh);
+                Place(txtSearchFonts, pad + inner - fb - Draw.SI(8) - sw, ly + (headerH - sh) / 2, sw, sh);
+                Place(_intFontsCap, pad, ly, capW, headerH);
+                ly += headerH + Draw.SI(12); // measured header bottom drives the list
 
                 bool side = inner >= Draw.SI(640);
                 int listW = side ? Math.Max(Draw.SI(240), inner * 2 / 5) : inner;
                 int footer = bh + Draw.SI(14);
                 int available = page.ClientSize.Height - margin - (y - top) - ly - footer - pad;
-                int listH = Math.Max(Draw.SI(220), available);
-                int pw = side ? inner - listW - Draw.SI(20) : inner;
+                int pw = Math.Max(1, side ? inner - listW - Draw.SI(20) : inner);
                 int px = side ? pad + listW + Draw.SI(20) : pad;
+
+                // Measured preview block: caption bottom (not a fixed
+                // 28px offset) drives the sample, and the sample gets
+                // its measured wrapped height (not listH-28 / fixed
+                // 100px, which clipped tall fonts and left huge blank).
+                _intPreviewCap.MaximumSize = new Size(pw, 0);
+                int previewCapH = Math.Max(Draw.SI(18), Math.Max(
+                    _intPreviewCap.GetPreferredSize(new Size(pw, 0)).Height,
+                    PanelUi.PreferredTextHeight(_intPreviewCap, pw))); // measured caption
+                int previewH = MeasureFontPreview(pw);
+                int previewBlock = previewCapH + Draw.SI(6) + previewH;
 
                 if (side)
                 {
+                    // List fills the page up to a cap so a tall window
+                    // does not leave a huge blank card under the preview;
+                    // a taller measured preview grows the card instead
+                    // (page scrolls only then / below the minimum list).
+                    int listH = Math.Max(Math.Min(Math.Max(available, Draw.SI(220)), Draw.SI(420)),
+                        previewBlock);
                     Place(listFonts, pad, ly, listW, listH);
-                    PlaceLine(_intPreviewCap, px, ly, pw);
-                    Place(_intPreview, px, ly + Draw.SI(28), pw, Math.Max(0, listH - Draw.SI(28)));
+                    Place(_intPreviewCap, px, ly, pw, previewCapH);
+                    Place(_intPreview, px, ly + previewCapH + Draw.SI(6), pw, previewH);
                     ly += listH;
                 }
                 else
                 {
-                    int lh = Math.Max(Draw.SI(180), listH - Draw.SI(140));
+                    int lh = Math.Max(Draw.SI(180),
+                        Math.Min(Draw.SI(340), available - previewBlock - Draw.SI(12)));
                     Place(listFonts, pad, ly, inner, lh);
                     ly += lh + Draw.SI(12);
-                    PlaceLine(_intPreviewCap, pad, ly, inner);
-                    Place(_intPreview, pad, ly + Draw.SI(28), inner, Draw.SI(100));
-                    ly += Draw.SI(128);
+                    Place(_intPreviewCap, pad, ly, pw, previewCapH);
+                    Place(_intPreview, pad, ly + previewCapH + Draw.SI(6), pw, previewH);
+                    ly += previewBlock; // measured bottom drives the footer
                 }
                 ly += Draw.SI(14);
                 int gb = ButtonWidthStatic(btnSetGlobalFont);
                 Place(btnSetGlobalFont, pad + inner - gb, ly, gb, bh);
                 ly += bh + pad;
                 Place(_intFontListCard, margin, y, w, ly);
+                PanelUi.AuditGeometry(_intFontCurCard, "Integrator.Fonts.Current");
+                PanelUi.AuditGeometry(_intFontListCard, "Integrator.Fonts");
                 return y + ly + margin;
             });
         }
 
+        // Bounded preview size: 16pt only when the column wraps the
+        // sample in a few lines, 12pt floor; huge-metric fonts step
+        // down further in MeasureFontPreview. Never unbounded 16pt.
+        static float PreviewPtForWidth(int width)
+        {
+            if (width >= Draw.SI(380)) return 16f;
+            if (width >= Draw.SI(280)) return 14f;
+            return 12f;
+        }
+
+        void EnsurePreviewFont(float pt)
+        {
+            if (Math.Abs(_intPreviewPt - pt) < 0.01f &&
+                (_intPreviewFamily == null || _intPreviewFont != null))
+                return;
+            _intPreviewPt = pt;
+            Font previous = _intPreviewFont;
+            Font next = null;
+            if (_intPreviewFamily != null)
+            {
+                try { next = new Font(_intPreviewFamily, pt); }
+                catch (ArgumentException) { next = null; }
+            }
+            _intPreviewFont = next;
+            _intPreview.PinnedFont = next ??
+                Typography.Get(pt, Typography.Weight.Regular);
+            if (previous != null && !ReferenceEquals(previous, next))
+                previous.Dispose();
+        }
+
+        // Caps width so the AutoSize sample wraps; returns measured height.
+        int MeasureFontPreview(int width)
+        {
+            float pt = PreviewPtForWidth(width);
+            int height = 0;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                EnsurePreviewFont(pt);
+                _intPreview.MaximumSize = new Size(width, 0);
+                height = Math.Max(_intPreview.Font.Height,
+                    _intPreview.GetPreferredSize(new Size(width, 0)).Height);
+                height = Math.Max(height,
+                    PanelUi.PreferredTextHeight(_intPreview, width));
+                if (height <= Draw.SI(200) || pt <= 12f) break;
+                pt -= 2f; // huge-metric font: shrink, never clip
+            }
+            return height;
+        }
+
         void UpdateFontPreview()
         {
-            Font next = null;
-            if (listFonts.SelectedItem != null)
-            {
-                try
-                {
-                    next = new Font(listFonts.SelectedItem.ToString(), 16f);
-                }
-                catch (ArgumentException)
-                {
-                    next = null;
-                }
-            }
+            _intPreviewFamily = listFonts.SelectedItem != null
+                ? listFonts.SelectedItem.ToString() : null;
+            // Force recreation at the current bounded size; layout then
+            // re-measures and may step the size down for this font.
             Font previous = _intPreviewFont;
-            _intPreviewFont = next;
-            _intPreview.PinnedFont = next ?? Typography.Get(16f, Typography.Weight.Regular);
-            btnSetGlobalFont.Enabled = next != null;
-            if (previous != null) previous.Dispose();
+            _intPreviewFont = null;
+            float pt = _intPreviewPt;
+            _intPreviewPt = 0f;
+            EnsurePreviewFont(pt > 0f ? pt : 16f);
+            if (previous != null && !ReferenceEquals(previous, _intPreviewFont))
+                previous.Dispose();
+            btnSetGlobalFont.Enabled = _intPreviewFont != null;
+            if (tabPage3 != null) tabPage3.PerformLayout();
         }
     }
 }

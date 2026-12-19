@@ -16,9 +16,16 @@ namespace Optimizer {
     /// with confirmation (risky items individually, never bulk), bulk
     /// apply limited to the safe Level 1 / Low-risk subset, restore-point
     /// prompt and audit entries via TweakUndoHelper (Batch 1).
-    /// This is a 19-control subset, not the full CIS Windows 11 Benchmark;
-    /// scored/not-scored status is not recorded in the app data and is
-    /// labelled as such instead of being invented.
+    /// This is a 19-control subset, not the full CIS Benchmark for any
+    /// Windows version. The scoring profile (Windows 11 by default,
+    /// Windows 10 selectable and persisted) decides which subset
+    /// controls are counted: Windows 11 counts all 19, Windows 10
+    /// counts 18 and shows the Windows Copilot control as not counted
+    /// (N/A, excluded from the score). Scored/not-scored status is not
+    /// recorded in the app data and is labelled as such instead of
+    /// being invented. Hover text is EN/VN, following the app language
+    /// (Vietnamese when the app language is VN, English otherwise,
+    /// with the other language shown below it).
     /// </summary>
     public sealed class CisBenchmarkPanel : UserControl, IThemeable {
         sealed class BufferedListView : ListView {
@@ -42,6 +49,8 @@ namespace Optimizer {
         FluentButton _restoreItemBtn;
         FluentButton _restoreDefaultsBtn;
 
+        ComboBox _profileFilter;
+        ToolTip _hoverTips;
         TextBox _searchBox;
         ComboBox _statusFilter;
         ComboBox _levelFilter;
@@ -54,9 +63,48 @@ namespace Optimizer {
         Label _impactHeaderLbl;
         RichTextBox _impactBox;
 
-        readonly List<CisBenchmarkHelper.CisControl> _controls = CisBenchmarkHelper.GetWindows11Controls();
+        readonly List<CisBenchmarkHelper.CisControl> _controls = CisBenchmarkHelper.GetCatalogControls();
         readonly HashSet<string> _checkedIds = new HashSet<string>();
+        CisScoringProfile _profile = CisBenchmarkHelper.LoadSavedProfile();
         bool _rebuilding;
+        bool _profileChanging;
+
+        static bool IsVietnameseUi()
+        {
+            try
+            {
+                return OptionsHelper.CurrentOptions != null
+                    && OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            }
+            catch { return false; }
+        }
+
+        // EN/VN hover: app language first, the other language below,
+        // so the explanation is readable in both.
+        static string BilingualHover(string en, string vn)
+        {
+            return IsVietnameseUi() ? vn + "\n\n" + en : en + "\n\n" + vn;
+        }
+
+        string ProfileHoverText()
+        {
+            int catalog = _controls.Count;
+            int win11 = CisBenchmarkHelper.CountForProfile(
+                _controls, CisScoringProfile.Windows11);
+            int win10 = CisBenchmarkHelper.CountForProfile(
+                _controls, CisScoringProfile.Windows10);
+            return BilingualHover(
+                "Scoring profile (saved for next launch). Windows 11 (default) counts " + win11 +
+                " of " + catalog + " probed controls. Windows 10 counts " + win10 + " of " + catalog +
+                ": the Windows Copilot control is shown as N/A and excluded from the score, never counted as PASS. " +
+                "This is a probed subset, not the full CIS Benchmark for either Windows version. " +
+                "CIS IDs are shown as recorded in the app data; Windows 10 Benchmark numbering may differ.",
+                "Hồ sơ chấm điểm (được lưu cho lần mở sau). Windows 11 (mặc định) tính " + win11 +
+                " trong " + catalog + " mục được kiểm tra. Windows 10 tính " + win10 + " trong " + catalog +
+                ": mục Windows Copilot hiển thị N/A và bị loại khỏi điểm, không bao giờ tính là PASS. " +
+                "Đây là tập con được kiểm tra, không phải toàn bộ CIS Benchmark của bất kỳ phiên bản Windows nào. " +
+                "Mã CIS hiển thị như dữ liệu ứng dụng đã ghi; cách đánh số của Benchmark Windows 10 có thể khác.");
+        }
 
         public CisBenchmarkPanel()
         {
@@ -107,7 +155,7 @@ namespace Optimizer {
             var topLine = new Panel { Dock = DockStyle.Fill };
             _scoreTitleLbl = new Label
             {
-                Text = "CIS Benchmark for Windows 11 — Detailed Checklist (19 probed controls, not the full Benchmark)",
+                Text = "CIS Benchmark — Detailed Checklist",
                 Dock = DockStyle.Left,
                 AutoSize = true,
                 Font = Typography.Get(10f, Typography.Weight.Semibold)
@@ -134,7 +182,7 @@ namespace Optimizer {
 
             _scoreDetailLbl = new Label
             {
-                Text = CisBenchmarkHelper.ScoreMethodology,
+                Text = CisBenchmarkHelper.ScoreMethodologyFor(_controls, _profile),
                 Dock = DockStyle.Fill,
                 // AutoSize + width cap (set on resize below) so the
                 // methodology text wraps and the row grows instead
@@ -164,6 +212,10 @@ namespace Optimizer {
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4))
             };
+            _profileFilter = PanelUi.Combo(
+                new[] { "Profile: Windows 11 (default)", "Profile: Windows 10" },
+                _profile == CisScoringProfile.Windows10 ? 1 : 0, 205);
+            _profileFilter.SelectedIndexChanged += (s, e) => ProfileSelectionChanged();
             _searchBox.TextChanged += (s, e) => RefreshTable();
             _statusFilter = PanelUi.Combo(new[] { "Status: All", "Status: PASS", "Status: FAIL", "Status: N/A" }, 0, 130);
             _statusFilter.SelectedIndexChanged += (s, e) => RefreshTable();
@@ -188,9 +240,18 @@ namespace Optimizer {
             };
             filterBar.Controls.AddRange(new Control[]
             {
+                PanelUi.Label("Scoring profile:", 9f, Typography.Weight.Semibold, true),
+                _profileFilter,
                 PanelUi.Label("Search:", 9f, Typography.Weight.Semibold, true),
                 _searchBox, _statusFilter, _levelFilter, _categoryFilter, _filterCountLbl
             });
+
+            // EN/VN hover for the header controls. Row hover uses the
+            // ListView item ToolTipText set in RefreshTable.
+            _hoverTips = new ToolTip { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 20000 };
+            _hoverTips.SetToolTip(_profileFilter, ProfileHoverText());
+            _hoverTips.SetToolTip(_scoreTitleLbl, ProfileHoverText());
+            _hoverTips.SetToolTip(_scoreDetailLbl, ProfileHoverText());
             hdrGrid.Controls.Add(filterBar, 0, 3);
 
             var btnBar = new FlowLayoutPanel
@@ -226,6 +287,7 @@ namespace Optimizer {
                 FullRowSelect = true,
                 HideSelection = false,
                 OwnerDraw = true,
+                ShowItemToolTips = true,
                 BorderStyle = BorderStyle.FixedSingle,
                 Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(8)),
                 Font = Typography.Get(10F, Typography.Weight.Regular)
@@ -310,6 +372,17 @@ namespace Optimizer {
             if (_rebuilding) return;
             var c = e.Item.Tag as CisBenchmarkHelper.CisControl;
             if (c == null || c.CisId == null) return;
+            if (e.Item.Checked && c.ExcludedByProfile)
+            {
+                // Not counted in this profile: never checked for bulk
+                // apply. Uncheck silently; the row, weight column and
+                // hover already say why.
+                _rebuilding = true;
+                try { e.Item.Checked = false; }
+                finally { _rebuilding = false; }
+                _checkedIds.Remove(c.CisId);
+                return;
+            }
             if (e.Item.Checked) _checkedIds.Add(c.CisId);
             else _checkedIds.Remove(c.CisId);
         }
@@ -413,9 +486,38 @@ namespace Optimizer {
             return true;
         }
 
+        void ProfileSelectionChanged()
+        {
+            if (_rebuilding || _profileChanging || _profileFilter == null) return;
+            var selected = _profileFilter.SelectedIndex == 1
+                ? CisScoringProfile.Windows10
+                : CisScoringProfile.Windows11;
+            if (selected == _profile) return;
+            _profileChanging = true;
+            try
+            {
+                _profile = selected;
+                CisBenchmarkHelper.SaveProfile(_profile);
+                // Checked state was chosen under the old profile's
+                // counted set; never carry it into a different score.
+                _checkedIds.Clear();
+                if (_hoverTips != null)
+                {
+                    _hoverTips.SetToolTip(_profileFilter, ProfileHoverText());
+                    _hoverTips.SetToolTip(_scoreTitleLbl, ProfileHoverText());
+                    _hoverTips.SetToolTip(_scoreDetailLbl, ProfileHoverText());
+                }
+                RescanLiveCompliance();
+            }
+            finally
+            {
+                _profileChanging = false;
+            }
+        }
+
         void RescanLiveCompliance()
         {
-            CisBenchmarkHelper.ProbeAll(_controls);
+            CisBenchmarkHelper.ProbeAll(_controls, _profile);
             RefreshScore();
             RefreshTable();
         }
@@ -423,14 +525,26 @@ namespace Optimizer {
         void RefreshScore()
         {
             var score = CisBenchmarkHelper.ComputeScore(_controls);
+            int counted = CisBenchmarkHelper.CountForProfile(_controls, _profile);
+            _scoreTitleLbl.Text = string.Format(CultureInfo.InvariantCulture,
+                "CIS Benchmark — Detailed Checklist ({0} profile: {1} of {2} probed controls counted, not the full Benchmark)",
+                CisBenchmarkHelper.ProfileName(_profile), counted, _controls.Count);
+            string naText = score.ExcludedByProfile > 0
+                ? string.Format(CultureInfo.InvariantCulture,
+                    "N/A {0} excluded (incl. {1} not counted in {2} profile)",
+                    score.NotApplicable, score.ExcludedByProfile,
+                    CisBenchmarkHelper.ProfileName(_profile))
+                : string.Format(CultureInfo.InvariantCulture,
+                    "N/A {0} excluded", score.NotApplicable);
             _scoreValueLbl.Text = string.Format(CultureInfo.InvariantCulture,
-                "{0} / {1} applicable passed ({2}%)  |  FAIL {3}  |  N/A {4} excluded",
-                score.Pass, score.Applicable, score.Percent, score.Fail, score.NotApplicable);
+                "{0} / {1} applicable passed ({2}%)  |  FAIL {3}  |  {4}",
+                score.Pass, score.Applicable, score.Percent, score.Fail, naText);
             _scoreProgress.Value = score.Percent;
             _scoreDetailLbl.Text = string.Format(CultureInfo.InvariantCulture,
                 "Level 1: {0}/{1} passed.  Level 2: {2}/{3} passed.  Each applicable item = {4:0.0}% of the score.  {5}",
                 score.Level1Pass, score.Level1Applicable, score.Level2Pass, score.Level2Applicable,
-                score.PerItemWeightPercent, CisBenchmarkHelper.ScoreMethodology);
+                score.PerItemWeightPercent,
+                CisBenchmarkHelper.ScoreMethodologyFor(_controls, _profile));
         }
 
         void RefreshTable()
@@ -471,8 +585,16 @@ namespace Optimizer {
                     item.SubItems.Add(c.Title);
                     item.SubItems.Add(CisBenchmarkHelper.ExpectedValueText(c));
                     item.SubItems.Add(c.CurrentValueText ?? "-");
-                    item.SubItems.Add(c.IsNotApplicable ? "excluded" : weightText);
+                    item.SubItems.Add(c.ExcludedByProfile ? "not counted"
+                        : (c.IsNotApplicable ? "excluded" : weightText));
                     item.SubItems.Add(detail.MeaningEn);
+                    item.ToolTipText = BilingualHover(
+                        "CIS " + c.CisId + " — " + c.Title + "\n" + detail.MeaningEn +
+                        "\nWhat may break: " + detail.BreakRiskEn +
+                        "\n" + CisBenchmarkHelper.ProfileApplicabilityText(c, _profile),
+                        "CIS " + c.CisId + " — " + c.Title + "\n" + detail.MeaningVn +
+                        "\nCó thể hỏng gì: " + detail.BreakRiskVn +
+                        "\n" + CisBenchmarkHelper.ProfileApplicabilityText(c, _profile));
                     _table.Items.Add(item);
                     if (selectedId != null && c.CisId == selectedId) item.Selected = true;
                 }
@@ -556,6 +678,16 @@ namespace Optimizer {
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (c.ExcludedByProfile)
+            {
+                FluentMessageBox.Show(this,
+                    "CIS " + c.CisId + " is not counted in the " +
+                    CisBenchmarkHelper.ProfileName(_profile) + " scoring profile, so it cannot be applied from this profile.\n\n" +
+                    CisBenchmarkHelper.ProfileApplicabilityText(c, _profile) +
+                    "\n\nSwitch the scoring profile above if you really want to apply it.",
+                    "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             var detail = CisBenchmarkHelper.GetDetail(c);
             bool risky = CisBenchmarkHelper.IsRisky(c);
             string warn = (risky ? "RISKY ITEM - read before applying (blind-tick warning):\n\n" : "Apply this item?\n\n") +
@@ -573,7 +705,9 @@ namespace Optimizer {
             bool ok = CisBenchmarkHelper.ApplyControl(c, out err);
             CisBenchmarkHelper.ProbeControl(c);
             TweakUndoHelper.RecordAudit("CisApply", ok ? "Info" : "Failed",
-                "CIS " + c.CisId + " " + c.Title + " apply " + (ok ? "succeeded" : "failed: " + err) +
+                "CIS " + c.CisId + " " + c.Title + " apply [" +
+                CisBenchmarkHelper.ProfileName(_profile) + " profile] " +
+                (ok ? "succeeded" : "failed: " + err) +
                 "; re-probe: " + c.StatusText + " (actual " + (c.CurrentValueText ?? "-") + ").");
             RefreshScore();
             RefreshTable();
@@ -594,6 +728,16 @@ namespace Optimizer {
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (c.ExcludedByProfile)
+            {
+                FluentMessageBox.Show(this,
+                    "CIS " + c.CisId + " is not counted in the " +
+                    CisBenchmarkHelper.ProfileName(_profile) + " scoring profile, so it cannot be restored from this profile.\n\n" +
+                    CisBenchmarkHelper.ProfileApplicabilityText(c, _profile) +
+                    "\n\nSwitch the scoring profile above if you really want to restore it.",
+                    "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             string warn = "Restore only this item to its Windows default?\n\n" +
                 "CIS " + c.CisId + " " + c.Title + "\n" +
                 "Actual now: " + (c.CurrentValueText ?? "-") + "\n\n" +
@@ -608,7 +752,8 @@ namespace Optimizer {
             bool ok = CisBenchmarkHelper.RestoreControlDefault(c, out err);
             CisBenchmarkHelper.ProbeControl(c);
             TweakUndoHelper.RecordAudit("CisRestore", ok ? "Info" : "Failed",
-                "CIS " + c.CisId + " " + c.Title + " restore-to-Windows-default " +
+                "CIS " + c.CisId + " " + c.Title + " restore-to-Windows-default [" +
+                CisBenchmarkHelper.ProfileName(_profile) + " profile] " +
                 (ok ? "succeeded" : "failed: " + err) + "; re-probe: " + c.StatusText + ".");
             RefreshScore();
             RefreshTable();
@@ -672,8 +817,9 @@ namespace Optimizer {
             }
             TweakUndoHelper.RecordAudit("CisApply", failCount == 0 ? "Info" : "Failed",
                 string.Format(CultureInfo.InvariantCulture,
-                    "CIS bulk apply (safe L1/Low only): {0} applied, {1} failed, {2} risky checked item(s) skipped.",
-                    okCount, failCount, risky.Count));
+                    "CIS bulk apply (safe L1/Low only, {3} profile): {0} applied, {1} failed, {2} risky checked item(s) skipped.",
+                    okCount, failCount, risky.Count,
+                    CisBenchmarkHelper.ProfileName(_profile)));
 
             RescanLiveCompliance();
             FluentMessageBox.Show(this,
@@ -685,8 +831,18 @@ namespace Optimizer {
 
         void RestoreAllDefaults()
         {
+            int counted = CisBenchmarkHelper.CountForProfile(_controls, _profile);
+            int notCounted = _controls.Count - counted;
+            string scope = notCounted > 0
+                ? string.Format(CultureInfo.InvariantCulture,
+                    "This restores the {0} setting(s) counted in the {1} profile. " +
+                    "{2} catalog setting(s) not counted in this profile are left untouched; switch profile to restore them.\n\n",
+                    counted, CisBenchmarkHelper.ProfileName(_profile), notCounted)
+                : string.Empty;
             if (FluentMessageBox.Show(this,
-                "Restore all listed CIS Benchmark settings back to Windows default values?\n\n" +
+                "Restore all CIS Benchmark settings counted in the " +
+                CisBenchmarkHelper.ProfileName(_profile) +
+                " profile back to Windows default values?\n\n" + scope +
                 "Use this if a hardening setting caused an app, printer, or legacy share issue. " +
                 "To undo only one setting, select it and use 'Restore Item' instead.",
                 "Restore Windows Defaults", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
@@ -697,17 +853,20 @@ namespace Optimizer {
             int restored = 0;
             foreach (var c in _controls)
             {
+                if (c.ExcludedByProfile) continue;
                 string err;
                 if (CisBenchmarkHelper.RestoreControlDefault(c, out err)) restored++;
             }
 
-            TweakUndoHelper.RecordAudit("GlobalRestore", restored == _controls.Count ? "Info" : "Failed",
+            TweakUndoHelper.RecordAudit("GlobalRestore", restored == counted ? "Info" : "Failed",
                 string.Format(CultureInfo.InvariantCulture,
-                    "CIS tab Restore Defaults: {0} of {1} setting(s) restored to Windows defaults.",
-                    restored, _controls.Count));
+                    "CIS tab Restore Defaults ({2} profile): {0} of {1} counted setting(s) restored to Windows defaults.",
+                    restored, counted, CisBenchmarkHelper.ProfileName(_profile)));
             RescanLiveCompliance();
             FluentMessageBox.Show(this,
-                string.Format(CultureInfo.InvariantCulture, "Restored {0} setting(s) to Windows defaults. A reboot is recommended.", restored),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Restored {0} of {1} counted setting(s) to Windows defaults. A reboot is recommended.",
+                    restored, counted),
                 "Restore Defaults Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -725,10 +884,13 @@ namespace Optimizer {
 
             var detail = CisBenchmarkHelper.GetDetail(c);
             var score = CisBenchmarkHelper.ComputeScore(_controls);
-            string weight = c.IsNotApplicable
-                ? "excluded from score (N/A)"
-                : string.Format(CultureInfo.InvariantCulture, "{0:0.0}% of the app score if PASS (equal weight; scored/not-scored not recorded in current data)",
-                    score.PerItemWeightPercent);
+            string weight = c.ExcludedByProfile
+                ? "not counted in " + CisBenchmarkHelper.ProfileName(_profile) +
+                  " profile (excluded from score, never PASS)"
+                : (c.IsNotApplicable
+                    ? "excluded from score (N/A)"
+                    : string.Format(CultureInfo.InvariantCulture, "{0:0.0}% of the app score if PASS (equal weight; scored/not-scored not recorded in current data)",
+                        score.PerItemWeightPercent));
 
             AppendLine("CIS " + c.CisId + " [" + CisBenchmarkHelper.ProfileText(c) + " / Risk: " + c.RiskLevel +
                 " / Category: " + (c.Category ?? "-") + "] — " + c.Title, p.AccentText, true);
@@ -736,6 +898,8 @@ namespace Optimizer {
                 "   |   Actual: " + (c.CurrentValueText ?? "-") + "   |   Weight: " + weight,
                 c.IsNotApplicable ? Color.FromArgb(245, 158, 11)
                     : (c.IsCompliant ? Color.FromArgb(34, 197, 94) : Color.FromArgb(248, 113, 113)), true);
+            AppendLine("Scoring profile: " + CisBenchmarkHelper.ProfileName(_profile) + " — " +
+                CisBenchmarkHelper.ProfileApplicabilityText(c, _profile), p.TextSecondary, false);
             AppendLine("Meaning (EN): " + detail.MeaningEn, p.TextPrimary, false);
             AppendLine("Ý nghĩa (VN): " + detail.MeaningVn, p.TextPrimary, false);
             AppendLine("Blind-tick risk — what may break (EN): " + detail.BreakRiskEn,

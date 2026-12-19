@@ -53,6 +53,190 @@ namespace Optimizer {
             return btn;
         }
 
+        // ---------- anti-overlap geometry guard ----------
+        //
+        // Root cause this guards against (repeated owner screenshots):
+        // an AutoSize label placed with absolute bounds ignores the
+        // allocated width/height and sizes to its single-line
+        // preferred size, so long text runs under/clips at the card
+        // edge; fixed-height rows/boxes clip wrapped text at high
+        // DPI or with long VN strings; and a caption whose wrapped
+        // height is assumed (fixed 24/28 px offset) overlaps the
+        // control placed below it. Panels must instead cap AutoSize
+        // labels with MaximumSize, allocate the MEASURED wrapped
+        // height (PreferredTextHeight / GetPreferredSize), and let
+        // the measured bottom of one element drive the next element.
+        //
+        // AuditGeometry is log-only and never throws or moves
+        // controls, so calling it at the end of a layout pass cannot
+        // break behavior; it exists so the next overlap/clip is
+        // visible in the log instead of only in a screenshot. Each
+        // distinct issue is logged once per session (layout passes
+        // run on every resize tick), but the returned count always
+        // reflects the current pass. Call on the UI thread.
+
+        static readonly HashSet<string> GeometryLogSeen = new HashSet<string>();
+
+        /// <summary>Wrapped text height a label/button needs at the given
+        /// allocated width, including its padding. Allocate at least this
+        /// height (or set MaximumSize and use GetPreferredSize) instead of
+        /// a fixed row height.</summary>
+        internal static int PreferredTextHeight(Control control, int width)
+        {
+            if (control == null || width <= 0 || string.IsNullOrEmpty(control.Text))
+                return 0;
+            Font font = control.Font ?? Typography.Get(10f, Typography.Weight.Regular);
+            int glyph = (control is CheckBox || control is RadioButton) ? Draw.SI(20) : 0;
+            int textWidth = Math.Max(1, width - control.Padding.Horizontal - glyph);
+            int height = TextRenderer.MeasureText(control.Text, font,
+                new Size(textWidth, 0),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+            height += control.Padding.Vertical;
+            if (control is ButtonBase && !(control is CheckBox) && !(control is RadioButton))
+                height += Draw.SI(8);
+            return height;
+        }
+
+        /// <summary>Logs (once per distinct issue) and counts geometry
+        /// problems under root: a visible child outside its parent's
+        /// client area, visible siblings overlapping, and label/button
+        /// text whose measured wrapped height exceeds its allocated
+        /// height. Overflow below/right of an AutoScroll parent is the
+        /// scroll region and is not flagged (horizontal overflow still
+        /// is: it clips instead of scrolling in these panels). Pass
+        /// allowOverlap only for intentional overlays (e.g. an
+        /// empty-state label centered over a list).</summary>
+        internal static int AuditGeometry(Control root, string context)
+        {
+            return AuditGeometry(root, context, null);
+        }
+
+        internal static int AuditGeometry(Control root, string context,
+            Action<string> log, params Control[] allowOverlap)
+        {
+            if (root == null) return 0;
+            int issues = 0;
+            try
+            {
+                AuditChildren(root, context ?? root.GetType().Name, log,
+                    allowOverlap, ref issues);
+            }
+            catch { /* the guard must never break layout */ }
+            return issues;
+        }
+
+        /// <summary>AuditGeometry plus a Debug.Assert, for layout passes
+        /// under development. Release builds only log.</summary>
+        internal static void AssertGeometry(Control root, string context)
+        {
+            int issues = AuditGeometry(root, context, null);
+            if (issues != 0) System.Diagnostics.Debug.Assert(false,
+                "Geometry audit failed: " + (context ?? "?") +
+                " (" + issues + " issue(s), see [Geometry] log lines)");
+        }
+
+        static void AuditChildren(Control parent, string context,
+            Action<string> log, Control[] allowOverlap, ref int issues)
+        {
+            int tol = Math.Max(2, Draw.SI(2));
+            List<Control> visible = new List<Control>();
+            foreach (Control child in parent.Controls)
+            {
+                if (child == null || child.IsDisposed || !child.Visible) continue;
+                visible.Add(child);
+                string name = GeometryName(child);
+
+                if (child.Width <= 0 || child.Height <= 0)
+                {
+                    ReportGeometry(context, parent, child, "zero-size",
+                        name + " is visible with bounds " + child.Bounds, log, ref issues);
+                }
+                else if (parent.ClientSize.Width > 0 && parent.ClientSize.Height > 0)
+                {
+                    ScrollableControl scroll = parent as ScrollableControl;
+                    bool scrolls = scroll != null && scroll.AutoScroll;
+                    bool outside = child.Left < -tol || child.Top < -tol ||
+                        child.Right > parent.ClientSize.Width + tol ||
+                        (!scrolls && child.Bottom > parent.ClientSize.Height + tol);
+                    if (outside)
+                        ReportGeometry(context, parent, child, "outside-parent",
+                            name + " bounds " + child.Bounds + " exceed parent " +
+                            GeometryName(parent) + " client " + parent.ClientSize, log, ref issues);
+                }
+
+                Label label = child as Label;
+                bool textControl = label != null || child is ButtonBase;
+                if (textControl && !string.IsNullOrEmpty(child.Text) &&
+                    !(label != null && label.AutoEllipsis) && child.Width > 0)
+                {
+                    int needed = PreferredTextHeight(child, child.Width);
+                    if (needed > child.Height + tol)
+                        ReportGeometry(context, parent, child, "text-height",
+                            name + " needs " + needed + "px for wrapped text at width " +
+                            child.Width + " but is allocated " + child.Height +
+                            "px (clip/overlap risk)", log, ref issues);
+                }
+            }
+
+            for (int i = 0; i < visible.Count; i++)
+            {
+                for (int j = i + 1; j < visible.Count; j++)
+                {
+                    Control a = visible[i], b = visible[j];
+                    if (IsOverlapAllowed(a, allowOverlap) || IsOverlapAllowed(b, allowOverlap))
+                        continue;
+                    string tagA = a.Tag as string, tagB = b.Tag as string;
+                    if (tagA == "overlay" || tagB == "overlay") continue;
+                    Rectangle hit = Rectangle.Intersect(a.Bounds, b.Bounds);
+                    if (hit.Width > tol && hit.Height > tol)
+                        ReportGeometry(context, parent, a, "sibling-overlap-" + GeometryName(b),
+                            GeometryName(a) + " " + a.Bounds + " overlaps " +
+                            GeometryName(b) + " " + b.Bounds + " in " +
+                            GeometryName(parent), log, ref issues);
+                }
+            }
+
+            foreach (Control child in visible)
+                if (child.HasChildren)
+                    AuditChildren(child, context, log, allowOverlap, ref issues);
+        }
+
+        static bool IsOverlapAllowed(Control control, Control[] allowOverlap)
+        {
+            if (allowOverlap == null) return false;
+            foreach (Control allowed in allowOverlap)
+                if (ReferenceEquals(control, allowed)) return true;
+            return false;
+        }
+
+        static string GeometryName(Control control)
+        {
+            if (control == null) return "?";
+            return string.IsNullOrEmpty(control.Name)
+                ? control.GetType().Name : control.Name;
+        }
+
+        static void ReportGeometry(string context, Control parent, Control child,
+            string kind, string message, Action<string> log, ref int issues)
+        {
+            issues++;
+            string signature = context + "|" + GeometryName(parent) + "|" +
+                GeometryName(child) + "|" + kind;
+            lock (GeometryLogSeen)
+            {
+                if (GeometryLogSeen.Contains(signature)) return;
+                if (GeometryLogSeen.Count > 1024) GeometryLogSeen.Clear();
+                GeometryLogSeen.Add(signature);
+            }
+            string line = "[Geometry] " + context + ": " + message;
+            try
+            {
+                if (log != null) log(line);
+                else System.Diagnostics.Debug.WriteLine(line);
+            }
+            catch { /* logging must not break layout either */ }
+        }
+
         internal static Label Label(string text, float size, Typography.Weight weight, bool secondary)
         {
             // Exact standard pt (title 18 / section 13 / label 10 /

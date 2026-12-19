@@ -114,3 +114,52 @@ Group headers inside the sidebar, animated gauge interpolation on the
 existing timer, card hover elevation, per-module header gradient, high-DPI
 screenshot pass at 100/125/150 %, RTL layout review with native speakers.
 Each needs Windows screenshot evidence before/after.
+
+## 10. Anti-overlap / anti-clip prevention (2026-12-19)
+
+Root cause of the recurring clipped/overlapping text (Integrator Fonts
+preview 'The...' cut with huge blank, General cards, License rows):
+absolute bounds that ignore measured text size (preview was
+`pw x listH-28` / fixed 100 px at fixed 16 pt with no re-layout on
+font change), and an `AutoSize` label placed with absolute bounds
+ignores the allocated
+width/height and sizes to its single-line preferred size, so it clips
+at the card edge or runs under its neighbour; fixed-height rows/boxes
+(fixed 24/28 px caption offsets, fixed 100 px preview, fixed-height
+cards) clip wrapped text at 150-200 % DPI or with long VN strings;
+and `Dock=Fill` inside an AutoSize row collapses to 0 height.
+
+Rules for every panel:
+
+- Never place an `AutoSize` label without a `MaximumSize` width cap;
+  allocate its measured wrapped height
+  (`GetPreferredSize(new Size(width, 0))` or
+  `PanelUi.PreferredTextHeight(control, width)`), never a fixed height.
+- The measured bottom of one element drives the next element's top;
+  no assumed caption/header offsets.
+- Font previews and other user-font text use a bounded size
+  (Integrator Fonts: 16 pt wide / 14 pt / 12 pt floor, stepping down
+  when the measured wrapped height is excessive) so decorative or
+  symbol fonts shrink instead of clipping. Preview text is
+  `TextPrimary` on the card surface in both light and dark themes.
+- A list/card may fill available height only up to a cap; measured
+  content taller than the cap grows the card and the page scrolls —
+  scrolling happens only when measured content actually needs it.
+- End each manual layout pass with
+  `PanelUi.AuditGeometry(card, "Panel.Name")` (log-only, never moves
+  controls): it flags children outside the parent, overlapping
+  siblings, and wrapped text taller than its allocation, once per
+  distinct issue. Pass `allowOverlap` (or `Tag = "overlay"`) only for
+  intentional overlays such as an empty-state label over a list.
+  `PanelUi.AssertGeometry` adds a `Debug.Assert` for development.
+
+Banned patterns in new/changed layout code: fixed-height text rows,
+absolute bounds for wrapping text, `AutoSize` without `MaximumSize`,
+`Dock=Fill` in AutoSize rows, and height arithmetic that ignores the
+measured height of the element above. Existing instances outside a
+batch's owned files are reported, not silently rewritten.
+
+Status: implemented locally in Integrator Fonts + `PanelUi` guard;
+pending CI + Windows screenshot smoke (100/150 % DPI, light/dark,
+wide and stacked widths, a decorative font selected). No Windows
+verification is claimed until that smoke passes.

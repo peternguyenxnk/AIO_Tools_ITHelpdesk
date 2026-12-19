@@ -19,12 +19,14 @@ namespace Optimizer {
     ///    Office keys are partial last-5 only; digital license may
     ///    have no full key; DigitalProductId never decoded), Office
     ///    Click-to-Run info, optional DPAPI owner-key vault.
-    ///  3 License Commands — curated Check/Manage/KMS rows (Windows
+    ///  3 License Commands — curated Check/Manage/KMS cards (Windows
     ///    CMD slmgr.vbs, PowerShell CIM checks, Office CMD ospp.vbs).
-    ///    COPY-ONLY: left-click copies the exact command (top-field
-    ///    values validated + substituted first) and NEVER runs it;
-    ///    the owner pastes into their own elevated CMD/PowerShell.
-    ///    UI text is app-language only (EN or VN, never both).
+    ///    COPY-ONLY: the [Copy] button beside each title copies the
+    ///    exact command (top-field values validated + substituted
+    ///    live into a selectable read-only command box) and NEVER
+    ///    runs it; the owner pastes into their own elevated
+    ///    CMD/PowerShell. Row-click copy was removed (owner,
+    ///    2026-12-19). UI text is app-language only (EN or VN).
     ///  4 Unused Candidates (&gt;180 days) — age observation only.
     ///    Last-used is honestly "unknown" (no UserAssist/usage tracing);
     ///    nothing is auto-uninstalled.
@@ -62,7 +64,22 @@ namespace Optimizer {
         Label _osppStatus;
         readonly List<Panel> _commandRowPanels = new List<Panel>();
         readonly List<Label> _riskBadges = new List<Label>();
+        readonly List<Label> _statusBadges = new List<Label>();
+        readonly List<Label> _commandBodyLabels = new List<Label>();
+        readonly List<Label> _commandHeaders = new List<Label>();
+        readonly List<CommandRowUi> _commandRows = new List<CommandRowUi>();
         readonly List<Label> _wrapLabels = new List<Label>();
+
+        // One License Commands card's live controls, so top-field
+        // edits can refresh substitution / Copy enablement in place
+        // without rebuilding (and losing scroll position).
+        sealed class CommandRowUi {
+            public LicenseAdminHelper.CommandDef Def;
+            public Panel Card;
+            public FluentButton CopyButton;
+            public TextBox CommandBox;
+            public Label Reason;
+        }
         readonly List<Label> _explainLabels = new List<Label>();
 
         PanelUi.BufferedListView _unusedList;
@@ -87,7 +104,12 @@ namespace Optimizer {
                 int w = Math.Max(Draw.SI(200),
                     ClientSize.Width - Padding.Horizontal - Draw.SI(8));
                 foreach (Label label in _explainLabels)
-                    if (label.MaximumSize.Width != w)
+                    // Command-card body labels get their wrap width
+                    // from the scroll host (card inner width), not
+                    // the whole panel, or text could run under the
+                    // Copy button/badges.
+                    if (!_commandBodyLabels.Contains(label) &&
+                        label.MaximumSize.Width != w)
                         label.MaximumSize = new Size(w, 0);
             };
         }
@@ -478,8 +500,8 @@ namespace Optimizer {
             cell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Label label = PanelUi.Label(labelText, Typography.LabelPt,
                 Typography.Weight.Semibold, false);
-            label.Dock = DockStyle.Fill;
-            label.AutoSize = false;
+            label.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            label.AutoSize = true;
             label.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
             cell.Controls.Add(label, 0, 0);
             return cell;
@@ -720,28 +742,41 @@ namespace Optimizer {
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
+            // Auto-height wrapped intro: MaximumSize follows the
+            // available width on resize, so EN/VN text is measured,
+            // never squeezed into a fixed-height row.
             _commandIntro = Explain(L(
-                "COPY-ONLY: left-click a command row to copy the exact command to the " +
-                "clipboard. This app never runs it and never opens CMD/PowerShell for you - " +
-                "paste it into your own elevated CMD (Windows/Office rows) or PowerShell " +
-                "(PowerShell rows) and press Enter yourself. Values in the fields below are " +
-                "validated and substituted into the copied command; a missing/invalid value " +
-                "blocks the copy. KMS host is only your organization server that you type - " +
-                "never a public KMS.",
-                "CHỈ SAO CHÉP: nhấp chuột trái vào một dòng lệnh để sao chép lệnh chính xác " +
-                "vào clipboard. Ứng dụng này không bao giờ chạy lệnh và không tự mở " +
-                "CMD/PowerShell - bạn dán vào CMD nâng quyền (dòng Windows/Office) hoặc " +
-                "PowerShell (dòng PowerShell) của mình rồi tự nhấn Enter. Giá trị trong các ô " +
-                "bên dưới được kiểm tra và thay vào lệnh đã sao chép; giá trị thiếu/sai sẽ " +
-                "chặn sao chép. Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập - không " +
-                "bao giờ dùng KMS công cộng."));
-            _commandIntro.Dock = DockStyle.Fill;
-            _commandIntro.AutoSize = false;
-            _commandIntro.Height = Draw.SI(54);
+                "COPY-ONLY: press the [Copy] button beside a command title to copy the " +
+                "exact command shown in its box. This app never runs it and never opens " +
+                "CMD/PowerShell for you - paste it into your own elevated CMD " +
+                "(Windows/Office rows) or PowerShell (PowerShell rows) and press Enter " +
+                "yourself. Values in the fields below are validated and substituted live " +
+                "into the command box; a missing/invalid value disables Copy and shows " +
+                "why. A command box containing your product key shows it on screen - " +
+                "the key field is cleared after copying; clear the clipboard after use. " +
+                "KMS host is only your organization server that you type - never a public KMS.",
+                "CHỈ SAO CHÉP: bấm nút [Sao chép] cạnh tiêu đề lệnh để sao chép đúng lệnh " +
+                "hiển thị trong ô của nó. Ứng dụng này không bao giờ chạy lệnh và không tự " +
+                "mở CMD/PowerShell - bạn dán vào CMD nâng quyền (dòng Windows/Office) hoặc " +
+                "PowerShell (dòng PowerShell) của mình rồi tự nhấn Enter. Giá trị trong các " +
+                "ô bên dưới được kiểm tra và thay trực tiếp vào ô lệnh; giá trị thiếu/sai sẽ " +
+                "vô hiệu hóa nút Sao chép và hiển thị lý do. Ô lệnh chứa khóa sản phẩm sẽ " +
+                "hiển thị khóa trên màn hình - ô khóa được xóa sau khi sao chép; hãy xóa " +
+                "clipboard sau khi dùng. Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập " +
+                "- không bao giờ dùng KMS công cộng."));
+            _commandIntro.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            _commandIntro.AutoSize = true;
             root.Controls.Add(_commandIntro, 0, 0);
+            root.Resize += (s, e) =>
+            {
+                int w = Math.Max(Draw.SI(280),
+                    root.ClientSize.Width - root.Padding.Horizontal);
+                if (_commandIntro.MaximumSize.Width != w)
+                    _commandIntro.MaximumSize = new Size(w, 0);
+            };
 
-            // Top fields: substituted into the copied command after
-            // validation (no prompt dialog, no auto-run).
+            // Top fields: substituted live into each command box
+            // after validation (no prompt dialog, no auto-run).
             TableLayoutPanel inputs = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -758,21 +793,24 @@ namespace Optimizer {
             inputs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _keyInput = LabeledInput(inputs, 0,
                 L("Product key (XXXXX-…)", "Khóa sản phẩm (XXXXX-…)"),
-                "What it is: 5x5 key substituted into Install/Change Key commands when copied. Masked; validated first; never logged. Clear the clipboard after pasting a command that contains it.",
-                "Là gì: khóa 5x5 được thay vào lệnh Cài/Đổi khóa khi sao chép. Che khi gõ; kiểm tra trước; không ghi log. Xóa clipboard sau khi dán lệnh có chứa khóa.", true);
+                "What it is: 5x5 key substituted live into Install Key commands. Masked here, shown in the command box; validated first; never logged; cleared after copying. Clear the clipboard after pasting a command that contains it.",
+                "Là gì: khóa 5x5 được thay trực tiếp vào lệnh Cài khóa. Che tại đây, hiển thị trong ô lệnh; kiểm tra trước; không ghi log; xóa sau khi sao chép. Xóa clipboard sau khi dán lệnh có chứa khóa.", true);
             _kmsHostInput = LabeledInput(inputs, 1,
                 L("Organization KMS host", "Máy chủ KMS của tổ chức"),
-                "What it is: your organization KMS server name/IP, substituted into Set KMS host commands. No public KMS is suggested or bundled.",
-                "Là gì: tên/IP máy chủ KMS của tổ chức bạn, thay vào lệnh Đặt máy chủ KMS. Không gợi ý/kèm KMS công cộng.", false);
+                "What it is: your organization KMS server name/IP, substituted live into Set KMS host commands. No public KMS is suggested or bundled.",
+                "Là gì: tên/IP máy chủ KMS của tổ chức bạn, thay trực tiếp vào lệnh Đặt máy chủ KMS. Không gợi ý/kèm KMS công cộng.", false);
             _kmsPortInput = LabeledInput(inputs, 2,
                 L("KMS port", "Cổng KMS"),
-                "What it is: KMS TCP port, default 1688, valid 1-65535. Substituted into Set KMS commands.",
-                "Là gì: cổng TCP KMS, mặc định 1688, hợp lệ 1-65535. Thay vào lệnh Đặt KMS.", false);
+                "What it is: KMS TCP port, default 1688, valid 1-65535. Substituted live into Set KMS commands.",
+                "Là gì: cổng TCP KMS, mặc định 1688, hợp lệ 1-65535. Thay trực tiếp vào lệnh Đặt KMS.", false);
             _kmsPortInput.Text = "1688";
             _officeLast5Input = LabeledInput(inputs, 3,
                 L("Office last 5", "5 ký tự cuối Office"),
                 "What it is: last 5 characters of the Office key to uninstall (see Office Status first).",
                 "Là gì: 5 ký tự cuối khóa Office cần gỡ (xem Trạng thái Office trước).", false);
+            foreach (TextBox field in new[]
+                { _keyInput, _kmsHostInput, _kmsPortInput, _officeLast5Input })
+                field.TextChanged += (s, e) => RefreshCommandRows();
             root.Controls.Add(inputs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -780,13 +818,15 @@ namespace Optimizer {
                 L("Re-check ospp.vbs", "Kiểm tra lại ospp.vbs"), 200,
                 ButtonKind.Standard, () => { BuildCommandRows(); SetStatus(OsppStatusText()); });
             Hover(refreshBtn,
-                "What it does: re-checks the documented ospp.vbs locations and rebuilds the command rows.\nClick: refresh only; nothing is copied or run.\nCaution: none - read-only check.",
-                "Là gì: kiểm tra lại các vị trí ospp.vbs theo tài liệu và dựng lại các dòng lệnh.\nKhi bấm: chỉ làm mới; không sao chép/chạy gì.\nLưu ý: không có - chỉ kiểm tra đọc.");
+                "What it does: re-checks the documented ospp.vbs locations and rebuilds the command cards.\nClick: refresh only; nothing is copied or run.\nCaution: none - read-only check.",
+                "Là gì: kiểm tra lại các vị trí ospp.vbs theo tài liệu và dựng lại các thẻ lệnh.\nKhi bấm: chỉ làm mới; không sao chép/chạy gì.\nLưu ý: không có - chỉ kiểm tra đọc.");
             _osppStatus = PanelUi.Label(OsppStatusText(), Typography.DescPt,
                 Typography.Weight.Regular, true);
             bar.Controls.AddRange(new Control[] { refreshBtn, _osppStatus });
             root.Controls.Add(bar, 0, 2);
 
+            // Vertical scroll only; right inset keeps cards clear
+            // of the scrollbar so nothing is covered/clipped.
             Panel scroll = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -802,7 +842,7 @@ namespace Optimizer {
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
                 Margin = new Padding(0),
-                Padding = new Padding(0)
+                Padding = new Padding(0, 0, Draw.SI(12), 0)
             };
             _commandRowsHost.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             scroll.Controls.Add(_commandRowsHost);
@@ -811,9 +851,8 @@ namespace Optimizer {
                 int w = Math.Max(Draw.SI(280),
                     scroll.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Draw.SI(4));
                 if (_commandRowsHost.Width != w) _commandRowsHost.Width = w;
-                if (_commandIntro != null)
-                    _commandIntro.MaximumSize = new Size(Math.Max(Draw.SI(280), w), 0);
-                UpdateWrapWidths(Math.Max(Draw.SI(240), w - Draw.SI(36)));
+                UpdateWrapWidths(Math.Max(Draw.SI(240),
+                    w - _commandRowsHost.Padding.Horizontal - Draw.SI(24)));
                 LogCommandGeometry("resize");
             };
             root.Controls.Add(scroll, 0, 3);
@@ -849,24 +888,33 @@ namespace Optimizer {
             _commandRowsHost.Controls.Clear();
             _commandRowsHost.RowStyles.Clear();
             _commandRowPanels.Clear();
+            _commandRows.Clear();
+            _commandHeaders.Clear();
+            _commandBodyLabels.Clear();
             _wrapLabels.Clear();
             _riskBadges.Clear();
+            _statusBadges.Clear();
             int row = 0;
             string currentGroup = string.Empty;
             List<LicenseAdminHelper.CommandDef> catalog =
                 LicenseAdminHelper.Catalog();
             int winCount = 0, psCount = 0, officeCount = 0;
+            int verified = 0, conditional = 0, deprecated = 0;
             foreach (LicenseAdminHelper.CommandDef item in catalog)
             {
                 if (item.Group == "Windows") winCount++;
                 else if (item.Group == "PowerShell") psCount++;
                 else if (item.Group == "Office") officeCount++;
+                if (item.Status == "Verified") verified++;
+                else if (item.Status == "Conditional") conditional++;
+                else if (item.Status == "Deprecated") deprecated++;
             }
             AppLog.Info("license", "command catalog count=" + catalog.Count +
                 " windows=" + winCount + " powershell=" + psCount +
-                " office=" + officeCount + " first=" +
-                (catalog.Count > 0 ? catalog[0].Id : "none") + " last=" +
-                (catalog.Count > 0 ? catalog[catalog.Count - 1].Id : "none"));
+                " office=" + officeCount + " verified=" + verified +
+                " conditional=" + conditional + " deprecated=" + deprecated +
+                " first=" + (catalog.Count > 0 ? catalog[0].Id : "none") +
+                " last=" + (catalog.Count > 0 ? catalog[catalog.Count - 1].Id : "none"));
             foreach (LicenseAdminHelper.CommandDef def in catalog)
             {
                 string groupKey = def.Group + "|" + def.Category;
@@ -876,16 +924,18 @@ namespace Optimizer {
                     Label header = PanelUi.Label(
                         GroupHeaderText(def.Group, def.Category),
                         Typography.SectionPt, Typography.Weight.Semibold, false);
-                    header.Dock = DockStyle.Fill;
-                    header.AutoSize = false;
-                    header.TextAlign = ContentAlignment.BottomLeft;
-                    header.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(4));
+                    header.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                    header.AutoSize = true;
+                    header.Margin = new Padding(0, Draw.SI(10), 0, Draw.SI(4));
+                    _commandHeaders.Add(header);
                     AddCommandRow(header, row++);
                     if (def.Group == "Office" && def.Category == "Check" &&
                         LicenseAdminHelper.FindOspp().Length == 0)
                     {
                         Label missing = Explain(
                             LicenseAdminHelper.OsppNotFoundText(Vn));
+                        _commandBodyLabels.Add(missing);
+                        _wrapLabels.Add(missing);
                         AddCommandRow(missing, row++);
                     }
                 }
@@ -895,6 +945,7 @@ namespace Optimizer {
             _commandRowCount = _commandRowPanels.Count;
             _commandRowsHost.ResumeLayout(true);
             _commandRowsHost.PerformLayout();
+            RefreshCommandRows();
             LogCommandGeometry("build");
             if (_osppStatus != null) _osppStatus.Text = OsppStatusText();
             ApplyTheme(ThemeManager.Current);
@@ -902,14 +953,13 @@ namespace Optimizer {
 
         void AddCommandRow(Control control, int row)
         {
-            // Explicit heights: a Dock=Fill panel inside an AutoSize
-            // table row collapses to zero height (owner screenshot
-            // b20261219.0924.52: heading visible, rows invisible).
-            int height = control is Panel ? Draw.SI(64) : Draw.SI(34);
-            control.Height = height;
-            control.MinimumSize = new Size(0, height);
-            _commandRowsHost.RowStyles.Add(
-                new RowStyle(SizeType.Absolute, height));
+            // AutoSize row: height is measured from the actual
+            // wrapped text/font/DPI. No fixed text height and no
+            // Dock=Fill child inside an AutoSize row (both caused
+            // clipped/invisible rows in earlier screenshots).
+            control.Anchor = AnchorStyles.Top | AnchorStyles.Left |
+                AnchorStyles.Right;
+            _commandRowsHost.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _commandRowsHost.Controls.Add(control, 0, row);
         }
 
@@ -919,11 +969,18 @@ namespace Optimizer {
             {
                 int firstHeight = _commandRowPanels.Count > 0
                     ? _commandRowPanels[0].Height : 0;
-                int visibleRows = 0;
+                int visibleRows = 0, copyEnabled = 0, minHeight = 0;
                 foreach (Panel rowPanel in _commandRowPanels)
-                    if (rowPanel.Visible && rowPanel.Enabled &&
-                        rowPanel.Height > 0 && rowPanel.Width > 0)
+                {
+                    if (rowPanel.Visible && rowPanel.Height > 0 &&
+                        rowPanel.Width > 0)
                         visibleRows++;
+                    if (minHeight == 0 || rowPanel.Height < minHeight)
+                        minHeight = rowPanel.Height;
+                }
+                foreach (CommandRowUi ui in _commandRows)
+                    if (ui.CopyButton != null && ui.CopyButton.Enabled)
+                        copyEnabled++;
                 AppLog.Info("license", "command geometry " + stage +
                     " rows=" + _commandRowCount +
                     " host=" + (_commandRowsHost == null ? "null"
@@ -932,134 +989,191 @@ namespace Optimizer {
                         : _commandScroll.ClientSize.Width + "x" +
                           _commandScroll.ClientSize.Height) +
                     " firstRowHeight=" + firstHeight +
-                    " visibleEnabledRows=" + visibleRows);
+                    " minRowHeight=" + minHeight +
+                    " visibleRows=" + visibleRows +
+                    " copyEnabled=" + copyEnabled);
             }
             catch (Exception) { /* geometry log must never break UI */ }
         }
 
+        static string StatusText(LicenseAdminHelper.CommandDef def)
+        {
+            if (def.Status == "Conditional")
+                return L("Conditional", "Có điều kiện");
+            if (def.Status == "Deprecated")
+                return L("Deprecated", "Đã lỗi thời");
+            return L("Verified", "Đã xác minh");
+        }
+
+        static string DetailText(LicenseAdminHelper.CommandDef def)
+        {
+            // Detailed description, app language only: purpose /
+            // when / result / admin / risk / undo (+ condition).
+            string admin = def.RequiresAdmin
+                ? L("required - paste into an elevated " + def.Shell,
+                    "bắt buộc - dán vào " + def.Shell + " nâng quyền")
+                : L("not required", "không bắt buộc");
+            string text =
+                L("Purpose: ", "Mục đích: ") + L(def.DescEn, def.DescVn) + "\n" +
+                L("When: ", "Khi nào dùng: ") + L(def.WhenEn, def.WhenVn) + "\n" +
+                L("Result: ", "Kết quả: ") + L(def.ResultEn, def.ResultVn) + "\n" +
+                L("Admin: ", "Quyền admin: ") + admin +
+                L("   ·   Risk: ", "   ·   Rủi ro: ") + def.Risk + "\n" +
+                L("Undo: ", "Hoàn tác: ") + L(def.UndoEn, def.UndoVn);
+            string note = L(def.StatusNoteEn, def.StatusNoteVn);
+            if (note.Length > 0)
+                text += "\n" + L("Condition: ", "Điều kiện: ") + note;
+            return text;
+        }
+
         Control BuildCommandRow(LicenseAdminHelper.CommandDef def)
         {
-            string command = LicenseAdminHelper.BuildCommand(def, null);
-            bool available = command.Length > 0;
             string nameText = L(def.NameEn, def.NameVn);
 
             Panel panel = new Panel
             {
-                Dock = DockStyle.Fill,
-                Height = Draw.SI(64),
-                MinimumSize = new Size(0, Draw.SI(64)),
-                Margin = new Padding(0, 0, 0, Draw.SI(6)),
-                Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8)),
-                Cursor = Cursors.Hand,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0, 0, 0, Draw.SI(8)),
+                Padding = new Padding(Draw.SI(12), Draw.SI(10), Draw.SI(12), Draw.SI(10)),
                 AccessibleName = nameText
             };
             TableLayoutPanel grid = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 3,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 4,
+                RowCount = 4,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
             };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(20)));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(16)));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(18)));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int i = 0; i < 4; i++)
+                grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
+            // Title + [Copy] beside it + status/risk badges.
             Label name = PanelUi.Label(
                 nameText + (def.Template.Length == 0 ? "  (/" + def.Option + ")" : string.Empty),
                 Typography.LabelPt, Typography.Weight.Semibold, false);
-            name.Dock = DockStyle.Fill;
-            name.AutoSize = false;
-            name.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
+            name.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            name.AutoSize = true;
+            name.Margin = new Padding(0, Draw.SI(4), Draw.SI(8), Draw.SI(4));
             grid.Controls.Add(name, 0, 0);
+
+            CommandRowUi ui = new CommandRowUi { Def = def, Card = panel };
+            FluentButton copyBtn = PanelUi.Button(
+                L("Copy", "Sao chép"), 92, ButtonKind.Primary,
+                () => OnCopyCommand(ui));
+            copyBtn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            copyBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
+            copyBtn.AccessibleName = L("Copy command: ", "Sao chép lệnh: ") + nameText;
+            ui.CopyButton = copyBtn;
+            grid.Controls.Add(copyBtn, 1, 0);
+
+            Label statusBadge = new Label
+            {
+                Text = StatusText(def),
+                AutoSize = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                Font = Typography.Get(Typography.DescPt, Typography.Weight.Semibold),
+                Padding = new Padding(Draw.SI(8), Draw.SI(2), Draw.SI(8), Draw.SI(2)),
+                Margin = new Padding(0, Draw.SI(4), Draw.SI(6), Draw.SI(4)),
+                Tag = "status:" + def.Status
+            };
+            grid.Controls.Add(statusBadge, 2, 0);
 
             Label badge = new Label
             {
                 Text = def.Risk,
                 AutoSize = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left,
                 Font = Typography.Get(Typography.DescPt, Typography.Weight.Semibold),
                 Padding = new Padding(Draw.SI(8), Draw.SI(2), Draw.SI(8), Draw.SI(2)),
-                Margin = new Padding(0),
+                Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4)),
                 Tag = "risk:" + def.Risk
             };
-            grid.Controls.Add(badge, 1, 0);
-            grid.SetRowSpan(badge, 1);
+            grid.Controls.Add(badge, 3, 0);
 
-            Label desc = Explain(L(def.DescEn, def.DescVn));
-            desc.Dock = DockStyle.Fill;
-            desc.AutoSize = false;
-            desc.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
+            // Detailed description: body text is dark/muted
+            // (TextSecondary via Tag), never red; only the risk
+            // badge carries the risk color.
+            Label desc = Explain(DetailText(def));
+            desc.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            desc.AutoSize = true;
+            desc.Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(6));
             grid.Controls.Add(desc, 0, 1);
-            grid.SetColumnSpan(desc, 2);
+            grid.SetColumnSpan(desc, 4);
 
-            Label commandLabel = new Label
+            // Selectable read-only command box with live
+            // substitution; the owner can also select + Ctrl+C.
+            TextBox commandBox = new TextBox
             {
-                Text = available ? command
-                    : L("ospp.vbs not found - click for the checked locations",
-                        "Không tìm thấy ospp.vbs - nhấp để xem các vị trí đã kiểm tra"),
-                AutoSize = false,
-                Dock = DockStyle.Fill,
+                ReadOnly = true,
+                Multiline = false,
+                WordWrap = false,
+                TabStop = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 Font = Typography.GetMono(Typography.DescPt),
-                Tag = "primary",
-                Margin = new Padding(0),
-                Cursor = Cursors.Hand
+                Margin = new Padding(0, 0, 0, Draw.SI(4)),
+                AccessibleName = L("Command: ", "Lệnh: ") + nameText
             };
-            grid.Controls.Add(commandLabel, 0, 2);
-            Label copyHint = PanelUi.Label(
-                L("Click to copy", "Nhấp để sao chép"),
-                Typography.DescPt, Typography.Weight.Semibold, true);
-            copyHint.AutoSize = true;
-            copyHint.Margin = new Padding(Draw.SI(8), 0, 0, 0);
-            copyHint.Cursor = Cursors.Hand;
-            grid.Controls.Add(copyHint, 1, 2);
+            ui.CommandBox = commandBox;
+            grid.Controls.Add(commandBox, 0, 2);
+            grid.SetColumnSpan(commandBox, 4);
+
+            // Why Copy is disabled (visible + hover), muted text.
+            Label reason = PanelUi.Label(string.Empty, Typography.DescPt,
+                Typography.Weight.Regular, true);
+            reason.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            reason.AutoSize = true;
+            reason.Margin = new Padding(0, 0, 0, Draw.SI(2));
+            reason.Visible = false;
+            ui.Reason = reason;
+            grid.Controls.Add(reason, 0, 3);
+            grid.SetColumnSpan(reason, 4);
 
             _riskBadges.Add(badge);
+            _statusBadges.Add(statusBadge);
+            _commandBodyLabels.Add(desc);
+            _commandBodyLabels.Add(reason);
             _wrapLabels.Add(name);
             _wrapLabels.Add(desc);
-            _wrapLabels.Add(commandLabel);
+            _wrapLabels.Add(reason);
             _commandRowPanels.Add(panel);
+            _commandRows.Add(ui);
 
-            EventHandler click = (s, e) => OnCommandRowClicked(def, panel);
-            panel.Click += click;
-            grid.Click += click;
-            name.Click += click;
-            desc.Click += click;
-            commandLabel.Click += click;
-            badge.Click += click;
-            copyHint.Click += click;
-            // Hover: What / Click / Don't / Caution, app language only.
-            string hoverEn =
-                "What it does: " + def.DescEn +
-                "\n\nClick: copies the exact command to the clipboard ONLY - this app never runs it. Paste it into your own elevated " + def.Shell + " and press Enter yourself." +
-                (def.Input != LicenseAdminHelper.InputKind.None
-                    ? "\nThe value from the field above is validated and substituted into the copied command; missing/invalid blocks the copy."
-                    : string.Empty) +
-                "\n\nDon't: " + (def.Destructive
-                    ? "do not paste/run it until you are sure - it changes licensing state and may need a restart or a valid key to recover."
-                    : "nothing to avoid - read-only check; it changes no licensing state.") +
-                "\n\nCaution: risk " + def.Risk + ". " +
+            // Hover on title/detail/status: same detail + copy
+            // semantics, app language only. No row-click anywhere.
+            string hover =
+                DetailText(def) + "\n\n" +
+                L("Copy button: copies the exact command in the box ONLY - this app never runs it. Paste it into your own " +
+                  (def.RequiresAdmin ? "elevated " : string.Empty) + def.Shell +
+                  " and press Enter yourself.",
+                  "Nút Sao chép: chỉ sao chép đúng lệnh trong ô - ứng dụng này không bao giờ chạy lệnh. Bạn dán vào " +
+                  def.Shell + (def.RequiresAdmin ? " nâng quyền" : string.Empty) +
+                  " của mình rồi tự nhấn Enter.") +
                 (def.Input == LicenseAdminHelper.InputKind.ProductKey
-                    ? "The copied command contains the full key - clear the clipboard after use."
-                    : "Review the copied command before pressing Enter.");
-            string hoverVn =
-                "Là gì: " + def.DescVn +
-                "\n\nKhi bấm: chỉ sao chép lệnh chính xác vào clipboard - ứng dụng này không bao giờ chạy lệnh. Bạn dán vào " + def.Shell + " nâng quyền của mình rồi tự nhấn Enter." +
-                (def.Input != LicenseAdminHelper.InputKind.None
-                    ? "\nGiá trị trong ô nhập ở trên được kiểm tra và thay vào lệnh đã sao chép; thiếu/sai sẽ chặn sao chép."
-                    : string.Empty) +
-                "\n\nĐừng: " + (def.Destructive
-                    ? "đừng dán/chạy cho đến khi chắc chắn - lệnh thay đổi trạng thái bản quyền, có thể cần khởi động lại hoặc khóa hợp lệ để khôi phục."
-                    : "không có gì phải tránh - chỉ kiểm tra đọc; không thay đổi trạng thái bản quyền.") +
-                "\n\nLưu ý: mức rủi ro " + def.Risk + ". " +
-                (def.Input == LicenseAdminHelper.InputKind.ProductKey
-                    ? "Lệnh đã sao chép chứa khóa đầy đủ - xóa clipboard sau khi dùng."
-                    : "Xem lại lệnh đã sao chép trước khi nhấn Enter.");
-            Hover(panel, hoverEn, hoverVn);
-            Hover(commandLabel, hoverEn, hoverVn);
-            Hover(name, hoverEn, hoverVn);
+                    ? L("\nThe copied command contains the full key - clear the clipboard after use.",
+                        "\nLệnh đã sao chép chứa khóa đầy đủ - xóa clipboard sau khi dùng.")
+                    : string.Empty);
+            _toolTip.SetToolTip(name, hover);
+            _toolTip.SetToolTip(desc, hover);
+            _toolTip.SetToolTip(statusBadge, hover);
+            _toolTip.SetToolTip(badge, hover);
 
+            // Title wraps within its own column only, so a long
+            // EN/VN title can never run under Copy/status/risk.
+            grid.Resize += (s, e) =>
+            {
+                int[] widths = grid.GetColumnWidths();
+                if (widths.Length > 0 && widths[0] > Draw.SI(80) &&
+                    name.MaximumSize.Width != widths[0])
+                    name.MaximumSize = new Size(widths[0], 0);
+            };
             panel.Controls.Add(grid);
             return panel;
         }
@@ -1068,19 +1182,26 @@ namespace Optimizer {
         {
             if (width <= 0) return;
             foreach (Label label in _wrapLabels)
-                if (label.MaximumSize.Width != width)
+                // Titles (Tag primary) wrap to their grid column
+                // via the card grid Resize handler, not full width.
+                if (label.Tag as string == "secondary" &&
+                    label.MaximumSize.Width != width)
                     label.MaximumSize = new Size(width, 0);
+            foreach (Label header in _commandHeaders)
+                if (header.MaximumSize.Width != width)
+                    header.MaximumSize = new Size(width, 0);
         }
 
-        // Reads + validates the top field for this command. Returns
-        // false (with a status message + focus) when the value is
-        // missing/invalid: the copy is blocked, never a placeholder.
-        bool TryTopFieldArgument(LicenseAdminHelper.CommandDef def,
-            out string argument)
+        // Validates the top field for this command without side
+        // effects. Returns false with an app-language reason when
+        // the value is missing/invalid: Copy stays disabled and
+        // no placeholder can be copied as a runnable command.
+        bool TryFieldArgument(LicenseAdminHelper.CommandDef def,
+            out string argument, out string problem, out Control focus)
         {
             argument = null;
-            string problem = null;
-            Control focus = null;
+            problem = null;
+            focus = null;
             switch (def.Input)
             {
                 case LicenseAdminHelper.InputKind.None:
@@ -1092,8 +1213,8 @@ namespace Optimizer {
                     if (LicenseAdminHelper.IsValidKey(value)) argument = value;
                     else
                     {
-                        problem = L("Not copied: enter a valid 5x5 product key in the Product key field above first.",
-                                    "Chưa sao chép: nhập khóa 5x5 hợp lệ vào ô Khóa sản phẩm ở trên trước.");
+                        problem = L("Copy disabled: enter a valid 5x5 product key in the Product key field above.",
+                                    "Sao chép bị vô hiệu hóa: nhập khóa 5x5 hợp lệ vào ô Khóa sản phẩm ở trên.");
                         focus = _keyInput;
                     }
                     break;
@@ -1104,8 +1225,8 @@ namespace Optimizer {
                     if (LicenseAdminHelper.IsValidHost(value)) argument = value;
                     else
                     {
-                        problem = L("Not copied: enter your organization KMS host in the field above first.",
-                                    "Chưa sao chép: nhập máy chủ KMS của tổ chức vào ô ở trên trước.");
+                        problem = L("Copy disabled: enter your organization KMS host in the field above.",
+                                    "Sao chép bị vô hiệu hóa: nhập máy chủ KMS của tổ chức vào ô ở trên.");
                         focus = _kmsHostInput;
                     }
                     break;
@@ -1118,8 +1239,8 @@ namespace Optimizer {
                         argument = port.ToString(CultureInfo.InvariantCulture);
                     else
                     {
-                        problem = L("Not copied: enter a KMS port 1-65535 (default 1688) in the Port field above.",
-                                    "Chưa sao chép: nhập cổng KMS 1-65535 (mặc định 1688) vào ô Cổng ở trên.");
+                        problem = L("Copy disabled: enter a KMS port 1-65535 (default 1688) in the Port field above.",
+                                    "Sao chép bị vô hiệu hóa: nhập cổng KMS 1-65535 (mặc định 1688) vào ô Cổng ở trên.");
                         focus = _kmsPortInput;
                     }
                     break;
@@ -1130,14 +1251,14 @@ namespace Optimizer {
                     int port;
                     if (!LicenseAdminHelper.IsValidHost(host))
                     {
-                        problem = L("Not copied: enter your organization KMS host in the field above first.",
-                                    "Chưa sao chép: nhập máy chủ KMS của tổ chức vào ô ở trên trước.");
+                        problem = L("Copy disabled: enter your organization KMS host in the field above.",
+                                    "Sao chép bị vô hiệu hóa: nhập máy chủ KMS của tổ chức vào ô ở trên.");
                         focus = _kmsHostInput;
                     }
                     else if (!LicenseAdminHelper.IsValidPort(_kmsPortInput.Text, out port))
                     {
-                        problem = L("Not copied: KMS port must be 1-65535 (default 1688).",
-                                    "Chưa sao chép: cổng KMS phải từ 1-65535 (mặc định 1688).");
+                        problem = L("Copy disabled: KMS port must be 1-65535 (default 1688).",
+                                    "Sao chép bị vô hiệu hóa: cổng KMS phải từ 1-65535 (mặc định 1688).");
                         focus = _kmsPortInput;
                     }
                     else argument = host + ":" +
@@ -1151,58 +1272,102 @@ namespace Optimizer {
                     if (LicenseAdminHelper.IsValidLast5(value)) argument = value;
                     else
                     {
-                        problem = L("Not copied: enter exactly the last 5 characters of the Office key in the field above.",
-                                    "Chưa sao chép: nhập đúng 5 ký tự cuối khóa Office vào ô ở trên.");
+                        problem = L("Copy disabled: enter exactly the last 5 characters of the Office key in the field above.",
+                                    "Sao chép bị vô hiệu hóa: nhập đúng 5 ký tự cuối khóa Office vào ô ở trên.");
                         focus = _officeLast5Input;
                     }
                     break;
                 }
             }
-            if (problem != null)
+            return problem == null;
+        }
+
+        // Live refresh: substitute validated top-field values into
+        // each command box; disable Copy with a visible reason
+        // (also on hover) when a value is missing/invalid or the
+        // script does not exist on this machine.
+        void RefreshCommandRows()
+        {
+            if (_commandRows.Count == 0 || _keyInput == null) return;
+            foreach (CommandRowUi ui in _commandRows)
+            {
+                LicenseAdminHelper.CommandDef def = ui.Def;
+                string reason = null;
+                string boxText;
+                if (def.Group == "Office" &&
+                    LicenseAdminHelper.FindOspp().Length == 0)
+                {
+                    reason = L("Copy disabled: ospp.vbs not found (volume Office not detected; Microsoft 365 does not use ospp.vbs). No fake command is copied.",
+                               "Sao chép bị vô hiệu hóa: không tìm thấy ospp.vbs (không phát hiện Office volume; Microsoft 365 không dùng ospp.vbs). Không sao chép lệnh giả.");
+                    boxText = L("ospp.vbs not found - see the checked locations above",
+                                "Không tìm thấy ospp.vbs - xem các vị trí đã kiểm tra ở trên");
+                }
+                else if (def.Group == "Windows" && def.Template.Length == 0 &&
+                    !System.IO.File.Exists(LicenseAdminHelper.SlmgrPath))
+                {
+                    reason = L("Copy disabled: slmgr.vbs not found at ",
+                               "Sao chép bị vô hiệu hóa: không tìm thấy slmgr.vbs tại ") +
+                        LicenseAdminHelper.SlmgrPath + ".";
+                    boxText = reason;
+                }
+                else
+                {
+                    string argument, problem;
+                    Control focus;
+                    if (TryFieldArgument(def, out argument, out problem, out focus))
+                    {
+                        boxText = LicenseAdminHelper.BuildCommand(def, argument);
+                        if (boxText.Length == 0)
+                            reason = L("Copy disabled: command unavailable on this machine.",
+                                       "Sao chép bị vô hiệu hóa: lệnh không khả dụng trên máy này.");
+                    }
+                    else
+                    {
+                        reason = problem;
+                        // Placeholder shape only; Copy is disabled
+                        // so it can never be copied as runnable.
+                        boxText = LicenseAdminHelper.BuildCommand(def, null);
+                    }
+                }
+                if (ui.CommandBox.Text != boxText)
+                    ui.CommandBox.Text = boxText;
+                ui.CopyButton.Enabled = reason == null;
+                ui.Reason.Text = reason ?? string.Empty;
+                ui.Reason.Visible = reason != null;
+                string tip = reason ?? L(
+                    "Copy the exact command in the box. Nothing is run by this app.",
+                    "Sao chép đúng lệnh trong ô. Ứng dụng này không chạy gì cả.");
+                _toolTip.SetToolTip(ui.CopyButton, tip);
+                _toolTip.SetToolTip(ui.Reason, tip);
+            }
+        }
+
+        void OnCopyCommand(CommandRowUi ui)
+        {
+            LicenseAdminHelper.CommandDef def = ui.Def;
+            // Re-validate at click time (defense in depth; the
+            // button is already disabled when invalid).
+            string argument, problem;
+            Control focus;
+            if (!TryFieldArgument(def, out argument, out problem, out focus))
             {
                 SetStatus(problem);
                 if (focus != null) focus.Focus();
-                return false;
-            }
-            return true;
-        }
-
-        void OnCommandRowClicked(LicenseAdminHelper.CommandDef def, Control anchor)
-        {
-            // Honest not-found: never copy a command pointing at a
-            // script that does not exist on this machine.
-            if (def.Group == "Office" && LicenseAdminHelper.FindOspp().Length == 0)
-            {
-                MessageBox.Show(this, LicenseAdminHelper.OsppNotFoundText(Vn),
-                    "Office ospp.vbs", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                SetStatus(L("ospp.vbs not found; nothing copied.",
-                            "Không tìm thấy ospp.vbs; chưa sao chép gì."));
+                RefreshCommandRows();
                 return;
             }
-            if (def.Group == "Windows" && def.Template.Length == 0 &&
-                !System.IO.File.Exists(LicenseAdminHelper.SlmgrPath))
-            {
-                MessageBox.Show(this,
-                    L("slmgr.vbs not found at ", "Không tìm thấy slmgr.vbs tại ") +
-                    LicenseAdminHelper.SlmgrPath +
-                    L(". Nothing was copied.", ". Chưa sao chép gì."),
-                    "Windows slmgr.vbs", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            string argument;
-            if (!TryTopFieldArgument(def, out argument)) return;
-
             string command = LicenseAdminHelper.BuildCommand(def, argument);
             if (command.Length == 0)
             {
                 SetStatus(L("Command unavailable on this machine; nothing copied.",
                             "Lệnh không khả dụng trên máy này; chưa sao chép gì."));
+                RefreshCommandRows();
                 return;
             }
 
             try
             {
+                // Exact substituted command, identical to the box.
                 Clipboard.SetText(command);
             }
             catch (Exception ex)
@@ -1211,22 +1376,25 @@ namespace Optimizer {
                             "Sao chép clipboard thất bại an toàn: ") + ex.GetType().Name);
                 return;
             }
-            // The key field is single-use: clear it once copied so a
-            // full key does not sit in the UI.
+            // The key field is single-use: clear it once copied so
+            // a full key does not sit in the UI; this also refreshes
+            // every command box back to its placeholder.
             if (def.Input == LicenseAdminHelper.InputKind.ProductKey && _keyInput != null)
                 _keyInput.Clear();
+            RefreshCommandRows();
 
-            string toast = L("Copied - paste into elevated ", "Đã sao chép - dán vào ") +
+            string toast = L("Copied - paste into ", "Đã sao chép - dán vào ") +
+                (def.RequiresAdmin ? L("elevated ", "nâng quyền ") : string.Empty) +
                 def.Shell + L(" and press Enter yourself. Nothing was run.",
-                              " nâng quyền rồi tự nhấn Enter. Chưa chạy gì cả.");
+                              " rồi tự nhấn Enter. Chưa chạy gì cả.");
             SetStatus("✓ " + L(def.NameEn, def.NameVn) + ": " + toast +
                 (def.Input == LicenseAdminHelper.InputKind.ProductKey
                     ? L(" Clear the clipboard after use.", " Xóa clipboard sau khi dùng.")
                     : string.Empty));
-            // Toast-style teaching tip anchored at the row (status
-            // line above carries the same text persistently).
-            try { TipBubble.ShowHover(anchor, L("Copied", "Đã sao chép"), toast); }
+            try { TipBubble.ShowHover(ui.CopyButton, L("Copied", "Đã sao chép"), toast); }
             catch (Exception) { /* status line already reported it */ }
+            // Log the command ID only - never the command text,
+            // which may contain a product key.
             AppLog.Info("license", "command copied (not run): " + def.Id);
         }
 
@@ -1389,6 +1557,37 @@ namespace Optimizer {
                 double luminance = 0.299 * chip.R + 0.587 * chip.G + 0.114 * chip.B;
                 badge.ForeColor = luminance > 150 ? Color.Black : Color.White;
                 Typography.Pin(badge, Typography.DescPt, Typography.Weight.Semibold);
+            }
+            // Verification status chips: Verified = success,
+            // Conditional = warning, Deprecated = danger.
+            foreach (Label badge in _statusBadges)
+            {
+                string status = badge.Tag as string ?? string.Empty;
+                Color chip = status.EndsWith("Deprecated", StringComparison.Ordinal)
+                    ? palette.Danger
+                    : status.EndsWith("Conditional", StringComparison.Ordinal)
+                        ? palette.Warning
+                        : palette.Success;
+                badge.BackColor = chip;
+                double luminance = 0.299 * chip.R + 0.587 * chip.G + 0.114 * chip.B;
+                badge.ForeColor = luminance > 150 ? Color.Black : Color.White;
+                Typography.Pin(badge, Typography.DescPt, Typography.Weight.Semibold);
+            }
+            // Card body/detail/reason text stays dark/muted in
+            // both themes - never red; only badges carry color.
+            foreach (Label body in _commandBodyLabels)
+            {
+                body.ForeColor = palette.TextSecondary;
+                body.BackColor = Color.Transparent;
+                Typography.Pin(body, Typography.DescPt,
+                    Typography.Weight.Regular);
+            }
+            foreach (Label header in _commandHeaders)
+            {
+                header.ForeColor = palette.TextPrimary;
+                header.BackColor = Color.Transparent;
+                Typography.Pin(header, Typography.SectionPt,
+                    Typography.Weight.Semibold);
             }
             if (_vaultList != null)
             {
