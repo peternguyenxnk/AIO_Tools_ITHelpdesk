@@ -10,9 +10,8 @@ namespace Optimizer {
     /// PDF Tools sub-tab (Utilities). PDF info, images-to-PDF and extract
     /// embedded JPEG images are dependency-free (PdfToolsHelper); merge
     /// uses PdfEngine (PDFsharp-GDI pinned to the MIT 6.2.4 release).
-    /// Page tools (extract/split/delete/rotate/reorder/metadata) also use
-    /// PdfEngine. Password/permissions, watermark/page numbers and PDF
-    /// compression are not offered yet and are labelled as such in the UI.
+    /// Page tools, protection, stamps and compression also use
+    /// PdfEngine. OCR and PDF-to-image rendering are a later phase.
     /// </summary>
     public sealed class PdfToolsPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
@@ -33,6 +32,11 @@ namespace Optimizer {
         FluentButton _rotateBtn;
         FluentButton _reorderBtn;
         FluentButton _metadataBtn;
+        FluentButton _protectBtn;
+        FluentButton _unlockBtn;
+        FluentButton _watermarkBtn;
+        FluentButton _pageNumbersBtn;
+        FluentButton _compressBtn;
         FluentButton _cancelBtn;
         CancellationTokenSource _cts;
         bool _busy;
@@ -50,7 +54,7 @@ namespace Optimizer {
         void BuildUi()
         {
             Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8));
-            TableLayoutPanel root = PanelUi.Rows(42, 42, 42, 0, 30);
+            TableLayoutPanel root = PanelUi.Rows(42, 42, 42, 42, 0, 30);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
             _infoBtn = PanelUi.Button(I18n.T("PDF Info..."), 150, ButtonKind.Primary, PickPdfInfo);
@@ -137,6 +141,42 @@ namespace Optimizer {
                   _rotateBtn, _reorderBtn, _metadataBtn });
             root.Controls.Add(bar3, 0, 2);
 
+            FlowLayoutPanel bar4 = PanelUi.Toolbar();
+            _protectBtn = PanelUi.Button(I18n.T("Protect PDF..."), 170,
+                ButtonKind.Standard, PickProtect);
+            _unlockBtn = PanelUi.Button(I18n.T("Unlock PDF..."), 170,
+                ButtonKind.Standard, PickUnlock);
+            _watermarkBtn = PanelUi.Button(I18n.T("Watermark..."), 170,
+                ButtonKind.Standard, PickWatermark);
+            _pageNumbersBtn = PanelUi.Button(I18n.T("Page Numbers..."), 190,
+                ButtonKind.Standard, PickPageNumbers);
+            _compressBtn = PanelUi.Button(I18n.T("Compress PDF..."), 190,
+                ButtonKind.Primary, PickCompress);
+            Hover(_protectBtn,
+                "What it does: saves a copy protected with AES-256: optional open password, optional owner password, and print/copy/modify/annotate permissions.\n" +
+                "Caution: keep the passwords safe - they cannot be recovered. Passwords are never stored or logged. The original is never modified.",
+                "Lưu bản sao được bảo vệ AES-256: mật khẩu mở, mật khẩu chủ sở hữu và quyền in/sao chép/sửa/chú thích. Hãy giữ mật khẩu cẩn thận, không thể khôi phục. Mật khẩu không được lưu hay ghi log.");
+            Hover(_unlockBtn,
+                "What it does: saves an unprotected copy of a PDF you can open with the password you enter.\n" +
+                "Caution: a wrong password creates no file. The original is never modified.",
+                "Lưu bản sao không mật khẩu của PDF bạn mở được bằng mật khẩu đã nhập. Sai mật khẩu sẽ không tạo tệp. Tệp gốc không bị sửa.");
+            Hover(_watermarkBtn,
+                "What it does: draws a diagonal semi-transparent text watermark on selected pages (or all pages) and saves a new PDF.\n" +
+                "Caution: the original is never modified.",
+                "Vẽ watermark chữ chéo bán trong suốt lên các trang đã chọn (hoặc mọi trang) và lưu PDF mới. Tệp gốc không bị sửa.");
+            Hover(_pageNumbersBtn,
+                "What it does: stamps footer/header text such as Page {page} of {pages} on every page and saves a new PDF.\n" +
+                "Caution: the original is never modified.",
+                "Đóng dấu chữ chân trang/đầu trang như Trang {page}/{pages} lên mọi trang và lưu PDF mới. Tệp gốc không bị sửa.");
+            Hover(_compressBtn,
+                "What it does: recompresses embedded JPEG images (downscale + re-encode; Maximum also grayscales) and re-saves with stream compression. Optional target size retries stronger settings.\n" +
+                "Caution: images with transparency or non-JPEG formats are left untouched and counted. Before/after sizes are reported honestly; strong settings reduce image quality. The original is never modified.",
+                "Nén lại ảnh JPEG nhúng (giảm kích thước + mã hóa lại; Maximum còn chuyển xám) và lưu lại với nén stream. Có thể đặt kích thước mục tiêu. Ảnh có trong suốt hoặc không phải JPEG được giữ nguyên và đếm riêng. Kích thước trước/sau báo trung thực.");
+            bar4.Controls.AddRange(new Control[]
+                { _protectBtn, _unlockBtn, _watermarkBtn,
+                  _pageNumbersBtn, _compressBtn });
+            root.Controls.Add(bar4, 0, 3);
+
             TableLayoutPanel split = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -156,19 +196,21 @@ namespace Optimizer {
                 "- Merge PDFs: two or more files into one new PDF, in order.\r\n" +
                 "- Page tools: extract, split, delete, rotate, reorder pages\r\n" +
                 "  (ranges such as 1-3,5,8-) and edit metadata.\r\n" +
-                "- PDF Info: version, page estimate, encryption flag, metadata.\r\n" +
-                "- Images to PDF: one image per A4 page; JPEG embedded losslessly.\r\n" +
-                "- Extract JPEG images embedded in a PDF, byte-for-byte.\r\n" +
-                "- Drag and drop: 2+ PDFs merge, 1 PDF shows info, images queue.\r\n\r\n" +
-                "Not offered yet: password protect/remove, watermark/page\r\n" +
-                "numbers, compress PDF. Originals are never modified and\r\n" +
-                "existing files are never overwritten."));
+                "- Protect (AES-256 passwords + permissions) and unlock\r\n" +
+                "  with a password you know. Watermark and page numbers.\r\n" +
+                "- Compress: embedded JPEG images downscaled/re-encoded\r\n" +
+                "  (Balanced/Strong/Maximum, optional target size). Images\r\n" +
+                "  with transparency or non-JPEG formats stay untouched.\r\n" +
+                "- PDF Info, Images to PDF, Extract JPEG, drag and drop.\r\n\r\n" +
+                "Not offered yet: OCR and PDF-to-image rendering (later\r\n" +
+                "phase). Originals are never modified and existing files\r\n" +
+                "are never overwritten.""));
             split.Controls.Add(_output, 1, 0);
-            root.Controls.Add(split, 0, 3);
+            root.Controls.Add(split, 0, 4);
 
             _status = PanelUi.Label(I18n.T("Ready. Originals are never modified or overwritten."),
                 9.5f, Typography.Weight.Regular, true);
-            root.Controls.Add(_status, 0, 4);
+            root.Controls.Add(_status, 0, 5);
             Controls.Add(root);
             WireDragDrop(this);
             WireDragDrop(_imageList);
@@ -194,6 +236,11 @@ namespace Optimizer {
             _rotateBtn.Enabled = !busy;
             _reorderBtn.Enabled = !busy;
             _metadataBtn.Enabled = !busy;
+            _protectBtn.Enabled = !busy;
+            _unlockBtn.Enabled = !busy;
+            _watermarkBtn.Enabled = !busy;
+            _pageNumbersBtn.Enabled = !busy;
+            _compressBtn.Enabled = !busy;
             _addImagesBtn.Enabled = !busy;
             _removeImageBtn.Enabled = !busy;
             _clearImagesBtn.Enabled = !busy;
@@ -772,6 +819,361 @@ namespace Optimizer {
                     line => PanelUi.AppendLog(_output, line)),
                 "Metadata saved. Open it once to verify before sending.",
                 "Metadata edit did not complete.");
+        }
+
+        // ---- Phase B: protect/unlock, watermark, page numbers, compress ----
+
+        string PromptPassword(string title, string prompt)
+        {
+            using (Form form = new Form())
+            {
+                Palette p = ThemeManager.Current;
+                form.Text = title;
+                form.FormBorderStyle = FormBorderStyle.FixedDialog;
+                form.StartPosition = FormStartPosition.CenterParent;
+                form.MaximizeBox = false;
+                form.MinimizeBox = false;
+                form.ClientSize = new System.Drawing.Size(
+                    Draw.SI(430), Draw.SI(150));
+                form.BackColor = p.WindowBg;
+                form.ForeColor = p.TextPrimary;
+                Label lbl = new Label
+                {
+                    Text = prompt,
+                    Left = Draw.SI(14), Top = Draw.SI(14),
+                    Width = Draw.SI(402), AutoSize = true,
+                    ForeColor = p.TextPrimary,
+                    Font = Typography.Get(9.5f, Typography.Weight.Semibold)
+                };
+                TextBox tb = new TextBox
+                {
+                    Left = Draw.SI(14), Top = Draw.SI(58),
+                    Width = Draw.SI(402),
+                    UseSystemPasswordChar = true,
+                    BackColor = p.ControlFill, ForeColor = p.TextPrimary,
+                    Font = Typography.Get(10f, Typography.Weight.Regular)
+                };
+                FluentButton ok = new FluentButton
+                {
+                    Text = I18n.T("OK"), DialogResult = DialogResult.OK,
+                    Left = Draw.SI(236), Top = Draw.SI(100),
+                    Width = Draw.SI(88), Height = Draw.SI(32)
+                };
+                FluentButton cancel = new FluentButton
+                {
+                    Text = I18n.T("Cancel"), DialogResult = DialogResult.Cancel,
+                    Left = Draw.SI(332), Top = Draw.SI(100),
+                    Width = Draw.SI(84), Height = Draw.SI(32)
+                };
+                ok.ApplyTheme(p);
+                cancel.ApplyTheme(p);
+                form.Controls.AddRange(new Control[] { lbl, tb, ok, cancel });
+                form.AcceptButton = ok;
+                form.CancelButton = cancel;
+                return form.ShowDialog(this) == DialogResult.OK ? tb.Text : null;
+            }
+        }
+
+        // Protect dialog: passwords (masked, with confirmation) and
+        // permission checkboxes. Returns null if cancelled/invalid.
+        PdfEngine.ProtectOptions PromptProtect()
+        {
+            using (Form form = new Form())
+            {
+                Palette p = ThemeManager.Current;
+                form.Text = I18n.T("Protect PDF...");
+                form.FormBorderStyle = FormBorderStyle.FixedDialog;
+                form.StartPosition = FormStartPosition.CenterParent;
+                form.MaximizeBox = false;
+                form.MinimizeBox = false;
+                form.ClientSize = new System.Drawing.Size(
+                    Draw.SI(460), Draw.SI(380));
+                form.BackColor = p.WindowBg;
+                form.ForeColor = p.TextPrimary;
+                Func<string, int, Label> label = delegate(string text, int top)
+                {
+                    return new Label
+                    {
+                        Text = text, Left = Draw.SI(14), Top = Draw.SI(top),
+                        Width = Draw.SI(432), AutoSize = true,
+                        ForeColor = p.TextPrimary,
+                        Font = Typography.Get(9.5f, Typography.Weight.Semibold)
+                    };
+                };
+                Func<int, TextBox> passwordBox = delegate(int top)
+                {
+                    return new TextBox
+                    {
+                        Left = Draw.SI(14), Top = Draw.SI(top),
+                        Width = Draw.SI(432), UseSystemPasswordChar = true,
+                        BackColor = p.ControlFill, ForeColor = p.TextPrimary,
+                        Font = Typography.Get(10f, Typography.Weight.Regular)
+                    };
+                };
+                Func<string, int, bool, CheckBox> check =
+                    delegate(string text, int top, bool value)
+                {
+                    return new CheckBox
+                    {
+                        Text = text, Left = Draw.SI(14), Top = Draw.SI(top),
+                        Width = Draw.SI(432), Checked = value,
+                        ForeColor = p.TextPrimary,
+                        Font = Typography.Get(9.5f, Typography.Weight.Regular)
+                    };
+                };
+                TextBox userPw = passwordBox(38);
+                TextBox userPw2 = passwordBox(92);
+                TextBox ownerPw = passwordBox(146);
+                CheckBox permitPrint = check(
+                    I18n.T("Allow printing"), 182, true);
+                CheckBox permitCopy = check(
+                    I18n.T("Allow copying text/images"), 208, true);
+                CheckBox permitModify = check(
+                    I18n.T("Allow modifying the document"), 234, false);
+                CheckBox permitAnnotate = check(
+                    I18n.T("Allow annotations and form filling"), 260, false);
+                FluentButton ok = new FluentButton
+                {
+                    Text = I18n.T("OK"), DialogResult = DialogResult.OK,
+                    Left = Draw.SI(266), Top = Draw.SI(330),
+                    Width = Draw.SI(88), Height = Draw.SI(32)
+                };
+                FluentButton cancel = new FluentButton
+                {
+                    Text = I18n.T("Cancel"), DialogResult = DialogResult.Cancel,
+                    Left = Draw.SI(362), Top = Draw.SI(330),
+                    Width = Draw.SI(84), Height = Draw.SI(32)
+                };
+                ok.ApplyTheme(p);
+                cancel.ApplyTheme(p);
+                form.Controls.AddRange(new Control[]
+                {
+                    label(I18n.T("Open password (leave empty for none):"), 14),
+                    userPw,
+                    label(I18n.T("Confirm open password:"), 68), userPw2,
+                    label(I18n.T("Owner password (leave empty for none):"), 122),
+                    ownerPw, permitPrint, permitCopy, permitModify,
+                    permitAnnotate,
+                    label(I18n.T("Encryption: AES-256. Passwords are never stored or logged."), 292),
+                    ok, cancel
+                });
+                form.AcceptButton = ok;
+                form.CancelButton = cancel;
+                if (form.ShowDialog(this) != DialogResult.OK) return null;
+                if (userPw.Text != userPw2.Text)
+                {
+                    _status.Text = I18n.T(
+                        "Open password and confirmation do not match.");
+                    return null;
+                }
+                if (userPw.Text.Length == 0 && ownerPw.Text.Length == 0)
+                {
+                    _status.Text = I18n.T(
+                        "Set an open password and/or an owner password.");
+                    return null;
+                }
+                return new PdfEngine.ProtectOptions
+                {
+                    UserPassword = userPw.Text,
+                    OwnerPassword = ownerPw.Text,
+                    PermitPrint = permitPrint.Checked,
+                    PermitCopy = permitCopy.Checked,
+                    PermitModify = permitModify.Checked,
+                    PermitAnnotate = permitAnnotate.Checked
+                };
+            }
+        }
+
+        async void PickProtect()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to protect");
+            if (input == null) return;
+            PdfEngine.ProtectOptions options = PromptProtect();
+            if (options == null) return;
+            string output = PickSavePdf(
+                "Save protected PDF (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_protected.pdf");
+            if (output == null) return;
+            RunPageJob("Protecting PDF...",
+                token => PdfEngine.ProtectPdf(input, output, options, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Protection complete. Test the password in a reader before sending.",
+                "Protection did not complete.");
+        }
+
+        async void PickUnlock()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf(
+                "Select a protected PDF you can open");
+            if (input == null) return;
+            string password = PromptPassword(I18n.T("Unlock PDF..."),
+                I18n.T("Password that opens this PDF:"));
+            if (password == null) return;
+            string output = PickSavePdf(
+                "Save unprotected copy (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_unlocked.pdf");
+            if (output == null) return;
+            RunPageJob("Removing password protection...",
+                token => PdfEngine.UnlockPdf(input, output, password, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Unlock complete. The copy opens without a password.",
+                "Unlock did not complete.");
+        }
+
+        async void PickWatermark()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to watermark");
+            if (input == null) return;
+            int count = await PageCountOrReport(input);
+            if (count < 0) return;
+            string text = PromptText(I18n.T("Watermark..."),
+                "Watermark text (drawn diagonally, semi-transparent):",
+                "CONFIDENTIAL");
+            if (text == null || text.Trim().Length == 0) return;
+            string expr = PromptText(I18n.T("Watermark..."),
+                "Pages (PDF has " + count +
+                " page(s)). Example: 1-3,5. Leave empty for all pages.",
+                string.Empty);
+            if (expr == null) return;
+            string output = PickSavePdf(
+                "Save watermarked PDF (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_watermark.pdf");
+            if (output == null) return;
+            RunPageJob("Adding watermark...",
+                token => PdfEngine.AddWatermark(input, output, text, expr,
+                    token, line => PanelUi.AppendLog(_output, line)),
+                "Watermark complete. Open it once to verify before sending.",
+                "Watermark did not complete.");
+        }
+
+        async void PickPageNumbers()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf(
+                "Select a PDF to add page numbers to");
+            if (input == null) return;
+            string footer = PromptText(I18n.T("Page Numbers..."),
+                "Footer text. Placeholders: {page} and {pages}.",
+                "Page {page} of {pages}");
+            if (footer == null) return;
+            string header = PromptText(I18n.T("Page Numbers..."),
+                "Header text (centered at top). Leave empty for none.",
+                string.Empty);
+            if (header == null) return;
+            string position = PromptText(I18n.T("Page Numbers..."),
+                "Footer position: bottom-center, bottom-left, bottom-right, " +
+                "top-center, top-left or top-right.",
+                "bottom-center");
+            if (position == null) return;
+            string output = PickSavePdf(
+                "Save stamped PDF (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_numbered.pdf");
+            if (output == null) return;
+            RunPageJob("Adding page numbers...",
+                token => PdfEngine.AddPageNumbers(input, output, footer,
+                    header, position, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Page numbers complete. Open it once to verify before sending.",
+                "Page numbers did not complete.");
+        }
+
+        async void PickCompress()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to compress");
+            if (input == null) return;
+            string levelText = PromptText(I18n.T("Compress PDF..."),
+                "Intensity: 1 = Balanced, 2 = Strong, 3 = Maximum " +
+                "(smallest, grayscale images). Embedded JPEG images are " +
+                "downscaled and re-encoded.",
+                "3");
+            if (levelText == null) return;
+            int intensity;
+            if (!int.TryParse(levelText.Trim(), out intensity) ||
+                intensity < 1 || intensity > 3)
+            {
+                _status.Text = I18n.T("Intensity must be 1, 2 or 3.");
+                return;
+            }
+            string targetText = PromptText(I18n.T("Compress PDF..."),
+                "Optional target size in KB (example: 400). " +
+                "Leave empty for no target; stronger settings are " +
+                "retried until near the target.",
+                string.Empty);
+            if (targetText == null) return;
+            long targetBytes = 0;
+            if (targetText.Trim().Length > 0)
+            {
+                long targetKb;
+                if (!long.TryParse(targetText.Trim(), out targetKb) ||
+                    targetKb <= 0)
+                {
+                    _status.Text = I18n.T("Target size must be a positive number of KB.");
+                    return;
+                }
+                targetBytes = targetKb * 1024;
+            }
+            string output = PickSavePdf(
+                "Save compressed PDF (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_compressed.pdf");
+            if (output == null) return;
+            _cts = new CancellationTokenSource();
+            SetBusy(true, "Compressing PDF...");
+            try
+            {
+                CancellationToken token = _cts.Token;
+                PdfEngine.CompressResult result = await Task.Run(
+                    () => PdfEngine.CompressPdf(input, output, intensity,
+                        targetBytes, token,
+                        line => PanelUi.AppendLog(_output, line)));
+                if (result.Error != null)
+                {
+                    _output.Text = "ERROR: " + result.Error;
+                    _status.Text = I18n.T("Compression did not complete.");
+                }
+                else
+                {
+                    double saved = result.BeforeBytes > 0
+                        ? 100.0 * (result.BeforeBytes - result.AfterBytes) /
+                          result.BeforeBytes
+                        : 0;
+                    _output.Text = "Compressed: " + result.OutputPath +
+                        "\r\nSize: " + FormatKb(result.BeforeBytes) +
+                        " -> " + FormatKb(result.AfterBytes) +
+                        " (" + saved.ToString("0.0",
+                            System.Globalization.CultureInfo.InvariantCulture) +
+                        "% saved)" +
+                        "\r\nPages: " + result.Pages +
+                        " (verified by reopening the output)" +
+                        "\r\nImages recompressed: " +
+                        result.ImagesRecompressed +
+                        "; skipped (left untouched): " +
+                        result.ImagesSkipped +
+                        (result.Note != null
+                            ? "\r\nNote: " + result.Note : string.Empty);
+                    _status.Text = I18n.T(
+                        "Compression complete. Open it once to verify before sending.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _output.Text = "ERROR: " + ex.Message;
+                _status.Text = I18n.T("Compression failed.");
+            }
+            finally
+            {
+                SetBusy(false, null);
+                if (_cts != null) { _cts.Dispose(); _cts = null; }
+            }
+        }
+
+        static string FormatKb(long bytes)
+        {
+            return (bytes / 1024.0).ToString("0",
+                System.Globalization.CultureInfo.InvariantCulture) + " KB";
         }
 
         // Drag-and-drop: PDFs merge (2+) or inspect (1); images join the queue.
