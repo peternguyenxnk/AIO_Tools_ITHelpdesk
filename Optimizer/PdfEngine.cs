@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 
@@ -1245,7 +1246,7 @@ namespace Optimizer {
                 bold ? PdfSharp.Drawing.XFontStyleEx.Bold
                      : PdfSharp.Drawing.XFontStyleEx.Regular,
                 new PdfSharp.Drawing.XPdfFontOptions(
-                    PdfSharp.Pdf.PdfFontEncoding.Unicode));
+                    PdfFontEncoding.Unicode));
         }
 
         static PdfSharp.Drawing.XColor ParseColor(string name, int alpha)
