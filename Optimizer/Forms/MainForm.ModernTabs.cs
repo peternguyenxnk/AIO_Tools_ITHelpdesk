@@ -142,14 +142,20 @@ namespace Optimizer {
 
         void InitNetworkToolsUi()
         {
+            // Toolbox is a heavy panel: register it lazily (built on
+            // first open of this sub-tab) like the main panel tabs.
+            // See Forms/MainForm.LazyPanels.cs.
             _networkToolsPage = new TabPage("Toolbox");
-            NetworkToolsPanel panel = new NetworkToolsPanel();
-            panel.NavigateRequested += target =>
-            {
-                if (networkMonitorTab != null) tabCollection.SelectedTab = networkMonitorTab;
-            };
-            _networkToolsPage.Controls.Add(panel);
             netTools.TabPages.Add(_networkToolsPage);
+            RegisterLazyPanel(_networkToolsPage, "networkToolsTab (Toolbox)", () =>
+            {
+                NetworkToolsPanel panel = new NetworkToolsPanel();
+                panel.NavigateRequested += target =>
+                {
+                    if (networkMonitorTab != null) tabCollection.SelectedTab = networkMonitorTab;
+                };
+                return panel;
+            });
         }
 
         void RefreshModernTabStrings()
@@ -197,6 +203,16 @@ namespace Optimizer {
                 playbooksTab.Text = Translate("playbooksTab");
             if (utilitiesTab != null)
                 utilitiesTab.Text = Translate("utilitiesTab");
+            if (restoreUndoTab != null)
+                restoreUndoTab.Text = Translate("restoreUndoTab");
+            if (browserAccountTab != null)
+                browserAccountTab.Text = Translate("browserAccountTab");
+            if (secureEraseTab != null)
+                secureEraseTab.Text = Translate("secureEraseTab");
+            if (cloudTab != null)
+                cloudTab.Text = Translate("cloudTab");
+            // Lazy placeholders not yet opened follow the language too.
+            RefreshLazyPlaceholders();
         }
     }
 }

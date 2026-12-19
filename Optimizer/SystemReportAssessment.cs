@@ -234,17 +234,17 @@ namespace Optimizer {
                     : control.RiskLevel == "Medium" ? 3 : 2;
                 int impact = control.RiskLevel == "High" ? 4
                     : control.RiskLevel == "Medium" ? 3 : 2;
-                risks.Add(Risk("CIS Benchmark check failed: " + control.Title,
+                risks.Add(Risk("Hardening checklist check failed: " + control.Title,
                     "Endpoint configuration",
-                    "Attack technique the CIS check is designed to block",
-                    "CIS " + control.CisId + " (" + control.Level + ") current value: " +
+                    "Attack technique the checklist item is designed to block",
+                    CisBenchmarkHelper.DisplayId(control) + " (" + control.Level + ") current value: " +
                         (string.IsNullOrEmpty(control.CurrentValueText)
                             ? "not compliant" : control.CurrentValueText),
                     likelihood, impact,
-                    "Section 3, CIS " + control.CisId + " at " + control.RegistryDisplayPath +
+                    "Section 3, " + CisBenchmarkHelper.DisplayId(control) + " at " + control.RegistryDisplayPath +
                         ". Impact note: " + control.ImpactComment,
                     "A.8.9; NIST CSF PR.PS; CIS Control 4 (Secure Configuration)",
-                    "Apply CIS " + control.CisId + " from the CIS Benchmark panel after reading its impact comment, create a restore point first, and re-probe.",
+                    "Apply " + CisBenchmarkHelper.DisplayId(control) + " from the CIS / Microsoft-baseline panel after reading its impact comment, create a restore point first, and re-probe.",
                     "Small"));
             }
 
@@ -417,7 +417,7 @@ namespace Optimizer {
                     "Only " + result.CisPass + "/" + result.CisTotal +
                         " probed CIS controls pass",
                     4, 3,
-                    "CIS detail in Section 3. This is a subset (19 checks), not the full CIS Benchmark.",
+                    "CIS detail in Section 3. This is a subset (29 checks: 19 CIS-labelled + 10 Microsoft baseline MS-BL, no CIS ID claimed for MS-BL), not the full CIS Benchmark.",
                     "A.8.9; NIST CSF PR.PS; CIS Control 4",
                     "Work through Section 3 failures in Risk order (High first), with a restore point, then re-probe.",
                     "Medium"));

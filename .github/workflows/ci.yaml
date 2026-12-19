@@ -20,6 +20,9 @@ jobs:
       # Tag handling: the entered tag is kept verbatim for the GitHub
       # Release tag/title, but published file names use the version with
       # any leading v stripped (v1.0.3 -> AIO_Helpdesk_1.0.3.exe/.zip).
+      # Release asset name stays CLEAN (no build stamp) for stable
+      # download URLs; only CI/preview artifacts are build-stamped
+      # (build.yml: AIO_Helpdesk_VERSION_bYYYYMMDD.HHmm.RUN.zip, UTC).
       # version.txt is the single source of truth: a tag whose stripped
       # version differs from version.txt fails before building.
       - name: Resolve and validate release version
@@ -41,6 +44,25 @@ jobs:
           }
           echo "VERSION=$version" >> $env:GITHUB_OUTPUT
           Write-Host "Release version: $version (asset AIO_Helpdesk_$version.zip, exe AIO_Helpdesk_$version.exe)"
+
+      # P0 gates (2026-12-19): an untracked csproj include is a
+      # guaranteed CS2001 on a clean checkout, and an unembedded
+      # app.manifest makes the exe launch unelevated/silent. Fail fast,
+      # before MSBuild, with the exact paths to stage.
+      - name: P0 gate - tracked csproj includes and manifest wiring
+        shell: pwsh
+        run: |
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\check-tracked-includes.ps1')
+          if ($LASTEXITCODE -ne 0) { throw 'Tracked-include gate failed (see paths above).' }
+          $csproj = Get-Content -LiteralPath 'Optimizer\Optimizer.csproj' -Raw
+          if ($csproj -notmatch '<ApplicationManifest>app\.manifest</ApplicationManifest>') {
+            throw 'Optimizer.csproj does not embed app.manifest (<ApplicationManifest> missing).'
+          }
+          $manifest = Get-Content -LiteralPath 'Optimizer\app.manifest' -Raw
+          if ($manifest -notmatch 'requireAdministrator') {
+            throw 'Optimizer\app.manifest does not request requireAdministrator.'
+          }
+          Write-Host 'Manifest wiring OK: csproj embeds app.manifest (requireAdministrator).'
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -76,9 +98,43 @@ jobs:
             -BuildOutputDir $buildOutputDir `
             -PackageDir $packageDir `
             -ZipPath $zipPath `
-            -Version $version
+            -Version $version `
+            -CleanZipName
           if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
           "RELEASE_ZIP=$zipPath" >> $env:GITHUB_ENV
+
+      # P0 gates before publishing: clean-name ZIP layout/naming/
+      # SHA256SUMS/embedded-manifest assertions, then the packaged
+      # exe's headless /selftest. A release is never published from a
+      # package that fails its own gates.
+      - name: P0 gate - verify ZIP and run packaged /selftest
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO_Helpdesk_$version.zip"
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\verify-package.ps1') -ZipPath $zipPath -Version $version -Clean
+          if ($LASTEXITCODE -ne 0) { throw 'Package verification gate failed.' }
+          $exe = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version\AIO_Helpdesk_$version.exe"
+          # WinExe (GUI subsystem): PowerShell does not wait for it or
+          # set $LASTEXITCODE reliably - Start-Process -Wait -PassThru
+          # is the documented way to get the real exit code.
+          $proc = Start-Process -FilePath $exe -ArgumentList '/selftest' -Wait -PassThru -NoNewWindow
+          if ($proc.ExitCode -ne 0) { throw "Packaged /selftest failed with exit code $($proc.ExitCode) (see logs\selftest.log in the package folder)." }
+
+      # P1 auto-update: publish SHA256SUMS.txt next to the ZIP so
+      # the in-app update check can verify a downloaded ZIP against
+      # the release checksum before telling the user to extract it
+      # (UpdateService/UpdateCheckHelper). Format matches the
+      # in-ZIP sums: "<sha256>  <file name>".
+      - name: Generate release SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $zipName = Split-Path -Leaf $env:RELEASE_ZIP
+          $hash = (Get-FileHash -LiteralPath $env:RELEASE_ZIP -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sumsPath = Join-Path $env:GITHUB_WORKSPACE 'SHA256SUMS.txt'
+          Set-Content -LiteralPath $sumsPath -Value "$hash  $zipName" -Encoding ASCII
+          "RELEASE_SUMS=$sumsPath" >> $env:GITHUB_ENV
+          Write-Host "SHA256SUMS.txt: $hash  $zipName"
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -86,7 +142,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          gh release create $env:RELEASE_TAG $env:RELEASE_ZIP `
+          gh release create $env:RELEASE_TAG $env:RELEASE_ZIP $env:RELEASE_SUMS `
             --title "AIO Tools IT Helpdesk $env:RELEASE_TAG" `
             --target $env:GITHUB_SHA
 

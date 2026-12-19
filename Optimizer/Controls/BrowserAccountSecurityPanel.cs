@@ -27,6 +27,7 @@ namespace Optimizer {
 
         PanelUi.BufferedListView _browserList;
         PanelUi.BufferedListView _extensionList;
+        Label _extensionEmptyLbl;
         TextBox _extensionDetail;
         TextBox _searchBox;
         ComboBox _riskCombo;
@@ -137,7 +138,9 @@ namespace Optimizer {
                 new[] { "Badge", "Browser / Profile", "Extension", "Version", "State", "Source", "Why flagged (EN)" },
                 new[] { 130, 190, 240, 90, 110, 160, 420 });
             _extensionList.SelectedIndexChanged += (s, e) => ShowSelectedExtension();
-            root.Controls.Add(_extensionList, 0, 3);
+            root.Controls.Add(PanelUi.HostWithEmptyState(_extensionList,
+                "No browser extensions to show.\nPress Refresh above; if this stays empty, no supported browser profile/extensions were found, or the search/risk filter matches none.\nChưa có tiện ích trình duyệt để hiển thị - hãy nhấn Refresh hoặc xóa bộ lọc tìm kiếm/rủi ro.",
+                out _extensionEmptyLbl), 0, 3);
 
             _extensionDetail = PanelUi.LogBox(
                 "Select an extension to see permissions, host access and the EN/VN explanation.");
@@ -329,6 +332,8 @@ namespace Optimizer {
                 }
             }
             finally { _extensionList.EndUpdate(); }
+            if (_extensionEmptyLbl != null)
+                _extensionEmptyLbl.Visible = _extensionList.Items.Count == 0;
         }
 
         void ShowSelectedExtension()

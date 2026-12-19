@@ -1088,7 +1088,7 @@ namespace Optimizer {
             AppendixRow(sb, "NIST SP 800-53 Rev. 5 families (AC/AU/CM/CP/IR/RA/SC/SI)",
                 "Framework cross-map only, at family level unless a control was verified.");
             AppendixRow(sb, "CIS Controls v8 + CIS Windows 11 Benchmark subset",
-                "Framework/benchmark cross-map; Section 3 probes 19 checks, not the full benchmark.");
+                "Framework/benchmark cross-map; Section 3 probes 29 checks (19 CIS-labelled + 10 Microsoft baseline MS-BL), not the full benchmark.");
             AppendixRow(sb, "CVSS",
                 "Not used: no CVE data is collected, so no CVSS base scores are claimed.");
             sb.AppendLine("</tbody></table>");

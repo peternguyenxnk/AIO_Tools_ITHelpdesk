@@ -182,8 +182,8 @@ namespace Optimizer {
         readonly string _githubProjectLink = Constants.GITHUB_REPO;
         readonly string _paypalSupportLink = "https://www.paypal.com/paypalme/nguyenthephuong";
 
-        readonly string _latestVersionLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/version.txt";
-        readonly string _changelogRawLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/CHANGELOG.md";
+        // P1 auto-update: the old raw version.txt link is gone; the
+        // check uses the GitHub Releases API (UpdateService).
         readonly string _faqSectionLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/blob/main/FAQ.md";
 
         readonly string _bugReportLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
@@ -223,7 +223,6 @@ namespace Optimizer {
 
         bool _cleanSelectAll = true;
 
-        UpdateForm _updateForm;
         ToolTip _updateToolTip;
 
         bool _disableIndicium;
@@ -238,59 +237,6 @@ namespace Optimizer {
         private int GetItemPadding()
         {
             return Program.DPI_PREFERENCE / 2;
-        }
-
-        private string NewDownloadLink(string latestVersion, string executableName)
-        {
-            return string.Format(CultureInfo.InvariantCulture,
-                "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases/download/{0}/{1}",
-                Uri.EscapeDataString(latestVersion), Uri.EscapeDataString(executableName));
-        }
-
-        private static Version NormalizeReleaseVersion(Version version)
-        {
-            return new Version(version.Major, version.Minor,
-                Math.Max(0, version.Build), Math.Max(0, version.Revision));
-        }
-
-        private static bool TryParseReleaseVersion(string value, out Version version)
-        {
-            Version parsed;
-            if (!Version.TryParse((value ?? string.Empty).Trim(), out parsed))
-            {
-                version = null;
-                return false;
-            }
-
-            version = NormalizeReleaseVersion(parsed);
-            return true;
-        }
-
-        private static Version GetCurrentReleaseVersion()
-        {
-            Version version;
-            if (!TryParseReleaseVersion(Program.GetCurrentVersionTostring(), out version))
-            {
-                throw new InvalidOperationException("Optimizer's current version is invalid.");
-            }
-
-            return version;
-        }
-
-        private static bool IsHttpNotFound(WebException exception)
-        {
-            WebResponse response = exception.Response;
-            if (response == null) return false;
-
-            try
-            {
-                HttpWebResponse httpResponse = response as HttpWebResponse;
-                return httpResponse != null && httpResponse.StatusCode == HttpStatusCode.NotFound;
-            }
-            finally
-            {
-                response.Close();
-            }
         }
 
         private static string GetWebExceptionMessage(string operation, WebException exception, string requestUrl = null)
@@ -353,247 +299,184 @@ namespace Optimizer {
             }
         }
 
-        private static void TryDeleteFile(string path)
+        // ---- P1 auto-update (opt-in, GitHub Releases API) ----
+        // Checking only reads release metadata. Downloading needs an
+        // explicit Yes click, lands as a ZIP in Downloads, is SHA-256
+        // verified against the release SHA256SUMS.txt when published,
+        // and is never extracted/executed/installed automatically.
+        // The previous flow (raw version.txt + download an exe and
+        // replace the running binary, no hash) is removed on purpose:
+        // its asset names no longer match the published ZIP and an
+        // unverified self-replace is exactly what signing must prevent.
+        bool _updateCheckRunning;
+
+        static bool IsVietnameseUi()
         {
-            try
-            {
-                if (File.Exists(path)) File.Delete(path);
-            }
-            catch { }
-        }
-
-        private static void ValidateDownloadedExecutable(string path)
-        {
-            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                byte[] dosHeader = new byte[64];
-                if (stream.Read(dosHeader, 0, dosHeader.Length) != dosHeader.Length ||
-                    dosHeader[0] != 0x4D || dosHeader[1] != 0x5A)
-                {
-                    throw new InvalidDataException("The downloaded update is not a valid Windows executable.");
-                }
-
-                int peHeaderOffset = BitConverter.ToInt32(dosHeader, 0x3C);
-                if (peHeaderOffset < dosHeader.Length || peHeaderOffset > stream.Length - 4)
-                {
-                    throw new InvalidDataException("The downloaded update has an invalid PE header.");
-                }
-
-                stream.Position = peHeaderOffset;
-                byte[] peSignature = new byte[4];
-                if (stream.Read(peSignature, 0, peSignature.Length) != peSignature.Length ||
-                    peSignature[0] != 0x50 || peSignature[1] != 0x45 ||
-                    peSignature[2] != 0 || peSignature[3] != 0)
-                {
-                    throw new InvalidDataException("The downloaded update has an invalid PE signature.");
-                }
-            }
-        }
-
-        private void DownloadUpdateAsset(string latestVersion, string executableName, string destination)
-        {
-            string downloadUrl = NewDownloadLink(latestVersion, executableName);
-            try
-            {
-                using (WebClient downloader = new UpdateWebClient())
-                {
-                    downloader.DownloadFile(downloadUrl, destination);
-                }
-            }
-            catch (WebException ex)
-            {
-                ex.Data["RequestUrl"] = downloadUrl;
-                throw;
-            }
-
-            ValidateDownloadedExecutable(destination);
-        }
-
-        private void DownloadUpdateExecutable(string latestVersion, string destination)
-        {
-            string preferredName = "AIOToolsITHelpdesk.exe";
-            string fallbackName = "AIOToolsITHelpdesk-" + latestVersion + ".exe";
-
-            try
-            {
-                try
-                {
-                    DownloadUpdateAsset(latestVersion, preferredName, destination);
-                    return;
-                }
-                catch (WebException ex)
-                {
-                    if (!IsHttpNotFound(ex)) throw;
-                    TryDeleteFile(destination);
-                }
-
-                try
-                {
-                    DownloadUpdateAsset(latestVersion, fallbackName, destination);
-                }
-                catch (WebException ex)
-                {
-                    bool notFound = IsHttpNotFound(ex);
-                    TryDeleteFile(destination);
-                    if (notFound)
-                    {
-                        throw new FileNotFoundException(
-                            string.Format(CultureInfo.InvariantCulture,
-                                "The {0} release contains neither AIOToolsITHelpdesk.exe nor {1}.", latestVersion, fallbackName), ex);
-                    }
-                    throw;
-                }
-            }
-            catch
-            {
-                TryDeleteFile(destination);
-                throw;
-            }
+            return OptionsHelper.CurrentOptions != null &&
+                   OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
         }
 
         private void CheckForUpdate(bool silentCheck = false)
         {
-            string latestVersion;
-            try
-            {
-                using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
+            if (_updateCheckRunning) return;
+            _updateCheckRunning = true;
+            if (!silentCheck) btnUpdate.Enabled = false;
+            CaptureUi();
+            Task.Run(() => UpdateService.FetchLatestRelease())
+                .ContinueWith(task =>
                 {
-                    latestVersion = client.DownloadString(_latestVersionLink).Trim();
-                }
-            }
-            catch (WebException ex)
-            {
-                string message = GetWebExceptionMessage("Could not check for updates", ex, _latestVersionLink);
-                Logger.LogError("MainForm.CheckForUpdate", message, ex.StackTrace);
-                if (!silentCheck)
-                {
-                    FluentMessageBox.Show(message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                return;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("MainForm.CheckForUpdate", ex.Message, ex.StackTrace);
-                if (!silentCheck)
-                {
-                    FluentMessageBox.Show(ex.Message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(latestVersion)) return;
-
-            Version latestVersionValue;
-            if (!TryParseReleaseVersion(latestVersion, out latestVersionValue))
-            {
-                const string message = "The update service returned an invalid version number.";
-                Logger.LogError("MainForm.CheckForUpdate", message + " Value: " + latestVersion, string.Empty);
-                if (!silentCheck)
-                {
-                    FluentMessageBox.Show(message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                return;
-            }
-
-            int versionComparison = latestVersionValue.CompareTo(GetCurrentReleaseVersion());
-            if (versionComparison > 0)
-            {
-                if (silentCheck)
-                {
-                    SetUpdateAvailableIndicatorVisible(true);
-                    return;
-                }
-
-                _updateForm = new UpdateForm(_newVersionMessage, true, ParseChangelog(), latestVersion);
-                if (_updateForm.ShowDialog() == DialogResult.Yes)
-                {
-                    string tempFile = null;
-                    try
+                    OnUi(() =>
                     {
-                        Assembly currentAssembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
-                        if (currentAssembly == null || string.IsNullOrWhiteSpace(currentAssembly.Location))
+                        _updateCheckRunning = false;
+                        if (!silentCheck && !Program.EXPERIMENTAL_BUILD)
+                            btnUpdate.Enabled = true;
+                        if (task.IsFaulted)
                         {
-                            throw new InvalidOperationException("Could not determine the current executable path.");
+                            Exception ex = task.Exception.GetBaseException();
+                            WebException web = ex as WebException;
+                            string message = web == null
+                                ? ex.Message
+                                : GetWebExceptionMessage(
+                                    "Could not check for updates", web,
+                                    UpdateService.LatestReleaseApiUrl);
+                            AppLog.Error("update", message);
+                            Logger.LogError("MainForm.CheckForUpdate",
+                                message, ex.StackTrace);
+                            if (!silentCheck)
+                                FluentMessageBox.Show(message,
+                                    Constants.APP_NAME, MessageBoxButtons.OK,
+                                    MessageBoxIcon.Information);
+                            return;
                         }
+                        HandleUpdateCheckResult(task.Result, silentCheck);
+                    });
+                }, TaskScheduler.Default);
+        }
 
-                        string appFile = currentAssembly.Location;
-                        string appFolder = Path.GetDirectoryName(appFile);
-                        string appExtension = Path.GetExtension(appFile);
-                        string archiveFile = Path.Combine(appFolder, "AIOTools_old" + appExtension);
-                        tempFile = Path.Combine(appFolder, "AIOTools_tmp" + appExtension);
+        void HandleUpdateCheckResult(UpdateReleaseInfo info, bool silentCheck)
+        {
+            string current = UpdateService.CurrentVersion();
+            if (info == null || info.Version == null || current == null)
+            {
+                AppLog.Warn("update",
+                    "Latest release tag could not be parsed as X.Y.Z: " +
+                    (info == null ? "(no result)" : info.TagName ?? "(none)"));
+                if (!silentCheck)
+                    FluentMessageBox.Show(IsVietnameseUi()
+                        ? "Không đọc được số phiên bản của bản phát hành mới nhất trên GitHub. Bạn có thể kiểm tra thủ công tại trang Releases."
+                        : "Could not read the latest GitHub release version. You can check manually on the Releases page.",
+                        Constants.APP_NAME, MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                return;
+            }
 
-                        // Download before moving the running executable. Prefer the stable name,
-                        // and only use the legacy versioned name when the preferred asset is 404.
-                        DownloadUpdateExecutable(latestVersion, tempFile);
+            if (!UpdateCheckHelper.IsNewer(info.Version, current))
+            {
+                AppLog.Info("update", "Up to date: current " + current +
+                    ", latest release " + info.Version + ".");
+                SetUpdateAvailableIndicatorVisible(false);
+                if (!silentCheck)
+                    FluentMessageBox.Show(
+                        _noNewVersionMessage + "\n" +
+                        (IsVietnameseUi() ? "Phiên bản hiện tại: " : "Current version: ") +
+                        current + " | " +
+                        (IsVietnameseUi() ? "Bản mới nhất: " : "Latest release: ") +
+                        info.Version,
+                        Constants.APP_NAME, MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                return;
+            }
 
-                        bool originalMoved = false;
-                        try
+            AppLog.Info("update", "Update available: current " + current +
+                ", latest release " + info.Version + ".");
+            SetUpdateAvailableIndicatorVisible(true);
+            if (silentCheck) return; // indicator only; never auto-download
+
+            bool vn = IsVietnameseUi();
+            string notes = (info.Body ?? string.Empty).Trim();
+            if (notes.Length > 1200) notes = notes.Substring(0, 1200) + "...";
+            string prompt =
+                (vn ? "Có phiên bản mới: " : "A new version is available: ") +
+                current + " -> " + info.Version + "\n\n" +
+                (vn
+                    ? "Yes = tải file ZIP về thư mục Downloads (kiểm tra SHA-256 nếu bản phát hành có SHA256SUMS.txt). Ứng dụng KHÔNG tự cài đặt; bạn tự giải nén và chạy bản mới.\nNo = mở trang ghi chú phát hành trên GitHub.\nCancel = để sau."
+                    : "Yes = download the ZIP to your Downloads folder (SHA-256 verified when the release publishes SHA256SUMS.txt). The app does NOT install it automatically; you extract and run the new version yourself.\nNo = open the GitHub release notes page.\nCancel = later.") +
+                (notes.Length > 0 ? "\n\n" + notes : string.Empty) +
+                "\n\n" + info.HtmlUrl;
+
+            DialogResult choice = FluentMessageBox.Show(prompt,
+                Constants.APP_NAME, MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Information);
+            if (choice == DialogResult.No)
+            {
+                try { Process.Start(info.HtmlUrl); }
+                catch (Exception ex) { AppLog.Error("update", ex); }
+                return;
+            }
+            if (choice != DialogResult.Yes) return;
+
+            if (string.IsNullOrWhiteSpace(info.ZipDownloadUrl))
+            {
+                FluentMessageBox.Show(vn
+                    ? "Bản phát hành này không có file ZIP AIO_Helpdesk để tải. Hãy mở trang Releases để tải thủ công:\n" + info.HtmlUrl
+                    : "This release has no AIO_Helpdesk ZIP asset to download. Please use the Releases page:\n" + info.HtmlUrl,
+                    Constants.APP_NAME, MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+
+            btnUpdate.Enabled = false;
+            CaptureUi();
+            Task.Run(() => UpdateService.DownloadZip(info))
+                .ContinueWith(task =>
+                {
+                    OnUi(() =>
+                    {
+                        if (!Program.EXPERIMENTAL_BUILD)
+                            btnUpdate.Enabled = true;
+                        if (task.IsFaulted)
                         {
-                            if (File.Exists(archiveFile)) File.Delete(archiveFile);
-                            File.Move(appFile, archiveFile);
-                            originalMoved = true;
-                            File.Move(tempFile, appFile);
+                            Exception ex = task.Exception.GetBaseException();
+                            WebException web = ex as WebException;
+                            string message = web == null
+                                ? ex.Message
+                                : GetWebExceptionMessage(
+                                    "Could not download the update", web,
+                                    info.ZipDownloadUrl);
+                            AppLog.Error("update", message);
+                            FluentMessageBox.Show(message,
+                                Constants.APP_NAME, MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
+                            return;
                         }
-                        catch (Exception updateException)
+                        UpdateDownloadResult result = task.Result;
+                        string done = vn
+                            ? "Đã tải xong:\n" + result.FilePath + "\n" +
+                              (result.HashVerified
+                                  ? "SHA-256 đã khớp với SHA256SUMS.txt của bản phát hành."
+                                  : "Bản phát hành không có SHA256SUMS.txt nên chưa kiểm chứng được SHA-256; hãy thận trọng.") +
+                              "\n\nHãy tự giải nén ZIP vào một thư mục mới rồi chạy AIO_Helpdesk_" + info.Version + ".exe. Bản cũ và thư mục logs của bạn không bị thay đổi.\n\nMở thư mục Downloads ngay?"
+                            : "Downloaded:\n" + result.FilePath + "\n" +
+                              (result.HashVerified
+                                  ? "SHA-256 verified against the release SHA256SUMS.txt."
+                                  : "The release publishes no SHA256SUMS.txt entry, so the download is unverified; take care.") +
+                              "\n\nExtract the ZIP to a new folder yourself, then run AIO_Helpdesk_" + info.Version + ".exe. Your current copy and its logs folder are untouched.\n\nOpen the Downloads folder now?";
+                        if (FluentMessageBox.Show(done, Constants.APP_NAME,
+                                MessageBoxButtons.YesNo,
+                                MessageBoxIcon.Information) == DialogResult.Yes)
                         {
-                            if (originalMoved && !File.Exists(appFile) && File.Exists(archiveFile))
+                            try
                             {
-                                try
-                                {
-                                    File.Move(archiveFile, appFile);
-                                }
-                                catch (Exception restoreException)
-                                {
-                                    throw new IOException(
-                                        "The update failed and the original executable could not be restored. " +
-                                        "The backup remains at: " + archiveFile,
-                                        new AggregateException(updateException, restoreException));
-                                }
+                                Process.Start("explorer.exe",
+                                    "/select,\"" + result.FilePath + "\"");
                             }
-
-                            throw;
+                            catch (Exception ex)
+                            {
+                                AppLog.Error("update", ex);
+                            }
                         }
-
-                        // BYPASS SINGLE-INSTANCE MECHANISM
-                        _trayMenu = false;
-                        if (Program.MUTEX != null)
-                        {
-                            Program.MUTEX.ReleaseMutex();
-                            Program.MUTEX.Dispose();
-                            Program.MUTEX = null;
-                        }
-
-                        Application.Restart();
-                    }
-                    catch (Exception ex)
-                    {
-                        if (!string.IsNullOrEmpty(tempFile)) TryDeleteFile(tempFile);
-                        WebException webException = ex as WebException;
-                        string message = webException == null
-                            ? ex.Message
-                            : GetWebExceptionMessage("Could not download the update", webException,
-                                webException.Data["RequestUrl"] as string);
-                        Logger.LogError("MainForm.CheckForUpdate", ex.ToString() + Environment.NewLine + message, string.Empty);
-                        FluentMessageBox.Show(message);
-                    }
-                }
-            }
-            else if (versionComparison == 0)
-            {
-                if (!silentCheck)
-                {
-                    _updateForm = new UpdateForm(_noNewVersionMessage, false, string.Empty, latestVersion);
-                    _updateForm.ShowDialog();
-                }
-            }
-            else
-            {
-                if (!silentCheck)
-                {
-                    _updateForm = new UpdateForm(_betaVersionMessage, false, string.Empty, latestVersion);
-                    _updateForm.ShowDialog();
-                }
-            }
+                    });
+                }, TaskScheduler.Default);
         }
 
         private void EnableToggleEvents()
@@ -845,8 +728,13 @@ namespace Optimizer {
             {
                 int cisRestored = 0;
                 int cisFailed = 0;
+                int cisSkipped = 0;
                 foreach (CisBenchmarkHelper.CisControl control in CisBenchmarkHelper.GetWindows11Controls())
                 {
+                    // Restore only where safe (P2): e.g. MS-BL-09 restore
+                    // would re-enable the RDP listener, so it is skipped,
+                    // not counted as a failure.
+                    if (!control.RestoreSupported) { cisSkipped++; continue; }
                     string error;
                     if (CisBenchmarkHelper.RestoreControlDefault(control, out error)) cisRestored++;
                     else cisFailed++;
@@ -854,7 +742,8 @@ namespace Optimizer {
                 succeeded += cisRestored;
                 failed += cisFailed;
                 results.Add(string.Format(CultureInfo.InvariantCulture,
-                    "CIS Benchmark defaults: {0} restored, {1} failed.", cisRestored, cisFailed));
+                    "CIS / Microsoft-baseline defaults: {0} restored, {1} failed, {2} skipped (restore would weaken the machine).",
+                    cisRestored, cisFailed, cisSkipped));
             }
             OptionsHelper.SaveSettings();
             return results;
@@ -1513,10 +1402,13 @@ namespace Optimizer {
         void SafeInit(string name, Action init)
         {
             AppLog.Trace("MainForm ctor: " + name + " start");
+            System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 init();
-                AppLog.Trace("MainForm ctor: " + name + " ok");
+                stopwatch.Stop();
+                AppLog.Trace("MainForm ctor: " + name + " ok (" +
+                    stopwatch.ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms)");
             }
             catch (Exception ex)
             {
@@ -1529,6 +1421,7 @@ namespace Optimizer {
         //ROOT
         public MainForm(bool? disableIndicium = null, bool? disableHostsEditor = null, bool? disableCommonApps = null, bool? disableUWPApps = null, bool? disableStartups = null, bool? disableCleaner = null, bool? disableIntegrator = null, bool? disablePinger = null)
         {
+            StartStartupTiming();
             AppLog.Trace("MainForm ctor: InitializeComponent start");
             InitializeComponent();
             AppLog.Trace("MainForm ctor: InitializeComponent ok");
@@ -1538,25 +1431,14 @@ namespace Optimizer {
                 ReshowDelay = 100,
                 AutoPopDelay = 10000
             };
+            // Overview is the home tab and is built immediately; every
+            // other code-created panel is deferred to first open via
+            // the lazy factory registry (Forms/MainForm.LazyPanels.cs)
+            // so startup does not construct ~17 heavy panels up front.
             SafeInit("InitOverviewTab", InitOverviewTab);
+            TraceOverviewReady();
             SafeInit("InitModernTabs", InitModernTabs);
-            SafeInit("InitExecutionControlTab", InitExecutionControlTab);
-            SafeInit("InitCisBenchmarkTab", InitCisBenchmarkTab);
-            SafeInit("InitRestoreUndoTab", InitRestoreUndoTab);
-            SafeInit("InitBrowserAccountTab", InitBrowserAccountTab);
-            SafeInit("InitSecureEraseTab", InitSecureEraseTab);
-            SafeInit("InitDeviceDriverTab", InitDeviceDriverTab);
-            SafeInit("InitNetworkMonitorTab", InitNetworkMonitorTab);
-            SafeInit("InitDashboardTab", InitDashboardTab);
-            SafeInit("InitYaraScannerTab", InitYaraScannerTab);
-            SafeInit("InitDiagnosticsTab", InitDiagnosticsTab);
-            SafeInit("InitApplicationConfigTab", InitApplicationConfigTab);
-            SafeInit("InitAlertsAuditTab", InitAlertsAuditTab);
-            SafeInit("InitSoftwareLicenseTab", InitSoftwareLicenseTab);
-            SafeInit("InitPlaybooksTab", InitPlaybooksTab);
-            SafeInit("InitCloudTab", InitCloudTab);
-            SafeInit("InitUtilitiesTab", InitUtilitiesTab);
-            SafeInit("InitHardwarePanel", InitHardwarePanel); 
+            SafeInit("RegisterLazyPanelTabs", RegisterLazyPanelTabs);
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -1858,7 +1740,7 @@ namespace Optimizer {
 
             if (_initFailures.Count > 0)
                 AppLog.Warn("startup", _initFailures.Count + " init phase(s) failed and were skipped: " + string.Join(", ", _initFailures.ToArray()) + ". See app.log for stack traces.");
-            AppLog.Trace("MainForm ctor: complete, initFailures=" + _initFailures.Count);
+            TraceCtorComplete();
             WindowState = FormWindowState.Maximized;
         }
 
@@ -3424,6 +3306,10 @@ namespace Optimizer {
                     return ModuleKind.Overview;
                 case "utilitiesTab":
                     return ModuleKind.Utilities;
+                case "optionsTab":
+                    // Own group (P2 sidebar headers): Options sits after
+                    // Reporting, so Utilities here would repeat that header.
+                    return ModuleKind.System;
                 default:
                     return ModuleKind.Utilities;
             }
@@ -6140,57 +6026,6 @@ namespace Optimizer {
             if (d.ShowDialog() == DialogResult.OK) File.WriteAllText(d.FileName, GetSpecsToString(specsTree), Encoding.UTF8);
         }
 
-        private string ParseChangelog()
-        {
-            string changelog;
-            try
-            {
-                using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
-                {
-                    changelog = client.DownloadString(_changelogRawLink);
-                }
-            }
-            catch (WebException ex)
-            {
-                string message = GetWebExceptionMessage("Could not retrieve the changelog", ex, _changelogRawLink);
-                Logger.LogError("MainForm.ParseChangelog", message, ex.StackTrace);
-                return string.Empty;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("MainForm.ParseChangelog", ex.Message, ex.StackTrace);
-                return string.Empty;
-            }
-
-            if (string.IsNullOrWhiteSpace(changelog)) return string.Empty;
-
-            List<string> changelogText = changelog.Trim().Split(
-                new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None).ToList();
-
-            string currentHeader = "## [" + Program.GetCurrentVersionTostring() + "]";
-            int currentVersionIndex = changelogText.FindIndex(line =>
-                line.StartsWith(currentHeader, StringComparison.OrdinalIgnoreCase));
-
-            if (currentVersionIndex >= 0)
-            {
-                changelogText.RemoveRange(currentVersionIndex, changelogText.Count - currentVersionIndex);
-            }
-            else
-            {
-                // If the current version is absent from the changelog, still show the latest
-                // release section instead of accidentally removing the entire changelog.
-                int nextVersionIndex = changelogText.FindIndex(1, line =>
-                    line.StartsWith("## [", StringComparison.Ordinal));
-                if (nextVersionIndex > 0)
-                {
-                    changelogText.RemoveRange(nextVersionIndex, changelogText.Count - nextVersionIndex);
-                }
-            }
-
-            if (changelogText.Count == 0 || changelogText.All(string.IsNullOrWhiteSpace)) return string.Empty;
-            return string.Join(Environment.NewLine, changelogText).Replace("##", "➤");
-        }
-
         private void boxLang_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (boxLang.Text == Constants.ENGLISH)
@@ -6763,108 +6598,9 @@ namespace Optimizer {
             }
         }
 
-        void InitExecutionControlTab()
-        {
-            executionControlTab = new TabPage();
-            executionControlTab.Name = "executionControlTab";
-            executionControlTab.SuspendLayout();
-            executionControlTab.AutoScroll = true;
-
-            _executionControlPanel = new ExecutionControlPanel();
-            executionControlTab.Controls.Add(_executionControlPanel);
-
-            executionControlTab.ResumeLayout(false);
-
-            // Add to tab collection
-            tabCollection.TabPages.Add(executionControlTab);
-
-            // Apply translation
-            executionControlTab.Text = Translate("executionControlTab");
-        }
-
-        // Grouped Hardware inventory replaces the single long designer tree (owner feedback
-        // 2026-12-18). Designer controls stay in place (hidden) so existing tree/save/copy
-        // handlers and translations keep compiling; HardwarePanel provides its own Save/Copy.
-        void InitHardwarePanel()
-        {
-            if (indiciumTab == null) return;
-            foreach (Control control in indiciumTab.Controls)
-                control.Visible = false;
-            HardwarePanel panel = new HardwarePanel();
-            panel.NavigateRequested += target =>
-            {
-                if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab;
-            };
-            indiciumTab.Controls.Add(panel);
-            panel.BringToFront();
-        }
-
-        void InitApplicationConfigTab()
-        {
-            applicationConfigTab = new TabPage();
-            applicationConfigTab.Name = "applicationConfigTab";
-            applicationConfigTab.SuspendLayout();
-            applicationConfigTab.AutoScroll = true;
-
-            _applicationConfigPanel = new ApplicationConfigPanel();
-            applicationConfigTab.Controls.Add(_applicationConfigPanel);
-
-            applicationConfigTab.ResumeLayout(false);
-
-            tabCollection.TabPages.Add(applicationConfigTab);
-            applicationConfigTab.Text = Translate("applicationConfigTab");
-        }
-
-        void InitNetworkMonitorTab()
-        {
-            networkMonitorTab = new TabPage();
-            networkMonitorTab.Name = "networkMonitorTab";
-            networkMonitorTab.SuspendLayout();
-            networkMonitorTab.AutoScroll = true;
-
-            _networkMonitorPanel = new NetworkMonitorPanel();
-            networkMonitorTab.Controls.Add(_networkMonitorPanel);
-
-            networkMonitorTab.ResumeLayout(false);
-
-            tabCollection.TabPages.Add(networkMonitorTab);
-            networkMonitorTab.Text = Translate("networkMonitorTab");
-        }
-
-        void InitCisBenchmarkTab()
-        {
-            cisBenchmarkTab = new TabPage();
-            cisBenchmarkTab.Name = "cisBenchmarkTab";
-            cisBenchmarkTab.SuspendLayout();
-            cisBenchmarkTab.AutoScroll = true;
-
-            _cisBenchmarkPanel = new CisBenchmarkPanel();
-            cisBenchmarkTab.Controls.Add(_cisBenchmarkPanel);
-
-            cisBenchmarkTab.ResumeLayout(false);
-
-            tabCollection.TabPages.Add(cisBenchmarkTab);
-            cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
-        }
-
-        void InitRestoreUndoTab()
-        {
-            _restoreUndoPanel = new RestoreUndoPanel(
-                UndoTweakEntry, PreviewGlobalRestoreDefaults, ExecuteGlobalRestoreDefaults);
-            restoreUndoTab = AddPanelTab("restoreUndoTab", _restoreUndoPanel);
-        }
-
-        void InitBrowserAccountTab()
-        {
-            _browserAccountPanel = new BrowserAccountSecurityPanel();
-            browserAccountTab = AddPanelTab("browserAccountTab", _browserAccountPanel);
-        }
-
-        void InitSecureEraseTab()
-        {
-            _secureErasePanel = new SecureErasePanel();
-            secureEraseTab = AddPanelTab("secureEraseTab", _secureErasePanel);
-        }
+        // All other code-created panel tabs are registered lazily in
+        // Forms/MainForm.LazyPanels.cs (RegisterLazyPanelTabs) and built
+        // on first open; only Overview below is eager.
 
         // Modern Overview is the home tab: inserted first, before every
         // designer tab, while Dashboard & History keeps its own tab.
@@ -6887,37 +6623,6 @@ namespace Optimizer {
             overviewTab.Text = Translate("overviewTab");
         }
 
-        void InitAlertsAuditTab()
-        {
-            _alertsAuditPanel = new NotificationAuditPanel();
-            alertsAuditTab = AddPanelTab("alertsAuditTab", _alertsAuditPanel);
-        }
-
-        void InitSoftwareLicenseTab()
-        {
-            _softwareLicensePanel = new SoftwareLicensePanel();
-            softwareLicenseTab = AddPanelTab("softwareLicenseTab", _softwareLicensePanel);
-        }
-
-        void InitPlaybooksTab()
-        {
-            _playbooksPanel = new PlaybooksPanel();
-            _playbooksPanel.NavigateRequested += NavigateToPlaybookTarget;
-            playbooksTab = AddPanelTab("playbooksTab", _playbooksPanel);
-        }
-
-        void InitCloudTab()
-        {
-            _cloudPanel = new CloudReadinessPanel();
-            cloudTab = AddPanelTab("cloudTab", _cloudPanel);
-        }
-
-        void InitUtilitiesTab()
-        {
-            _utilitiesPanel = new UtilitiesPanel();
-            utilitiesTab = AddPanelTab("utilitiesTab", _utilitiesPanel);
-        }
-
         // Playbook step links reuse existing tabs; no duplicated tools.
         void NavigateToPlaybookTarget(string target)
         {
@@ -6932,55 +6637,6 @@ namespace Optimizer {
             else if (target == "alerts") page = alertsAuditTab;
             if (page != null && tabCollection.TabPages.Contains(page))
                 tabCollection.SelectedTab = page;
-        }
-
-        void InitDeviceDriverTab()
-        {
-            deviceDriverTab = new TabPage();
-            deviceDriverTab.Name = "deviceDriverTab";
-            deviceDriverTab.SuspendLayout();
-            deviceDriverTab.AutoScroll = true;
-
-            _deviceDriverPanel = new DeviceDriverPanel();
-            deviceDriverTab.Controls.Add(_deviceDriverPanel);
-
-            deviceDriverTab.ResumeLayout(false);
-
-            tabCollection.TabPages.Add(deviceDriverTab);
-            deviceDriverTab.Text = Translate("deviceDriverTab");
-        }
-
-        // Phase 2 panels share one tab-creation path so classification/order stays consistent:
-        // Monitoring (Dashboard) -> Security Triage (YARA) -> Hardware Diagnostics.
-        TabPage AddPanelTab(string name, Control panel)
-        {
-            TabPage tab = new TabPage();
-            tab.Name = name;
-            tab.SuspendLayout();
-            tab.AutoScroll = true;
-            tab.Controls.Add(panel);
-            tab.ResumeLayout(false);
-            tabCollection.TabPages.Add(tab);
-            tab.Text = Translate(name);
-            return tab;
-        }
-
-        void InitDashboardTab()
-        {
-            _dashboardPanel = new DashboardPanel();
-            dashboardTab = AddPanelTab("dashboardTab", _dashboardPanel);
-        }
-
-        void InitYaraScannerTab()
-        {
-            _yaraScannerPanel = new YaraScannerPanel();
-            yaraScannerTab = AddPanelTab("yaraScannerTab", _yaraScannerPanel);
-        }
-
-        void InitDiagnosticsTab()
-        {
-            _diagnosticsPanel = new DiagnosticsPanel();
-            diagnosticsTab = AddPanelTab("diagnosticsTab", _diagnosticsPanel);
         }
 
         void InitBottomStatusBar()

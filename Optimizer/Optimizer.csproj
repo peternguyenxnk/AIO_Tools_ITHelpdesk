@@ -66,6 +66,59 @@
     <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
       <HintPath>..\packages\Newtonsoft.Json.13.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
     </Reference>
+    <!-- PDF library (P1 batch): PDFsharp-GDI 6.2.4 is the LAST MIT release.
+         6.5.0+ is dual AGPL-3.0/commercial - NEVER update past 6.2.4
+         without owner legal review (docs/PDF_LIBRARY_DECISION.md).
+         References are explicit (packages.config style) for the exact
+         runtime closure; CopyLocal ships the DLLs beside the exe and
+         scripts/package-release.ps1 + verify-package.ps1 assert them.
+         System.Security.Cryptography.Pkcs is deliberately NOT referenced:
+         it is only needed by the PdfSharp.Cryptography signature
+         satellite, which this app does not use. -->
+    <Reference Include="PdfSharp-gdi">
+      <HintPath>..\packages\PDFsharp-GDI.6.2.4\lib\net462\PdfSharp-gdi.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="PdfSharp.Shared">
+      <HintPath>..\packages\PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Shared.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="PdfSharp.System">
+      <HintPath>..\packages\PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.System.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions">
+      <HintPath>..\packages\Microsoft.Extensions.Logging.Abstractions.8.0.3\lib\net462\Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.DependencyInjection.Abstractions">
+      <HintPath>..\packages\Microsoft.Extensions.DependencyInjection.Abstractions.8.0.2\lib\net462\Microsoft.Extensions.DependencyInjection.Abstractions.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces">
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.8.0.0\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Threading.Tasks.Extensions">
+      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.5.4\lib\net461\System.Threading.Tasks.Extensions.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Memory">
+      <HintPath>..\packages\System.Memory.4.5.5\lib\net461\System.Memory.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Buffers">
+      <HintPath>..\packages\System.Buffers.4.5.1\lib\net461\System.Buffers.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Numerics.Vectors">
+      <HintPath>..\packages\System.Numerics.Vectors.4.5.0\lib\net46\System.Numerics.Vectors.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe">
+      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.IO.Compression" />
@@ -172,9 +225,12 @@
     <Compile Include="PlaybookHelper.cs" />
     <Compile Include="DriverInstallHelper.cs" />
     <Compile Include="WifiEncryptedExportHelper.cs" />
+    <Compile Include="CloudReadinessCore.cs" />
     <Compile Include="CloudReadinessHelper.cs" />
     <Compile Include="PdfExportHelper.cs" />
     <Compile Include="PdfToolsHelper.cs" />
+    <Compile Include="PdfPageSelection.cs" />
+    <Compile Include="PdfLibraryHelper.cs" />
     <Compile Include="ScreenshotHelper.cs" />
     <Compile Include="ImageCompressionHelper.cs" />
     <Compile Include="Controls\NotificationAuditPanel.cs">
@@ -258,6 +314,17 @@
     </Compile>
     <Compile Include="Controls\MoonMenuRenderer.cs" />
     <Compile Include="AppLog.cs" />
+    <Compile Include="SelfTestHelper.cs" />
+    <Compile Include="AssetIdHelper.cs" />
+    <Compile Include="CisScoreHelper.cs" />
+    <Compile Include="DxgiAdapterHelper.cs" />
+    <Compile Include="NavGroupLayout.cs" />
+    <Compile Include="ImageCompressionLevels.cs" />
+    <Compile Include="ReportRedactionText.cs" />
+    <Compile Include="CatalogValidation.cs" />
+    <Compile Include="BuildStampNaming.cs" />
+    <Compile Include="UpdateCheckHelper.cs" />
+    <Compile Include="UpdateService.cs" />
     <Compile Include="ErrorLogger.cs" />
     <Compile Include="Models\AppInfo.cs" />
     <Compile Include="ByteSize\BinaryByteSize.cs" />
@@ -314,6 +381,10 @@
       <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\MainForm.ModernTabs.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\MainForm.LazyPanels.cs">
       <DependentUpon>MainForm.cs</DependentUpon>
       <SubType>Form</SubType>
     </Compile>

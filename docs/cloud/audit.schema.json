@@ -3,30 +3,65 @@
   "$id": "aio.audit/1",
   "title": "AIO Tools audit payload (readiness contract, no server yet)",
   "type": "object",
-  "required": ["schema", "schemaVersion", "generatedUtc", "device", "audit"],
+  "required": [
+    "schema",
+    "schemaVersion",
+    "generatedUtc",
+    "device",
+    "audit"
+  ],
   "properties": {
-    "schema": { "const": "aio.audit" },
-    "schemaVersion": { "const": 1 },
-    "generatedUtc": { "type": "string", "format": "date-time" },
+    "schema": {
+      "const": "aio.audit"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "generatedUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
     "device": {
       "type": "object",
-      "required": ["machineName"],
-      "properties": { "machineName": { "type": "string" } },
+      "required": [
+        "machineName"
+      ],
+      "properties": {
+        "machineName": {
+          "type": "string"
+        }
+      },
       "additionalProperties": false
     },
     "audit": {
       "type": "object",
       "description": "Hash-chained local entry shape. Detail text stays local by default; a future design must decide redaction before any forwarding.",
       "properties": {
-        "seq": { "type": "integer", "minimum": 1 },
-        "utc": { "type": "string" },
-        "action": { "type": "string" },
-        "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "prevHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "note": { "type": "string" }
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "utc": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "prevHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "note": {
+          "type": "string"
+        }
       },
       "additionalProperties": false
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "description": "Readiness contract v1 (P3-hardened 2026-12-19). No server exists and nothing is transmitted; previews are generated locally. schemaVersion is const 1: additive optional fields may extend v1, removing/redefining a field requires schemaVersion 2 with a dual-read period. Unknown schema/version must be rejected, never guessed. See docs/cloud/README.md."
 }

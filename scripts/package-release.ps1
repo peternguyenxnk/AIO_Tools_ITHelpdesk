@@ -6,15 +6,32 @@
     Stages the build output under the owner published-name convention
     AIO_Helpdesk_<Version>.exe (for example AIO_Helpdesk_1.0.2.exe,
     AIO_Helpdesk_1.0.3.exe) with the pinned official YARA engine at
-    tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
+    tools\yara64.exe, the rules\ pack, the YARA BSD-3-Clause license,
+    the pinned PDFsharp-GDI 6.2.4 (MIT) DLL closure beside the exe
+    (PDF Tools merge/split/rotate/compress/password) and its MIT
+    license. 6.2.4 is the last MIT PDFsharp; 6.5.0+ is AGPL/commercial
+    and must never be packaged without owner legal review
+    (docs/PDF_LIBRARY_DECISION.md).
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
 
     Naming rules (packaging only - the csproj, assembly and project keep
     the Optimizer name, so MSBuild still produces Optimizer.exe):
-      published exe    AIO_Helpdesk_<Version>.exe
-      published config AIO_Helpdesk_<Version>.exe.config
-      release ZIP      AIO_Helpdesk_<Version>.zip
+      published exe    AIO_Helpdesk_<Version>.exe        (always clean)
+      published config AIO_Helpdesk_<Version>.exe.config (always clean)
+      CI/preview ZIP   AIO_Helpdesk_<Version>_b<YYYYMMDD.HHmm>.<run>.zip
+      release ZIP      AIO_Helpdesk_<Version>.zip        (clean, -CleanZipName)
+    The build stamp is UTC (CI runners are UTC; local runs convert to
+    UTC too, so names sort chronologically and never depend on the
+    machine timezone). <run> is the GitHub Actions run number
+    (github.run_number / GITHUB_RUN_NUMBER: unique per workflow run,
+    increments each new run) so two builds in the same minute still
+    get different download names. Example:
+    AIO_Helpdesk_1.0.3_b20261219.0016.42.zip = v1.0.3, built
+    2026-12-19 00:16 UTC, workflow run 42. The exe inside the ZIP
+    keeps the clean published name; only the ZIP/artifact name is
+    stamped. GitHub Release assets stay clean (-CleanZipName) so
+    release download URLs are stable and predictable.
     The .exe.config name is not cosmetic: .NET Framework loads the
     application configuration file named <executable name>.exe.config
     from the same directory as the executable (Microsoft Learn,
@@ -49,7 +66,20 @@ param(
     [string] $ZipPath,
 
     [Parameter(Mandatory = $false)]
-    [string] $Version
+    [string] $Version,
+
+    # Build stamp for CI/preview ZIP names: YYYYMMDD.HHmm.<run number>
+    # (UTC). CI passes it explicitly so the workflow artifact name and
+    # the ZIP file name are identical. When omitted, $env:AIO_BUILD_STAMP
+    # is used, else a stamp is generated from the current UTC time plus
+    # $env:GITHUB_RUN_NUMBER when present (local runs get date.time only).
+    [Parameter(Mandatory = $false)]
+    [string] $BuildStamp,
+
+    # GitHub Release mode: clean ZIP name AIO_Helpdesk_<Version>.zip
+    # with no build stamp (stable release download name).
+    [Parameter(Mandatory = $false)]
+    [switch] $CleanZipName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -85,15 +115,56 @@ if (-not [string]::IsNullOrWhiteSpace($fileVersion) -and $fileVersion -ne $resol
 }
 $publishedExeName = "AIO_Helpdesk_$resolvedVersion.exe"
 $publishedConfigName = "$publishedExeName.config"
-$publishedZipName = "AIO_Helpdesk_$resolvedVersion.zip"
-Write-Host "Published names for version $resolvedVersion : $publishedExeName, $publishedConfigName, $publishedZipName"
+
+# --- Build stamp: CI/preview ZIPs are stamped, release ZIP is clean ----
+# Stamp format YYYYMMDD.HHmm.<run number>, always UTC. Resolution order:
+# -BuildStamp parameter, then $env:AIO_BUILD_STAMP, then generated from
+# the current UTC time (+ $env:GITHUB_RUN_NUMBER when CI provides it).
+# -CleanZipName (GitHub Release) skips the stamp entirely.
+$resolvedStamp = $null
+if (-not $CleanZipName) {
+    if (-not [string]::IsNullOrWhiteSpace($BuildStamp)) {
+        $resolvedStamp = $BuildStamp.Trim()
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:AIO_BUILD_STAMP)) {
+        $resolvedStamp = $env:AIO_BUILD_STAMP.Trim()
+    } else {
+        $resolvedStamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd.HHmm')
+        if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_RUN_NUMBER) -and $env:GITHUB_RUN_NUMBER.Trim() -match '^\d+$') {
+            $resolvedStamp = "$resolvedStamp.$($env:GITHUB_RUN_NUMBER.Trim())"
+        }
+    }
+    if ($resolvedStamp -notmatch '^\d{8}\.\d{4}(\.\d+)?$') {
+        throw "Invalid build stamp '$resolvedStamp'. Expected YYYYMMDD.HHmm.<run number> in UTC (for example 20261219.0016.42), or pass -CleanZipName for a clean release ZIP name."
+    }
+}
+if ($CleanZipName) {
+    $publishedZipName = "AIO_Helpdesk_$resolvedVersion.zip"
+} else {
+    $publishedZipName = "AIO_Helpdesk_${resolvedVersion}_b${resolvedStamp}.zip"
+}
+Write-Host "Published names for version $resolvedVersion : $publishedExeName, $publishedConfigName, $publishedZipName" 
 
 $manifestPath = Join-Path $repoRoot 'tools\yara-release.json'
 $licensePath = Join-Path $repoRoot 'LICENSES\YARA-COPYING.txt'
+$pdfLicensePath = Join-Path $repoRoot 'LICENSES\PDFSHARP-MIT.txt'
+# Exact runtime closure of PDFsharp-GDI 6.2.4 on net48. MSBuild
+# CopyLocal places these beside Optimizer.exe in the build output;
+# packaging fails loudly if any is missing instead of shipping a
+# ZIP whose PDF Tools crash on first use.
+$pdfDlls = @(
+    'PdfSharp-gdi.dll', 'PdfSharp.Shared.dll', 'PdfSharp.System.dll',
+    'Microsoft.Extensions.Logging.Abstractions.dll',
+    'Microsoft.Extensions.DependencyInjection.Abstractions.dll',
+    'Microsoft.Bcl.AsyncInterfaces.dll',
+    'System.Threading.Tasks.Extensions.dll',
+    'System.Memory.dll', 'System.Buffers.dll',
+    'System.Numerics.Vectors.dll',
+    'System.Runtime.CompilerServices.Unsafe.dll'
+)
 $rulesDir = Join-Path $repoRoot 'rules'
 $templateRule = Join-Path $rulesDir 'helpdesk_template.yar'
 
-foreach ($required in @($manifestPath, $licensePath, $templateRule)) {
+foreach ($required in @($manifestPath, $licensePath, $pdfLicensePath, $templateRule)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
         throw "Required packaging file not found: $required"
     }
@@ -111,7 +182,7 @@ if ($packageFull -eq $repoFull -or $packageFull -eq [System.IO.Path]::GetPathRoo
 
 $zipLeaf = [System.IO.Path]::GetFileName($zipFull)
 if ($zipLeaf -ne $publishedZipName) {
-    throw "Release ZIP must be named '$publishedZipName' for version $resolvedVersion (got '$zipLeaf'). Pass -ZipPath ending in $publishedZipName."
+    throw "ZIP must be named '$publishedZipName' for version $resolvedVersion (got '$zipLeaf'). Pass -ZipPath ending in $publishedZipName (CI/preview: stamped name with -BuildStamp; GitHub Release: clean name with -CleanZipName)."
 }
 
 $optimizerExe = Join-Path $buildOutputFull 'Optimizer.exe'
@@ -154,6 +225,17 @@ try {
 
     Copy-Item -LiteralPath $optimizerExe -Destination (Join-Path $packageFull $publishedExeName)
     Copy-Item -LiteralPath $optimizerConfig -Destination (Join-Path $packageFull $publishedConfigName)
+
+    # PDF library DLLs ship beside the exe (the .NET Framework loader
+    # probes the exe folder). Missing DLL = broken PDF Tools, so fail.
+    foreach ($pdfDll in $pdfDlls) {
+        $pdfDllSource = Join-Path $buildOutputFull $pdfDll
+        if (-not (Test-Path -LiteralPath $pdfDllSource -PathType Leaf)) {
+            throw "PDF library DLL missing from build output: $pdfDllSource (check Optimizer.csproj references + NuGet restore of PDFsharp-GDI 6.2.4)."
+        }
+        Copy-Item -LiteralPath $pdfDllSource -Destination (Join-Path $packageFull $pdfDll)
+    }
+    Copy-Item -LiteralPath $pdfLicensePath -Destination (Join-Path $packageFull 'LICENSES\PDFSHARP-MIT.txt')
 
     # Config name must follow the renamed exe or .NET Framework will
     # not load it; assert both published files and no build-name exe.
