@@ -38,12 +38,22 @@
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
-> Latest local batch (2026-12-19, also pending CI + Windows smoke): **General tab redesign** —
-> roomier bordered toggle cards with safe viewport margins (scrollbar width reserved, so switches
-> no longer clip at the right edge), larger switches/buttons, a visible ON/OFF pill on every row
-> (BẬT/TẮT in Vietnamese), one consistent toggle colour language in light and dark (blue ON,
-> neutral slate OFF — never accent-purple or black), clear section spacing, and obsolete tweaks
-> shown muted with a disabled switch + OBSOLETE pill while their hover explanation still works.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **Options restored to
+> original standard layout** — simple standard page (padding 20, gap 20, max content width
+> 1280 centred, 2 columns wide / 1 narrow: left Behavior/Appearance/Language, right
+> Updates/Troubleshooting/About), section cards (padding 16/12), rows 52 gap 8, wrapping
+> label+description left with control right (integrated 52x28 switch, inset 16), buttons
+> 36 high measured auto-width wrapping, combo 220, flag 30x20, chips 36, vertical scroll
+> only with scrollbar reserved, diagnostic header removed (log only, geometry assertions
+> logged incl. simulated 100/150/200% DPI). Fixes right/bottom clipping from the single
+> full-width table with unwrapped labels, stale summed heights and mixed logical/device
+> sizing. All real settings/language/theme/accent/about/contact/handlers/persistence and
+> EN/VN hover unchanged; Options stays separate tab 31.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **General standard toggle
+> sizing** — standard logical specs (page padding 20, column/section gap 20, row 52, row gap 8,
+> card padding 16/10), ONE integrated switch per row (ON/OFF text + 52x28 track, no separate
+> pill, right inset 16, scrollbar reserved, 2 columns wide / 1 narrow), fixing DPI double-scale
+> that made rows huge and clipped the switch. Obsolete = disabled switch + OBSOLETE text + hover.
 > Real Windows state, one switch per feature and the 31-tab order are unchanged.
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): **Overview/Options blank
 > root cause found in owner logs** — `TabPages.Insert(0, overviewTab)` before the handle exists

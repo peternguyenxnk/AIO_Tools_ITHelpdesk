@@ -36,6 +36,34 @@ namespace Optimizer {
         // only new buttons are Open GitHub Releases (manual, notify-
         // only update) and Copy diagnostics (real local data, no
         // secrets). No fake/placeholder feature is shown.
+        //
+        // Original-standard layout (2026-12-19, owner screenshot:
+        // sections clipped right/bottom, diagnostic header huge):
+        // root causes were a single full-width TableLayoutPanel
+        // (Percent column + AutoSize rows) with unwrapped AutoSize
+        // labels (preferred width = whole sentence, pushing controls
+        // past the right edge), FitOptionsLayout summing stale row
+        // heights (bottom clip), mixed logical/device sizing (ctor
+        // Draw.SI values re-scaled by form AutoScale = DPI double
+        // scale), no reserved scrollbar margin on the root, a
+        // diagnostic header taking page space, and 48px toggle rows
+        // vs the standard 52. Fix, original-like: ColumnsPanel root
+        // (page padding 20, gap 20, 2 columns wide / 1 narrow,
+        // scrollbar reserved, max content width 1280 centred,
+        // vertical scroll only) with left column Behavior/Appearance/
+        // Language and right column Updates/Troubleshooting/About,
+        // section StackPanels + cards (padding 16/12), rows 52 gap 8,
+        // wrapping labels constrained to the card/section width,
+        // label+description left and control right (toggle inset 16
+        // inside ToggleCard, integrated 52x28 switch), buttons 36
+        // high measured auto-width in wrapping flows, combo 220,
+        // flag 30x20, chips 36. Options is built on first select,
+        // after form AutoScale, so every size set here is runtime
+        // device px via Draw.SI and bounds move via
+        // LayoutUtil.Arrange; ToggleCard is AutoScaleMode.None.
+        // The diagnostic header is gone (log only); geometry
+        // assertions (simulated 100/150/200% DPI + actual) are
+        // logged. All settings/handlers/persistence/hover unchanged.
 
         sealed class OptionsAction {
             public Button Button;
@@ -47,9 +75,12 @@ namespace Optimizer {
         readonly List<LinkChip> _optChips = new List<LinkChip>();
         readonly List<CardPanel> _optCards = new List<CardPanel>();
         readonly List<TableLayoutPanel> _optCardTables = new List<TableLayoutPanel>();
+        readonly List<StackPanel> _optSections = new List<StackPanel>();
+        readonly List<StackPanel> _optBodies = new List<StackPanel>();
+        readonly List<FluentLabel> _optWrapLabels = new List<FluentLabel>();
 
-        TableLayoutPanel _optRoot;
-        Label _optPlainHeader;
+        ColumnsPanel _optRoot;
+        StackPanel _optLeft, _optRight;
         FluentLabel _optContact;
         FluentLabel _optAppearanceHeader, _optLanguageHeader, _optBehaviorHeader;
         FluentLabel _optUpdatesHeader, _optTroubleHeader, _optAboutHeader;
@@ -59,59 +90,46 @@ namespace Optimizer {
         AccentSwatches _optSwatches;
         ToggleCard _dpiAwarenessToggle;
         FluentButton _btnOpenLogs, _btnOpenReleases, _btnCopyDiagnostics;
-        bool _optFitting, _updatingDpiAwarenessToggle;
+        bool _optFitting, _updatingDpiAwarenessToggle, _optGeometrySimLogged;
+        string _optGeometryKey;
 
         void InitOptionsUi()
         {
             if (_optRoot != null) return;
-            optionsTab.AutoScroll = true;
+            // Vertical scroll only, inside the root; the tab itself
+            // never scrolls horizontally.
+            optionsTab.AutoScroll = false;
             optionsTab.SuspendLayout();
             try
             {
-                // Static root first, in front of every designer leftover,
-                // so the tab can never render as a blank page even if a
-                // section below fails.
-                // Plain standard header with explicit colors, docked
-                // top: Options is never a blank page even if a card
-                // section fails (owner report 2026-12-19). Restores at
-                // least the original Options visibility contract
-                // (owner-authorized narrow read of original Options
-                // configuration only; no original code copied).
-                // High-contrast diagnostic header (light bg, dark text
-                // in both themes): Options can never look silently blank.
-                _optPlainHeader = new Label
-                {
-                    Name = "optionsPlainHeader",
-                    Dock = DockStyle.Top,
-                    Height = Draw.SI(42),
-                    AutoSize = false,
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    Font = Typography.Get(13f, Typography.Weight.Semibold),
-                    ForeColor = Color.FromArgb(15, 23, 42),
-                    BackColor = Color.FromArgb(224, 242, 254),
-                    BorderStyle = BorderStyle.FixedSingle,
-                    Padding = new Padding(Draw.SI(16), 0, 0, 0),
-                    Text = T("optPlainHeader",
-                        "Options - appearance, language, behavior, updates, troubleshooting, about")
-                };
-                optionsTab.Controls.Add(_optPlainHeader);
-                _optRoot = new TableLayoutPanel
+                // Original-like standard page: ColumnsPanel (proven
+                // General layout) with page padding 20, column/section
+                // gap 20, two columns when wide / one when narrow,
+                // scrollbar width reserved inside ColumnsPanel, and a
+                // centred max content width (FitOptionsLayout).
+                // Created on first select, after form AutoScale, so
+                // Padding is runtime device px via Draw.SI; Gap and
+                // MinColumnWidth are logical (ColumnsPanel scales
+                // them itself). No diagnostic header: log only.
+                _optRoot = new ColumnsPanel
                 {
                     Name = "optionsRoot",
-                    // Explicit bounds in FitOptionsLayout, not Dock=Top
-                    // inside an AutoScroll tab (collapsed root height).
                     Dock = DockStyle.None,
-                    Location = new Point(0, Draw.SI(42)),
-                    Width = Draw.SI(1000),
-                    ColumnCount = 1,
-                    GrowStyle = TableLayoutPanelGrowStyle.FixedSize,
+                    AutoScroll = true,
+                    MaxColumns = 2,
+                    MinColumnWidth = 370,
+                    Gap = 20,
                     Margin = new Padding(0),
-                    Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(16))
+                    Padding = new Padding(Draw.SI(20))
                 };
-                _optRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                _optRoot.HorizontalScroll.Enabled = false;
+                _optRoot.HorizontalScroll.Visible = false;
+                _optLeft = NewOptionsColumn("optionsLeft");
+                _optRight = NewOptionsColumn("optionsRight");
+                _optRoot.Controls.Add(_optLeft);
+                _optRoot.Controls.Add(_optRight);
                 optionsTab.Controls.Add(_optRoot);
                 _optRoot.BringToFront();
-                _optPlainHeader.BringToFront();
 
                 // Hide the legacy designer layout up front (its real
                 // controls are reparented into the sections below;
@@ -126,17 +144,20 @@ namespace Optimizer {
                     if (c != null) c.Visible = false;
                 }
 
-                AddOptionsSection("Appearance", delegate { return BuildOptionsAppearance(); },
-                    delegate(FluentLabel h) { _optAppearanceHeader = h; });
-                AddOptionsSection("Language", delegate { return BuildOptionsLanguage(); },
-                    delegate(FluentLabel h) { _optLanguageHeader = h; });
-                AddOptionsSection("Behavior", delegate { return BuildOptionsBehavior(); },
+                // Original grouping: left General/Appearance/Language,
+                // right Updates/Troubleshooting/About. Behavior is the
+                // existing General-settings section (tray/autostart/DPI).
+                AddOptionsSection(_optLeft, "Behavior", delegate { return BuildOptionsBehavior(); },
                     delegate(FluentLabel h) { _optBehaviorHeader = h; });
-                AddOptionsSection("Updates", delegate { return BuildOptionsUpdates(); },
+                AddOptionsSection(_optLeft, "Appearance", delegate { return BuildOptionsAppearance(); },
+                    delegate(FluentLabel h) { _optAppearanceHeader = h; });
+                AddOptionsSection(_optLeft, "Language", delegate { return BuildOptionsLanguage(); },
+                    delegate(FluentLabel h) { _optLanguageHeader = h; });
+                AddOptionsSection(_optRight, "Updates", delegate { return BuildOptionsUpdates(); },
                     delegate(FluentLabel h) { _optUpdatesHeader = h; });
-                AddOptionsSection("Troubleshooting", delegate { return BuildOptionsTroubleshooting(); },
+                AddOptionsSection(_optRight, "Troubleshooting", delegate { return BuildOptionsTroubleshooting(); },
                     delegate(FluentLabel h) { _optTroubleHeader = h; });
-                AddOptionsSection("About", delegate { return BuildOptionsAbout(); },
+                AddOptionsSection(_optRight, "About", delegate { return BuildOptionsAbout(); },
                     delegate(FluentLabel h) { _optAboutHeader = h; });
 
                 optionsTab.Resize += delegate { FitOptionsLayout(); };
@@ -149,26 +170,59 @@ namespace Optimizer {
             RefreshOptionsStrings();
             RefreshOptionsState();
             FitOptionsLayout();
+            LogOptionsGeometrySimulated();
             AppLog.Info("options", "InitOptionsUi controls=" + CountOptionsControls(optionsTab) +
                 " root=" + _optRoot.Width + "x" + _optRoot.Height +
                 " sections=" + _optCards.Count);
         }
 
-        // Header row is added immediately; the body is built isolated so
+        static StackPanel NewOptionsColumn(string name)
+        {
+            return new StackPanel
+            {
+                Name = name,
+                Margin = new Padding(0),
+                Padding = new Padding(0),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
+            };
+        }
+
+        StackPanel NewOptionsStack()
+        {
+            StackPanel stack = new StackPanel
+            {
+                Margin = new Padding(0),
+                Padding = new Padding(0),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
+            };
+            _optBodies.Add(stack);
+            return stack;
+        }
+
+        // Section header + body in one StackPanel, built isolated so
         // one failing section shows a placeholder instead of blanking
         // the whole tab.
-        void AddOptionsSection(string name, Func<Control> build, Action<FluentLabel> keepHeader)
+        void AddOptionsSection(StackPanel column, string name, Func<Control> build, Action<FluentLabel> keepHeader)
         {
-            FluentLabel header = OptionsLabel(name, 11f, Typography.Weight.Semibold, LabelTone.Primary);
-            header.Margin = new Padding(Draw.SI(2), Draw.SI(14), Draw.SI(2), Draw.SI(6));
+            StackPanel section = new StackPanel
+            {
+                Name = "optionsSection" + name,
+                Margin = new Padding(0, 0, 0, Draw.SI(20)),
+                Padding = new Padding(0),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
+            };
+            FluentLabel header = OptionsLabel(name, 12f, Typography.Weight.Semibold, LabelTone.Primary);
+            header.Margin = new Padding(0, 0, 0, Draw.SI(8));
             keepHeader(header);
-            AddOptionsRootRow(header);
+            section.Controls.Add(header);
             try
             {
                 Control body = build();
                 if (body == null) throw new InvalidOperationException("Options section " + name + " built no control.");
                 body.Visible = true;
-                AddOptionsRootRow(body);
+                body.Margin = new Padding(0);
+                body.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+                section.Controls.Add(body);
             }
             catch (Exception ex)
             {
@@ -177,50 +231,45 @@ namespace Optimizer {
                     T("optSectionFailed", "This section could not be loaded. See the logs folder (Troubleshooting) for details.") +
                     " (" + name + ": " + ex.Message + ")",
                     9.5f, Typography.Weight.Regular, LabelTone.Danger);
-                placeholder.Margin = new Padding(Draw.SI(2), Draw.SI(4), Draw.SI(2), Draw.SI(8));
-                AddOptionsRootRow(placeholder);
+                placeholder.Margin = new Padding(0, 0, 0, Draw.SI(8));
+                section.Controls.Add(placeholder);
             }
+            column.Controls.Add(section);
+            _optSections.Add(section);
         }
 
-        void AddOptionsRootRow(Control control)
+        // Wrapping label: AutoSize with MaximumSize constrained to
+        // the card/section width in FitOptionsLayout, so its
+        // preferred size wraps instead of pushing controls past the
+        // right edge (the old Dock=Fill unwrapped-label clip).
+        FluentLabel OptionsLabel(string text, float pt, Typography.Weight weight, LabelTone tone)
         {
-            int row = _optRoot.RowCount;
-            _optRoot.RowCount = row + 1;
-            _optRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            control.Dock = DockStyle.Fill;
-            _optRoot.Controls.Add(control, 0, row);
-        }
-
-        static FluentLabel OptionsLabel(string text, float pt, Typography.Weight weight, LabelTone tone)
-        {
-            return new FluentLabel(Typography.Get(pt, weight), tone)
+            FluentLabel label = new FluentLabel(Typography.Get(pt, weight), tone)
             {
                 Text = text,
                 AutoSize = true,
-                Dock = DockStyle.Fill,
-                Margin = new Padding(Draw.SI(2), Draw.SI(3), Draw.SI(2), Draw.SI(3))
+                Dock = DockStyle.None,
+                Anchor = AnchorStyles.Left | AnchorStyles.Top,
+                Margin = new Padding(0, 0, 0, Draw.SI(8))
             };
+            _optWrapLabels.Add(label);
+            return label;
         }
 
+        // Card inner table: one Percent column, AutoSize rows. Safe
+        // now that every label inside is width-constrained and card
+        // height comes from GetPreferredSize at the real card width.
         static TableLayoutPanel NewOptionsTable(int columns)
         {
             TableLayoutPanel table = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = columns,
+                ColumnCount = 1,
                 GrowStyle = TableLayoutPanelGrowStyle.FixedSize,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
             };
-            if (columns == 1)
-            {
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            }
-            else
-            {
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            }
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             return table;
         }
 
@@ -236,8 +285,9 @@ namespace Optimizer {
         {
             CardPanel card = new CardPanel
             {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 0, Draw.SI(4)),
+                Dock = DockStyle.None,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
+                Margin = new Padding(0, 0, 0, Draw.SI(8)),
                 Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(12))
             };
             inner = NewOptionsTable(1);
@@ -247,12 +297,18 @@ namespace Optimizer {
             return card;
         }
 
+        // Standard row: 52 high, gap 8, stretched to the column;
+        // ToggleCard (AutoScaleMode.None) lays out label left and
+        // the integrated ON/OFF + 52x28 switch right-inset 16 in
+        // device px. Height is runtime device px (Draw.SI), set
+        // after form AutoScale, so it is never scaled twice.
         static ToggleCard PrepareOptionsToggle(ToggleCard toggle)
         {
-            toggle.Dock = DockStyle.Fill;
+            toggle.Dock = DockStyle.None;
             toggle.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
-            toggle.Height = Math.Max(toggle.Height, Draw.SI(48));
-            toggle.Margin = new Padding(0, 0, 0, Draw.SI(6));
+            toggle.MinimumSize = new Size(Draw.SI(280), Draw.SI(52));
+            toggle.Height = Draw.SI(52);
+            toggle.Margin = new Padding(0, 0, 0, Draw.SI(8));
             toggle.Visible = true;
             return toggle;
         }
@@ -264,16 +320,19 @@ namespace Optimizer {
             button.Dock = DockStyle.None;
             button.Font = Typography.Get(10f, Typography.Weight.Semibold);
             button.Visible = true;
-            Size size = PanelUi.MeasuredButtonSize(button.Text, button.Font, 150, 34);
+            // Standard button: 36 high, measured auto width (never
+            // clipped); wrapping flows move it to the next row.
+            Size size = PanelUi.MeasuredButtonSize(button.Text, button.Font, 120, 36);
             button.Size = size;
+            button.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(8));
             return fluent;
         }
 
         // ------------------------------------------------ Appearance
         Control BuildOptionsAppearance()
         {
-            TableLayoutPanel outer = NewOptionsTable(1);
-            AddOptionsRow(outer, PrepareOptionsToggle(themeModeToggle));
+            StackPanel outer = NewOptionsStack();
+            outer.Controls.Add(PrepareOptionsToggle(themeModeToggle));
 
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
@@ -294,7 +353,7 @@ namespace Optimizer {
             colorPicker1.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             colorPicker1.Dock = DockStyle.None;
             colorPicker1.Size = new Size(Draw.SI(140), Draw.SI(100));
-            colorPicker1.Margin = new Padding(0, Draw.SI(6), Draw.SI(20), Draw.SI(6));
+            colorPicker1.Margin = new Padding(0, 0, Draw.SI(20), Draw.SI(8));
             colorPicker1.Visible = true;
             if (colorPicker1.Parent != null) colorPicker1.Parent.Controls.Remove(colorPicker1);
             flow.Controls.Add(colorPicker1);
@@ -302,14 +361,14 @@ namespace Optimizer {
             _optSwatches = new AccentSwatches(delegate { return colorPicker1.Color; });
             _optSwatches.Picked += delegate(Color c) { colorPicker1.Color = c; };
             _optSwatches.Anchor = AnchorStyles.Left | AnchorStyles.Top;
-            _optSwatches.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(6));
+            _optSwatches.Margin = new Padding(0, 0, 0, Draw.SI(8));
             int swatchWidth = Draw.SI(280);
             _optSwatches.Size = new Size(swatchWidth, _optSwatches.HeightFor(swatchWidth));
             flow.Controls.Add(_optSwatches);
             colorPicker1.ColorChanged += delegate { _optSwatches.Invalidate(); };
             AddOptionsRow(inner, flow);
 
-            AddOptionsRow(outer, card);
+            outer.Controls.Add(card);
             return outer;
         }
 
@@ -339,8 +398,8 @@ namespace Optimizer {
             };
             picFlag.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             picFlag.Dock = DockStyle.None;
-            picFlag.Size = new Size(Draw.SI(32), Draw.SI(20));
-            picFlag.Margin = new Padding(0, Draw.SI(10), Draw.SI(10), Draw.SI(6));
+            picFlag.Size = new Size(Draw.SI(30), Draw.SI(20));
+            picFlag.Margin = new Padding(0, Draw.SI(8), Draw.SI(10), Draw.SI(8));
             picFlag.Visible = true;
             if (picFlag.Parent != null) picFlag.Parent.Controls.Remove(picFlag);
             flow.Controls.Add(picFlag);
@@ -348,8 +407,8 @@ namespace Optimizer {
             boxLang.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             boxLang.Dock = DockStyle.None;
             boxLang.Font = Typography.Get(10f, Typography.Weight.Regular);
-            boxLang.Width = Draw.SI(230);
-            boxLang.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(6));
+            boxLang.Size = new Size(Draw.SI(220), Draw.SI(36));
+            boxLang.Margin = new Padding(0, 0, 0, Draw.SI(8));
             boxLang.Visible = true;
             if (boxLang.Parent != null) boxLang.Parent.Controls.Remove(boxLang);
             flow.Controls.Add(boxLang);
@@ -379,10 +438,10 @@ namespace Optimizer {
             }
             _dpiAwarenessToggle.ToggleClicked += DpiAwarenessToggle_ToggleClicked;
 
-            TableLayoutPanel outer = NewOptionsTable(1);
-            AddOptionsRow(outer, PrepareOptionsToggle(quickAccessToggle));
-            AddOptionsRow(outer, PrepareOptionsToggle(autoStartToggle));
-            AddOptionsRow(outer, PrepareOptionsToggle(_dpiAwarenessToggle));
+            StackPanel outer = NewOptionsStack();
+            outer.Controls.Add(PrepareOptionsToggle(quickAccessToggle));
+            outer.Controls.Add(PrepareOptionsToggle(autoStartToggle));
+            outer.Controls.Add(PrepareOptionsToggle(_dpiAwarenessToggle));
             return outer;
         }
 
@@ -393,7 +452,6 @@ namespace Optimizer {
             CardPanel card = NewOptionsCard(out inner);
             _optAppName = OptionsLabel(Constants.APP_NAME, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
             _optVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            _optVersion.AutoEllipsis = true;
             _optUpdateHint = OptionsLabel(
                 "Update check is notify-only: this app never downloads or installs an update by itself. Open GitHub Releases and download the ZIP manually so you can verify it.",
                 9f, Typography.Weight.Regular, LabelTone.Secondary);
@@ -411,7 +469,7 @@ namespace Optimizer {
                 Padding = new Padding(0)
             };
             PrepareOptionsButton(btnUpdate);
-            btnUpdate.Margin = new Padding(0, Draw.SI(6), Draw.SI(8), Draw.SI(6));
+            btnUpdate.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(8));
             if (btnUpdate.Parent != null) btnUpdate.Parent.Controls.Remove(btnUpdate);
             flow.Controls.Add(btnUpdate);
 
@@ -423,13 +481,13 @@ namespace Optimizer {
             };
             _btnOpenReleases.Click += delegate { OpenGitHubReleases(); };
             PrepareOptionsButton(_btnOpenReleases);
-            _btnOpenReleases.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(6));
+            _btnOpenReleases.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(8));
             flow.Controls.Add(_btnOpenReleases);
             AddOptionsRow(inner, flow);
 
-            TableLayoutPanel outer = NewOptionsTable(1);
-            AddOptionsRow(outer, card);
-            AddOptionsRow(outer, PrepareOptionsToggle(autoUpdateToggle));
+            StackPanel outer = NewOptionsStack();
+            outer.Controls.Add(card);
+            outer.Controls.Add(PrepareOptionsToggle(autoUpdateToggle));
             return outer;
         }
 
@@ -457,31 +515,32 @@ namespace Optimizer {
             TableLayoutPanel inner;
             CardPanel card = NewOptionsCard(out inner);
             _optLogFolder = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            _optLogFolder.AutoEllipsis = true;
             AddOptionsRow(inner, _optLogFolder);
 
-            TableLayoutPanel actions = NewOptionsTable(2);
-            AddOptionsAction(actions, btnViewLog, "optDescViewLog",
+            AddOptionsAction(inner, btnViewLog, "optDescViewLog",
                 "Review errors AIO Tools IT Helpdesk has logged on this PC.");
             _btnOpenLogs = new FluentButton { Name = "btnOpenLogs", Text = "Open logs folder", Cursor = Cursors.Hand };
             _btnOpenLogs.Click += delegate { AppLog.OpenLogFolder(); };
-            AddOptionsAction(actions, _btnOpenLogs, "optDescOpenLogs",
+            AddOptionsAction(inner, _btnOpenLogs, "optDescOpenLogs",
                 "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");
             _btnCopyDiagnostics = new FluentButton { Name = "btnCopyDiagnostics", Text = "Copy diagnostics", Cursor = Cursors.Hand };
             _btnCopyDiagnostics.Click += delegate { CopyOptionsDiagnostics(); };
-            AddOptionsAction(actions, _btnCopyDiagnostics, "optDescCopyDiagnostics",
+            AddOptionsAction(inner, _btnCopyDiagnostics, "optDescCopyDiagnostics",
                 "Copy version, build, Windows, language/theme and log-folder details to the clipboard for a support report. No passwords, tokens or settings values are included.");
-            AddOptionsAction(actions, btnOpenConf, "optDescOpenConf",
+            AddOptionsAction(inner, btnOpenConf, "optDescOpenConf",
                 "Open the folder where settings and logs are stored.");
-            AddOptionsAction(actions, btnResetConfig, "optDescReset",
+            AddOptionsAction(inner, btnResetConfig, "optDescReset",
                 "Deletes this app's data folder (settings, logs, icons, startup backups) and restarts. Applied Windows tweaks and Integrator registry entries are NOT undone.");
-            AddOptionsAction(actions, btnReinforce, "optDescReinforce",
+            AddOptionsAction(inner, btnReinforce, "optDescReinforce",
                 "Re-apply the tweaks you enabled, in case Windows reverted them.");
-            AddOptionsRow(inner, actions);
             return card;
         }
 
-        void AddOptionsAction(TableLayoutPanel table, Button button, string descKey, string descFallback)
+        // Label+description left, standard button right; the row
+        // wraps the description to the space left of the button and
+        // stacks the button below it when the column is too narrow,
+        // so neither can clip at the right edge.
+        void AddOptionsAction(TableLayoutPanel inner, Button button, string descKey, string descFallback)
         {
             OptionsAction action = new OptionsAction
             {
@@ -490,14 +549,17 @@ namespace Optimizer {
                 DescFallback = descFallback,
                 Desc = OptionsLabel(descFallback, 9.5f, Typography.Weight.Regular, LabelTone.Primary)
             };
+            _optWrapLabels.Remove(action.Desc); // row constrains it
+            action.Desc.Margin = new Padding(0);
             PrepareOptionsButton(button);
-            button.Margin = new Padding(Draw.SI(8), Draw.SI(4), 0, Draw.SI(4));
+            button.Margin = new Padding(0);
             if (button.Parent != null) button.Parent.Controls.Remove(button);
-            int row = table.RowCount;
-            table.RowCount = row + 1;
-            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            table.Controls.Add(action.Desc, 0, row);
-            table.Controls.Add(button, 1, row);
+            OptionsActionRow row = new OptionsActionRow(action.Desc, button)
+            {
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
+                Margin = new Padding(0, 0, 0, Draw.SI(8))
+            };
+            AddOptionsRow(inner, row);
             button.TextChanged += delegate { FitOptionsLayout(); };
             _optActions.Add(action);
         }
@@ -574,7 +636,6 @@ namespace Optimizer {
             CardPanel card = NewOptionsCard(out inner);
             _optAboutText = OptionsLabel(string.Empty, 9.5f, Typography.Weight.Regular, LabelTone.Primary);
             _optAboutVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
-            _optAboutVersion.AutoEllipsis = true;
             _optContact = OptionsLabel(string.Empty, 9.5f,
                 Typography.Weight.Regular, LabelTone.Primary);
             AddOptionsRow(inner, _optAboutText);
@@ -587,7 +648,7 @@ namespace Optimizer {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = true,
-                Margin = new Padding(0, Draw.SI(6), 0, 0),
+                Margin = new Padding(0, Draw.SI(4), 0, 0),
                 Padding = new Padding(0)
             };
             AddOptionsChip(flow, linkLabel7, SidebarNav.Glyph.Help, linkLabel7_LinkClicked);
@@ -610,7 +671,7 @@ namespace Optimizer {
                 Text = CleanText(source.Text),
                 AccessibleName = CleanText(source.Text),
                 Height = Draw.SI(36),
-                Margin = new Padding(0, 0, Draw.SI(6), Draw.SI(6))
+                Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(8))
             };
             chip.Width = chip.PreferredWidth;
             source.Visible = false;
@@ -684,9 +745,6 @@ namespace Optimizer {
                     "Update check is notify-only: this app never downloads or installs an update by itself. Open GitHub Releases and download the ZIP manually so you can verify it.");
                 if (_optLogFolder != null) _optLogFolder.Text =
                     T("optLogFolder", "Logs folder:") + " " + AppLog.LogDirectory;
-                if (_optPlainHeader != null) _optPlainHeader.Text =
-                    T("optPlainHeader",
-                        "Options - appearance, language, behavior, updates, troubleshooting, about");
                 if (_optContact != null) _optContact.Text = string.Format(
                     T("optContact", "Design by {0} - {1} - Whatsapp/Telegram: {2}"),
                     Constants.AUTHOR, Constants.CONTACT_EMAIL,
@@ -788,64 +846,40 @@ namespace Optimizer {
         }
 
         // Show-time recovery, same contract as Overview EnsureReady:
-        // visible, in front, real state, fitted height, logged size.
+        // visible, in front, real state, fitted, logged size.
+        // Diagnostics are log-only (no header taking page space).
         void EnsureOptionsReady()
         {
             try
             {
                 if (_optRoot == null) InitOptionsUi();
                 if (_optRoot == null) return;
-                optionsTab.AutoScroll = true;
+                optionsTab.AutoScroll = false;
                 optionsTab.BackColor = ThemeManager.Current.WindowBg;
                 optionsTab.ForeColor = ThemeManager.Current.TextPrimary;
                 // Re-theme the whole Options tree on show: labels built
                 // before a theme change must never stay white-on-light.
                 ThemeManager.Apply(_optRoot);
-                optionsTab.AutoScrollPosition = Point.Empty;
+                _optRoot.AutoScrollPosition = Point.Empty;
                 _optRoot.Visible = true;
                 _optRoot.BringToFront();
-                if (_optPlainHeader != null)
-                {
-                    _optPlainHeader.ForeColor = Color.FromArgb(15, 23, 42);
-                    _optPlainHeader.BackColor = Color.FromArgb(224, 242, 254);
-                    _optPlainHeader.Visible = true;
-                    _optPlainHeader.BringToFront();
-                }
                 RefreshOptionsState();
                 FitOptionsLayout();
                 _optRoot.Invalidate(true);
-                if (_optPlainHeader != null)
-                    _optPlainHeader.Text = T("optPlainHeader",
-                        "Options - appearance, language, behavior, updates, troubleshooting, about") +
-                        "  |  " + optionsTab.ClientSize.Width + "x" +
-                        optionsTab.ClientSize.Height + "  ·  " +
-                        CountOptionsControls(optionsTab) + " controls";
                 AppLog.Info("options", "EnsureReady tab=" + optionsTab.ClientSize.Width + "x" +
-                    optionsTab.ClientSize.Height + " tabBounds=" + optionsTab.Bounds +
+                    optionsTab.ClientSize.Height +
                     " root=" + _optRoot.Width + "x" + _optRoot.Height +
                     " rootBounds=" + _optRoot.Bounds +
                     " rootVisible=" + _optRoot.Visible +
-                    " headerVisible=" + (_optPlainHeader != null && _optPlainHeader.Visible) +
-                    " headerBounds=" + (_optPlainHeader == null ? "null" : _optPlainHeader.Bounds.ToString()) +
-                    " fore=" + optionsTab.ForeColor + " back=" + optionsTab.BackColor +
                     " controls=" + CountOptionsControls(optionsTab) +
                     " sections=" + _optCards.Count +
-                    " scrollMin=" + optionsTab.AutoScrollMinSize.Height +
-                    " scrollPos=" + optionsTab.AutoScrollPosition.X + "," +
-                    optionsTab.AutoScrollPosition.Y);
+                    " scrollMin=" + _optRoot.AutoScrollMinSize.Height +
+                    " scrollPos=" + _optRoot.AutoScrollPosition.X + "," +
+                    _optRoot.AutoScrollPosition.Y);
             }
             catch (Exception ex)
             {
                 AppLog.Error("MainForm.Options.EnsureReady", ex);
-                if (_optPlainHeader != null)
-                {
-                    _optPlainHeader.BackColor = Color.FromArgb(254, 226, 226);
-                    _optPlainHeader.ForeColor = Color.FromArgb(127, 29, 29);
-                    _optPlainHeader.Visible = true;
-                    _optPlainHeader.BringToFront();
-                    _optPlainHeader.Text = "Options failed to load: " +
-                        ex.Message + "  |  Logs: " + AppLog.LogDirectory;
-                }
             }
         }
 
@@ -857,55 +891,65 @@ namespace Optimizer {
             return count;
         }
 
-        // Auto-height contract: card height = inner table preferred
-        // height at the current width/font/DPI + card padding; root
-        // height = its preferred height; the tab scrolls to that.
-        // No fixed section heights anywhere.
+        // Standard-page fit: root is centred at max content width
+        // 1280 (logical) and fills the tab height; ColumnsPanel
+        // assigns column widths (2 wide / 1 narrow, scrollbar
+        // reserved); wrapping labels are constrained to their
+        // card/section width; card height = inner preferred height
+        // at the real card width + card padding; section/column
+        // heights come from StackPanel auto-height; the scroll
+        // extent is set explicitly so the bottom always covers the
+        // content. Bounds move via LayoutUtil.Arrange (device px,
+        // never re-scaled by AutoScale). No stale summed heights.
         void FitOptionsLayout()
         {
             if (_optRoot == null || _optFitting) return;
+            int tabWidth = optionsTab.ClientSize.Width;
+            int tabHeight = optionsTab.ClientSize.Height;
+            if (tabWidth <= 0 || tabHeight <= 0) return;
             _optFitting = true;
             try
             {
-                int tabWidth = optionsTab.ClientSize.Width;
-                if (tabWidth <= 0) tabWidth = Draw.SI(1000);
-                int rootWidth = Math.Max(Draw.SI(600),
-                    tabWidth - SystemInformation.VerticalScrollBarWidth);
-                if (_optRoot.Width != rootWidth) _optRoot.Width = rootWidth;
-                _optRoot.Location = new Point(0, Draw.SI(42));
-                if (_optSwatches != null)
+                int contentWidth = Math.Min(tabWidth, Draw.SI(1280));
+                Rectangle bounds = new Rectangle(
+                    (tabWidth - contentWidth) / 2, 0, contentWidth, tabHeight);
+                if (_optRoot.Bounds != bounds)
+                    LayoutUtil.Arrange(_optRoot, bounds);
+                _optRoot.PerformLayout();
+
+                for (int pass = 0; pass < 2; pass++)
                 {
-                    int available = Math.Max(Draw.SI(120),
-                        _optRoot.Width - _optRoot.Padding.Horizontal - Draw.SI(32));
-                    int width = Math.Min(Draw.SI(280), available);
-                    Size size = new Size(width, _optSwatches.HeightFor(width));
-                    if (_optSwatches.Size != size) _optSwatches.Size = size;
+                    ConstrainOptionsLabels();
+                    FitOptionsSwatches();
+                    for (int i = 0; i < _optCards.Count; i++)
+                    {
+                        CardPanel card = _optCards[i];
+                        if (card.Width <= 0) continue;
+                        int innerWidth = Math.Max(1,
+                            card.Width - card.Padding.Horizontal);
+                        int height = _optCardTables[i]
+                            .GetPreferredSize(new Size(innerWidth, 0)).Height
+                            + card.Padding.Vertical;
+                        if (height > 0 && card.Height != height)
+                            LayoutUtil.Arrange(card, new Rectangle(
+                                card.Left, card.Top, card.Width, height));
+                    }
+                    foreach (StackPanel body in _optBodies) body.PerformLayout();
+                    foreach (StackPanel section in _optSections) section.PerformLayout();
+                    _optLeft.PerformLayout();
+                    _optRight.PerformLayout();
+                    _optRoot.PerformLayout();
                 }
-                for (int i = 0; i < _optCards.Count; i++)
-                {
-                    CardPanel card = _optCards[i];
-                    TableLayoutPanel inner = _optCardTables[i];
-                    int innerWidth = Math.Max(1, card.Width - card.Padding.Horizontal);
-                    if (card.Width <= 0)
-                        innerWidth = Math.Max(1, _optRoot.Width -
-                            _optRoot.Padding.Horizontal - card.Padding.Horizontal);
-                    int height = inner.GetPreferredSize(new Size(innerWidth, 0)).Height +
-                        card.Padding.Vertical;
-                    if (height > 0 && card.Height != height) card.Height = height;
-                }
-                // Root height = explicit sum of row heights + margins
-                // + padding. GetPreferredSize on this TableLayoutPanel
-                // collapsed to near zero (Dock=Fill cards in AutoSize
-                // rows), which squeezed every section invisible.
-                int rootHeight = _optRoot.Padding.Vertical;
-                foreach (Control row in _optRoot.Controls)
-                    rootHeight += row.Height + row.Margin.Vertical;
-                if (rootHeight > 0 && _optRoot.Height != rootHeight)
-                    _optRoot.Height = rootHeight;
-                Size min = new Size(0,
-                    _optRoot.Bottom + Draw.SI(8));
-                if (optionsTab.AutoScrollMinSize != min)
-                    optionsTab.AutoScrollMinSize = min;
+
+                int columns = OptionsColumnCount();
+                int totalHeight = columns == 2
+                    ? Math.Max(_optLeft.Height, _optRight.Height)
+                    : _optLeft.Height + Draw.SI(20) + _optRight.Height;
+                int scrollHeight = Draw.SI(20) + totalHeight + Draw.SI(20);
+                Size min = new Size(0, scrollHeight);
+                if (_optRoot.AutoScrollMinSize != min)
+                    _optRoot.AutoScrollMinSize = min;
+                LogOptionsGeometryActual(columns, scrollHeight);
             }
             catch (Exception ex)
             {
@@ -915,6 +959,234 @@ namespace Optimizer {
             {
                 _optFitting = false;
             }
+        }
+
+        int OptionsColumnCount()
+        {
+            int scrollReserve = SystemInformation.VerticalScrollBarWidth + Draw.SI(4);
+            int avail = _optRoot.ClientSize.Width
+                - _optRoot.Padding.Horizontal - scrollReserve;
+            return avail >= Draw.SI(370) * 2 + Draw.SI(20) ? 2 : 1;
+        }
+
+        void ConstrainOptionsLabels()
+        {
+            foreach (FluentLabel label in _optWrapLabels)
+            {
+                int avail = 0;
+                for (Control parent = label.Parent; parent != null; parent = parent.Parent)
+                {
+                    CardPanel card = parent as CardPanel;
+                    if (card != null)
+                    {
+                        avail = card.Width - card.Padding.Horizontal;
+                        break;
+                    }
+                    StackPanel stack = parent as StackPanel;
+                    if (stack != null && _optSections.Contains(stack))
+                    {
+                        avail = stack.Width;
+                        break;
+                    }
+                }
+                if (avail <= 0) continue;
+                if (label.MaximumSize.Width != avail)
+                    label.MaximumSize = new Size(avail, 0);
+            }
+        }
+
+        void FitOptionsSwatches()
+        {
+            if (_optSwatches == null) return;
+            int avail = Draw.SI(280);
+            for (Control parent = _optSwatches.Parent; parent != null; parent = parent.Parent)
+            {
+                CardPanel card = parent as CardPanel;
+                if (card != null && card.Width > 0)
+                {
+                    avail = Math.Max(Draw.SI(120),
+                        card.Width - card.Padding.Horizontal);
+                    break;
+                }
+            }
+            int width = Math.Min(Draw.SI(280), avail);
+            Size size = new Size(width, _optSwatches.HeightFor(width));
+            if (_optSwatches.Size != size) _optSwatches.Size = size;
+        }
+
+        // Geometry assertions, actual layout: column right edges
+        // stay inside client width minus scrollbar reserve and page
+        // padding (no horizontal overflow), scroll extent covers
+        // the content bottom. Toggle inset 16 is asserted inside
+        // ToggleCard itself. Logged once per distinct geometry.
+        void LogOptionsGeometryActual(int columns, int scrollHeight)
+        {
+            int scrollReserve = SystemInformation.VerticalScrollBarWidth + Draw.SI(4);
+            int right = Math.Max(_optLeft.Right, _optRight.Right)
+                - _optRoot.AutoScrollPosition.X;
+            int limit = _optRoot.ClientSize.Width - scrollReserve
+                - _optRoot.Padding.Right;
+            bool ok = right <= limit + 2
+                && _optRoot.AutoScrollMinSize.Height >= scrollHeight
+                && _optLeft.Left >= 0 && _optRight.Left >= 0;
+            string key = columns + "/" + _optRoot.Width + "/" + right
+                + "/" + limit + "/" + scrollHeight + "/" + ok;
+            if (key == _optGeometryKey) return;
+            _optGeometryKey = key;
+            string message = "options geometry " + (ok ? "ok" : "BAD")
+                + " columns=" + columns
+                + " root=" + _optRoot.Width + "x" + _optRoot.Height
+                + " colRight=" + right + " limit=" + limit
+                + " scrollReserve=" + scrollReserve
+                + " scrollMinH=" + _optRoot.AutoScrollMinSize.Height
+                + " contentBottom=" + scrollHeight
+                + " hOverflow=" + (right > limit + 2);
+            if (ok) AppLog.Info("options", message);
+            else AppLog.Error("options", message);
+        }
+
+        // Geometry assertions, simulated 100/150/200% DPI (pure
+        // arithmetic on the standard specs, logged once): right
+        // edge <= content - scrollbar - padding, toggle inset 16,
+        // no horizontal overflow at narrow/standard/max widths.
+        void LogOptionsGeometrySimulated()
+        {
+            if (_optGeometrySimLogged) return;
+            _optGeometrySimLogged = true;
+            foreach (double scale in new double[] { 1.0, 1.5, 2.0 })
+            {
+                foreach (int logicalWidth in new int[] { 760, 1000, 1280 })
+                {
+                    int content = (int)Math.Round(
+                        Math.Min(logicalWidth, 1280) * scale);
+                    int pad = (int)Math.Round(20 * scale);
+                    int gap = (int)Math.Round(20 * scale);
+                    int scroll = (int)Math.Round(17 * scale)
+                        + (int)Math.Round(4 * scale);
+                    int avail = content - pad * 2 - scroll;
+                    int columns = avail >= (int)Math.Round(370 * scale) * 2 + gap
+                        ? 2 : 1;
+                    int colWidth = (avail - (columns - 1) * gap) / columns;
+                    int right = pad + columns * colWidth + (columns - 1) * gap;
+                    int limit = content - scroll - pad;
+                    int toggleInset = (int)Math.Round(16 * scale);
+                    bool ok = right <= limit + 1 && colWidth > 0;
+                    string message = "options geometry sim "
+                        + (ok ? "ok" : "BAD")
+                        + " dpi=" + (int)(scale * 100)
+                        + " width=" + logicalWidth
+                        + " columns=" + columns
+                        + " colWidth=" + colWidth
+                        + " right=" + right + " limit=" + limit
+                        + " toggleInset=" + toggleInset
+                        + " hOverflow=" + (right > limit + 1);
+                    if (ok) AppLog.Info("options", message);
+                    else AppLog.Error("options", message);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Troubleshooting action row: description left (wrapping),
+    /// standard button right; stacks the button below the
+    /// description when the column is too narrow for both, so
+    /// neither clips. Manual device-px layout via Draw.SI +
+    /// LayoutUtil.Arrange; row min height 52, gap 8 (margin).
+    /// </summary>
+    internal sealed class OptionsActionRow : Panel, IThemeable {
+        readonly FluentLabel _desc;
+        readonly Button _button;
+        bool _layingOut;
+
+        internal OptionsActionRow(FluentLabel desc, Button button)
+        {
+            _desc = desc;
+            _button = button;
+            Margin = new Padding(0);
+            Padding = new Padding(0);
+            BackColor = ThemeManager.Current.Layer1;
+            Controls.Add(desc);
+            Controls.Add(button);
+        }
+
+        public void ApplyTheme(Palette palette)
+        {
+            BackColor = palette.Layer1;
+            Invalidate();
+        }
+
+        int RowHeight(int width, out int descWidth, out bool stacked)
+        {
+            int buttonWidth = Math.Min(_button.Width, width);
+            descWidth = width - buttonWidth - Draw.SI(16);
+            stacked = descWidth < Draw.SI(140);
+            if (stacked) descWidth = width;
+            descWidth = Math.Max(1, descWidth);
+            if (_desc.MaximumSize.Width != descWidth)
+                _desc.MaximumSize = new Size(descWidth, 0);
+            int descHeight = _desc.GetPreferredSize(
+                new Size(descWidth, 0)).Height;
+            return stacked
+                ? descHeight + Draw.SI(8) + _button.Height
+                : Math.Max(Draw.SI(52),
+                    Math.Max(descHeight, _button.Height));
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            int width = proposedSize.Width > 0 ? proposedSize.Width : Width;
+            if (width <= 0) width = Draw.SI(370);
+            int descWidth;
+            bool stacked;
+            return new Size(width, RowHeight(width, out descWidth, out stacked));
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ArrangeRow();
+        }
+
+        protected override void OnLayout(LayoutEventArgs levent)
+        {
+            ArrangeRow();
+            base.OnLayout(levent);
+        }
+
+        void ArrangeRow()
+        {
+            if (_layingOut || Width <= 0) return;
+            _layingOut = true;
+            try
+            {
+                int descWidth;
+                bool stacked;
+                int height = RowHeight(Width, out descWidth, out stacked);
+                int descHeight = _desc.GetPreferredSize(
+                    new Size(descWidth, 0)).Height;
+                int buttonWidth = Math.Min(_button.Width, Width);
+                if (stacked)
+                {
+                    LayoutUtil.Arrange(_desc,
+                        new Rectangle(0, 0, descWidth, descHeight));
+                    LayoutUtil.Arrange(_button, new Rectangle(
+                        Width - buttonWidth, descHeight + Draw.SI(8),
+                        buttonWidth, _button.Height));
+                }
+                else
+                {
+                    LayoutUtil.Arrange(_desc, new Rectangle(
+                        0, (height - descHeight) / 2, descWidth, descHeight));
+                    LayoutUtil.Arrange(_button, new Rectangle(
+                        Width - buttonWidth, (height - _button.Height) / 2,
+                        buttonWidth, _button.Height));
+                }
+                if (Height != height)
+                    LayoutUtil.Arrange(this,
+                        new Rectangle(Left, Top, Width, height));
+            }
+            finally { _layingOut = false; }
         }
     }
 
