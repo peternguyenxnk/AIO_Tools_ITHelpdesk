@@ -158,6 +158,7 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="SecureEraseHelper.cs" />
+    <Compile Include="PurgeHelper.cs" />
     <Compile Include="Controls\OverviewPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

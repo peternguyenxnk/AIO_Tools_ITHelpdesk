@@ -1,6 +1,7 @@
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Management;
@@ -138,6 +139,21 @@ namespace Optimizer {
         [JsonProperty("result")] public string Result { get; set; } = string.Empty;
         [JsonProperty("executedByThisApp")] public bool ExecutedByThisApp { get; set; }
         [JsonProperty("notes")] public string Notes { get; set; } = string.Empty;
+        // Attested Purge/Destroy detail (Phase B/C). DefaultValueHandling
+        // .Ignore + [DefaultValue("")] keeps these out of the serialized
+        // JSON while empty, so records saved before these fields existed
+        // keep the exact canonical form their hash chain was computed
+        // over; populated fields are serialized and hash-covered.
+        [JsonProperty("witness", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [DefaultValue("")] public string Witness { get; set; } = string.Empty;
+        [JsonProperty("vendor", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [DefaultValue("")] public string Vendor { get; set; } = string.Empty;
+        [JsonProperty("certificateNumber", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [DefaultValue("")] public string CertificateNumber { get; set; } = string.Empty;
+        [JsonProperty("chainOfCustody", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [DefaultValue("")] public string ChainOfCustody { get; set; } = string.Empty;
+        [JsonProperty("datePerformed", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [DefaultValue("")] public string DatePerformed { get; set; } = string.Empty;
         // Hash chain: SHA-256 of the previous record in the store ("" for
         // the first / legacy records), included in this record's own hash,
         // so editing or deleting an earlier record breaks verification.
@@ -1393,6 +1409,107 @@ namespace Optimizer {
                 OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN ? vn : en;
         }
 
+        // Extended decision tree (Phase C): media 0 HDD, 1 SSD, 2 NVMe,
+        // 3 USB, 4 SD card, 5 optical, 6 tape. Pure guidance.
+        internal static string RecommendDecision(int media, bool reuse, bool sensitive,
+            bool working, bool legalHold)
+        {
+            bool vn = OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            string en;
+            string vnText;
+            if (legalHold)
+            {
+                en = "Recommendation: STOP - legal hold. Erase nothing, do not power-cycle or " +
+                     "reformat the media, preserve chain of custody, and escalate to whoever owns " +
+                     "the hold/investigation. Sanitization resumes only after written release.";
+                vnText = "Khuyến nghị: DỪNG - đang bị giữ pháp lý. Không xóa gì, không format, giữ " +
+                     "chuỗi bàn giao và báo cấp phụ trách vụ giữ/điều tra. Chỉ sanitize lại sau khi có văn bản gỡ giữ.";
+            }
+            else if (media == 5)
+            {
+                en = "Recommendation: DESTROY (guidance only) - optical media (CD/DVD/Blu-ray) " +
+                     "cannot be Cleared or Purged reliably. Shred/disintegrate with a device rated " +
+                     "for optical media; breaking by hand is not sufficient for sensitive data.";
+                vnText = "Khuyến nghị: DESTROY (chỉ hướng dẫn) - đĩa quang (CD/DVD/Blu-ray) không " +
+                     "Clear/Purge tin cậy được. Hủy cắt/nghiền bằng máy đúng loại đĩa quang; bẻ tay không đủ cho dữ liệu nhạy cảm.";
+            }
+            else if (media == 6)
+            {
+                en = "Recommendation: " + (reuse
+                    ? "PURGE by degaussing with a degausser rated for the tape coercivity (degaussed tape is usually unusable afterwards), or overwrite per your backup policy if the tape stays in your control."
+                    : "DESTROY by incineration/shredding via a certified vendor, or degauss first if policy requires it.") +
+                     " Record cartridge barcode/serial either way.";
+                vnText = "Khuyến nghị: " + (reuse
+                    ? "PURGE bằng khử từ với máy đúng lực kháng từ của băng (băng đã khử từ thường không dùng lại được), hoặc ghi đè theo chính sách sao lưu nếu băng vẫn trong kiểm soát của bạn."
+                    : "DESTROY bằng đốt/hủy cắt qua nhà cung cấp chứng nhận, hoặc khử từ trước nếu quy định yêu cầu.") +
+                     " Ghi mã vạch/serial của hộp băng trong mọi trường hợp.";
+            }
+            else if (!working)
+            {
+                en = "Recommendation: DESTROY (guidance only). A drive that does not spin up / is not " +
+                     "detected cannot be Cleared or Purged reliably. For SSD/NVMe/USB/SD the flash chips " +
+                     "themselves must be destroyed (shred/disintegrate to your policy particle size), " +
+                     "not just the case. Keep the serial + destruction certificate.";
+                vnText = "Khuyến nghị: DESTROY (chỉ hướng dẫn). Ổ không quay/không nhận diện được thì không " +
+                     "Clear/Purge tin cậy được. Với SSD/NVMe/USB/SD phải hủy chính chip flash (hủy cắt/nghiền " +
+                     "đúng kích thước hạt theo quy định), không chỉ vỏ. Giữ serial + chứng nhận hủy.";
+            }
+            else if (!reuse)
+            {
+                en = "Recommendation: DESTROY (guidance only), or PURGE first if policy requires it. " +
+                     "Media leaving your control forever with no reuse is the Destroy case in NIST SP 800-88 Rev. 2. " +
+                     (sensitive
+                        ? "Sensitive data: use a certified vendor or rated shredder/disintegrator, witness the process, and keep the certificate listing serials."
+                        : "Low sensitivity: still record serial, method, operator and date in an attested record.");
+                vnText = "Khuyến nghị: DESTROY (chỉ hướng dẫn), hoặc PURGE trước nếu quy định yêu cầu. " +
+                     "Media rời khỏi kiểm soát vĩnh viễn và không tái sử dụng là trường hợp Destroy theo NIST SP 800-88 Rev. 2. " +
+                     (sensitive
+                        ? "Dữ liệu nhạy cảm: dùng nhà cung cấp chứng nhận hoặc máy hủy đúng chuẩn, có người chứng kiến, giữ chứng nhận kèm serial."
+                        : "Ít nhạy cảm: vẫn ghi serial, phương pháp, người thực hiện và ngày vào biên bản attested.");
+            }
+            else if (media == 3 || media == 4)
+            {
+                en = "Recommendation: " + (sensitive
+                    ? "DESTROY is often the honest option for sensitive USB/SD media - most sticks/cards have no reliable sanitize command and wear-leveling hides cells from overwrite. If it must be reused, full-overwrite Clear and accept the residual risk in writing."
+                    : "CLEAR by full overwrite is reasonable for low-sensitivity USB/SD media staying in your control; Purge support on sticks/cards is unreliable. Escalate to Destroy if sensitivity rises.");
+                vnText = "Khuyến nghị: " + (sensitive
+                    ? "DESTROY thường là lựa chọn trung thực cho USB/SD nhạy cảm - đa số USB/thẻ không có lệnh sanitize tin cậy và wear-leveling giấu ô khỏi ghi đè. Nếu bắt buộc tái sử dụng, Clear ghi đè toàn bộ và chấp nhận rủi ro còn lại bằng văn bản."
+                    : "CLEAR ghi đè toàn bộ là hợp lý cho USB/SD ít nhạy cảm còn trong kiểm soát của bạn; Purge trên USB/thẻ không tin cậy. Nâng lên Destroy nếu độ nhạy cảm tăng.");
+            }
+            else if (media == 1 || media == 2)
+            {
+                en = "Recommendation: PURGE (guidance only) via the manufacturer tool / BIOS-UEFI Secure " +
+                     "Erase / NVMe Sanitize, or guided BitLocker crypto-erase (tab 4) if the volume was " +
+                     "encrypted before sensitive data was written. File overwrite (Clear) on flash is " +
+                     "weakened by wear-leveling and over-provisioning and adds wear; use Clear only for " +
+                     "low-sensitivity file cleanup.";
+                vnText = "Khuyến nghị: PURGE (chỉ hướng dẫn) bằng công cụ hãng / BIOS-UEFI Secure Erase / " +
+                     "NVMe Sanitize, hoặc crypto-erase BitLocker có hướng dẫn (tab 4) nếu volume đã mã hóa " +
+                     "trước khi ghi dữ liệu nhạy cảm. Ghi đè file (Clear) trên flash bị yếu đi do wear-leveling/" +
+                     "over-provisioning và gây mòn; chỉ dùng Clear cho file ít nhạy cảm.";
+            }
+            else if (sensitive)
+            {
+                en = "Recommendation: PURGE (guidance only) for a sensitive HDD that will be reused/" +
+                     "transferred (ATA Secure Erase via manufacturer/BIOS tool, or guided BitLocker " +
+                     "crypto-erase on tab 4 if its precondition is met), then verify + document. " +
+                     "Clear overwrite protects against simple recovery only.";
+                vnText = "Khuyến nghị: PURGE (chỉ hướng dẫn) cho HDD nhạy cảm sẽ tái sử dụng/chuyển giao " +
+                     "(ATA Secure Erase qua công cụ hãng/BIOS, hoặc crypto-erase BitLocker có hướng dẫn ở tab 4 " +
+                     "nếu đủ điều kiện), rồi kiểm chứng + lập hồ sơ. Clear chỉ chống khôi phục đơn giản.";
+            }
+            else
+            {
+                en = "Recommendation: CLEAR is reasonable for a working HDD staying in your control with " +
+                     "low-sensitivity data: single-pass overwrite (this panel, file/folder or free-space), " +
+                     "sampled verification, and a sanitization record. Escalate to Purge if the drive leaves your control.";
+                vnText = "Khuyến nghị: CLEAR hợp lý cho HDD còn tốt, ở trong kiểm soát của bạn, dữ liệu ít nhạy cảm: " +
+                     "ghi đè một lượt (panel này), kiểm chứng lấy mẫu và lập biên bản. Nâng lên Purge nếu ổ rời khỏi kiểm soát.";
+            }
+            return vn ? vnText : en;
+        }
+
         // ------------------------------------------------------------------
         // Sanitization record / certificate store (%APPDATA%)
         // ------------------------------------------------------------------
@@ -1410,8 +1527,32 @@ namespace Optimizer {
         internal static SecureEraseResult CreateAttestedRecord(string methodClass, string mediaDescription,
             string serial, string method, string verification, string notes)
         {
+            return CreateAttestedRecord(methodClass, mediaDescription, serial, method,
+                verification, notes, string.Empty, string.Empty, string.Empty,
+                string.Empty, string.Empty, string.Empty);
+        }
+
+        // Attested Purge/Destroy record with Phase C detail. Destroy
+        // requires a serial (a certificate without one identifies
+        // nothing); witness/vendor/certificate/chain-of-custody are
+        // recorded when provided. Never executed by this app.
+        internal static SecureEraseResult CreateAttestedRecord(string methodClass, string mediaDescription,
+            string serial, string method, string verification, string notes,
+            string operatorName, string witness, string vendor,
+            string certificateNumber, string chainOfCustody, string datePerformed)
+        {
             SecureEraseResult result = new SecureEraseResult();
+            if (string.Equals(methodClass, "Destroy", StringComparison.OrdinalIgnoreCase) &&
+                string.IsNullOrWhiteSpace(serial))
+            {
+                result.Status = "Failed";
+                result.VerificationText = "Not run.";
+                result.Messages.Add("Destroy record refused: a serial number is required for Destroy attestation.");
+                return result;
+            }
             SanitizationRecord record = NewRecord();
+            if (!string.IsNullOrWhiteSpace(operatorName))
+                record.Operator = operatorName.Trim();
             record.TargetDescription = "External media (operator-attested): " + (mediaDescription ?? string.Empty);
             record.MediaDescription = mediaDescription ?? string.Empty;
             record.Serial = string.IsNullOrWhiteSpace(serial) ? "Not recorded by operator" : serial.Trim();
@@ -1424,9 +1565,48 @@ namespace Optimizer {
             record.Result = "Operator-attested - NOT executed or verified by this app.";
             record.ExecutedByThisApp = false;
             record.Notes = notes ?? string.Empty;
+            record.Witness = (witness ?? string.Empty).Trim();
+            record.Vendor = (vendor ?? string.Empty).Trim();
+            record.CertificateNumber = (certificateNumber ?? string.Empty).Trim();
+            record.ChainOfCustody = (chainOfCustody ?? string.Empty).Trim();
+            record.DatePerformed = (datePerformed ?? string.Empty).Trim();
             result.Status = "Completed";
             result.VerificationText = record.Verification;
             FinishWithRecord(result, record, "SecureEraseAttested");
+            return result;
+        }
+
+        // Guided BitLocker crypto-erase record. The operator executed
+        // the steps outside this app (manage-bde / Disk Management), so
+        // executedByThisApp stays false and the result is attested -
+        // including an honest Failed record when the operator reports
+        // the steps failed or verification still found readable data.
+        internal static SecureEraseResult CreateGuidedPurgeRecord(
+            string mediaDescription, string serial, string methodDetail,
+            string verification, bool completed, string notes)
+        {
+            SecureEraseResult result = new SecureEraseResult();
+            SanitizationRecord record = NewRecord();
+            record.TargetDescription = "Secondary drive (guided BitLocker crypto-erase): " +
+                (mediaDescription ?? string.Empty);
+            record.MediaDescription = mediaDescription ?? string.Empty;
+            record.Serial = (serial ?? string.Empty).Trim();
+            record.MethodClass = "Purge";
+            record.Method = methodDetail ?? string.Empty;
+            record.Passes = 0;
+            record.Pattern = "N/A (cryptographic erase; keys destroyed by operator outside this app)";
+            record.Verification = string.IsNullOrWhiteSpace(verification)
+                ? "Not recorded by operator." : verification.Trim();
+            record.Result = completed
+                ? "Operator-attested guided Purge completed - NOT executed or verified by this app."
+                : "FAILED / not completed (operator-reported) - treat this drive as NOT sanitized.";
+            record.ExecutedByThisApp = false;
+            record.Notes = notes ?? string.Empty;
+            result.Status = completed ? "Completed" : "Failed";
+            result.VerificationText = record.Verification;
+            if (!completed)
+                result.Messages.Add("Guided Purge recorded as FAILED. Treat the drive as NOT sanitized; use the manufacturer tool or Destroy.");
+            FinishWithRecord(result, record, "SecureEraseGuidedPurge");
             return result;
         }
 
@@ -1629,6 +1809,11 @@ namespace Optimizer {
             AppendField(sb, "Result", r.Result);
             AppendField(sb, "Executed by this app", r.ExecutedByThisApp ? "Yes" : "No - operator-attested external action");
             AppendField(sb, "Notes", r.Notes);
+            if (!string.IsNullOrEmpty(r.Witness)) AppendField(sb, "Witness", r.Witness);
+            if (!string.IsNullOrEmpty(r.Vendor)) AppendField(sb, "Vendor", r.Vendor);
+            if (!string.IsNullOrEmpty(r.CertificateNumber)) AppendField(sb, "Certificate number", r.CertificateNumber);
+            if (!string.IsNullOrEmpty(r.ChainOfCustody)) AppendField(sb, "Chain of custody", r.ChainOfCustody);
+            if (!string.IsNullOrEmpty(r.DatePerformed)) AppendField(sb, "Date performed", r.DatePerformed);
             AppendField(sb, "Previous record SHA-256",
                 string.IsNullOrEmpty(r.PreviousRecordSha256) ? "(none - chain start)" : r.PreviousRecordSha256);
             AppendField(sb, "Record SHA-256", r.RecordSha256 +
@@ -1652,8 +1837,8 @@ namespace Optimizer {
             sb.Append("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">");
             sb.Append("<title>Sanitization Record ").Append(WebUtility.HtmlEncode(r.RecordId)).Append("</title>");
             sb.Append("<style>body{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111}" +
-                      "table{border-collapse:collapse}td,th{border:1px solid #999;padding:6px 10px;text-align:left;vertical-align:top}" +
-                      "th{background:#eee}@media print{body{margin:12px}}</style></head><body>");
+                      "table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px 10px;text-align:left;vertical-align:top;word-break:break-word}" +
+                      "th{background:#eee;width:220px}@page{margin:14mm}@media print{body{margin:0}h1{font-size:18px}}</style></head><body>");
             sb.Append("<h1>Sanitization Record (self-issued record, not an independent certificate)</h1>");
             sb.Append("<p>NIST SP 800-88 Rev. 2 categories: Clear / Purge / Destroy. " +
                       "This record documents what was done; it is not a NIST certification.</p><table>");
@@ -1672,6 +1857,11 @@ namespace Optimizer {
             AppendRow(sb, "Result", r.Result);
             AppendRow(sb, "Executed by this app", r.ExecutedByThisApp ? "Yes" : "No - operator-attested external action");
             AppendRow(sb, "Notes", r.Notes);
+            if (!string.IsNullOrEmpty(r.Witness)) AppendRow(sb, "Witness", r.Witness);
+            if (!string.IsNullOrEmpty(r.Vendor)) AppendRow(sb, "Vendor", r.Vendor);
+            if (!string.IsNullOrEmpty(r.CertificateNumber)) AppendRow(sb, "Certificate number", r.CertificateNumber);
+            if (!string.IsNullOrEmpty(r.ChainOfCustody)) AppendRow(sb, "Chain of custody", r.ChainOfCustody);
+            if (!string.IsNullOrEmpty(r.DatePerformed)) AppendRow(sb, "Date performed", r.DatePerformed);
             AppendRow(sb, "Previous record SHA-256",
                 string.IsNullOrEmpty(r.PreviousRecordSha256) ? "(none - chain start)" : r.PreviousRecordSha256);
             AppendRow(sb, "Record SHA-256", r.RecordSha256 +
