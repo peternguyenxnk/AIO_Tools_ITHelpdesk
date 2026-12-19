@@ -43,6 +43,15 @@ namespace Optimizer {
             new List<TableLayoutPanel>();
         readonly List<Label> _scanWrapLabels = new List<Label>();
         Size _scanGeometrySize = Size.Empty;
+        // Measured-layout state (2026-12-19 card-controls fix):
+        // flow bars whose wrapped height is computed explicitly,
+        // the path-row siblings used to size the textbox, and a
+        // reentrancy guard (setting MinimumSize triggers layout).
+        readonly List<FlowLayoutPanel> _scanFlowBars =
+            new List<FlowLayoutPanel>();
+        Label _pathLabel;
+        FluentButton _browseFolderBtn, _browseFileBtn;
+        bool _scanMeasuring;
 
         // Rules & engine tab
         TextBox _enginePathBox;
@@ -156,6 +165,9 @@ namespace Optimizer {
         {
             _verdict = verdict;
             if (_scanStatus != null && scanText != null) _scanStatus.Text = scanText;
+            // Longer verdict text wraps taller: re-measure the cards
+            // so the status row is never allocated yesterday's height.
+            if (scanText != null) MeasureScanLayout();
             if (_findingsStatus != null && findingsText != null) _findingsStatus.Text = findingsText;
             ApplyStatusColors(ThemeManager.Current);
             AppLog.Info("yara", "status verdict=" + YaraScannerHelper.VerdictToken(verdict));
@@ -232,24 +244,40 @@ namespace Optimizer {
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
+                // Vertical scroll only: at short heights / high DPI
+                // the measured cards + process minimum scroll
+                // instead of clipping; horizontal never scrolls
+                // because every row wraps or shrinks to the width.
+                AutoScroll = true,
                 ColumnCount = 1,
                 RowCount = 4,
                 Margin = new Padding(0),
                 Padding = new Padding(Draw.SI(20), Draw.SI(12), Draw.SI(20), Draw.SI(12)),
                 AccessibleName = L("YARA scan targets", "Mục tiêu quét YARA")
             };
+            root.HorizontalScroll.Enabled = false;
+            root.HorizontalScroll.Visible = false;
             _scanRoot = root;
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // header
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // target + quick
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // options + scan + status
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // processes
-            root.Controls.Add(PanelUi.Header(
+            Panel scanHeader = PanelUi.Header(
                 L("SECURITY / THREAT TRIAGE", "BẢO MẬT / PHÂN LOẠI MỐI ĐE DỌA"),
                 L("YARA Malware & IOC Scanner", "Quét mã độc & IOC bằng YARA"),
                 L("Scan a suspicious folder, Downloads/Temp, Startup items or a running process with your rules\\*.yar rule pack.",
                   "Quét thư mục đáng ngờ, Downloads/Temp, mục Startup hoặc tiến trình đang chạy bằng gói quy tắc rules\\*.yar của bạn."),
-                ModuleKind.Security), 0, 0);
+                ModuleKind.Security);
+            // Header is Dock=Fill by factory default; in an AutoSize
+            // root row that reports ~no preferred height (the card
+            // collapse below), so anchor + AutoSize it instead.
+            scanHeader.Dock = DockStyle.None;
+            scanHeader.Anchor = AnchorStyles.Top | AnchorStyles.Left |
+                AnchorStyles.Right;
+            scanHeader.AutoSize = true;
+            scanHeader.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            root.Controls.Add(scanHeader, 0, 0);
 
             // ---- Section 1: target path + quick targets ----
             TableLayoutPanel targetSection = ScanSection("YaraTargetSection",
@@ -257,28 +285,24 @@ namespace Optimizer {
                 L("Type or browse to one folder/file, then press Scan Selected Target below. Quick targets start scanning immediately.",
                   "Gõ hoặc duyệt tới một thư mục/tệp, rồi bấm Quét mục tiêu đã chọn ở dưới. Mục tiêu nhanh bắt đầu quét ngay."),
                 2);
-            TableLayoutPanel pathGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 4,
-                RowCount = 1,
-                Margin = new Padding(0, 0, 0, Draw.SI(8)),
-                Padding = new Padding(0)
-            };
-            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            pathGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            // Wrapping flow row, not a 4-column grid: at narrow
+            // widths / high DPI the Browse buttons wrap below the
+            // textbox instead of pushing it (or themselves) off the
+            // card. MeasureScanLayout sizes the textbox to the
+            // remaining width on wide cards.
+            FlowLayoutPanel pathGrid = ScanFlowBar("YaraTargetPathRow");
+            pathGrid.Margin = new Padding(0, 0, 0, Draw.SI(8));
             Label pathLabel = PanelUi.Label(
                 L("Folder / file", "Thư mục / tệp"),
                 Typography.LabelPt, Typography.Weight.Semibold, false);
-            pathLabel.Margin = new Padding(0, Draw.SI(8), Draw.SI(10), 0);
+            pathLabel.Margin = new Padding(0, Draw.SI(8), Draw.SI(10), Draw.SI(4));
+            _pathLabel = pathLabel;
             _targetPathBox = new TextBox
             {
                 Name = "YaraTargetPath",
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-                MinimumSize = new Size(Draw.SI(160), 0),
+                Width = Draw.SI(320),
+                Height = Draw.SI(30),
+                MinimumSize = new Size(Draw.SI(160), Draw.SI(30)),
                 Font = Typography.GetMono(Typography.LabelPt, FontStyle.Regular),
                 Margin = new Padding(0, Draw.SI(3), Draw.SI(8), 0),
                 AccessibleName = L("Target folder or file path",
@@ -291,7 +315,8 @@ namespace Optimizer {
                 L("Browse Folder…", "Chọn thư mục…"), 140,
                 ButtonKind.Standard, BrowseTargetFolder);
             browseFolderBtn.Name = "YaraBrowseFolder";
-            browseFolderBtn.Margin = new Padding(0, 0, Draw.SI(8), 0);
+            browseFolderBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
+            _browseFolderBtn = browseFolderBtn;
             TipL(browseFolderBtn,
                 "What it does: opens a folder picker and fills the target path.\nClick: nothing is scanned until you press Scan Selected Target.",
                 "Là gì: mở hộp chọn thư mục và điền đường dẫn mục tiêu.\nKhi bấm: chưa quét gì đến khi bạn bấm Quét mục tiêu đã chọn.");
@@ -299,20 +324,20 @@ namespace Optimizer {
                 L("Browse File…", "Chọn tệp…"), 125,
                 ButtonKind.Standard, BrowseTargetFile);
             browseFileBtn.Name = "YaraBrowseFile";
-            browseFileBtn.Margin = new Padding(0);
+            browseFileBtn.Margin = new Padding(0, 0, 0, Draw.SI(4));
+            _browseFileBtn = browseFileBtn;
             TipL(browseFileBtn,
                 "What it does: opens a file picker and fills the target path.\nClick: nothing is scanned until you press Scan Selected Target.",
                 "Là gì: mở hộp chọn tệp và điền đường dẫn mục tiêu.\nKhi bấm: chưa quét gì đến khi bạn bấm Quét mục tiêu đã chọn.");
-            pathGrid.Controls.Add(pathLabel, 0, 0);
-            pathGrid.Controls.Add(_targetPathBox, 1, 0);
-            pathGrid.Controls.Add(browseFolderBtn, 2, 0);
-            pathGrid.Controls.Add(browseFileBtn, 3, 0);
+            pathGrid.Controls.AddRange(new Control[]
+            {
+                pathLabel, _targetPathBox, browseFolderBtn, browseFileBtn
+            });
             targetSection.Controls.Add(pathGrid, 0, 2);
 
             // Segmented quick targets: equal-width neutral buttons in a
             // wrapping row (never accent/red; only Scan is primary).
-            FlowLayoutPanel quickBar = PanelUi.Toolbar();
-            quickBar.Name = "YaraQuickTargets";
+            FlowLayoutPanel quickBar = ScanFlowBar("YaraQuickTargets");
             quickBar.Margin = new Padding(0);
             quickBar.Padding = new Padding(0);
             Label quickLabel = PanelUi.Label(
@@ -356,8 +381,7 @@ namespace Optimizer {
                 L("Options apply to folder/file, quick-target and Startup scans. A process scan checks that process memory.",
                   "Tùy chọn áp dụng cho quét thư mục/tệp, mục tiêu nhanh và Startup. Quét tiến trình kiểm tra bộ nhớ của tiến trình đó."),
                 4);
-            FlowLayoutPanel optionsBar = PanelUi.Toolbar();
-            optionsBar.Name = "YaraScanOptions";
+            FlowLayoutPanel optionsBar = ScanFlowBar("YaraScanOptions");
             optionsBar.Margin = new Padding(0, 0, 0, Draw.SI(6));
             optionsBar.Padding = new Padding(0);
             _recursiveChk = PanelUi.Check(
@@ -388,8 +412,7 @@ namespace Optimizer {
             });
             scanSection.Controls.Add(optionsBar, 0, 2);
 
-            FlowLayoutPanel actionBar = PanelUi.Toolbar();
-            actionBar.Name = "YaraScanActions";
+            FlowLayoutPanel actionBar = ScanFlowBar("YaraScanActions");
             actionBar.Margin = new Padding(0, 0, 0, Draw.SI(6));
             actionBar.Padding = new Padding(0);
             _scanBtn = PanelUi.Button(
@@ -424,7 +447,13 @@ namespace Optimizer {
             // honest verdict model (grey/amber/green/red), then the log.
             TableLayoutPanel statusGrid = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                // Anchored + AutoSize, never Dock=Fill in the
+                // section's AutoSize row (collapse root cause).
+                Dock = DockStyle.None,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left |
+                    AnchorStyles.Right,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 2,
                 RowCount = 1,
                 Margin = new Padding(0, 0, 0, Draw.SI(4)),
@@ -470,6 +499,10 @@ namespace Optimizer {
                   "Bấm đúp một tiến trình để quét bộ nhớ của nó. Trạng thái theo từng tiến trình và chỉ xanh lá sau khi tiến trình đó quét hoàn tất mà không khớp."),
                 1);
             processSection.RowStyles[2] = new RowStyle(SizeType.Percent, 100f);
+            // Only this card fills: its root row is Percent, so the
+            // list gets real height (why it alone stayed visible).
+            processSection.Dock = DockStyle.Fill;
+            processSection.AutoSize = false;
             processSection.Margin = new Padding(0);
             _lvProcesses = PanelUi.ListView(
                 new[] { "PID", L("Process", "Tiến trình"), L("Status", "Trạng thái"),
@@ -490,10 +523,12 @@ namespace Optimizer {
             root.Resize += (s, e) =>
             {
                 WrapScanLabels();
+                MeasureScanLayout();
                 AuditScanGeometry();
             };
             page.Controls.Add(root);
             WrapScanLabels();
+            MeasureScanLayout();
             return page;
         }
 
@@ -507,7 +542,24 @@ namespace Optimizer {
             TableLayoutPanel section = new TableLayoutPanel
             {
                 Name = name,
-                Dock = DockStyle.Fill,
+                // Root cause of the owner screenshot (headings +
+                // descriptions visible, every control in cards 1/2
+                // missing, process table fine): the cards and their
+                // content containers were Dock=Fill inside AutoSize
+                // TableLayout rows. A Dock=Fill child reports ~zero
+                // preferred height to an AutoSize row, so each card
+                // was allocated only title+description+padding and
+                // its controls were clipped inside; card 3 survived
+                // only because its root row is Percent. Same defect
+                // as License Commands rows (PROJECT_INSTRUCTIONS).
+                // Fix: anchored AutoSize cards + explicit measured
+                // MinimumSize per card/content row
+                // (MeasureScanLayout), never Dock=Fill here.
+                Dock = DockStyle.None,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left |
+                    AnchorStyles.Right,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
                 RowCount = 2 + contentRows,
                 Margin = new Padding(0, 0, 0, Draw.SI(10)),
@@ -574,6 +626,193 @@ namespace Optimizer {
             return group;
         }
 
+
+        // One wrapping content row inside a section card: anchored
+        // + AutoSize (PanelUi.Toolbar defaults to Dock=Fill, which
+        // collapses inside an AutoSize row), registered so
+        // MeasureScanLayout can allocate its real wrapped height.
+        FlowLayoutPanel ScanFlowBar(string name)
+        {
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            bar.Name = name;
+            bar.Dock = DockStyle.None;
+            bar.Anchor = AnchorStyles.Top | AnchorStyles.Left |
+                AnchorStyles.Right;
+            bar.AutoSize = true;
+            bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _scanFlowBars.Add(bar);
+            return bar;
+        }
+
+        // Preferred size of one control at a width cap: AutoSize
+        // controls measure their text, fixed controls keep their
+        // measured-at-creation size (buttons/numerics/textbox/log).
+        static Size PreferredAt(Control control, int widthCap)
+        {
+            if (control.AutoSize)
+                return control.GetPreferredSize(new Size(
+                    Math.Max(1, widthCap), 0));
+            return control.Size;
+        }
+
+        // Height a wrapping flow bar needs at this content width,
+        // simulating LeftToRight wrap with real child sizes and
+        // margins. This is the allocation the old AutoSize row
+        // failed to make for Dock=Fill bars.
+        static int FlowWrappedHeight(FlowLayoutPanel bar, int width)
+        {
+            int x = 0, rowHeight = 0, total = bar.Padding.Vertical;
+            foreach (Control child in bar.Controls)
+            {
+                if (!child.Visible) continue;
+                Size size = PreferredAt(child, width);
+                int w = size.Width + child.Margin.Horizontal;
+                int h = size.Height + child.Margin.Vertical;
+                if (x > 0 && x + w > width)
+                {
+                    total += rowHeight;
+                    x = 0;
+                    rowHeight = 0;
+                }
+                x += w;
+                if (h > rowHeight) rowHeight = h;
+            }
+            return total + rowHeight;
+        }
+
+        // Height one section content row needs at this width.
+        int ScanRowHeight(Control row, int width)
+        {
+            FlowLayoutPanel bar = row as FlowLayoutPanel;
+            if (bar != null) return FlowWrappedHeight(bar, width);
+            TableLayoutPanel grid = row as TableLayoutPanel;
+            if (grid != null)
+            {
+                int height = grid.Padding.Vertical;
+                foreach (Control child in grid.Controls)
+                {
+                    if (!child.Visible) continue;
+                    int cap = child == _scanStatus
+                        ? Math.Max(Draw.SI(200), width - Draw.SI(160))
+                        : width;
+                    int h = PreferredAt(child, cap).Height +
+                        child.Margin.Vertical;
+                    if (h + grid.Padding.Vertical > height)
+                        height = h + grid.Padding.Vertical;
+                }
+                return height;
+            }
+            return PreferredAt(row, width).Height;
+        }
+
+        // Allocate every card its measured height: content rows get
+        // an explicit MinimumSize (wrapped flow height / grid row /
+        // log height) and each card's MinimumSize is padding +
+        // title + wrapped description + content rows + margins.
+        // Runs on resize and on verdict-text change, so narrow,
+        // wide and DPI-scaled layouts all re-measure; the root
+        // AutoScrollMinSize makes short windows scroll vertically
+        // instead of clipping the process card.
+        void MeasureScanLayout()
+        {
+            if (_scanRoot == null || _scanMeasuring ||
+                _scanRoot.ClientSize.Width <= 0)
+                return;
+            _scanMeasuring = true;
+            try
+            {
+                // Reserve the vertical scrollbar so card content
+                // never slides under it (ColumnsPanel precedent).
+                int contentWidth = _scanRoot.ClientSize.Width -
+                    _scanRoot.Padding.Horizontal -
+                    SystemInformation.VerticalScrollBarWidth -
+                    Draw.SI(32);
+                if (contentWidth < Draw.SI(240))
+                    contentWidth = Draw.SI(240);
+
+                // Path textbox fills the wide-card remainder; when
+                // that remainder is too small the Browse buttons
+                // wrap below it instead of clipping.
+                if (_targetPathBox != null && _pathLabel != null &&
+                    _browseFolderBtn != null && _browseFileBtn != null)
+                {
+                    int siblings =
+                        PreferredAt(_pathLabel, contentWidth).Width +
+                        _pathLabel.Margin.Horizontal +
+                        _browseFolderBtn.Width +
+                        _browseFolderBtn.Margin.Horizontal +
+                        _browseFileBtn.Width +
+                        _browseFileBtn.Margin.Horizontal +
+                        _targetPathBox.Margin.Horizontal;
+                    int boxWidth = contentWidth - siblings;
+                    if (boxWidth < Draw.SI(160))
+                        boxWidth = Math.Max(Draw.SI(160),
+                            contentWidth -
+                            PreferredAt(_pathLabel, contentWidth).Width -
+                            _pathLabel.Margin.Horizontal -
+                            _targetPathBox.Margin.Horizontal);
+                    if (_targetPathBox.Width != boxWidth)
+                        _targetPathBox.Width = boxWidth;
+                }
+
+                int rootMinHeight = _scanRoot.Padding.Vertical;
+                foreach (TableLayoutPanel section in _scanSections)
+                {
+                    int cardHeight = section.Padding.Vertical;
+                    foreach (Control row in section.Controls)
+                    {
+                        if (!row.Visible) continue;
+                        int rowHeight;
+                        if (row == _lvProcesses)
+                        {
+                            rowHeight = Math.Max(
+                                _lvProcesses.MinimumSize.Height,
+                                Draw.SI(140));
+                        }
+                        else
+                        {
+                            rowHeight = ScanRowHeight(row, contentWidth);
+                            // Content containers (not title/desc
+                            // labels) also get the explicit minimum
+                            // so no AutoSize row can re-collapse.
+                            if (row is FlowLayoutPanel ||
+                                row is TableLayoutPanel ||
+                                row == _scanLog)
+                            {
+                                Size min = new Size(0, rowHeight);
+                                if (row.MinimumSize != min)
+                                    row.MinimumSize = min;
+                                if (row is FlowLayoutPanel)
+                                {
+                                    Size max = new Size(contentWidth, 0);
+                                    if (row.MaximumSize != max)
+                                        row.MaximumSize = max;
+                                }
+                            }
+                        }
+                        cardHeight += rowHeight + row.Margin.Vertical;
+                    }
+                    if (section.Dock != DockStyle.Fill)
+                    {
+                        Size min = new Size(0, cardHeight);
+                        if (section.MinimumSize != min)
+                            section.MinimumSize = min;
+                    }
+                    rootMinHeight += cardHeight + section.Margin.Vertical;
+                }
+                // Header row (first root child) measured, not assumed.
+                if (_scanRoot.Controls.Count > 0)
+                    rootMinHeight += PreferredAt(
+                        _scanRoot.Controls[0],
+                        contentWidth + Draw.SI(32)).Height +
+                        _scanRoot.Controls[0].Margin.Vertical;
+                Size scrollMin = new Size(0, rootMinHeight);
+                if (_scanRoot.AutoScrollMinSize != scrollMin)
+                    _scanRoot.AutoScrollMinSize = scrollMin;
+            }
+            finally { _scanMeasuring = false; }
+        }
+
         // Cap every wrapped scan label to the section-card content
         // width so AutoSize rows measure the real wrapped height.
         void WrapScanLabels()
@@ -607,9 +846,49 @@ namespace Optimizer {
             _scanGeometrySize = _scanRoot.ClientSize;
             int issues = PanelUi.AuditGeometry(_scanRoot, "Yara.ScanTargets",
                 line => AppLog.Warn("geometry", line));
+            // Per-control proof for the card-controls defect: every
+            // named card control with its visible bounds, plus
+            // visible/clipped counts (clipped = zero height or
+            // extending below its card). A regression to collapsed
+            // cards shows up here without needing a screenshot.
+            string[] names =
+            {
+                "YaraTargetPath", "YaraBrowseFolder", "YaraBrowseFile",
+                "YaraQuickDownloads", "YaraQuickTemp",
+                "YaraQuickStartup", "YaraRefreshProcesses",
+                "YaraRecursive", "YaraTimeoutSeconds",
+                "YaraSkipFilesMb", "YaraScanSelectedTarget",
+                "YaraCancelScan", "YaraScanStatus", "YaraScanLog",
+                "YaraProcessList"
+            };
+            int visible = 0, clipped = 0;
+            StringBuilder detail = new StringBuilder();
+            foreach (string name in names)
+            {
+                Control[] found = _scanRoot.Controls.Find(name, true);
+                if (found.Length == 0)
+                {
+                    clipped++;
+                    detail.Append(name).Append("=missing ");
+                    continue;
+                }
+                Control control = found[0];
+                bool shown = control.Visible && control.Height > 0 &&
+                    control.Width > 0;
+                bool inside = control.Parent == null ||
+                    control.Bottom <= control.Parent.ClientSize.Height +
+                        Math.Max(2, Draw.SI(2));
+                if (shown && inside) visible++; else clipped++;
+                detail.Append(name).Append("=")
+                    .Append(control.Bounds.ToString())
+                    .Append(shown && inside ? " " : " CLIPPED ");
+            }
             AppLog.Info("yara", "scan-targets geometry size=" +
                 _scanRoot.ClientSize.Width + "x" + _scanRoot.ClientSize.Height +
-                " sections=" + _scanSections.Count + " issues=" + issues);
+                " sections=" + _scanSections.Count + " issues=" + issues +
+                " cardControls=" + names.Length +
+                " visible=" + visible + " clipped=" + clipped +
+                " " + detail.ToString().TrimEnd());
         }
 
         // PanelUi.ApplyTheme resets containers to WindowBg; restore
