@@ -11,7 +11,7 @@ namespace Optimizer {
     /// embedded JPEG images are dependency-free (PdfToolsHelper); merge
     /// uses PdfEngine (PDFsharp-GDI pinned to the MIT 6.2.4 release).
     /// Page tools, protection, stamps and compression also use
-    /// PdfEngine. OCR and PDF-to-image rendering are a later phase.
+    /// PdfEngine, including writing/annotation tools.
     /// </summary>
     public sealed class PdfToolsPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
@@ -37,6 +37,11 @@ namespace Optimizer {
         FluentButton _watermarkBtn;
         FluentButton _pageNumbersBtn;
         FluentButton _compressBtn;
+        FluentButton _addTextBtn;
+        FluentButton _highlightBtn;
+        FluentButton _shapeBtn;
+        FluentButton _noteBtn;
+        FluentButton _signatureBtn;
         FluentButton _cancelBtn;
         CancellationTokenSource _cts;
         bool _busy;
@@ -54,7 +59,7 @@ namespace Optimizer {
         void BuildUi()
         {
             Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8));
-            TableLayoutPanel root = PanelUi.Rows(42, 42, 42, 42, 0, 30);
+            TableLayoutPanel root = PanelUi.Rows(42, 42, 42, 42, 42, 0, 30);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
             _infoBtn = PanelUi.Button(I18n.T("PDF Info..."), 150, ButtonKind.Primary, PickPdfInfo);
@@ -177,6 +182,42 @@ namespace Optimizer {
                   _pageNumbersBtn, _compressBtn });
             root.Controls.Add(bar4, 0, 3);
 
+            FlowLayoutPanel bar5 = PanelUi.Toolbar();
+            _addTextBtn = PanelUi.Button(I18n.T("Add Text..."), 150,
+                ButtonKind.Standard, PickAddText);
+            _highlightBtn = PanelUi.Button(I18n.T("Highlight Area..."), 190,
+                ButtonKind.Standard, PickHighlight);
+            _shapeBtn = PanelUi.Button(I18n.T("Draw Shape..."), 170,
+                ButtonKind.Standard, PickShape);
+            _noteBtn = PanelUi.Button(I18n.T("Sticky Note..."), 170,
+                ButtonKind.Standard, PickStickyNote);
+            _signatureBtn = PanelUi.Button(I18n.T("Signature Stamp..."), 210,
+                ButtonKind.Standard, PickSignature);
+            Hover(_addTextBtn,
+                "What it does: writes text onto a chosen page at a preset position, burned into the page. Vietnamese text is supported.\n" +
+                "Caution: burned-in text cannot be edited later. The original is never modified.",
+                "Viết chữ lên trang đã chọn ở vị trí đặt sẵn, in cứng vào trang. Hỗ trợ tiếng Việt. Chữ đã in cứng không sửa lại được. Tệp gốc không bị sửa.");
+            Hover(_highlightBtn,
+                "What it does: highlights a page area with a translucent rectangle, or underlines/strikes through an area.\n" +
+                "Caution: this marks a region you specify; it does not select underlying text. The original is never modified.",
+                "Tô sáng một vùng trang bằng hình chữ nhật bán trong suốt, hoặc gạch chân/gạch ngang vùng đó. Đây là đánh dấu vùng bạn chỉ định, không chọn chữ bên dưới. Tệp gốc không bị sửa.");
+            Hover(_shapeBtn,
+                "What it does: draws a rectangle, ellipse, line, arrow, check or cross on a chosen page.\n" +
+                "Caution: shapes are burned into the page. The original is never modified.",
+                "Vẽ hình chữ nhật, elip, đường thẳng, mũi tên, dấu tích hoặc dấu chéo lên trang đã chọn. Hình được in cứng vào trang.");
+            Hover(_noteBtn,
+                "What it does: adds a sticky-note annotation that readers can open, edit or delete.\n" +
+                "Caution: some readers hide annotations by default. The original is never modified.",
+                "Thêm ghi chú dính mà trình đọc có thể mở, sửa hoặc xóa. Một số trình đọc ẩn chú thích theo mặc định.");
+            Hover(_signatureBtn,
+                "What it does: stamps a PNG/JPG signature image onto a chosen page at a preset position.\n" +
+                "Caution: this is a picture of a signature, not a cryptographic digital signature. The original is never modified.",
+                "Đóng dấu ảnh chữ ký PNG/JPG lên trang đã chọn. Đây là hình ảnh chữ ký, không phải chữ ký số mật mã.");
+            bar5.Controls.AddRange(new Control[]
+                { _addTextBtn, _highlightBtn, _shapeBtn,
+                  _noteBtn, _signatureBtn });
+            root.Controls.Add(bar5, 0, 4);
+
             TableLayoutPanel split = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -201,16 +242,18 @@ namespace Optimizer {
                 "- Compress: embedded JPEG images downscaled/re-encoded\r\n" +
                 "  (Balanced/Strong/Maximum, optional target size). Images\r\n" +
                 "  with transparency or non-JPEG formats stay untouched.\r\n" +
+                "- Write: add text (Vietnamese OK), highlight area,\r\n" +
+                "  underline/strikethrough, shapes, sticky notes,\r\n" +
+                "  signature image stamp.\r\n" +
                 "- PDF Info, Images to PDF, Extract JPEG, drag and drop.\r\n\r\n" +
-                "Not offered yet: OCR and PDF-to-image rendering (later\r\n" +
-                "phase). Originals are never modified and existing files\r\n" +
-                "are never overwritten.""));
+                "Originals are never modified and existing files are\r\n" +
+                "never overwritten.""));
             split.Controls.Add(_output, 1, 0);
-            root.Controls.Add(split, 0, 4);
+            root.Controls.Add(split, 0, 5);
 
             _status = PanelUi.Label(I18n.T("Ready. Originals are never modified or overwritten."),
                 9.5f, Typography.Weight.Regular, true);
-            root.Controls.Add(_status, 0, 5);
+            root.Controls.Add(_status, 0, 6);
             Controls.Add(root);
             WireDragDrop(this);
             WireDragDrop(_imageList);
@@ -241,6 +284,11 @@ namespace Optimizer {
             _watermarkBtn.Enabled = !busy;
             _pageNumbersBtn.Enabled = !busy;
             _compressBtn.Enabled = !busy;
+            _addTextBtn.Enabled = !busy;
+            _highlightBtn.Enabled = !busy;
+            _shapeBtn.Enabled = !busy;
+            _noteBtn.Enabled = !busy;
+            _signatureBtn.Enabled = !busy;
             _addImagesBtn.Enabled = !busy;
             _removeImageBtn.Enabled = !busy;
             _clearImagesBtn.Enabled = !busy;
@@ -1174,6 +1222,231 @@ namespace Optimizer {
         {
             return (bytes / 1024.0).ToString("0",
                 System.Globalization.CultureInfo.InvariantCulture) + " KB";
+        }
+
+        // ---- Writing / annotation tools ----
+
+        bool ParsePageNumber(string text, out int page)
+        {
+            page = 0;
+            if (!int.TryParse((text ?? string.Empty).Trim(), out page) ||
+                page < 1)
+            {
+                _status.Text = I18n.T("Enter a valid page number.");
+                return false;
+            }
+            return true;
+        }
+
+        async void PickAddText()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to write text into");
+            if (input == null) return;
+            int count = await PageCountOrReport(input);
+            if (count < 0) return;
+            string pageText = PromptText(I18n.T("Add Text..."),
+                "Page number (PDF has " + count + " page(s)):", "1");
+            if (pageText == null) return;
+            int page;
+            if (!ParsePageNumber(pageText, out page)) return;
+            string text = PromptText(I18n.T("Add Text..."),
+                "Text to write (Vietnamese supported):", string.Empty);
+            if (text == null || text.Trim().Length == 0) return;
+            string position = PromptText(I18n.T("Add Text..."),
+                "Position: top-left, top-center, top-right, middle-center, " +
+                "bottom-left, bottom-center or bottom-right.",
+                "bottom-right");
+            if (position == null) return;
+            string sizeText = PromptText(I18n.T("Add Text..."),
+                "Font size (6-72):", "14");
+            if (sizeText == null) return;
+            double fontSize;
+            if (!double.TryParse(sizeText.Trim(), out fontSize))
+                fontSize = 14;
+            string color = PromptText(I18n.T("Add Text..."),
+                "Color: black, red, blue, green or orange.", "black");
+            if (color == null) return;
+            string output = PickSavePdf(
+                "Save PDF with text (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_text.pdf");
+            if (output == null) return;
+            RunPageJob("Writing text...",
+                token => PdfEngine.AddTextBox(input, output, page, text,
+                    position, fontSize, color, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Text written. Open it once to verify before sending.",
+                "Writing text did not complete.");
+        }
+
+        async void PickHighlight()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to highlight an area in");
+            if (input == null) return;
+            int count = await PageCountOrReport(input);
+            if (count < 0) return;
+            string pageText = PromptText(I18n.T("Highlight Area..."),
+                "Page number (PDF has " + count + " page(s)):", "1");
+            if (pageText == null) return;
+            int page;
+            if (!ParsePageNumber(pageText, out page)) return;
+            string mode = PromptText(I18n.T("Highlight Area..."),
+                "Mode: highlight, underline or strikethrough. " +
+                "This marks an area; it does not select underlying text.",
+                "highlight");
+            if (mode == null) return;
+            string area = PromptText(I18n.T("Highlight Area..."),
+                "Area as fractions of the page: x,y,width,height " +
+                "(0-1, from top-left). Example: 0.1,0.2,0.8,0.05",
+                "0.1,0.2,0.8,0.05");
+            if (area == null) return;
+            string[] parts = area.Split(',');
+            double[] values = new double[4];
+            bool ok = parts.Length == 4;
+            for (int i = 0; ok && i < 4; i++)
+                ok = double.TryParse(parts[i].Trim(),
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out values[i]);
+            if (!ok)
+            {
+                _status.Text = I18n.T(
+                    "Area must be four numbers such as 0.1,0.2,0.8,0.05.");
+                return;
+            }
+            string color = PromptText(I18n.T("Highlight Area..."),
+                "Color: yellow, red, blue, green or orange.", "yellow");
+            if (color == null) return;
+            string output = PickSavePdf(
+                "Save marked PDF (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_marked.pdf");
+            if (output == null) return;
+            RunPageJob("Marking area...",
+                token => PdfEngine.HighlightArea(input, output, page, mode,
+                    values[0], values[1], values[2], values[3], color, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Area marked. Open it once to verify before sending.",
+                "Marking did not complete.");
+        }
+
+        async void PickShape()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to draw on");
+            if (input == null) return;
+            int count = await PageCountOrReport(input);
+            if (count < 0) return;
+            string pageText = PromptText(I18n.T("Draw Shape..."),
+                "Page number (PDF has " + count + " page(s)):", "1");
+            if (pageText == null) return;
+            int page;
+            if (!ParsePageNumber(pageText, out page)) return;
+            string shape = PromptText(I18n.T("Draw Shape..."),
+                "Shape: rectangle, ellipse, line, arrow, check or cross.",
+                "rectangle");
+            if (shape == null) return;
+            string position = PromptText(I18n.T("Draw Shape..."),
+                "Position: top-left, top-center, top-right, middle-center, " +
+                "bottom-left, bottom-center or bottom-right.",
+                "bottom-right");
+            if (position == null) return;
+            string sizeText = PromptText(I18n.T("Draw Shape..."),
+                "Size (width in points, 10-400):", "120");
+            if (sizeText == null) return;
+            double size;
+            if (!double.TryParse(sizeText.Trim(), out size)) size = 120;
+            string color = PromptText(I18n.T("Draw Shape..."),
+                "Color: black, red, blue, green or orange.", "red");
+            if (color == null) return;
+            string output = PickSavePdf(
+                "Save PDF with shape (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_shape.pdf");
+            if (output == null) return;
+            RunPageJob("Drawing shape...",
+                token => PdfEngine.DrawShape(input, output, page, shape,
+                    position, size, color, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Shape drawn. Open it once to verify before sending.",
+                "Drawing did not complete.");
+        }
+
+        async void PickStickyNote()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to add a note to");
+            if (input == null) return;
+            int count = await PageCountOrReport(input);
+            if (count < 0) return;
+            string pageText = PromptText(I18n.T("Sticky Note..."),
+                "Page number (PDF has " + count + " page(s)):", "1");
+            if (pageText == null) return;
+            int page;
+            if (!ParsePageNumber(pageText, out page)) return;
+            string title = PromptText(I18n.T("Sticky Note..."),
+                "Note title:", "Note");
+            if (title == null) return;
+            string contents = PromptText(I18n.T("Sticky Note..."),
+                "Note text:", string.Empty);
+            if (contents == null || contents.Trim().Length == 0) return;
+            string position = PromptText(I18n.T("Sticky Note..."),
+                "Position: top-left, top-right, bottom-left or bottom-right.",
+                "top-right");
+            if (position == null) return;
+            string output = PickSavePdf(
+                "Save PDF with note (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_note.pdf");
+            if (output == null) return;
+            RunPageJob("Adding note...",
+                token => PdfEngine.AddStickyNote(input, output, page, title,
+                    contents, position, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Note added. Open it once to verify before sending.",
+                "Adding note did not complete.");
+        }
+
+        async void PickSignature()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to stamp a signature on");
+            if (input == null) return;
+            int count = await PageCountOrReport(input);
+            if (count < 0) return;
+            string imagePath;
+            using (OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = "Images (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg|All files (*.*)|*.*",
+                Title = "Select a signature image (PNG with transparency works best)"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                imagePath = ofd.FileName;
+            }
+            string pageText = PromptText(I18n.T("Signature Stamp..."),
+                "Page number (PDF has " + count + " page(s)):", "1");
+            if (pageText == null) return;
+            int page;
+            if (!ParsePageNumber(pageText, out page)) return;
+            string position = PromptText(I18n.T("Signature Stamp..."),
+                "Position: top-left, top-center, top-right, middle-center, " +
+                "bottom-left, bottom-center or bottom-right.",
+                "bottom-right");
+            if (position == null) return;
+            string widthText = PromptText(I18n.T("Signature Stamp..."),
+                "Width in points (30-500; 72 points = 1 inch):", "180");
+            if (widthText == null) return;
+            double width;
+            if (!double.TryParse(widthText.Trim(), out width)) width = 180;
+            string output = PickSavePdf(
+                "Save signed PDF (existing files are never overwritten)",
+                Path.GetFileNameWithoutExtension(input) + "_signed.pdf");
+            if (output == null) return;
+            RunPageJob("Stamping signature...",
+                token => PdfEngine.StampImage(input, output, page, imagePath,
+                    position, width, token,
+                    line => PanelUi.AppendLog(_output, line)),
+                "Signature stamped. Open it once to verify before sending.",
+                "Stamping did not complete.");
         }
 
         // Drag-and-drop: PDFs merge (2+) or inspect (1); images join the queue.

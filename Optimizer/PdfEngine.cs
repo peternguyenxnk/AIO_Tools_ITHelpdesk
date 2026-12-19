@@ -788,8 +788,7 @@ namespace Optimizer {
                                 PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
                         {
                             PdfSharp.Drawing.XFont font =
-                                new PdfSharp.Drawing.XFont("Arial", fontSize,
-                                    PdfSharp.Drawing.XFontStyleEx.Bold);
+                                UnicodeFont(fontSize, true);
                             PdfSharp.Drawing.XSolidBrush brush =
                                 new PdfSharp.Drawing.XSolidBrush(
                                     PdfSharp.Drawing.XColor.FromArgb(80, 200, 30, 30));
@@ -846,7 +845,7 @@ namespace Optimizer {
                                 PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
                         {
                             PdfSharp.Drawing.XFont font =
-                                new PdfSharp.Drawing.XFont("Arial", 10);
+                                UnicodeFont(10, false);
                             PdfSharp.Drawing.XSolidBrush brush =
                                 new PdfSharp.Drawing.XSolidBrush(
                                     PdfSharp.Drawing.XColor.FromArgb(90, 90, 90));
@@ -1214,6 +1213,314 @@ namespace Optimizer {
                     return output.ToArray();
                 }
             }
+        }
+
+        // ---- Writing / annotation tools ----
+
+        // Preset anchor point (top-left origin, points) for stamps.
+        static void AnchorPoint(string position, double pageWidth,
+            double pageHeight, double itemWidth, double itemHeight,
+            out double x, out double y)
+        {
+            string pos = (position ?? "bottom-right").Trim().ToLowerInvariant();
+            double margin = 36;
+            if (pos.Contains("left")) x = margin;
+            else if (pos.Contains("center")) x = (pageWidth - itemWidth) / 2;
+            else x = pageWidth - margin - itemWidth;
+            if (pos.Contains("top")) y = margin;
+            else if (pos.Contains("middle")) y = (pageHeight - itemHeight) / 2;
+            else y = pageHeight - margin - itemHeight;
+            if (x < 0) x = 0;
+            if (y < 0) y = 0;
+        }
+
+        static PdfSharp.Drawing.XFont UnicodeFont(double size, bool bold)
+        {
+            // Unicode encoding so Vietnamese diacritics render; Arial on
+            // Windows covers Vietnamese and PDFsharp embeds a subset.
+            return new PdfSharp.Drawing.XFont("Arial", size,
+                bold ? PdfSharp.Drawing.XFontStyleEx.Bold
+                     : PdfSharp.Drawing.XFontStyleEx.Regular,
+                new PdfSharp.Drawing.XPdfFontOptions(
+                    PdfSharp.Pdf.PdfFontEncoding.Unicode));
+        }
+
+        static PdfSharp.Drawing.XColor ParseColor(string name, int alpha)
+        {
+            switch ((name ?? "black").Trim().ToLowerInvariant())
+            {
+                case "red": return PdfSharp.Drawing.XColor.FromArgb(alpha, 200, 30, 30);
+                case "blue": return PdfSharp.Drawing.XColor.FromArgb(alpha, 30, 80, 200);
+                case "green": return PdfSharp.Drawing.XColor.FromArgb(alpha, 20, 140, 60);
+                case "yellow": return PdfSharp.Drawing.XColor.FromArgb(alpha, 250, 220, 40);
+                case "orange": return PdfSharp.Drawing.XColor.FromArgb(alpha, 240, 140, 20);
+                case "white": return PdfSharp.Drawing.XColor.FromArgb(alpha, 255, 255, 255);
+                default: return PdfSharp.Drawing.XColor.FromArgb(alpha, 0, 0, 0);
+            }
+        }
+
+        /// <summary>
+        /// Burns a text box onto one page (1-based) at a preset position
+        /// (top-left, top-center, top-right, middle-center, bottom-left,
+        /// bottom-center, bottom-right). Supports Vietnamese text.
+        /// </summary>
+        internal static PageResult AddTextBox(string inputPath,
+            string outputPath, int pageNumber, string text,
+            string position, double fontSize, string color,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Enter the text to write." };
+            if (fontSize < 6) fontSize = 6;
+            if (fontSize > 72) fontSize = 72;
+            return ModifyPdf(inputPath, outputPath, "Writing text",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    using (PdfSharp.Drawing.XGraphics gfx =
+                        PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                            PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                    {
+                        PdfSharp.Drawing.XFont font =
+                            UnicodeFont(fontSize, false);
+                        PdfSharp.Drawing.XSize size =
+                            gfx.MeasureString(text, font);
+                        double x, y;
+                        AnchorPoint(position, page.Width.Point,
+                            page.Height.Point, size.Width, size.Height,
+                            out x, out y);
+                        gfx.DrawString(text, font,
+                            new PdfSharp.Drawing.XSolidBrush(
+                                ParseColor(color, 255)), x, y + size.Height);
+                    }
+                    if (progress != null)
+                        progress("Wrote text on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>
+        /// Highlights an area of one page with a translucent rectangle
+        /// (mode "highlight"), or draws an underline / strikethrough
+        /// line across the area. This marks a region; it does not
+        /// select underlying text (that needs a text-extraction engine).
+        /// Area is given as fractions of page width/height (0-1):
+        /// x, y from the top-left, plus width and height.
+        /// </summary>
+        internal static PageResult HighlightArea(string inputPath,
+            string outputPath, int pageNumber, string mode,
+            double xFraction, double yFraction,
+            double widthFraction, double heightFraction, string color,
+            CancellationToken token, Action<string> progress)
+        {
+            return ModifyPdf(inputPath, outputPath, "Marking area",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    double w = page.Width.Point;
+                    double h = page.Height.Point;
+                    double x = Clamp01(xFraction) * w;
+                    double y = Clamp01(yFraction) * h;
+                    double width = Math.Max(4, Clamp01(widthFraction) * w);
+                    double height = Math.Max(3, Clamp01(heightFraction) * h);
+                    string m = (mode ?? "highlight").Trim().ToLowerInvariant();
+                    using (PdfSharp.Drawing.XGraphics gfx =
+                        PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                            PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                    {
+                        if (m == "underline" || m == "strikethrough")
+                        {
+                            double lineY = m == "underline"
+                                ? y + height : y + height / 2;
+                            PdfSharp.Drawing.XPen pen =
+                                new PdfSharp.Drawing.XPen(
+                                    ParseColor(color, 255), 1.6);
+                            gfx.DrawLine(pen, x, lineY, x + width, lineY);
+                        }
+                        else
+                        {
+                            PdfSharp.Drawing.XSolidBrush brush =
+                                new PdfSharp.Drawing.XSolidBrush(
+                                    ParseColor(
+                                        string.IsNullOrEmpty(color)
+                                            ? "yellow" : color, 90));
+                            gfx.DrawRectangle(brush, x, y, width, height);
+                        }
+                    }
+                    if (progress != null)
+                        progress("Marked area on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        static double Clamp01(double value)
+        {
+            if (double.IsNaN(value) || value < 0) return 0;
+            if (value > 1) return 1;
+            return value;
+        }
+
+        /// <summary>
+        /// Draws a simple shape on one page at a preset position:
+        /// rectangle, ellipse, line, arrow, check or cross.
+        /// Size is the shape width in points.
+        /// </summary>
+        internal static PageResult DrawShape(string inputPath,
+            string outputPath, int pageNumber, string shape,
+            string position, double size, string color,
+            CancellationToken token, Action<string> progress)
+        {
+            if (size < 10) size = 10;
+            if (size > 400) size = 400;
+            return ModifyPdf(inputPath, outputPath, "Drawing shape",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    double x, y;
+                    AnchorPoint(position, page.Width.Point,
+                        page.Height.Point, size, size * 0.7, out x, out y);
+                    string s = (shape ?? "rectangle").Trim().ToLowerInvariant();
+                    using (PdfSharp.Drawing.XGraphics gfx =
+                        PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                            PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                    {
+                        PdfSharp.Drawing.XPen pen =
+                            new PdfSharp.Drawing.XPen(ParseColor(color, 255), 2);
+                        if (s == "ellipse")
+                            gfx.DrawEllipse(pen, x, y, size, size * 0.7);
+                        else if (s == "line")
+                            gfx.DrawLine(pen, x, y + size * 0.35,
+                                x + size, y + size * 0.35);
+                        else if (s == "arrow")
+                        {
+                            double midY = y + size * 0.35;
+                            gfx.DrawLine(pen, x, midY, x + size, midY);
+                            gfx.DrawLine(pen, x + size, midY,
+                                x + size - 12, midY - 7);
+                            gfx.DrawLine(pen, x + size, midY,
+                                x + size - 12, midY + 7);
+                        }
+                        else if (s == "check")
+                        {
+                            gfx.DrawLine(pen, x, y + size * 0.4,
+                                x + size * 0.35, y + size * 0.7);
+                            gfx.DrawLine(pen, x + size * 0.35, y + size * 0.7,
+                                x + size, y);
+                        }
+                        else if (s == "cross")
+                        {
+                            gfx.DrawLine(pen, x, y, x + size, y + size * 0.7);
+                            gfx.DrawLine(pen, x + size, y, x, y + size * 0.7);
+                        }
+                        else
+                            gfx.DrawRectangle(pen, x, y, size, size * 0.7);
+                    }
+                    if (progress != null)
+                        progress("Drew " + s + " on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>Adds a sticky-note (text) annotation to one page.</summary>
+        internal static PageResult AddStickyNote(string inputPath,
+            string outputPath, int pageNumber, string title, string contents,
+            string position,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(contents))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Enter the note text." };
+            return ModifyPdf(inputPath, outputPath, "Adding note",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    double x, y;
+                    AnchorPoint(position, page.Width.Point,
+                        page.Height.Point, 24, 24, out x, out y);
+                    PdfSharp.Pdf.Annotations.PdfTextAnnotation note =
+                        new PdfSharp.Pdf.Annotations.PdfTextAnnotation();
+                    note.Title = string.IsNullOrWhiteSpace(title)
+                        ? "Note" : title;
+                    note.Contents = contents;
+                    note.Icon = PdfSharp.Pdf.Annotations
+                        .PdfTextAnnotationIcon.Comment;
+                    // Annotation rectangles use PDF coordinates
+                    // (origin bottom-left).
+                    note.Rectangle = new PdfRectangle(
+                        new PdfSharp.Drawing.XPoint(x,
+                            page.Height.Point - y - 24),
+                        new PdfSharp.Drawing.XSize(24, 24));
+                    page.Annotations.Add(note);
+                    if (progress != null)
+                        progress("Added note on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>
+        /// Stamps a PNG/JPG signature image onto one page at a preset
+        /// position, scaled to the given width in points.
+        /// </summary>
+        internal static PageResult StampImage(string inputPath,
+            string outputPath, int pageNumber, string imagePath,
+            string position, double widthPoints,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Signature image not found: " + imagePath };
+            if (widthPoints < 30) widthPoints = 30;
+            if (widthPoints > 500) widthPoints = 500;
+            return ModifyPdf(inputPath, outputPath, "Stamping image",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    using (PdfSharp.Drawing.XImage image =
+                        PdfSharp.Drawing.XImage.FromFile(imagePath))
+                    {
+                        double height = widthPoints * image.PixelHeight /
+                            Math.Max(1, image.PixelWidth);
+                        double x, y;
+                        AnchorPoint(position, page.Width.Point,
+                            page.Height.Point, widthPoints, height,
+                            out x, out y);
+                        using (PdfSharp.Drawing.XGraphics gfx =
+                            PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                                PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                        {
+                            gfx.DrawImage(image, x, y, widthPoints, height);
+                        }
+                    }
+                    if (progress != null)
+                        progress("Stamped image on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
         }
 
     }
