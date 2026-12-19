@@ -56,6 +56,9 @@ namespace Optimizer {
         ListBox _vaultList;
         List<LicenseKeyVault.Entry> _vaultEntries = new List<LicenseKeyVault.Entry>();
         TableLayoutPanel _commandRowsHost;
+        Panel _commandScroll;
+        Label _commandIntro;
+        int _commandRowCount;
         Label _osppStatus;
         readonly List<Panel> _commandRowPanels = new List<Panel>();
         readonly List<Label> _riskBadges = new List<Label>();
@@ -475,6 +478,8 @@ namespace Optimizer {
             cell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Label label = PanelUi.Label(labelText, Typography.LabelPt,
                 Typography.Weight.Semibold, false);
+            label.Dock = DockStyle.Fill;
+            label.AutoSize = false;
             label.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
             cell.Controls.Add(label, 0, 0);
             return cell;
@@ -707,7 +712,7 @@ namespace Optimizer {
                 ColumnCount = 1,
                 RowCount = 4,
                 Margin = new Padding(0),
-                Padding = new Padding(0)
+                Padding = new Padding(Draw.SI(20), Draw.SI(12), Draw.SI(20), Draw.SI(12))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -715,7 +720,7 @@ namespace Optimizer {
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            root.Controls.Add(Explain(L(
+            _commandIntro = Explain(L(
                 "COPY-ONLY: left-click a command row to copy the exact command to the " +
                 "clipboard. This app never runs it and never opens CMD/PowerShell for you - " +
                 "paste it into your own elevated CMD (Windows/Office rows) or PowerShell " +
@@ -729,7 +734,11 @@ namespace Optimizer {
                 "PowerShell (dòng PowerShell) của mình rồi tự nhấn Enter. Giá trị trong các ô " +
                 "bên dưới được kiểm tra và thay vào lệnh đã sao chép; giá trị thiếu/sai sẽ " +
                 "chặn sao chép. Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập - không " +
-                "bao giờ dùng KMS công cộng.")), 0, 0);
+                "bao giờ dùng KMS công cộng."));
+            _commandIntro.Dock = DockStyle.Fill;
+            _commandIntro.AutoSize = false;
+            _commandIntro.Height = Draw.SI(54);
+            root.Controls.Add(_commandIntro, 0, 0);
 
             // Top fields: substituted into the copied command after
             // validation (no prompt dialog, no auto-run).
@@ -741,9 +750,9 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(2)),
                 Padding = new Padding(0)
             };
-            inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38f));
-            inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));
-            inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 12f));
+            inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
+            inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
+            inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 14f));
             inputs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18f));
             inputs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             inputs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -782,23 +791,30 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
-                Margin = new Padding(0)
+                Margin = new Padding(0),
+                Padding = new Padding(0)
             };
+            _commandScroll = scroll;
             _commandRowsHost = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
                 Margin = new Padding(0),
-                Padding = new Padding(0, 0, Draw.SI(4), 0)
+                Padding = new Padding(0)
             };
             _commandRowsHost.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             scroll.Controls.Add(_commandRowsHost);
             scroll.Resize += (s, e) =>
             {
-                int w = Math.Max(Draw.SI(320),
-                    scroll.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+                int w = Math.Max(Draw.SI(280),
+                    scroll.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Draw.SI(4));
                 if (_commandRowsHost.Width != w) _commandRowsHost.Width = w;
-                UpdateWrapWidths(w - Draw.SI(24));
+                if (_commandIntro != null)
+                    _commandIntro.MaximumSize = new Size(Math.Max(Draw.SI(280), w), 0);
+                UpdateWrapWidths(Math.Max(Draw.SI(240), w - Draw.SI(36)));
+                LogCommandGeometry("resize");
             };
             root.Controls.Add(scroll, 0, 3);
 
@@ -837,7 +853,21 @@ namespace Optimizer {
             _riskBadges.Clear();
             int row = 0;
             string currentGroup = string.Empty;
-            foreach (LicenseAdminHelper.CommandDef def in LicenseAdminHelper.Catalog())
+            List<LicenseAdminHelper.CommandDef> catalog =
+                LicenseAdminHelper.Catalog();
+            int winCount = 0, psCount = 0, officeCount = 0;
+            foreach (LicenseAdminHelper.CommandDef item in catalog)
+            {
+                if (item.Group == "Windows") winCount++;
+                else if (item.Group == "PowerShell") psCount++;
+                else if (item.Group == "Office") officeCount++;
+            }
+            AppLog.Info("license", "command catalog count=" + catalog.Count +
+                " windows=" + winCount + " powershell=" + psCount +
+                " office=" + officeCount + " first=" +
+                (catalog.Count > 0 ? catalog[0].Id : "none") + " last=" +
+                (catalog.Count > 0 ? catalog[catalog.Count - 1].Id : "none"));
+            foreach (LicenseAdminHelper.CommandDef def in catalog)
             {
                 string groupKey = def.Group + "|" + def.Category;
                 if (groupKey != currentGroup)
@@ -846,7 +876,10 @@ namespace Optimizer {
                     Label header = PanelUi.Label(
                         GroupHeaderText(def.Group, def.Category),
                         Typography.SectionPt, Typography.Weight.Semibold, false);
-                    header.Margin = new Padding(0, Draw.SI(10), 0, Draw.SI(4));
+                    header.Dock = DockStyle.Fill;
+                    header.AutoSize = false;
+                    header.TextAlign = ContentAlignment.BottomLeft;
+                    header.Margin = new Padding(0, Draw.SI(6), 0, Draw.SI(4));
                     AddCommandRow(header, row++);
                     if (def.Group == "Office" && def.Category == "Check" &&
                         LicenseAdminHelper.FindOspp().Length == 0)
@@ -859,15 +892,49 @@ namespace Optimizer {
                 AddCommandRow(BuildCommandRow(def), row++);
             }
             _commandRowsHost.RowCount = row;
-            _commandRowsHost.ResumeLayout();
+            _commandRowCount = _commandRowPanels.Count;
+            _commandRowsHost.ResumeLayout(true);
+            _commandRowsHost.PerformLayout();
+            LogCommandGeometry("build");
             if (_osppStatus != null) _osppStatus.Text = OsppStatusText();
             ApplyTheme(ThemeManager.Current);
         }
 
         void AddCommandRow(Control control, int row)
         {
-            _commandRowsHost.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            // Explicit heights: a Dock=Fill panel inside an AutoSize
+            // table row collapses to zero height (owner screenshot
+            // b20261219.0924.52: heading visible, rows invisible).
+            int height = control is Panel ? Draw.SI(64) : Draw.SI(34);
+            control.Height = height;
+            control.MinimumSize = new Size(0, height);
+            _commandRowsHost.RowStyles.Add(
+                new RowStyle(SizeType.Absolute, height));
             _commandRowsHost.Controls.Add(control, 0, row);
+        }
+
+        void LogCommandGeometry(string stage)
+        {
+            try
+            {
+                int firstHeight = _commandRowPanels.Count > 0
+                    ? _commandRowPanels[0].Height : 0;
+                int visibleRows = 0;
+                foreach (Panel rowPanel in _commandRowPanels)
+                    if (rowPanel.Visible && rowPanel.Enabled &&
+                        rowPanel.Height > 0 && rowPanel.Width > 0)
+                        visibleRows++;
+                AppLog.Info("license", "command geometry " + stage +
+                    " rows=" + _commandRowCount +
+                    " host=" + (_commandRowsHost == null ? "null"
+                        : _commandRowsHost.Width + "x" + _commandRowsHost.Height) +
+                    " scroll=" + (_commandScroll == null ? "null"
+                        : _commandScroll.ClientSize.Width + "x" +
+                          _commandScroll.ClientSize.Height) +
+                    " firstRowHeight=" + firstHeight +
+                    " visibleEnabledRows=" + visibleRows);
+            }
+            catch (Exception) { /* geometry log must never break UI */ }
         }
 
         Control BuildCommandRow(LicenseAdminHelper.CommandDef def)
@@ -879,6 +946,8 @@ namespace Optimizer {
             Panel panel = new Panel
             {
                 Dock = DockStyle.Fill,
+                Height = Draw.SI(64),
+                MinimumSize = new Size(0, Draw.SI(64)),
                 Margin = new Padding(0, 0, 0, Draw.SI(6)),
                 Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8)),
                 Cursor = Cursors.Hand,
@@ -894,13 +963,15 @@ namespace Optimizer {
             };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(20)));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(16)));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(18)));
 
             Label name = PanelUi.Label(
                 nameText + (def.Template.Length == 0 ? "  (/" + def.Option + ")" : string.Empty),
                 Typography.LabelPt, Typography.Weight.Semibold, false);
+            name.Dock = DockStyle.Fill;
+            name.AutoSize = false;
             name.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
             grid.Controls.Add(name, 0, 0);
 
@@ -917,6 +988,8 @@ namespace Optimizer {
             grid.SetRowSpan(badge, 1);
 
             Label desc = Explain(L(def.DescEn, def.DescVn));
+            desc.Dock = DockStyle.Fill;
+            desc.AutoSize = false;
             desc.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
             grid.Controls.Add(desc, 0, 1);
             grid.SetColumnSpan(desc, 2);
@@ -926,14 +999,21 @@ namespace Optimizer {
                 Text = available ? command
                     : L("ospp.vbs not found - click for the checked locations",
                         "Không tìm thấy ospp.vbs - nhấp để xem các vị trí đã kiểm tra"),
-                AutoSize = true,
+                AutoSize = false,
+                Dock = DockStyle.Fill,
                 Font = Typography.GetMono(Typography.DescPt),
                 Tag = "primary",
                 Margin = new Padding(0),
                 Cursor = Cursors.Hand
             };
             grid.Controls.Add(commandLabel, 0, 2);
-            grid.SetColumnSpan(commandLabel, 2);
+            Label copyHint = PanelUi.Label(
+                L("Click to copy", "Nhấp để sao chép"),
+                Typography.DescPt, Typography.Weight.Semibold, true);
+            copyHint.AutoSize = true;
+            copyHint.Margin = new Padding(Draw.SI(8), 0, 0, 0);
+            copyHint.Cursor = Cursors.Hand;
+            grid.Controls.Add(copyHint, 1, 2);
 
             _riskBadges.Add(badge);
             _wrapLabels.Add(name);
@@ -948,6 +1028,7 @@ namespace Optimizer {
             desc.Click += click;
             commandLabel.Click += click;
             badge.Click += click;
+            copyHint.Click += click;
             // Hover: What / Click / Don't / Caution, app language only.
             string hoverEn =
                 "What it does: " + def.DescEn +
@@ -1287,6 +1368,8 @@ namespace Optimizer {
         public void ApplyTheme(Palette palette)
         {
             PanelUi.ApplyTheme(this, palette);
+            if (_commandIntro != null)
+                _commandIntro.ForeColor = palette.TextSecondary;
             // Command rows: alternating card background + risk badge
             // chips (PanelUi.ApplyTheme flattens Panel/Label colors,
             // so re-apply these after it, light and dark alike).

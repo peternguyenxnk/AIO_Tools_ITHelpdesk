@@ -19,6 +19,34 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### License Commands invisible rows fix (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-commands-rows_2026-12-19/` local-only, never commit.
+- **Root cause:** command row panels used `Dock=Fill` inside AutoSize table rows, collapsing to zero height; heading visible, rows invisible (build `b20261219.0924.52`). Inputs/intro overflowed right.
+- **Fix:** explicit 64px command cards, 34px section headers, padding 20, responsive input labels, wrapped muted intro, name/description/command/risk/Click-to-copy visible, vertical scroll only. Copy-only preserved; Overview untouched.
+- **Catalog audit:** 24 rows — Windows 13, PowerShell 3, Office 8; Check 9, Manage 10, KMS 5; first `win-dli`, last `office-remhst`; substitution tokens and detected ospp path verified in code; catalog/geometry/visible-row logging added.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 188 files exit 0; i18n 678/678; nav 26. Windows/CI not yet proven.
+
+### History & Recovery merge + CIS profiles + YARA rule packs (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_history-recovery-cis-yara_2026-12-19/` local-only, never commit.
+- **History & Recovery:** Dashboard & History + Restore & Undo merged, nav 27 → 26;
+  System & Scan History | Restore & Undo subtabs preserved. Real-time Dashboard UI removed
+  after dependency audit; `SystemDashboardHelper` kept untouched because Overview depends
+  on it. Overview code untouched.
+- **Overview protected:** governance rule recorded — no Overview-affecting code without
+  explicit owner confirmation.
+- **CIS Benchmark:** renamed from CIS Benchmark Win11; Windows 11 profile default,
+  Windows 10 profile persisted; 19 vs 18 counted controls, Copilot not counted on Win10,
+  honest subset/not-full-benchmark wording.
+- **YARA packs:** catalog YARA Forge Core/Extended/Full with GitHub digest verification,
+  user confirmation, traversal/executable guards, staging compile validation, additive
+  `rules\packs\` install, enable/disable, per-pack rollback; signature-base/Elastic
+  documented-only.
+- **Version diff:** `VERSION_DIFF_1.0.3_vs_1.0.2.md` created and maintained every batch.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 188 files exit 0; i18n 678/678;
+  nav 26. Windows/CI not yet proven.
+
 ### License copy commands + watermark toggle + single-language UI (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_license-copy-watermark_2026-12-19/` local-only
