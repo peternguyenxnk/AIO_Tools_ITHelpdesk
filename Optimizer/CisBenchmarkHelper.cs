@@ -703,11 +703,38 @@ namespace Optimizer {
         // Profile-specific methodology line for the CIS tab header and
         // hover text. Counts are computed from the real catalog, so
         // the text can never claim more controls than the app probes.
+        // Single-language display (owner rule 2026-12-19): every CIS
+        // description follows the app language only - EN or VN, never
+        // both side by side. Stored/catalog values (RiskLevel, Level,
+        // Category, Title, ImpactComment) stay canonical English data;
+        // the *Text helpers below localize them for display only.
+        internal const string ScoreMethodologyVn =
+            "Điểm = PASS / số mục áp dụng được x 100. Áp dụng được = mục PASS hoặc FAIL được kiểm tra trong hồ sơ chấm điểm đã chọn; " +
+            "mục N/A (dịch vụ không cài, lỗi kiểm tra, hoặc không tính trong hồ sơ đã chọn) bị loại khỏi mẫu số, không bao giờ tính là PASS. " +
+            "Mỗi mục áp dụng được có trọng số bằng nhau (100 / số mục áp dụng được) vì dữ liệu ứng dụng không ghi cờ scored/not-scored hay trọng số riêng của CIS. " +
+            "Đây là điểm của ứng dụng trên tập con được kiểm tra, không phải điểm hay tuyên bố tuân thủ toàn bộ CIS Benchmark.";
+
         internal static string ScoreMethodologyFor(List<CisControl> controls, CisScoringProfile profile)
+        {
+            return ScoreMethodologyFor(controls, profile, false);
+        }
+
+        internal static string ScoreMethodologyFor(List<CisControl> controls, CisScoringProfile profile, bool vn)
         {
             int catalog = controls == null ? 0 : controls.Count;
             int counted = CountForProfile(controls, profile);
             int notCounted = catalog - counted;
+            if (vn)
+            {
+                string textVn = "Hồ sơ " + ProfileName(profile) + ": tính " + counted + " trong " + catalog +
+                    " mục trong danh mục";
+                if (notCounted > 0)
+                    textVn += ", " + notCounted + " mục không tính trong hồ sơ này (hiển thị N/A, loại khỏi điểm)";
+                textVn += ". " + ScoreMethodologyVn;
+                if (profile == CisScoringProfile.Windows10)
+                    textVn += " Mã CIS hiển thị như dữ liệu ứng dụng đã ghi; cách đánh số trong Benchmark Windows 10 chính thức có thể khác.";
+                return textVn;
+            }
             string text = ProfileName(profile) + " profile: " + counted + " of " + catalog +
                 " catalog controls counted";
             if (notCounted > 0)
@@ -720,14 +747,71 @@ namespace Optimizer {
 
         internal static string ProfileApplicabilityText(CisControl c, CisScoringProfile profile)
         {
+            return ProfileApplicabilityText(c, profile, false);
+        }
+
+        internal static string ProfileApplicabilityText(CisControl c, CisScoringProfile profile, bool vn)
+        {
             if (c == null) return string.Empty;
             if (!c.AppliesTo(profile))
-                return "Not counted in the " + ProfileName(profile) +
-                    " profile (excluded from the score, never counted as PASS). " +
-                    "Không tính trong hồ sơ " + ProfileName(profile) +
-                    " (loại khỏi điểm, không bao giờ tính là PASS).";
-            return "Counted in the " + ProfileName(profile) + " profile. " +
-                "Được tính trong hồ sơ " + ProfileName(profile) + ".";
+                return vn
+                    ? "Không tính trong hồ sơ " + ProfileName(profile) +
+                      " (loại khỏi điểm, không bao giờ tính là PASS)."
+                    : "Not counted in the " + ProfileName(profile) +
+                      " profile (excluded from the score, never counted as PASS).";
+            return vn
+                ? "Được tính trong hồ sơ " + ProfileName(profile) + "."
+                : "Counted in the " + ProfileName(profile) + " profile.";
+        }
+
+        internal static string RiskText(CisControl c, bool vn)
+        {
+            if (c == null || string.IsNullOrEmpty(c.RiskLevel)) return "-";
+            if (!vn) return c.RiskLevel;
+            if (c.RiskLevel == "High") return "Cao";
+            if (c.RiskLevel == "Medium") return "Trung bình";
+            if (c.RiskLevel == "Low") return "Thấp";
+            return c.RiskLevel;
+        }
+
+        internal static string CategoryText(CisControl c, bool vn)
+        {
+            if (c == null || string.IsNullOrEmpty(c.Category)) return "-";
+            if (!vn) return c.Category;
+            switch (c.Category)
+            {
+                case "Interactive Logon": return "Đăng nhập tương tác";
+                case "Network Access": return "Truy cập mạng";
+                case "Network Security": return "Bảo mật mạng";
+                case "User Account Control": return "Kiểm soát tài khoản người dùng";
+                case "System Services": return "Dịch vụ hệ thống";
+                case "Windows Firewall": return "Tường lửa Windows";
+                case "AutoPlay Policies": return "Chính sách AutoPlay";
+                case "Network Hardening": return "Tăng cường bảo mật mạng";
+                case "Privacy & Telemetry": return "Quyền riêng tư & dữ liệu chẩn đoán";
+                case "Microsoft Defender": return "Microsoft Defender";
+                case "Remote Access": return "Truy cập từ xa";
+                case "Audit & Logging": return "Kiểm toán & ghi nhật ký";
+                case "AI & Privacy": return "AI & quyền riêng tư";
+                default: return c.Category;
+            }
+        }
+
+        internal static string TitleText(CisControl c, bool vn)
+        {
+            if (c == null) return string.Empty;
+            if (!vn) return c.Title ?? string.Empty;
+            CisCheckDetail detail = GetDetail(c);
+            return string.IsNullOrEmpty(detail.TitleVn) ? (c.Title ?? string.Empty) : detail.TitleVn;
+        }
+
+        internal static string ImpactText(CisControl c, bool vn)
+        {
+            if (c == null) return string.Empty;
+            if (!vn) return c.ImpactComment ?? string.Empty;
+            CisCheckDetail detail = GetDetail(c);
+            return string.IsNullOrEmpty(detail.ImpactVn)
+                ? (c.ImpactComment ?? string.Empty) : detail.ImpactVn;
         }
 
         internal sealed class CisCheckDetail {
@@ -735,6 +819,11 @@ namespace Optimizer {
             public string MeaningVn { get; set; }
             public string BreakRiskEn { get; set; }
             public string BreakRiskVn { get; set; }
+            public string TitleVn { get; set; }
+            public string ImpactVn { get; set; }
+
+            public string Meaning(bool vn) { return vn ? MeaningVn : MeaningEn; }
+            public string BreakRisk(bool vn) { return vn ? BreakRiskVn : BreakRiskEn; }
         }
 
         internal sealed class CisScore {
@@ -789,20 +878,34 @@ namespace Optimizer {
 
         internal static string ExpectedValueText(CisControl c)
         {
+            return ExpectedValueText(c, false);
+        }
+
+        internal static string ExpectedValueText(CisControl c, bool vn)
+        {
             if (c == null) return "-";
-            if (c.IsService) return "Disabled (4)";
-            if (c.PassWhenNotEqual) return "Not 1 (0 or not set)";
-            if (c.PassWhenLessOrEqual) return "1 to " + c.CompliantValue;
+            if (c.IsService) return vn ? "Đã tắt (4)" : "Disabled (4)";
+            if (c.PassWhenNotEqual) return vn ? "Khác 1 (0 hoặc chưa đặt)" : "Not 1 (0 or not set)";
+            if (c.PassWhenLessOrEqual) return (vn ? "1 đến " : "1 to ") + c.CompliantValue;
             return c.CompliantValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         internal static string ProfileText(CisControl c)
         {
+            return ProfileText(c, false);
+        }
+
+        internal static string ProfileText(CisControl c, bool vn)
+        {
             if (c == null || string.IsNullOrEmpty(c.Level))
-                return "Unclassified in current data";
-            if (c.Level == "L1") return "Level 1 (L1) - base profile";
-            if (c.Level == "L2") return "Level 2 (L2) - defense in depth";
-            return c.Level + " (as recorded in current data)";
+                return vn ? "Chưa phân loại trong dữ liệu hiện tại"
+                          : "Unclassified in current data";
+            if (c.Level == "L1") return vn ? "Cấp 1 (L1) - hồ sơ cơ bản"
+                                           : "Level 1 (L1) - base profile";
+            if (c.Level == "L2") return vn ? "Cấp 2 (L2) - phòng thủ theo chiều sâu"
+                                           : "Level 2 (L2) - defense in depth";
+            return c.Level + (vn ? " (như dữ liệu hiện tại đã ghi)"
+                                 : " (as recorded in current data)");
         }
 
         // Risky = needs individual confirmation, never bulk-applied.
@@ -821,10 +924,17 @@ namespace Optimizer {
 
         static CisCheckDetail Detail(string meaningEn, string meaningVn, string breakEn, string breakVn)
         {
+            return Detail(meaningEn, meaningVn, breakEn, breakVn, null, null);
+        }
+
+        static CisCheckDetail Detail(string meaningEn, string meaningVn, string breakEn, string breakVn,
+            string titleVn, string impactVn)
+        {
             return new CisCheckDetail
             {
                 MeaningEn = meaningEn, MeaningVn = meaningVn,
-                BreakRiskEn = breakEn, BreakRiskVn = breakVn
+                BreakRiskEn = breakEn, BreakRiskVn = breakVn,
+                TitleVn = titleVn, ImpactVn = impactVn
             };
         }
 
@@ -927,6 +1037,61 @@ namespace Optimizer {
                 "Low break risk: Copilot sidebar users lose it; this does not remove Microsoft 365 Copilot in Office apps. Applies per-user (HKCU). Counted in the Windows 11 profile only; not counted in the Windows 10 profile.",
                 "Rủi ro thấp: người dùng thanh bên Copilot sẽ mất nó; mục này không gỡ Microsoft 365 Copilot trong ứng dụng Office. Áp dụng theo từng người dùng (HKCU). Chỉ tính trong hồ sơ Windows 11; không tính trong hồ sơ Windows 10.") },
         };
+
+        // VN display title + impact note per control (single-language
+        // rule: VN UI/report shows these, EN shows Title/ImpactComment;
+        // canonical catalog data above is unchanged).
+        static CisBenchmarkHelper()
+        {
+            SetVn("2.3.7.4", "Giới hạn khóa màn hình khi không dùng máy (<= 15 phút / 900 giây)",
+                "Tự khóa màn hình sau 15 phút không hoạt động. An toàn cho mọi máy văn phòng; người dùng chỉ cần nhập lại PIN/mật khẩu.");
+            SetVn("2.3.10.2", "Không cho phép liệt kê ẩn danh tài khoản SAM",
+                "Chặn người dùng chưa xác thực liệt kê tài khoản/nhóm cục bộ qua SMB. Khuyên dùng trên mọi máy, không ảnh hưởng ứng dụng thông thường.");
+            SetVn("2.3.10.3", "Không cho phép liệt kê ẩn danh tài khoản SAM & chia sẻ",
+                "Ngăn người dùng mạng ẩn danh liệt kê thư mục chia sẻ. Có thể ảnh hưởng NAS/máy scan rất cũ dùng chia sẻ ẩn danh.");
+            SetVn("2.3.11.7", "Mức xác thực LAN Manager: chỉ gửi NTLMv2 (từ chối LM & NTLM)",
+                "Ép xác thực NTLMv2 mạnh (giá trị 5). LƯU Ý: thiết bị Samba/NAS rất cũ hoặc máy in cũ dùng NTLMv1 có thể không kết nối được.");
+            SetVn("2.3.17.1", "UAC: chạy mọi quản trị viên ở chế độ phê duyệt",
+                "Giữ User Account Control bật (EnableLUA=1) để mã độc không âm thầm nâng quyền. Cần khởi động lại nếu thay đổi.");
+            SetVn("5.2", "Tắt dịch vụ Remote Registry (RemoteRegistry)",
+                "Ngăn máy từ xa sửa Registry của máy này. An toàn cho máy trạm; chỉ tắt nếu công cụ quét tài sản của doanh nghiệp không dựa vào RemoteRegistry.");
+            SetVn("5.1", "Tắt dịch vụ Print Spooler (Spooler)",
+                "TÁC ĐỘNG CAO: loại bỏ bề mặt tấn công PrintNightmare, NHƯNG TẮT TOÀN BỘ IN ẤN (cục bộ, USB, mạng và Print-to-PDF). Chỉ bật trên máy không bao giờ in!");
+            SetVn("9.1.1", "Tường lửa Windows Defender: bật hồ sơ Domain",
+                "Đảm bảo Tường lửa Windows hoạt động trên mạng Domain của công ty. An toàn trừ khi đã thay bằng tường lửa bên thứ ba được quản lý.");
+            SetVn("9.2.1", "Tường lửa Windows Defender: bật hồ sơ Private",
+                "Đảm bảo Tường lửa Windows hoạt động trên mạng Private/văn phòng. An toàn trừ khi đã có tường lửa đầu cuối bên thứ ba quản lý.");
+            SetVn("9.3.1", "Tường lửa Windows Defender: bật hồ sơ Public",
+                "Rất nên dùng cho laptop ở quán cà phê/sân bay/Wi-Fi khách. Chặn kết nối đến không được yêu cầu.");
+            SetVn("18.4.1", "Tắt AutoPlay / AutoRun trên mọi ổ đĩa",
+                "Ngăn USB và đĩa quang tự chạy chương trình (NoDriveTypeAutoRun=255). Người dùng vẫn mở USB thủ công bằng File Explorer.");
+            SetVn("18.5.4.1", "Tắt phân giải tên multicast (LLMNR)",
+                "Chặn giả mạo LLMNR/đánh cắp thông tin đăng nhập kiểu Responder trên LAN (EnableMulticast=0). An toàn trên mọi mạng có DNS.");
+            SetVn("18.9.4.1", "Tắt giao thức máy chủ SMBv1 cũ",
+                "Đóng lỗ hổng EternalBlue/WannaCry của SMBv1 (SMB1=0). LƯU Ý: chia sẻ thời XP/2003 hoặc máy scan đa năng rất cũ cần SMBv1 sẽ không kết nối được.");
+            SetVn("18.9.16.1", "Giới hạn dữ liệu chẩn đoán Windows (Security/Basic)",
+                "Đặt AllowTelemetry=0 (mức Security trên Enterprise, tối thiểu trên Pro). An toàn; bản Windows Insider cần dữ liệu chẩn đoán nếu dùng.");
+            SetVn("18.9.47.1", "Đảm bảo bảo vệ thời gian thực của Defender không bị tắt",
+                "Kiểm tra chính sách DisableRealtimeMonitoring không đặt là 1. Giữ bảo vệ antivirus cơ bản luôn hoạt động.");
+            SetVn("18.9.47.5", "Bật chặn ứng dụng có thể không mong muốn (PUA)",
+                "Chặn adware, đào coin và trình cài đặt kèm phần mềm rác (PUAProtection=1). Rất hữu ích cho laptop người dùng cuối.");
+            SetVn("18.10.56.1", "Tắt Remote Assistance theo lời mời (fAllowToGetHelp = 0)",
+                "Tắt lời mời Windows Remote Assistance cũ. KHÔNG tắt RDP, TeamViewer, AnyDesk hay Quick Assist.");
+            SetVn("18.10.75.1", "Bật ghi nhật ký script-block của PowerShell",
+                "Ghi lại script-block PowerShell đã giải mã trong Event Viewer để điều tra sự cố. Tốn rất ít đĩa/CPU.");
+            SetVn("18.10.93.1", "Tắt trợ lý AI Windows Copilot",
+                "Ngăn dữ liệu công ty bị dán vào thanh bên Windows Copilot bản tiêu dùng. An toàn cho mọi máy Windows 11 doanh nghiệp. Không tính trong hồ sơ chấm điểm Windows 10.");
+        }
+
+        static void SetVn(string cisId, string titleVn, string impactVn)
+        {
+            CisCheckDetail detail;
+            if (DetailCatalog.TryGetValue(cisId, out detail))
+            {
+                detail.TitleVn = titleVn;
+                detail.ImpactVn = impactVn;
+            }
+        }
 
         internal static CisCheckDetail GetDetail(CisControl c)
         {

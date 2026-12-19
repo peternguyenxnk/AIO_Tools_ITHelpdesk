@@ -13,7 +13,7 @@ namespace Optimizer {
     ///    HIGH-ATTENTION review prompts (observations, never malware verdicts).
     ///  2 Accounts &amp; Sign-in — local users/administrators, password &amp; lockout
     ///    policy, honest limits for Microsoft-account and Windows Hello checks.
-    ///  3 Guidance — MFA/account posture recommendations in EN + VN.
+    ///  3 Guidance — MFA/account posture recommendations in the app language only.
     /// UI only: all collection/parsing lives in BrowserAccountPostureHelper.
     /// Profiles are never modified; cookies/passwords/history are never read.
     /// </summary>

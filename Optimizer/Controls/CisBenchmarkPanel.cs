@@ -11,7 +11,7 @@ namespace Optimizer {
     /// 19-control probe/apply/restore engine in CisBenchmarkHelper (no
     /// duplicate engine). Adds per-item category/level/expected-vs-actual,
     /// PASS/FAIL/N/A badges, transparent equal-weight score with stated
-    /// methodology, plain-language meaning + blind-tick risk in EN and VN,
+    /// methodology, plain-language meaning + blind-tick risk in the app language only,
     /// status/level/category filters + search, per-item apply/restore
     /// with confirmation (risky items individually, never bulk), bulk
     /// apply limited to the safe Level 1 / Low-risk subset, restore-point
@@ -23,9 +23,9 @@ namespace Optimizer {
     /// counts 18 and shows the Windows Copilot control as not counted
     /// (N/A, excluded from the score). Scored/not-scored status is not
     /// recorded in the app data and is labelled as such instead of
-    /// being invented. Hover text is EN/VN, following the app language
-    /// (Vietnamese when the app language is VN, English otherwise,
-    /// with the other language shown below it).
+    /// being invented. All descriptions, hovers, profile/risk/impact
+    /// text and apply/undo dialogs follow the app language only
+    /// (owner rule 2026-12-19: EN or VN, never both side by side).
     /// </summary>
     public sealed class CisBenchmarkPanel : UserControl, IThemeable {
         sealed class BufferedListView : ListView {
@@ -79,12 +79,10 @@ namespace Optimizer {
             catch { return false; }
         }
 
-        // EN/VN hover: app language first, the other language below,
-        // so the explanation is readable in both.
-        static string BilingualHover(string en, string vn)
-        {
-            return IsVietnameseUi() ? vn + "\n\n" + en : en + "\n\n" + vn;
-        }
+        // App-language only (owner rule 2026-12-19): EN or VN, never
+        // both. Vn mirrors IsVietnameseUi for short call sites.
+        static bool Vn { get { return IsVietnameseUi(); } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
 
         string ProfileHoverText()
         {
@@ -93,7 +91,7 @@ namespace Optimizer {
                 _controls, CisScoringProfile.Windows11);
             int win10 = CisBenchmarkHelper.CountForProfile(
                 _controls, CisScoringProfile.Windows10);
-            return BilingualHover(
+            return L(
                 "Scoring profile (saved for next launch). Windows 11 (default) counts " + win11 +
                 " of " + catalog + " probed controls. Windows 10 counts " + win10 + " of " + catalog +
                 ": the Windows Copilot control is shown as N/A and excluded from the score, never counted as PASS. " +
@@ -155,14 +153,14 @@ namespace Optimizer {
             var topLine = new Panel { Dock = DockStyle.Fill };
             _scoreTitleLbl = new Label
             {
-                Text = "CIS Benchmark — Detailed Checklist",
+                Text = L("CIS Benchmark — Detailed Checklist", "CIS Benchmark — Danh sách kiểm tra chi tiết"),
                 Dock = DockStyle.Left,
                 AutoSize = true,
                 Font = Typography.Get(10f, Typography.Weight.Semibold)
             };
             _scoreValueLbl = new Label
             {
-                Text = "0 / 0 Passed (0%)",
+                Text = L("0 / 0 Passed (0%)", "0 / 0 Đạt (0%)"),
                 Dock = DockStyle.Right,
                 AutoSize = true,
                 Font = Typography.Get(10f, Typography.Weight.Semibold)
@@ -182,7 +180,7 @@ namespace Optimizer {
 
             _scoreDetailLbl = new Label
             {
-                Text = CisBenchmarkHelper.ScoreMethodologyFor(_controls, _profile),
+                Text = CisBenchmarkHelper.ScoreMethodologyFor(_controls, _profile, Vn),
                 Dock = DockStyle.Fill,
                 // AutoSize + width cap (set on resize below) so the
                 // methodology text wraps and the row grows instead
@@ -213,20 +211,22 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4))
             };
             _profileFilter = PanelUi.Combo(
-                new[] { "Profile: Windows 11 (default)", "Profile: Windows 10" },
+                new[] { L("Profile: Windows 11 (default)", "Hồ sơ: Windows 11 (mặc định)"),
+                        L("Profile: Windows 10", "Hồ sơ: Windows 10") },
                 _profile == CisScoringProfile.Windows10 ? 1 : 0, 205);
             _profileFilter.SelectedIndexChanged += (s, e) => ProfileSelectionChanged();
             _searchBox.TextChanged += (s, e) => RefreshTable();
-            _statusFilter = PanelUi.Combo(new[] { "Status: All", "Status: PASS", "Status: FAIL", "Status: N/A" }, 0, 130);
+            _statusFilter = PanelUi.Combo(new[] { L("Status: All", "Trạng thái: Tất cả"), "Status: PASS", "Status: FAIL", "Status: N/A" }, 0, 130);
             _statusFilter.SelectedIndexChanged += (s, e) => RefreshTable();
-            _levelFilter = PanelUi.Combo(new[] { "Level: All", "Level 1 (L1)", "Level 2 (L2)", "Unclassified" }, 0, 140);
+            _levelFilter = PanelUi.Combo(new[] { L("Level: All", "Cấp: Tất cả"), L("Level 1 (L1)", "Cấp 1 (L1)"), L("Level 2 (L2)", "Cấp 2 (L2)"), L("Unclassified", "Chưa phân loại") }, 0, 140);
             _levelFilter.SelectedIndexChanged += (s, e) => RefreshTable();
 
-            var categories = new List<string> { "Category: All" };
+            var categories = new List<string> { L("Category: All", "Danh mục: Tất cả") };
             foreach (var c in _controls)
             {
-                if (!string.IsNullOrEmpty(c.Category) && !categories.Contains(c.Category))
-                    categories.Add(c.Category);
+                string category = CisBenchmarkHelper.CategoryText(c, Vn);
+                if (!string.IsNullOrEmpty(c.Category) && !categories.Contains(category))
+                    categories.Add(category);
             }
             _categoryFilter = PanelUi.Combo(categories.ToArray(), 0, 190);
             _categoryFilter.SelectedIndexChanged += (s, e) => RefreshTable();
@@ -240,13 +240,13 @@ namespace Optimizer {
             };
             filterBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Scoring profile:", 9f, Typography.Weight.Semibold, true),
+                PanelUi.Label(L("Scoring profile:", "Hồ sơ chấm điểm:"), 9f, Typography.Weight.Semibold, true),
                 _profileFilter,
-                PanelUi.Label("Search:", 9f, Typography.Weight.Semibold, true),
+                PanelUi.Label(L("Search:", "Tìm kiếm:"), 9f, Typography.Weight.Semibold, true),
                 _searchBox, _statusFilter, _levelFilter, _categoryFilter, _filterCountLbl
             });
 
-            // EN/VN hover for the header controls. Row hover uses the
+            // App-language hover for the header controls. Row hover uses the
             // ListView item ToolTipText set in RefreshTable.
             _hoverTips = new ToolTip { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 20000 };
             _hoverTips.SetToolTip(_profileFilter, ProfileHoverText());
@@ -262,13 +262,13 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
 
-            _rescanBtn = MakeButton("Re-Scan", 95, () => RescanLiveCompliance());
-            _selectSafeBtn = MakeButton("Select Safe L1", 130, () => SelectSafeL1Only());
-            _restorePointBtn = MakeButton("Restore Point", 130, () => CreateRestorePointClicked());
-            _applySelectedBtn = MakeButton("Apply Checked Safe", 155, () => ApplyCheckedControls());
-            _applyItemBtn = MakeButton("Apply Item", 105, () => ApplySelectedItem());
-            _restoreItemBtn = MakeButton("Restore Item", 115, () => RestoreSelectedItem());
-            _restoreDefaultsBtn = MakeButton("Restore All", 115, () => RestoreAllDefaults());
+            _rescanBtn = MakeButton(L("Re-Scan", "Quét lại"), 95, () => RescanLiveCompliance());
+            _selectSafeBtn = MakeButton(L("Select Safe L1", "Chọn L1 an toàn"), 130, () => SelectSafeL1Only());
+            _restorePointBtn = MakeButton(L("Restore Point", "Điểm khôi phục"), 130, () => CreateRestorePointClicked());
+            _applySelectedBtn = MakeButton(L("Apply Checked Safe", "Áp dụng mục an toàn đã chọn"), 155, () => ApplyCheckedControls());
+            _applyItemBtn = MakeButton(L("Apply Item", "Áp dụng mục"), 105, () => ApplySelectedItem());
+            _restoreItemBtn = MakeButton(L("Restore Item", "Khôi phục mục"), 115, () => RestoreSelectedItem());
+            _restoreDefaultsBtn = MakeButton(L("Restore All", "Khôi phục tất cả"), 115, () => RestoreAllDefaults());
 
             btnBar.Controls.AddRange(new Control[]
             {
@@ -292,16 +292,17 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(8)),
                 Font = Typography.Get(10F, Typography.Weight.Regular)
             };
-            _table.Columns.Add("[✓] CIS ID", Draw.SI(100));
-            _table.Columns.Add("Lvl", Draw.SI(44));
-            _table.Columns.Add("Status", Draw.SI(66));
-            _table.Columns.Add("Risk", Draw.SI(64));
-            _table.Columns.Add("Category", Draw.SI(130));
-            _table.Columns.Add("CIS Control Setting", Draw.SI(270));
-            _table.Columns.Add("Expected", Draw.SI(110));
-            _table.Columns.Add("Actual", Draw.SI(120));
-            _table.Columns.Add("Weight", Draw.SI(70));
-            _table.Columns.Add("What it means (EN) — select a row for EN/VN detail + blind-tick risk", Draw.SI(280));
+            _table.Columns.Add(L("[✓] CIS ID", "[✓] Mã CIS"), Draw.SI(100));
+            _table.Columns.Add(L("Lvl", "Cấp"), Draw.SI(44));
+            _table.Columns.Add(L("Status", "Trạng thái"), Draw.SI(66));
+            _table.Columns.Add(L("Risk", "Rủi ro"), Draw.SI(64));
+            _table.Columns.Add(L("Category", "Danh mục"), Draw.SI(130));
+            _table.Columns.Add(L("CIS Control Setting", "Cài đặt kiểm soát CIS"), Draw.SI(270));
+            _table.Columns.Add(L("Expected", "Kỳ vọng"), Draw.SI(110));
+            _table.Columns.Add(L("Actual", "Thực tế"), Draw.SI(120));
+            _table.Columns.Add(L("Weight", "Trọng số"), Draw.SI(70));
+            _table.Columns.Add(L("What it means — select a row for detail + blind-tick risk",
+                                 "Ý nghĩa — chọn một hàng để xem chi tiết + rủi ro tick mù"), Draw.SI(280));
             _table.Resize += (s, e) => StretchLastColumn(_table);
             _table.HandleCreated += (s, e) => StretchLastColumn(_table);
 
@@ -322,7 +323,8 @@ namespace Optimizer {
             };
             _impactHeaderLbl = new Label
             {
-                Text = "Selected item: meaning, blind-tick risk (what may break), expected vs actual — EN + VN (read before applying):",
+                Text = L("Selected item: meaning, blind-tick risk (what may break), expected vs actual (read before applying):",
+                         "Mục đã chọn: ý nghĩa, rủi ro tick mù (có thể hỏng gì), kỳ vọng so với thực tế (đọc trước khi áp dụng):"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
@@ -474,13 +476,16 @@ namespace Optimizer {
             if (_categoryFilter != null && _categoryFilter.SelectedIndex > 0)
             {
                 string wanted = _categoryFilter.SelectedItem as string;
-                if (!string.Equals(c.Category, wanted, StringComparison.Ordinal)) return false;
+                if (!string.Equals(CisBenchmarkHelper.CategoryText(c, Vn), wanted, StringComparison.Ordinal)) return false;
             }
             string query = _searchBox == null ? string.Empty : (_searchBox.Text ?? string.Empty).Trim();
             if (query.Length > 0)
             {
-                string haystack = (c.CisId ?? string.Empty) + " " + (c.Title ?? string.Empty) + " " +
-                    (c.Category ?? string.Empty) + " " + (c.ImpactComment ?? string.Empty);
+                var detail = CisBenchmarkHelper.GetDetail(c);
+                string haystack = (c.CisId ?? string.Empty) + " " +
+                    CisBenchmarkHelper.TitleText(c, Vn) + " " + (c.Title ?? string.Empty) + " " +
+                    CisBenchmarkHelper.CategoryText(c, Vn) + " " +
+                    CisBenchmarkHelper.ImpactText(c, Vn) + " " + detail.Meaning(Vn);
                 if (haystack.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) return false;
             }
             return true;
@@ -527,24 +532,28 @@ namespace Optimizer {
             var score = CisBenchmarkHelper.ComputeScore(_controls);
             int counted = CisBenchmarkHelper.CountForProfile(_controls, _profile);
             _scoreTitleLbl.Text = string.Format(CultureInfo.InvariantCulture,
-                "CIS Benchmark — Detailed Checklist ({0} profile: {1} of {2} probed controls counted, not the full Benchmark)",
+                L("CIS Benchmark — Detailed Checklist ({0} profile: {1} of {2} probed controls counted, not the full Benchmark)",
+                  "CIS Benchmark — Danh sách kiểm tra chi tiết (hồ sơ {0}: tính {1} trong {2} mục được kiểm tra, không phải toàn bộ Benchmark)"),
                 CisBenchmarkHelper.ProfileName(_profile), counted, _controls.Count);
             string naText = score.ExcludedByProfile > 0
                 ? string.Format(CultureInfo.InvariantCulture,
-                    "N/A {0} excluded (incl. {1} not counted in {2} profile)",
+                    L("N/A {0} excluded (incl. {1} not counted in {2} profile)",
+                      "N/A {0} bị loại (gồm {1} mục không tính trong hồ sơ {2})"),
                     score.NotApplicable, score.ExcludedByProfile,
                     CisBenchmarkHelper.ProfileName(_profile))
                 : string.Format(CultureInfo.InvariantCulture,
-                    "N/A {0} excluded", score.NotApplicable);
+                    L("N/A {0} excluded", "N/A {0} bị loại"), score.NotApplicable);
             _scoreValueLbl.Text = string.Format(CultureInfo.InvariantCulture,
-                "{0} / {1} applicable passed ({2}%)  |  FAIL {3}  |  {4}",
+                L("{0} / {1} applicable passed ({2}%)  |  FAIL {3}  |  {4}",
+                  "{0} / {1} mục áp dụng được đã đạt ({2}%)  |  KHÔNG ĐẠT {3}  |  {4}"),
                 score.Pass, score.Applicable, score.Percent, score.Fail, naText);
             _scoreProgress.Value = score.Percent;
             _scoreDetailLbl.Text = string.Format(CultureInfo.InvariantCulture,
-                "Level 1: {0}/{1} passed.  Level 2: {2}/{3} passed.  Each applicable item = {4:0.0}% of the score.  {5}",
+                L("Level 1: {0}/{1} passed.  Level 2: {2}/{3} passed.  Each applicable item = {4:0.0}% of the score.  {5}",
+                  "Cấp 1: {0}/{1} đạt.  Cấp 2: {2}/{3} đạt.  Mỗi mục áp dụng được = {4:0.0}% điểm.  {5}"),
                 score.Level1Pass, score.Level1Applicable, score.Level2Pass, score.Level2Applicable,
                 score.PerItemWeightPercent,
-                CisBenchmarkHelper.ScoreMethodologyFor(_controls, _profile));
+                CisBenchmarkHelper.ScoreMethodologyFor(_controls, _profile, Vn));
         }
 
         void RefreshTable()
@@ -580,21 +589,19 @@ namespace Optimizer {
                     };
                     item.SubItems.Add(string.IsNullOrEmpty(c.Level) ? "—" : c.Level);
                     item.SubItems.Add(c.StatusText);
-                    item.SubItems.Add(c.RiskLevel);
-                    item.SubItems.Add(c.Category ?? "-");
-                    item.SubItems.Add(c.Title);
-                    item.SubItems.Add(CisBenchmarkHelper.ExpectedValueText(c));
+                    item.SubItems.Add(CisBenchmarkHelper.RiskText(c, Vn));
+                    item.SubItems.Add(CisBenchmarkHelper.CategoryText(c, Vn));
+                    item.SubItems.Add(CisBenchmarkHelper.TitleText(c, Vn));
+                    item.SubItems.Add(CisBenchmarkHelper.ExpectedValueText(c, Vn));
                     item.SubItems.Add(c.CurrentValueText ?? "-");
-                    item.SubItems.Add(c.ExcludedByProfile ? "not counted"
-                        : (c.IsNotApplicable ? "excluded" : weightText));
-                    item.SubItems.Add(detail.MeaningEn);
-                    item.ToolTipText = BilingualHover(
-                        "CIS " + c.CisId + " — " + c.Title + "\n" + detail.MeaningEn +
-                        "\nWhat may break: " + detail.BreakRiskEn +
-                        "\n" + CisBenchmarkHelper.ProfileApplicabilityText(c, _profile),
-                        "CIS " + c.CisId + " — " + c.Title + "\n" + detail.MeaningVn +
-                        "\nCó thể hỏng gì: " + detail.BreakRiskVn +
-                        "\n" + CisBenchmarkHelper.ProfileApplicabilityText(c, _profile));
+                    item.SubItems.Add(c.ExcludedByProfile ? L("not counted", "không tính")
+                        : (c.IsNotApplicable ? L("excluded", "bị loại") : weightText));
+                    item.SubItems.Add(detail.Meaning(Vn));
+                    item.ToolTipText =
+                        "CIS " + c.CisId + " — " + CisBenchmarkHelper.TitleText(c, Vn) +
+                        "\n" + detail.Meaning(Vn) +
+                        "\n" + L("What may break: ", "Có thể hỏng gì: ") + detail.BreakRisk(Vn) +
+                        "\n" + CisBenchmarkHelper.ProfileApplicabilityText(c, _profile, Vn);
                     _table.Items.Add(item);
                     if (selectedId != null && c.CisId == selectedId) item.Selected = true;
                 }
@@ -604,7 +611,7 @@ namespace Optimizer {
                 if (_filterCountLbl != null)
                 {
                     _filterCountLbl.Text = string.Format(CultureInfo.InvariantCulture,
-                        "Showing {0} of {1}  |  Checked: {2}", shown, _controls.Count, _checkedIds.Count);
+                        L("Showing {0} of {1}  |  Checked: {2}", "Hiển thị {0} trong {1}  |  Đã chọn: {2}"), shown, _controls.Count, _checkedIds.Count);
                 }
             }
             finally
@@ -630,7 +637,7 @@ namespace Optimizer {
             string msg;
             bool ok = TweakUndoHelper.CreateRestorePointVerified(
                 "AIO Tools IT Helpdesk - Pre-CIS Benchmark", out msg);
-            FluentMessageBox.Show(this, msg, "System Restore Point", MessageBoxButtons.OK,
+            FluentMessageBox.Show(this, msg, L("System Restore Point", "Điểm khôi phục hệ thống"), MessageBoxButtons.OK,
                 ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
@@ -639,24 +646,31 @@ namespace Optimizer {
         bool ConfirmRestorePointFirst(string actionDescription)
         {
             DialogResult choice = FluentMessageBox.Show(this,
-                actionDescription + "\n\nCreate a Windows System Restore Point first? " +
-                "Recommended before hardening changes. Note: Windows may skip creating a new point " +
-                "if one was created in the past 24 hours; that is reported honestly.\n\n" +
-                "Yes = create restore point, then continue\nNo = continue without one\nCancel = do nothing",
-                "Restore Point First?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                actionDescription + L(
+                    "\n\nCreate a Windows System Restore Point first? " +
+                    "Recommended before hardening changes. Note: Windows may skip creating a new point " +
+                    "if one was created in the past 24 hours; that is reported honestly.\n\n" +
+                    "Yes = create restore point, then continue\nNo = continue without one\nCancel = do nothing",
+                    "\n\nTạo Điểm khôi phục hệ thống Windows trước? " +
+                    "Khuyên dùng trước thay đổi tăng cường bảo mật. Lưu ý: Windows có thể bỏ qua việc tạo điểm mới " +
+                    "nếu đã tạo một điểm trong 24 giờ qua; trường hợp đó được báo trung thực.\n\n" +
+                    "Yes = tạo điểm khôi phục rồi tiếp tục\nNo = tiếp tục không cần điểm\nCancel = không làm gì"),
+                L("Restore Point First?", "Tạo điểm khôi phục trước?"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (choice == DialogResult.Cancel) return false;
             if (choice == DialogResult.Yes)
             {
                 string msg;
                 bool ok = TweakUndoHelper.CreateRestorePointVerified(
                     "AIO Tools IT Helpdesk - Before CIS change", out msg);
-                FluentMessageBox.Show(this, msg, "System Restore Point", MessageBoxButtons.OK,
+                FluentMessageBox.Show(this, msg, L("System Restore Point", "Điểm khôi phục hệ thống"), MessageBoxButtons.OK,
                     ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 if (!ok)
                 {
                     return FluentMessageBox.Show(this,
-                        "The restore point was not verified as created. Continue anyway?",
-                        "Continue Without Verified Restore Point?",
+                        L("The restore point was not verified as created. Continue anyway?",
+                          "Điểm khôi phục chưa được xác minh là đã tạo. Vẫn tiếp tục?"),
+                        L("Continue Without Verified Restore Point?",
+                          "Tiếp tục không có điểm khôi phục đã xác minh?"),
                         MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
                 }
             }
@@ -674,32 +688,47 @@ namespace Optimizer {
             var c = SelectedControl();
             if (c == null)
             {
-                FluentMessageBox.Show(this, "Select one CIS item in the list first.",
+                FluentMessageBox.Show(this, L("Select one CIS item in the list first.",
+                        "Hãy chọn một mục CIS trong danh sách trước."),
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (c.ExcludedByProfile)
             {
                 FluentMessageBox.Show(this,
-                    "CIS " + c.CisId + " is not counted in the " +
-                    CisBenchmarkHelper.ProfileName(_profile) + " scoring profile, so it cannot be applied from this profile.\n\n" +
-                    CisBenchmarkHelper.ProfileApplicabilityText(c, _profile) +
-                    "\n\nSwitch the scoring profile above if you really want to apply it.",
+                    L("CIS " + c.CisId + " is not counted in the " +
+                      CisBenchmarkHelper.ProfileName(_profile) + " scoring profile, so it cannot be applied from this profile.\n\n",
+                      "CIS " + c.CisId + " không được tính trong hồ sơ chấm điểm " +
+                      CisBenchmarkHelper.ProfileName(_profile) + ", nên không thể áp dụng từ hồ sơ này.\n\n") +
+                    CisBenchmarkHelper.ProfileApplicabilityText(c, _profile, Vn) +
+                    L("\n\nSwitch the scoring profile above if you really want to apply it.",
+                      "\n\nHãy đổi hồ sơ chấm điểm ở trên nếu bạn thật sự muốn áp dụng mục này."),
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             var detail = CisBenchmarkHelper.GetDetail(c);
             bool risky = CisBenchmarkHelper.IsRisky(c);
-            string warn = (risky ? "RISKY ITEM - read before applying (blind-tick warning):\n\n" : "Apply this item?\n\n") +
-                "CIS " + c.CisId + " [" + CisBenchmarkHelper.ProfileText(c) + " / Risk: " + c.RiskLevel + "] " + c.Title + "\n\n" +
-                "What it means: " + detail.MeaningEn + "\n\n" +
-                "What may break: " + detail.BreakRiskEn + "\n\n" +
-                "Expected: " + CisBenchmarkHelper.ExpectedValueText(c) + "   Actual now: " + (c.CurrentValueText ?? "-") + "\n" +
-                "You can undo this one item later with 'Restore Item' (Windows default).";
-            if (FluentMessageBox.Show(this, warn, risky ? "Risky CIS Item Confirmation" : "Apply CIS Item",
+            string warn = (risky
+                    ? L("RISKY ITEM - read before applying (blind-tick warning):\n\n",
+                        "MỤC RỦI RO - đọc trước khi áp dụng (cảnh báo tick mù):\n\n")
+                    : L("Apply this item?\n\n", "Áp dụng mục này?\n\n")) +
+                "CIS " + c.CisId + " [" + CisBenchmarkHelper.ProfileText(c, Vn) +
+                L(" / Risk: ", " / Rủi ro: ") + CisBenchmarkHelper.RiskText(c, Vn) + "] " +
+                CisBenchmarkHelper.TitleText(c, Vn) + "\n\n" +
+                L("What it means: ", "Ý nghĩa: ") + detail.Meaning(Vn) + "\n\n" +
+                L("What may break: ", "Có thể hỏng gì: ") + detail.BreakRisk(Vn) + "\n\n" +
+                L("Impact: ", "Tác động: ") + CisBenchmarkHelper.ImpactText(c, Vn) + "\n\n" +
+                L("Expected: ", "Kỳ vọng: ") + CisBenchmarkHelper.ExpectedValueText(c, Vn) +
+                L("   Actual now: ", "   Thực tế hiện tại: ") + (c.CurrentValueText ?? "-") + "\n" +
+                L("You can undo this one item later with 'Restore Item' (Windows default).",
+                  "Bạn có thể hoàn tác riêng mục này sau bằng 'Khôi phục mục' (mặc định Windows).");
+            if (FluentMessageBox.Show(this, warn,
+                    risky ? L("Risky CIS Item Confirmation", "Xác nhận mục CIS rủi ro")
+                          : L("Apply CIS Item", "Áp dụng mục CIS"),
                     MessageBoxButtons.YesNo, risky ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
-            if (!ConfirmRestorePointFirst("Applying CIS " + c.CisId + " - " + c.Title)) return;
+            if (!ConfirmRestorePointFirst(L("Applying CIS ", "Đang áp dụng CIS ") + c.CisId +
+                    " - " + CisBenchmarkHelper.TitleText(c, Vn))) return;
 
             string err;
             bool ok = CisBenchmarkHelper.ApplyControl(c, out err);
@@ -713,10 +742,13 @@ namespace Optimizer {
             RefreshTable();
             FluentMessageBox.Show(this,
                 ok
-                    ? "Applied CIS " + c.CisId + ". Re-probe: " + c.StatusText + " (actual " + (c.CurrentValueText ?? "-") + ")." +
-                      (c.IsCompliant || c.IsNotApplicable ? string.Empty : " It still shows FAIL - a reboot or Group Policy may be overriding it.")
-                    : "Could not apply CIS " + c.CisId + ": " + err,
-                "CIS Item Apply", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    ? L("Applied CIS " + c.CisId + ". Re-probe: " + c.StatusText + " (actual " + (c.CurrentValueText ?? "-") + ").",
+                        "Đã áp dụng CIS " + c.CisId + ". Kiểm tra lại: " + c.StatusText + " (thực tế " + (c.CurrentValueText ?? "-") + ").") +
+                      (c.IsCompliant || c.IsNotApplicable ? string.Empty
+                        : L(" It still shows FAIL - a reboot or Group Policy may be overriding it.",
+                            " Vẫn hiển thị KHÔNG ĐẠT - khởi động lại hoặc Group Policy có thể đang ghi đè."))
+                    : L("Could not apply CIS ", "Không thể áp dụng CIS ") + c.CisId + ": " + err,
+                L("CIS Item Apply", "Áp dụng mục CIS"), MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
         void RestoreSelectedItem()
@@ -724,27 +756,41 @@ namespace Optimizer {
             var c = SelectedControl();
             if (c == null)
             {
-                FluentMessageBox.Show(this, "Select one CIS item in the list first.",
+                FluentMessageBox.Show(this, L("Select one CIS item in the list first.",
+                        "Hãy chọn một mục CIS trong danh sách trước."),
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (c.ExcludedByProfile)
             {
                 FluentMessageBox.Show(this,
-                    "CIS " + c.CisId + " is not counted in the " +
-                    CisBenchmarkHelper.ProfileName(_profile) + " scoring profile, so it cannot be restored from this profile.\n\n" +
-                    CisBenchmarkHelper.ProfileApplicabilityText(c, _profile) +
-                    "\n\nSwitch the scoring profile above if you really want to restore it.",
+                    L("CIS " + c.CisId + " is not counted in the " +
+                      CisBenchmarkHelper.ProfileName(_profile) + " scoring profile, so it cannot be restored from this profile.\n\n",
+                      "CIS " + c.CisId + " không được tính trong hồ sơ chấm điểm " +
+                      CisBenchmarkHelper.ProfileName(_profile) + ", nên không thể khôi phục từ hồ sơ này.\n\n") +
+                    CisBenchmarkHelper.ProfileApplicabilityText(c, _profile, Vn) +
+                    L("\n\nSwitch the scoring profile above if you really want to restore it.",
+                      "\n\nHãy đổi hồ sơ chấm điểm ở trên nếu bạn thật sự muốn khôi phục mục này."),
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            string warn = "Restore only this item to its Windows default?\n\n" +
-                "CIS " + c.CisId + " " + c.Title + "\n" +
-                "Actual now: " + (c.CurrentValueText ?? "-") + "\n\n" +
-                "Honest limit: this restores the Windows default recorded in the app, not a snapshot of " +
-                "your exact before-value (no per-item before-state was captured for changes made earlier). " +
-                "Other CIS items are not touched.";
-            if (FluentMessageBox.Show(this, warn, "Restore CIS Item",
+            var detail = CisBenchmarkHelper.GetDetail(c);
+            string warn = L("Restore only this item to its Windows default?\n\n",
+                            "Chỉ khôi phục mục này về mặc định Windows?\n\n") +
+                "CIS " + c.CisId + " [" + CisBenchmarkHelper.ProfileText(c, Vn) +
+                L(" / Risk: ", " / Rủi ro: ") + CisBenchmarkHelper.RiskText(c, Vn) + "] " +
+                CisBenchmarkHelper.TitleText(c, Vn) + "\n\n" +
+                L("What it means: ", "Ý nghĩa: ") + detail.Meaning(Vn) + "\n\n" +
+                L("What may break: ", "Có thể hỏng gì: ") + detail.BreakRisk(Vn) + "\n\n" +
+                L("Impact: ", "Tác động: ") + CisBenchmarkHelper.ImpactText(c, Vn) + "\n\n" +
+                L("Actual now: ", "Thực tế hiện tại: ") + (c.CurrentValueText ?? "-") + "\n\n" +
+                L("Honest limit: this restores the Windows default recorded in the app, not a snapshot of " +
+                  "your exact before-value (no per-item before-state was captured for changes made earlier). " +
+                  "Other CIS items are not touched.",
+                  "Giới hạn trung thực: thao tác này khôi phục mặc định Windows đã ghi trong ứng dụng, không phải bản chụp " +
+                  "giá trị trước chính xác của bạn (trạng thái trước của từng mục không được ghi cho thay đổi trước đây). " +
+                  "Các mục CIS khác không bị đụng tới.");
+            if (FluentMessageBox.Show(this, warn, L("Restore CIS Item", "Khôi phục mục CIS"),
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
@@ -759,10 +805,12 @@ namespace Optimizer {
             RefreshTable();
             FluentMessageBox.Show(this,
                 ok
-                    ? "Restored CIS " + c.CisId + " to its Windows default. Re-probe: " + c.StatusText +
-                      " (actual " + (c.CurrentValueText ?? "-") + "). A reboot may be needed for some settings."
-                    : "Could not restore CIS " + c.CisId + ": " + err,
-                "CIS Item Restore", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    ? L("Restored CIS " + c.CisId + " to its Windows default. Re-probe: " + c.StatusText +
+                        " (actual " + (c.CurrentValueText ?? "-") + "). A reboot may be needed for some settings.",
+                        "Đã khôi phục CIS " + c.CisId + " về mặc định Windows. Kiểm tra lại: " + c.StatusText +
+                        " (thực tế " + (c.CurrentValueText ?? "-") + "). Một số cài đặt có thể cần khởi động lại.")
+                    : L("Could not restore CIS ", "Không thể khôi phục CIS ") + c.CisId + ": " + err,
+                L("CIS Item Restore", "Khôi phục mục CIS"), MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
         void ApplyCheckedControls()
@@ -771,9 +819,12 @@ namespace Optimizer {
             if (selected.Count == 0)
             {
                 FluentMessageBox.Show(this,
-                    "Check one or more CIS controls first (or click 'Select Safe L1 Only').\n\n" +
-                    "Beginner-safe rule: bulk apply only applies the safe subset (Level 1 + Low risk). " +
-                    "Medium/High-risk or Level 2 items are never bulk-applied - select them one by one and use 'Apply Item' after reading what may break.",
+                    L("Check one or more CIS controls first (or click 'Select Safe L1').\n\n" +
+                      "Beginner-safe rule: bulk apply only applies the safe subset (Level 1 + Low risk). " +
+                      "Medium/High-risk or Level 2 items are never bulk-applied - select them one by one and use 'Apply Item' after reading what may break.",
+                      "Hãy chọn một hoặc nhiều mục CIS trước (hoặc bấm 'Chọn L1 an toàn').\n\n" +
+                      "Quy tắc an toàn cho người mới: áp dụng hàng loạt chỉ áp dụng tập con an toàn (Cấp 1 + rủi ro Thấp). " +
+                      "Mục rủi ro Trung bình/Cao hoặc Cấp 2 không bao giờ áp dụng hàng loạt - hãy chọn từng mục và dùng 'Áp dụng mục' sau khi đọc phần có thể hỏng gì."),
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -784,28 +835,39 @@ namespace Optimizer {
             if (safe.Count == 0)
             {
                 FluentMessageBox.Show(this,
-                    "None of the checked items are in the safe bulk subset (Level 1 + Low risk), so nothing was applied.\n\n" +
-                    "Blind-tick warning - these checked items need individual review:\n- " +
-                    string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" + h.RiskLevel + "] " + h.Title)) +
-                    "\n\nSelect one, read its meaning + what may break below, then use 'Apply Item'.",
-                    "Bulk Apply Blocked For Risky Items", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    L("None of the checked items are in the safe bulk subset (Level 1 + Low risk), so nothing was applied.\n\n" +
+                      "Blind-tick warning - these checked items need individual review:\n- ",
+                      "Không mục đã chọn nào thuộc tập con an toàn để áp dụng hàng loạt (Cấp 1 + rủi ro Thấp), nên không có gì được áp dụng.\n\n" +
+                      "Cảnh báo tick mù - các mục đã chọn này cần xem xét riêng:\n- ") +
+                    string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" +
+                        CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn))) +
+                    L("\n\nSelect one, read its meaning + what may break below, then use 'Apply Item'.",
+                      "\n\nHãy chọn một mục, đọc ý nghĩa + phần có thể hỏng gì ở dưới, rồi dùng 'Áp dụng mục'."),
+                    L("Bulk Apply Blocked For Risky Items", "Chặn áp dụng hàng loạt mục rủi ro"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             string confirm = string.Format(CultureInfo.InvariantCulture,
-                "Apply {0} safe Level 1 / Low-risk item(s)?\n- {1}", safe.Count,
-                string.Join("\n- ", safe.Select(h => h.CisId + " " + h.Title)));
+                L("Apply {0} safe Level 1 / Low-risk item(s)?\n- {1}",
+                  "Áp dụng {0} mục an toàn Cấp 1 / rủi ro Thấp?\n- {1}"), safe.Count,
+                string.Join("\n- ", safe.Select(h => h.CisId + " " + CisBenchmarkHelper.TitleText(h, Vn))));
             if (risky.Count > 0)
             {
                 confirm += string.Format(CultureInfo.InvariantCulture,
-                    "\n\n{0} checked risky item(s) will be SKIPPED by bulk apply (never blind-ticked):\n- {1}" +
-                    "\nApply those one by one with 'Apply Item' after reading what may break.",
-                    risky.Count, string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" + h.RiskLevel + "] " + h.Title)));
+                    L("\n\n{0} checked risky item(s) will be SKIPPED by bulk apply (never blind-ticked):\n- {1}" +
+                      "\nApply those one by one with 'Apply Item' after reading what may break.",
+                      "\n\n{0} mục rủi ro đã chọn sẽ bị BỎ QUA khi áp dụng hàng loạt (không bao giờ tick mù):\n- {1}" +
+                      "\nHãy áp dụng từng mục bằng 'Áp dụng mục' sau khi đọc phần có thể hỏng gì."),
+                    risky.Count, string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" +
+                        CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn))));
             }
-            if (FluentMessageBox.Show(this, confirm, "Apply Checked Safe CIS Items",
+            if (FluentMessageBox.Show(this, confirm,
+                    L("Apply Checked Safe CIS Items", "Áp dụng mục CIS an toàn đã chọn"),
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
-            if (!ConfirmRestorePointFirst("Bulk-applying " + safe.Count + " safe CIS item(s).")) return;
+            if (!ConfirmRestorePointFirst(L("Bulk-applying " + safe.Count + " safe CIS item(s).",
+                    "Áp dụng hàng loạt " + safe.Count + " mục CIS an toàn."))) return;
 
             int okCount = 0;
             int failCount = 0;
@@ -824,9 +886,10 @@ namespace Optimizer {
             RescanLiveCompliance();
             FluentMessageBox.Show(this,
                 string.Format(CultureInfo.InvariantCulture,
-                    "Applied {0} safe CIS control(s). Failed: {1}. Risky checked items skipped: {2} (apply individually).",
+                    L("Applied {0} safe CIS control(s). Failed: {1}. Risky checked items skipped: {2} (apply individually).",
+                      "Đã áp dụng {0} mục CIS an toàn. Thất bại: {1}. Mục rủi ro đã chọn bị bỏ qua: {2} (áp dụng riêng từng mục)."),
                     okCount, failCount, risky.Count),
-                "CIS Benchmark Applied", MessageBoxButtons.OK, failCount == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                L("CIS Benchmark Applied", "Đã áp dụng CIS Benchmark"), MessageBoxButtons.OK, failCount == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
         void RestoreAllDefaults()
@@ -835,17 +898,25 @@ namespace Optimizer {
             int notCounted = _controls.Count - counted;
             string scope = notCounted > 0
                 ? string.Format(CultureInfo.InvariantCulture,
-                    "This restores the {0} setting(s) counted in the {1} profile. " +
-                    "{2} catalog setting(s) not counted in this profile are left untouched; switch profile to restore them.\n\n",
+                    L("This restores the {0} setting(s) counted in the {1} profile. " +
+                      "{2} catalog setting(s) not counted in this profile are left untouched; switch profile to restore them.\n\n",
+                      "Thao tác này khôi phục {0} cài đặt được tính trong hồ sơ {1}. " +
+                      "{2} cài đặt trong danh mục không tính trong hồ sơ này được giữ nguyên; hãy đổi hồ sơ để khôi phục chúng.\n\n"),
                     counted, CisBenchmarkHelper.ProfileName(_profile), notCounted)
                 : string.Empty;
             if (FluentMessageBox.Show(this,
-                "Restore all CIS Benchmark settings counted in the " +
-                CisBenchmarkHelper.ProfileName(_profile) +
-                " profile back to Windows default values?\n\n" + scope +
-                "Use this if a hardening setting caused an app, printer, or legacy share issue. " +
-                "To undo only one setting, select it and use 'Restore Item' instead.",
-                "Restore Windows Defaults", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                L("Restore all CIS Benchmark settings counted in the " +
+                  CisBenchmarkHelper.ProfileName(_profile) +
+                  " profile back to Windows default values?\n\n",
+                  "Khôi phục mọi cài đặt CIS Benchmark được tính trong hồ sơ " +
+                  CisBenchmarkHelper.ProfileName(_profile) +
+                  " về giá trị mặc định Windows?\n\n") + scope +
+                L("Use this if a hardening setting caused an app, printer, or legacy share issue. " +
+                  "To undo only one setting, select it and use 'Restore Item' instead.",
+                  "Dùng thao tác này nếu một cài đặt tăng cường bảo mật gây lỗi ứng dụng, máy in hoặc chia sẻ cũ. " +
+                  "Để hoàn tác chỉ một cài đặt, hãy chọn nó và dùng 'Khôi phục mục'."),
+                L("Restore Windows Defaults", "Khôi phục mặc định Windows"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 return;
             }
@@ -865,9 +936,10 @@ namespace Optimizer {
             RescanLiveCompliance();
             FluentMessageBox.Show(this,
                 string.Format(CultureInfo.InvariantCulture,
-                    "Restored {0} of {1} counted setting(s) to Windows defaults. A reboot is recommended.",
+                    L("Restored {0} of {1} counted setting(s) to Windows defaults. A reboot is recommended.",
+                      "Đã khôi phục {0} trong {1} cài đặt được tính về mặc định Windows. Khuyên khởi động lại."),
                     restored, counted),
-                "Restore Defaults Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                L("Restore Defaults Complete", "Khôi phục mặc định hoàn tất"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         void UpdateImpactInspector()
@@ -878,38 +950,55 @@ namespace Optimizer {
             var c = SelectedControl();
             if (c == null)
             {
-                AppendLine("No item matches the current filters. Clear the search or choose 'All' in the filters.", p.TextSecondary, false);
+                AppendLine(L("No item matches the current filters. Clear the search or choose 'All' in the filters.",
+                             "Không mục nào khớp bộ lọc hiện tại. Hãy xóa tìm kiếm hoặc chọn 'Tất cả' trong bộ lọc."),
+                    p.TextSecondary, false);
                 return;
             }
 
             var detail = CisBenchmarkHelper.GetDetail(c);
             var score = CisBenchmarkHelper.ComputeScore(_controls);
             string weight = c.ExcludedByProfile
-                ? "not counted in " + CisBenchmarkHelper.ProfileName(_profile) +
-                  " profile (excluded from score, never PASS)"
+                ? L("not counted in " + CisBenchmarkHelper.ProfileName(_profile) +
+                    " profile (excluded from score, never PASS)",
+                    "không tính trong hồ sơ " + CisBenchmarkHelper.ProfileName(_profile) +
+                    " (loại khỏi điểm, không bao giờ tính là PASS)")
                 : (c.IsNotApplicable
-                    ? "excluded from score (N/A)"
-                    : string.Format(CultureInfo.InvariantCulture, "{0:0.0}% of the app score if PASS (equal weight; scored/not-scored not recorded in current data)",
+                    ? L("excluded from score (N/A)", "bị loại khỏi điểm (N/A)")
+                    : string.Format(CultureInfo.InvariantCulture,
+                        L("{0:0.0}% of the app score if PASS (equal weight; scored/not-scored not recorded in current data)",
+                          "{0:0.0}% điểm ứng dụng nếu ĐẠT (trọng số bằng nhau; scored/not-scored không được ghi trong dữ liệu hiện tại)"),
                         score.PerItemWeightPercent));
 
-            AppendLine("CIS " + c.CisId + " [" + CisBenchmarkHelper.ProfileText(c) + " / Risk: " + c.RiskLevel +
-                " / Category: " + (c.Category ?? "-") + "] — " + c.Title, p.AccentText, true);
-            AppendLine("Status: " + c.StatusText + "   |   Expected: " + CisBenchmarkHelper.ExpectedValueText(c) +
-                "   |   Actual: " + (c.CurrentValueText ?? "-") + "   |   Weight: " + weight,
+            AppendLine("CIS " + c.CisId + " [" + CisBenchmarkHelper.ProfileText(c, Vn) +
+                L(" / Risk: ", " / Rủi ro: ") + CisBenchmarkHelper.RiskText(c, Vn) +
+                L(" / Category: ", " / Danh mục: ") + CisBenchmarkHelper.CategoryText(c, Vn) +
+                "] — " + CisBenchmarkHelper.TitleText(c, Vn), p.AccentText, true);
+            AppendLine(L("Status: ", "Trạng thái: ") + c.StatusText +
+                L("   |   Expected: ", "   |   Kỳ vọng: ") + CisBenchmarkHelper.ExpectedValueText(c, Vn) +
+                L("   |   Actual: ", "   |   Thực tế: ") + (c.CurrentValueText ?? "-") +
+                L("   |   Weight: ", "   |   Trọng số: ") + weight,
                 c.IsNotApplicable ? Color.FromArgb(245, 158, 11)
                     : (c.IsCompliant ? Color.FromArgb(34, 197, 94) : Color.FromArgb(248, 113, 113)), true);
-            AppendLine("Scoring profile: " + CisBenchmarkHelper.ProfileName(_profile) + " — " +
-                CisBenchmarkHelper.ProfileApplicabilityText(c, _profile), p.TextSecondary, false);
-            AppendLine("Meaning (EN): " + detail.MeaningEn, p.TextPrimary, false);
-            AppendLine("Ý nghĩa (VN): " + detail.MeaningVn, p.TextPrimary, false);
-            AppendLine("Blind-tick risk — what may break (EN): " + detail.BreakRiskEn,
+            AppendLine(L("Scoring profile: ", "Hồ sơ chấm điểm: ") +
+                CisBenchmarkHelper.ProfileName(_profile) + " — " +
+                CisBenchmarkHelper.ProfileApplicabilityText(c, _profile, Vn), p.TextSecondary, false);
+            AppendLine(L("Meaning: ", "Ý nghĩa: ") + detail.Meaning(Vn), p.TextPrimary, false);
+            AppendLine(L("Blind-tick risk — what may break: ", "Rủi ro tick mù — có thể hỏng gì: ") +
+                detail.BreakRisk(Vn),
                 CisBenchmarkHelper.IsRisky(c) ? Color.FromArgb(248, 113, 113) : p.TextPrimary, CisBenchmarkHelper.IsRisky(c));
-            AppendLine("Rủi ro tick mù — có thể hỏng gì (VN): " + detail.BreakRiskVn, p.TextPrimary, false);
-            AppendLine("Impact note: " + c.ImpactComment, p.TextSecondary, false);
-            AppendLine("Registry / Service: " + c.RegistryDisplayPath +
-                "   |   Apply: 'Apply Item' (confirmation" +
-                (CisBenchmarkHelper.IsRisky(c) ? ", risky: individual only, never bulk" : string.Empty) +
-                ")   |   Undo: 'Restore Item' (Windows default).", p.TextSecondary, false);
+            AppendLine(L("Impact note: ", "Ghi chú tác động: ") +
+                CisBenchmarkHelper.ImpactText(c, Vn), p.TextSecondary, false);
+            AppendLine(L("Registry / Service: ", "Registry / Dịch vụ: ") + c.RegistryDisplayPath +
+                L("   |   Apply: 'Apply Item' (confirmation",
+                  "   |   Áp dụng: 'Áp dụng mục' (xác nhận") +
+                (CisBenchmarkHelper.IsRisky(c)
+                    ? L(", risky: individual only, never bulk",
+                        ", rủi ro: chỉ riêng từng mục, không bao giờ hàng loạt")
+                    : string.Empty) +
+                L(")   |   Undo: 'Restore Item' (Windows default).",
+                  ")   |   Hoàn tác: 'Khôi phục mục' (mặc định Windows)."),
+                p.TextSecondary, false);
         }
 
         void AppendLine(string text, Color color, bool bold)

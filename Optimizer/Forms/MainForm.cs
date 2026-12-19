@@ -884,9 +884,15 @@ namespace Optimizer {
 
         bool UndoTweakEntry(TweakUndoEntry entry, out string message)
         {
+            // App-language only; stored history names may be in the
+            // language active at change time, so display names are
+            // re-localized by stable id (records never rewritten).
+            bool vn = IsVietnameseUi();
             if (entry == null || !entry.OldState.HasValue || string.IsNullOrEmpty(entry.TweakId))
             {
-                message = "This history entry has no recorded before-state, so it cannot be undone.";
+                message = vn
+                    ? "Mục lịch sử này không có trạng thái trước đã ghi, nên không thể hoàn tác."
+                    : "This history entry has no recorded before-state, so it cannot be undone.";
                 return false;
             }
             if (entry.TweakId.StartsWith("catalog:", StringComparison.Ordinal))
@@ -897,13 +903,16 @@ namespace Optimizer {
                     if (candidate.Id == catalogId) def = candidate;
                 if (def == null || def.GuidanceOnly)
                 {
-                    message = "Catalog toggle '" + catalogId + "' cannot be undone here.";
+                    message = vn
+                        ? "Công tắc catalog '" + catalogId + "' không thể hoàn tác tại đây."
+                        : "Catalog toggle '" + catalogId + "' cannot be undone here.";
                     return false;
                 }
                 string applyMessage;
                 bool appliedCatalog = ToggleStateReader.Apply(def, entry.OldState.Value, out applyMessage);
                 message = appliedCatalog
-                    ? "Undone: '" + def.NameEn + "' restored from live Windows state."
+                    ? (vn ? "Đã hoàn tác: '" + def.NameVn + "' đã khôi phục từ trạng thái Windows thật."
+                          : "Undone: '" + def.NameEn + "' restored from live Windows state.")
                     : applyMessage;
                 if (_catalogGeneral != null) _catalogGeneral.RefreshStates();
                 if (_catalogWindows != null) _catalogWindows.RefreshStates();
@@ -912,27 +921,39 @@ namespace Optimizer {
             ToggleCard card;
             if (!_tweakCardsById.TryGetValue(entry.TweakId, out card) || card == null)
             {
-                message = "The tweak '" + entry.TweakId + "' is not available in this session " +
-                          "(it may belong to another Windows version), so it cannot be undone here. " +
-                          "The entry stays recorded.";
+                message = vn
+                    ? "Tinh chỉnh '" + entry.TweakId + "' không khả dụng trong phiên này " +
+                      "(có thể thuộc phiên bản Windows khác), nên không thể hoàn tác tại đây. " +
+                      "Mục vẫn được giữ đã ghi."
+                    : "The tweak '" + entry.TweakId + "' is not available in this session " +
+                      "(it may belong to another Windows version), so it cannot be undone here. " +
+                      "The entry stays recorded.";
                 return false;
             }
-            string name = string.IsNullOrEmpty(entry.TweakName) ? card.LabelText : entry.TweakName;
+            string name = TweakUndoHelper.DisplayName(entry, vn);
             if (card.ToggleChecked == entry.OldState.Value)
             {
                 _tweakLastKnownState[card.Name] = card.ToggleChecked;
-                message = "'" + name + "' is already " + TweakUndoHelper.StateText(entry.OldState) +
-                          ", so there was nothing to change.";
+                message = vn
+                    ? "'" + name + "' đã ở trạng thái " + TweakUndoHelper.StateText(entry.OldState, true) +
+                      ", nên không có gì để thay đổi."
+                    : "'" + name + "' is already " + TweakUndoHelper.StateText(entry.OldState) +
+                      ", so there was nothing to change.";
                 return true;
             }
             bool applied = SetTweakChecked(card, entry.OldState.Value);
             OptionsHelper.SaveSettings();
             if (!applied)
             {
-                message = "'" + name + "' could not be set back to " +
-                          TweakUndoHelper.StateText(entry.OldState) +
-                          " (the switch stayed " + TweakUndoHelper.StateText(card.ToggleChecked) +
-                          ", for example because a confirmation was declined). The entry stays recorded.";
+                message = vn
+                    ? "'" + name + "' không thể đưa về " +
+                      TweakUndoHelper.StateText(entry.OldState, true) +
+                      " (công tắc vẫn " + TweakUndoHelper.StateText(card.ToggleChecked, true) +
+                      ", ví dụ vì xác nhận bị từ chối). Mục vẫn được giữ đã ghi."
+                    : "'" + name + "' could not be set back to " +
+                      TweakUndoHelper.StateText(entry.OldState) +
+                      " (the switch stayed " + TweakUndoHelper.StateText(card.ToggleChecked) +
+                      ", for example because a confirmation was declined). The entry stays recorded.";
                 return false;
             }
             // Switch position alone is not proof the tweak reverted:
@@ -940,10 +961,15 @@ namespace Optimizer {
             // saved option must agree with the switch; live Windows state
             // for these 69 legacy tweaks is not individually re-probed,
             // and the message must say so instead of claiming verified.
-            message = "Switch set back: '" + name + "' is " + TweakUndoHelper.StateText(entry.OldState) +
-                      " and its handler ran. Legacy tweak state is saved-settings based and was not " +
-                      "re-probed live from Windows; some tweaks need a restart/sign-out to fully apply. " +
-                      "If the feature still behaves as before, check the tweak tab / Windows Settings.";
+            message = vn
+                ? "Công tắc đã đưa về: '" + name + "' đang " + TweakUndoHelper.StateText(entry.OldState, true) +
+                  " và trình xử lý của nó đã chạy. Trạng thái tinh chỉnh cũ dựa trên cài đặt đã lưu và chưa được " +
+                  "dò lại trực tiếp từ Windows; một số tinh chỉnh cần khởi động lại/đăng xuất để áp dụng đầy đủ. " +
+                  "Nếu tính năng vẫn hoạt động như trước, hãy kiểm tra tab tinh chỉnh / Cài đặt Windows."
+                : "Switch set back: '" + name + "' is " + TweakUndoHelper.StateText(entry.OldState) +
+                  " and its handler ran. Legacy tweak state is saved-settings based and was not " +
+                  "re-probed live from Windows; some tweaks need a restart/sign-out to fully apply. " +
+                  "If the feature still behaves as before, check the tweak tab / Windows Settings.";
             return true;
         }
 
@@ -960,12 +986,14 @@ namespace Optimizer {
 
         List<string> PreviewGlobalRestoreDefaults()
         {
+            bool vn = IsVietnameseUi();
             List<string> lines = new List<string>();
             foreach (ToggleCard card in _tweakCardsById.Values)
             {
                 if (!card.ToggleChecked) continue;
                 if (EnableStyleTweaks.Contains(card.Name))
-                    lines.Add("KEPT (enable-style switch; OFF is not the Windows default): " +
+                    lines.Add((vn ? "GIỮ (công tắc kiểu bật; TẮT không phải mặc định Windows): "
+                                  : "KEPT (enable-style switch; OFF is not the Windows default): ") +
                               card.LabelText + " (" + TweakCategory(card) + ")");
                 else
                     lines.Add(card.LabelText + " (" + TweakCategory(card) + ")");
@@ -988,10 +1016,15 @@ namespace Optimizer {
                 // sharing), catalog items are listed for manual review
                 // and never flipped by Global Restore.
                 if (isOff)
-                    lines.Add("CATALOG (manual review, not auto-flipped): " + def.NameEn +
-                              " is OFF [" + def.Tab + "]");
+                    lines.Add(vn
+                        ? "CATALOG (xem thủ công, không tự lật): " + def.NameVn +
+                          " đang TẮT [" + (def.Tab == "General" ? "Chung" : "Chung — Tính năng Windows") + "]"
+                        : "CATALOG (manual review, not auto-flipped): " + def.NameEn +
+                          " is OFF [" + def.Tab + "]");
                 else if (!isOn)
-                    lines.Add("CATALOG (state " + reading.State + ", not auto-flipped): " + def.NameEn);
+                    lines.Add(vn
+                        ? "CATALOG (trạng thái " + reading.State + ", không tự lật): " + def.NameVn
+                        : "CATALOG (state " + reading.State + ", not auto-flipped): " + def.NameEn);
             }
             lines.Sort(StringComparer.CurrentCultureIgnoreCase);
             return lines;
@@ -999,6 +1032,7 @@ namespace Optimizer {
 
         List<string> ExecuteGlobalRestoreDefaults(bool includeCisDefaults, out int succeeded, out int failed)
         {
+            bool vn = IsVietnameseUi();
             succeeded = 0;
             failed = 0;
             List<string> results = new List<string>();
@@ -1013,7 +1047,8 @@ namespace Optimizer {
                 if (EnableStyleTweaks.Contains(card.Name))
                 {
                     keptEnableStyle++;
-                    results.Add("KEPT ON (enable-style; OFF is not the Windows default): " + card.LabelText);
+                    results.Add((vn ? "GIỮ BẬT (kiểu bật; TẮT không phải mặc định Windows): "
+                                    : "KEPT ON (enable-style; OFF is not the Windows default): ") + card.LabelText);
                     continue;
                 }
                 // Bundle undo: record each flip as its own undoable entry
@@ -1024,18 +1059,24 @@ namespace Optimizer {
                 if (SetTweakChecked(card, false))
                 {
                     succeeded++;
-                    results.Add("Set OFF (handler ran; legacy state not live-verified): " + card.LabelText);
+                    results.Add((vn ? "Đã TẮT (trình xử lý đã chạy; trạng thái cũ chưa xác minh trực tiếp): "
+                                    : "Set OFF (handler ran; legacy state not live-verified): ") + card.LabelText);
                 }
                 else
                 {
                     failed++;
-                    results.Add("FAILED (still ON): " + card.LabelText);
+                    results.Add((vn ? "THẤT BẠI (vẫn BẬT): " : "FAILED (still ON): ") + card.LabelText);
                 }
             }
             if (keptEnableStyle > 0)
-                results.Add(keptEnableStyle + " enable-style switch(es) kept ON (see Preview).");
-            results.Add("Catalog toggles are not auto-flipped by Global Restore (re-enabling RDP/sharing/recording silently would be unsafe); " +
-                        "Preview lists OFF catalog items for manual review in the General tab (Windows Features sections).");
+                results.Add(vn
+                    ? keptEnableStyle + " công tắc kiểu bật được giữ BẬT (xem Xem trước)."
+                    : keptEnableStyle + " enable-style switch(es) kept ON (see Preview).");
+            results.Add(vn
+                ? "Công tắc catalog không bị Khôi phục toàn cục tự lật (tự bật lại RDP/chia sẻ/ghi hình sẽ không an toàn); " +
+                  "Xem trước liệt kê mục catalog đang TẮT để xem thủ công trong tab Chung (phần Tính năng Windows)."
+                : "Catalog toggles are not auto-flipped by Global Restore (re-enabling RDP/sharing/recording silently would be unsafe); " +
+                  "Preview lists OFF catalog items for manual review in the General tab (Windows Features sections).");
             if (includeCisDefaults)
             {
                 int cisRestored = 0;
@@ -1049,7 +1090,8 @@ namespace Optimizer {
                 succeeded += cisRestored;
                 failed += cisFailed;
                 results.Add(string.Format(CultureInfo.InvariantCulture,
-                    "CIS Benchmark defaults: {0} restored, {1} failed.", cisRestored, cisFailed));
+                    vn ? "Mặc định CIS Benchmark: {0} đã khôi phục, {1} thất bại."
+                       : "CIS Benchmark defaults: {0} restored, {1} failed.", cisRestored, cisFailed));
             }
             OptionsHelper.SaveSettings();
             return results;

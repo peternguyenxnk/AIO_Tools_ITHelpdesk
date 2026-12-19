@@ -467,19 +467,22 @@ namespace Optimizer {
                     T(ctx, "<th>Impact &amp; remediation</th></tr></thead><tbody>", "<th>Tác động &amp; khắc phục</th></tr></thead><tbody>"));
                 foreach (CisBenchmarkHelper.CisControl c in ctx.Data.Cis)
                 {
-                    string expected = CisBenchmarkHelper.ExpectedValueText(c) +
+                    string expected = CisBenchmarkHelper.ExpectedValueText(c, ctx.Language.Vietnamese) +
                         " (" + c.RegistryDisplayPath + ")";
                     sb.AppendFormat("<tr><td><code>{0}</code> {1}<br><span class=\"sub\">{2}</span></td>" +
                         T(ctx, "<td>{3}</td><td>{4}</td><td>Expected: {5}<br>Actual: {6}</td>", "<td>{3}</td><td>{4}</td><td>Kỳ vọng: {5}<br>Thực tế: {6}</td>") +
                         T(ctx, "<td>{7}</td><td>{8}<br><span class=\"sub\">Remediation: apply ", "<td>{7}</td><td>{8}<br><span class=\"sub\">Khắc phục: áp dụng ") +
                         T(ctx, "from the CIS Benchmark panel (restore point first), or set ", "từ bảng CIS Benchmark (điểm khôi phục trước), hoặc đặt ") +
                         T(ctx, "the documented value via Group Policy.</span></td></tr>\n", "giá trị được tài liệu hóa qua Group Policy.</span></td></tr>\n"),
-                        E(c.CisId), E(c.Level), E(c.Category), E(c.Title),
+                        E(c.CisId), E(c.Level),
+                        E(CisBenchmarkHelper.CategoryText(c, ctx.Language.Vietnamese)),
+                        E(CisBenchmarkHelper.TitleText(c, ctx.Language.Vietnamese)),
                         c.IsNotApplicable ? Badge(ctx, "N/A") : (c.IsCompliant ? Badge(ctx, "Pass") : Badge(ctx, "Fail")),
                         E(expected),
                         E(string.IsNullOrEmpty(c.CurrentValueText)
                             ? T(ctx, "(value absent / not compliant)", "(giá trị vắng mặt / không tuân thủ)") : c.CurrentValueText),
-                        E(c.RiskLevel), E(c.ImpactComment));
+                        E(CisBenchmarkHelper.RiskText(c, ctx.Language.Vietnamese)),
+                        E(CisBenchmarkHelper.ImpactText(c, ctx.Language.Vietnamese)));
                 }
                 sb.AppendLine("</tbody></table>");
             }

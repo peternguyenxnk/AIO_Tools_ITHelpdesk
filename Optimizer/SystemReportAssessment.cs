@@ -235,11 +235,13 @@ namespace Optimizer {
             foreach (CisBenchmarkHelper.CisControl control in data.Cis)
             {
                 if (control.IsCompliant || control.IsNotApplicable) continue;
+                // RiskLevel is canonical English data in both languages.
                 int likelihood = control.RiskLevel == "High" ? 4
-                    : control.RiskLevel == T("Medium", "Trung bình") ? 3 : 2;
+                    : control.RiskLevel == "Medium" ? 3 : 2;
                 int impact = control.RiskLevel == "High" ? 4
-                    : control.RiskLevel == T("Medium", "Trung bình") ? 3 : 2;
-                risks.Add(Risk(T("CIS Benchmark check failed: ", "Kiểm tra CIS Benchmark không đạt: ") + control.Title,
+                    : control.RiskLevel == "Medium" ? 3 : 2;
+                risks.Add(Risk(T("CIS Benchmark check failed: ", "Kiểm tra CIS Benchmark không đạt: ") +
+                    CisBenchmarkHelper.TitleText(control, _vn),
                     T("Endpoint configuration", "Cấu hình máy trạm"),
                     T("Attack technique the CIS check is designed to block", "Kỹ thuật tấn công mà kiểm tra CIS được thiết kế để chặn"),
                     "CIS " + control.CisId + " (" + control.Level + T(") current value: ", ") giá trị hiện tại: ") +
@@ -247,7 +249,8 @@ namespace Optimizer {
                             ? T("not compliant", "không tuân thủ") : control.CurrentValueText),
                     likelihood, impact,
                     T("Section 3, CIS ", "Mục 3, CIS ") + control.CisId + T(" at ", " tại ") + control.RegistryDisplayPath +
-                        T(". Impact note: ", ". Ghi chú tác động: ") + control.ImpactComment,
+                        T(". Impact note: ", ". Ghi chú tác động: ") +
+                        CisBenchmarkHelper.ImpactText(control, _vn),
                     "A.8.9; NIST CSF PR.PS; CIS Control 4 (Secure Configuration)",
                     T("Apply CIS ", "Áp dụng CIS ") + control.CisId + T(" from the CIS Benchmark panel after reading its impact comment, create a restore point first, and re-probe.", " từ bảng CIS Benchmark sau khi đọc ghi chú tác động, tạo điểm khôi phục trước, rồi kiểm tra lại."),
                     T("Small", "Nhỏ")));

@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -91,18 +92,21 @@ namespace Optimizer {
 
         public string TypeText
         {
-            get
+            get { return TypeTextFor(false); }
+        }
+
+        public string TypeTextFor(bool vn)
+        {
+            // Values verified against Microsoft Learn RESTOREPOINTINFO.
+            switch (RestorePointType)
             {
-                // Values verified against Microsoft Learn RESTOREPOINTINFO.
-                switch (RestorePointType)
-                {
-                    case 0: return "Application install";
-                    case 1: return "Application uninstall";
-                    case 10: return "Device driver install";
-                    case 12: return "Modify settings";
-                    case 13: return "Cancelled operation";
-                    default: return "Type " + RestorePointType.ToString(CultureInfo.InvariantCulture);
-                }
+                case 0: return vn ? "Cài ứng dụng" : "Application install";
+                case 1: return vn ? "Gỡ ứng dụng" : "Application uninstall";
+                case 10: return vn ? "Cài driver thiết bị" : "Device driver install";
+                case 12: return vn ? "Sửa cài đặt" : "Modify settings";
+                case 13: return vn ? "Thao tác đã hủy" : "Cancelled operation";
+                default: return (vn ? "Loại " : "Type ") +
+                    RestorePointType.ToString(CultureInfo.InvariantCulture);
             }
         }
     }
@@ -199,8 +203,217 @@ namespace Optimizer {
 
         internal static string StateText(bool? state)
         {
+            return StateText(state, false);
+        }
+
+        internal static string StateText(bool? state, bool vn)
+        {
             if (!state.HasValue) return "-";
-            return state.Value ? "ON" : "OFF";
+            return state.Value ? (vn ? "BẬT" : "ON") : (vn ? "TẮT" : "OFF");
+        }
+
+        // ===== Single-language history display (owner rule 2026-12-19) =====
+        // Stored records keep exactly what was recorded (tweakName /
+        // category in the language active at change time, detail as
+        // evidence text) - records/data are never rewritten. Display
+        // re-localizes from the stable tweakId instead: catalog ids via
+        // ToggleCatalog NameEn/NameVn, legacy card ids via the EN/VN
+        // i18n resources (key = control name), categories via the tab
+        // name pairs, and names embedded in audit detail text via
+        // longest-first replacement. Unknown ids fall back to the
+        // stored text, so nothing is hidden or invented.
+
+        static Dictionary<string, string> _enNames;
+        static Dictionary<string, string> _vnNames;
+
+        static Dictionary<string, string> Names(bool vn)
+        {
+            if (vn)
+            {
+                if (_vnNames == null) _vnNames = ParseNames(Properties.Resources.VN);
+                return _vnNames;
+            }
+            if (_enNames == null) _enNames = ParseNames(Properties.Resources.EN);
+            return _enNames;
+        }
+
+        static Dictionary<string, string> ParseNames(string json)
+        {
+            Dictionary<string, string> map = new Dictionary<string, string>();
+            try
+            {
+                JObject obj = JObject.Parse(json ?? "{}");
+                foreach (JProperty prop in obj.Properties())
+                {
+                    string value = prop.Value == null ? null : prop.Value.ToString();
+                    if (!string.IsNullOrWhiteSpace(value)) map[prop.Name] = value.Trim();
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("TweakUndoHelper.ParseNames",
+                    "i18n names could not be parsed; history falls back to stored names.",
+                    ex.GetType().Name);
+            }
+            return map;
+        }
+
+        static string CleanName(string value)
+        {
+            return (value ?? string.Empty).Replace("&&", "&").Trim();
+        }
+
+        internal static string DisplayName(TweakUndoEntry entry, bool vn)
+        {
+            if (entry == null) return string.Empty;
+            string id = entry.TweakId ?? string.Empty;
+            if (id.StartsWith("catalog:", StringComparison.Ordinal))
+            {
+                string catalogId = id.Substring("catalog:".Length);
+                foreach (ToggleDefinition def in ToggleCatalog.All)
+                {
+                    if (def.Id == catalogId) return def.Name(vn);
+                }
+            }
+            else if (id.Length > 0)
+            {
+                string localized;
+                if (Names(vn).TryGetValue(id, out localized) &&
+                    localized.IndexOf('{') < 0 && localized.IndexOf('\n') < 0)
+                    return CleanName(localized);
+            }
+            return string.IsNullOrEmpty(entry.TweakName) ? id : entry.TweakName;
+        }
+
+        internal static string DisplayCategory(TweakUndoEntry entry, bool vn)
+        {
+            if (entry == null || string.IsNullOrWhiteSpace(entry.Category))
+                return string.Empty;
+            string stored = entry.Category.Trim();
+            string suffix = string.Empty;
+            const string bundleEn = " (Global Restore bundle)";
+            const string bundleVn = " (gói Global Restore)";
+            if (stored.EndsWith(bundleEn, StringComparison.Ordinal))
+            {
+                stored = stored.Substring(0, stored.Length - bundleEn.Length);
+                suffix = vn ? bundleVn : bundleEn;
+            }
+            else if (stored.EndsWith(bundleVn, StringComparison.Ordinal))
+            {
+                stored = stored.Substring(0, stored.Length - bundleVn.Length);
+                suffix = vn ? bundleVn : bundleEn;
+            }
+            // Catalog categories are recorded in English by
+            // ToggleCatalogPanel.CategoryText().
+            if (stored == "General" || stored == "Chung")
+                return (vn ? "Chung" : "General") + suffix;
+            if (stored == "General — Windows Features" ||
+                stored == "Chung — Tính năng Windows")
+                return (vn ? "Chung — Tính năng Windows"
+                           : "General — Windows Features") + suffix;
+            if (stored == "Tweaks")
+                return (vn ? "Tinh chỉnh" : "Tweaks") + suffix;
+            // Legacy category = tab page text at record time; map the
+            // stored EN or VN tab name to the app language via i18n.
+            Dictionary<string, string> en = Names(false);
+            Dictionary<string, string> vnNames = Names(true);
+            foreach (KeyValuePair<string, string> pair in en)
+            {
+                if (!pair.Key.EndsWith("Tab", StringComparison.Ordinal) &&
+                    !pair.Key.StartsWith("sub", StringComparison.Ordinal))
+                    continue;
+                string vnValue;
+                vnNames.TryGetValue(pair.Key, out vnValue);
+                if (string.Equals(CleanName(pair.Value), stored, StringComparison.Ordinal) ||
+                    string.Equals(CleanName(vnValue), stored, StringComparison.Ordinal))
+                {
+                    string wanted = vn ? vnValue : pair.Value;
+                    if (!string.IsNullOrWhiteSpace(wanted))
+                        return CleanName(wanted) + suffix;
+                }
+            }
+            return entry.Category;
+        }
+
+        internal static string DisplayKind(TweakUndoEntry entry, bool vn)
+        {
+            if (entry == null) return string.Empty;
+            switch (entry.Kind)
+            {
+                case "TweakChange": return vn ? "Thay đổi tinh chỉnh" : "Tweak change";
+                case "Undo": return vn ? "Hoàn tác" : "Undo";
+                case "UndoAll": return vn ? "Hoàn tác tất cả" : "Undo all";
+                case "GlobalRestore": return vn ? "Khôi phục mặc định toàn cục" : "Global restore defaults";
+                case "RestorePoint": return vn ? "Điểm khôi phục" : "Restore point";
+                case "CisApply": return vn ? "Áp dụng CIS" : "CIS apply";
+                case "CisRestore": return vn ? "Khôi phục CIS" : "CIS restore";
+                default: return entry.Kind ?? string.Empty;
+            }
+        }
+
+        internal static string DisplayStatus(TweakUndoEntry entry, bool vn)
+        {
+            if (entry == null) return string.Empty;
+            switch (entry.Status)
+            {
+                case "Recorded": return vn ? "Đã ghi (hoàn tác được)" : "Recorded";
+                case "Undone": return vn ? "Đã hoàn tác" : "Undone";
+                case "Failed": return vn ? "Thất bại" : "Failed";
+                case "Info": return vn ? "Thông tin" : "Info";
+                default: return entry.Status ?? string.Empty;
+            }
+        }
+
+        // Detail display: tweak-change rows are regenerated from the
+        // recorded before/after states in the app language; audit rows
+        // keep their recorded evidence sentence but any tweak/CIS name
+        // embedded in it is shown in the app language.
+        internal static string DisplayDetail(TweakUndoEntry entry, bool vn)
+        {
+            if (entry == null) return string.Empty;
+            if (entry.Kind == "TweakChange" && entry.OldState.HasValue && entry.NewState.HasValue)
+            {
+                return vn
+                    ? "Công tắc đã đổi " + StateText(entry.OldState, true) +
+                      " -> " + StateText(entry.NewState, true) + "."
+                    : "Toggle changed " + StateText(entry.OldState) +
+                      " -> " + StateText(entry.NewState) + ".";
+            }
+            string detail = entry.Detail ?? string.Empty;
+            if (detail.Length == 0) return detail;
+            List<KeyValuePair<string, string>> pairs =
+                new List<KeyValuePair<string, string>>();
+            Dictionary<string, string> from = Names(!vn);
+            Dictionary<string, string> to = Names(vn);
+            foreach (KeyValuePair<string, string> pair in from)
+            {
+                string target;
+                if (!to.TryGetValue(pair.Key, out target)) continue;
+                string source = CleanName(pair.Value);
+                string wanted = CleanName(target);
+                if (source.Length < 4 || source == wanted) continue;
+                if (source.IndexOf('{') >= 0 || source.IndexOf('\n') >= 0) continue;
+                pairs.Add(new KeyValuePair<string, string>(source, wanted));
+            }
+            foreach (ToggleDefinition def in ToggleCatalog.All)
+            {
+                string source = vn ? def.NameEn : def.NameVn;
+                string wanted = vn ? def.NameVn : def.NameEn;
+                if (!string.IsNullOrEmpty(source) && source != wanted)
+                    pairs.Add(new KeyValuePair<string, string>(source, wanted));
+            }
+            foreach (CisBenchmarkHelper.CisControl control in
+                     CisBenchmarkHelper.GetCatalogControls())
+            {
+                string source = CisBenchmarkHelper.TitleText(control, !vn);
+                string wanted = CisBenchmarkHelper.TitleText(control, vn);
+                if (!string.IsNullOrEmpty(source) && source != wanted)
+                    pairs.Add(new KeyValuePair<string, string>(source, wanted));
+            }
+            pairs.Sort((a, b) => b.Key.Length.CompareTo(a.Key.Length));
+            foreach (KeyValuePair<string, string> pair in pairs)
+                detail = detail.Replace(pair.Key, pair.Value);
+            return detail;
         }
 
         static bool Append(TweakUndoEntry entry)

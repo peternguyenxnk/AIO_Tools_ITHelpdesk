@@ -72,15 +72,16 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 0, 30);
             root.Controls.Add(PanelUi.Header(
-                "SAFETY / RESTORE & UNDO",
-                "Restore & Undo",
-                "Undo tweak changes, restore Windows defaults, and manage System Restore Points."), 0, 0);
+                L("SAFETY / RESTORE & UNDO", "AN TOÀN / KHÔI PHỤC & HOÀN TÁC"),
+                L("Restore & Undo", "Khôi phục & Hoàn tác"),
+                L("Undo tweak changes, restore Windows defaults, and manage System Restore Points.",
+                  "Hoàn tác thay đổi tinh chỉnh, khôi phục mặc định Windows và quản lý Điểm khôi phục hệ thống.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildHistoryTab(), BuildGlobalTab(), BuildRestorePointTab());
             _tabs.SelectedIndexChanged += (s, e) => RefreshHistory();
             root.Controls.Add(_tabs, 0, 1);
 
-            _status = PanelUi.Label("Ready.", 9f, Typography.Weight.Regular, true);
+            _status = PanelUi.Label(L("Ready.", "Sẵn sàng."), 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 2);
             Controls.Add(root);
         }
@@ -112,7 +113,7 @@ namespace Optimizer {
 
         TabPage BuildHistoryTab()
         {
-            TabPage page = new TabPage("1 · Undo History");
+            TabPage page = new TabPage(L("1 · Undo History", "1 · Lịch sử hoàn tác"));
             TableLayoutPanel root = PanelUi.Rows(58, 42, 0, 72);
             root.Controls.Add(Explain(L(
                 "Every tweak switch you change from now on is recorded here (what, when, OFF -> ON or ON -> OFF). " +
@@ -125,9 +126,9 @@ namespace Optimizer {
                 "Defaults hoặc System Restore Point cho các thay đổi đó.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _undoSelectedBtn = PanelUi.Button("Undo Selected Change", 190, ButtonKind.Primary, UndoSelected);
-            _undoAllBtn = PanelUi.Button("Undo All Recorded Changes", 225, ButtonKind.Standard, UndoAll);
-            FluentButton refreshBtn = PanelUi.Button("Refresh History", 150, ButtonKind.Subtle, RefreshHistory);
+            _undoSelectedBtn = PanelUi.Button(L("Undo Selected Change", "Hoàn tác thay đổi đã chọn"), 190, ButtonKind.Primary, UndoSelected);
+            _undoAllBtn = PanelUi.Button(L("Undo All Recorded Changes", "Hoàn tác mọi thay đổi đã ghi"), 225, ButtonKind.Standard, UndoAll);
+            FluentButton refreshBtn = PanelUi.Button(L("Refresh History", "Làm mới lịch sử"), 150, ButtonKind.Subtle, RefreshHistory);
             Hover(_undoSelectedBtn,
                 "What it does: switches the selected tweak back to its previous state.\nCaution: some tweaks need a restart to fully apply.",
                 "Hoàn tác thay đổi đã chọn, đưa công tắc về trạng thái trước đó.");
@@ -138,13 +139,17 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _historyList = PanelUi.ListView(
-                new[] { "When (local)", "Tweak / Action", "Category", "Change", "Status" },
+                new[] { L("When (local)", "Thời gian (cục bộ)"), L("Tweak / Action", "Tinh chỉnh / Hành động"),
+                        L("Category", "Danh mục"), L("Change", "Thay đổi"), L("Status", "Trạng thái") },
                 new[] { 150, 330, 150, 130, 260 });
             _historyList.SelectedIndexChanged += (s, e) => UpdateHistoryDetail();
             root.Controls.Add(_historyList, 0, 2);
 
-            _historyDetail = PanelUi.LogBox("Select a row to see its detail. Rows marked Recorded can be undone; " +
-                "Undo / Global Restore / Restore Point rows are the audit trail of actions taken here.");
+            _historyDetail = PanelUi.LogBox(L(
+                "Select a row to see its detail. Rows marked Recorded can be undone; " +
+                "Undo / Global Restore / Restore Point rows are the audit trail of actions taken here.",
+                "Chọn một hàng để xem chi tiết. Hàng ghi Đã ghi có thể hoàn tác; " +
+                "hàng Hoàn tác / Khôi phục toàn cục / Điểm khôi phục là dấu vết kiểm toán của hành động tại đây."));
             root.Controls.Add(_historyDetail, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -152,7 +157,7 @@ namespace Optimizer {
 
         TabPage BuildGlobalTab()
         {
-            TabPage page = new TabPage("2 · Global Restore Defaults");
+            TabPage page = new TabPage(L("2 · Global Restore Defaults", "2 · Khôi phục mặc định toàn cục"));
             TableLayoutPanel root = PanelUi.Rows(72, 42, 0);
             root.Controls.Add(Explain(L(
                 "Global Restore Defaults turns disable-style legacy tweak switches that are currently ON back OFF. " +
@@ -170,9 +175,9 @@ namespace Optimizer {
                 "Mẹo: tạo System Restore Point (tab 3) trước khi khôi phục lớn.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton previewBtn = PanelUi.Button("Preview What Will Change", 225, ButtonKind.Standard, delegate { PreviewGlobal(); });
-            _globalRestoreBtn = PanelUi.Button("Global Restore Defaults…", 225, ButtonKind.Primary, GlobalRestore);
-            _includeCisCheck = PanelUi.Check("Also restore CIS Benchmark defaults", false);
+            FluentButton previewBtn = PanelUi.Button(L("Preview What Will Change", "Xem trước điều sẽ thay đổi"), 225, ButtonKind.Standard, delegate { PreviewGlobal(); });
+            _globalRestoreBtn = PanelUi.Button(L("Global Restore Defaults…", "Khôi phục mặc định toàn cục…"), 225, ButtonKind.Primary, GlobalRestore);
+            _includeCisCheck = PanelUi.Check(L("Also restore CIS Benchmark defaults", "Đồng thời khôi phục mặc định CIS Benchmark"), false);
             Hover(previewBtn,
                 "What it does: lists every tweak currently ON. Preview changes nothing.",
                 "Xem trước danh sách tweak đang ON. Xem trước không thay đổi gì.");
@@ -185,7 +190,8 @@ namespace Optimizer {
             bar.Controls.AddRange(new Control[] { previewBtn, _globalRestoreBtn, _includeCisCheck });
             root.Controls.Add(bar, 0, 1);
 
-            _globalPreview = PanelUi.LogBox("Click Preview to see which tweaks are currently ON and would be turned OFF.");
+            _globalPreview = PanelUi.LogBox(L("Click Preview to see which tweaks are currently ON and would be turned OFF.",
+                "Bấm Xem trước để thấy tinh chỉnh nào đang BẬT và sẽ bị TẮT."));
             root.Controls.Add(_globalPreview, 0, 2);
             page.Controls.Add(root);
             return page;
@@ -193,7 +199,7 @@ namespace Optimizer {
 
         TabPage BuildRestorePointTab()
         {
-            TabPage page = new TabPage("3 · System Restore Points");
+            TabPage page = new TabPage(L("3 · System Restore Points", "3 · Điểm khôi phục hệ thống"));
             TableLayoutPanel root = PanelUi.Rows(72, 42, 42, 118, 0);
             root.Controls.Add(Explain(L(
                 "A System Restore Point is Windows' own snapshot of system files and settings — bigger than this " +
@@ -206,7 +212,7 @@ namespace Optimizer {
                 "tần suất tạo điểm. Việc tạo được xác minh bằng sequence number mới, không chỉ bằng mã trả về.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _refreshRestorePointsBtn = PanelUi.Button("Refresh + Preflight", 170, ButtonKind.Standard, RefreshRestorePoints);
+            _refreshRestorePointsBtn = PanelUi.Button(L("Refresh + Preflight", "Làm mới + kiểm tra trước"), 170, ButtonKind.Standard, RefreshRestorePoints);
             _restorePointName = new TextBox
             {
                 Text = "AIO Tools IT Helpdesk - Before changes",
@@ -214,23 +220,24 @@ namespace Optimizer {
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(4), Draw.SI(8), Draw.SI(4))
             };
-            _createRestorePointBtn = PanelUi.Button("Create Restore Point", 190, ButtonKind.Primary, CreateRestorePoint);
+            _createRestorePointBtn = PanelUi.Button(L("Create Restore Point", "Tạo điểm khôi phục"), 190, ButtonKind.Primary, CreateRestorePoint);
             Hover(_createRestorePointBtn,
                 "What it does: runs preflight, asks Windows to create a restore point, then verifies a new sequence number appears.\nCaution: Windows may skip creation inside the creation-frequency window; that is reported honestly, not as success.",
                 "Chạy kiểm tra trước, yêu cầu Windows tạo điểm khôi phục, rồi xác minh sequence number mới. Windows có thể bỏ qua nếu còn trong cửa sổ tần suất; trường hợp đó được báo trung thực.");
             bar.Controls.AddRange(new Control[]
             {
                 _refreshRestorePointsBtn,
-                PanelUi.Label("Name", 9.5f, Typography.Weight.Regular, true),
+                PanelUi.Label(L("Name", "Tên"), 9.5f, Typography.Weight.Regular, true),
                 _restorePointName, _createRestorePointBtn
             });
             root.Controls.Add(bar, 0, 1);
 
             FlowLayoutPanel protectionBar = PanelUi.Toolbar();
             _protectionAllocation = PanelUi.Combo(
-                new[] { "5% allocation", "10% allocation", "15% allocation", "20% allocation" }, 1, 150);
-            _enableProtectionBtn = PanelUi.Button("Enable System Protection…", 225, ButtonKind.Standard, EnableProtection);
-            _openProtectionBtn = PanelUi.Button("Open System Protection Settings", 250, ButtonKind.Subtle, OpenProtectionSettings);
+                new[] { L("5% allocation", "Cấp 5%"), L("10% allocation", "Cấp 10%"),
+                        L("15% allocation", "Cấp 15%"), L("20% allocation", "Cấp 20%") }, 1, 150);
+            _enableProtectionBtn = PanelUi.Button(L("Enable System Protection…", "Bật System Protection…"), 225, ButtonKind.Standard, EnableProtection);
+            _openProtectionBtn = PanelUi.Button(L("Open System Protection Settings", "Mở cài đặt System Protection"), 250, ButtonKind.Subtle, OpenProtectionSettings);
             Hover(_enableProtectionBtn,
                 "What it does: after confirmation, enables System Protection on the system drive and increases shadow-storage allocation to the selected percentage, then retries creation.\nCaution: this app never disables protection and refuses to shrink an existing allocation because shrinking can delete restore points.",
                 "Sau khi xác nhận, bật System Protection trên ổ hệ thống, tăng dung lượng shadow storage theo phần trăm đã chọn, rồi thử tạo lại. Ứng dụng không bao giờ tắt protection và từ chối giảm dung lượng hiện có.");
@@ -239,17 +246,19 @@ namespace Optimizer {
                 "Mở trang cài đặt System Protection của Windows để kiểm tra ổ hệ thống đang On và xem dung lượng.");
             protectionBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Allocation", 9.5f, Typography.Weight.Regular, true),
+                PanelUi.Label(L("Allocation", "Dung lượng cấp"), 9.5f, Typography.Weight.Regular, true),
                 _protectionAllocation, _enableProtectionBtn, _openProtectionBtn
             });
             root.Controls.Add(protectionBar, 0, 2);
 
-            _restorePointDiagnostics = PanelUi.LogBox(
-                "Click Refresh + Preflight to read the real System Protection state.");
+            _restorePointDiagnostics = PanelUi.LogBox(L(
+                "Click Refresh + Preflight to read the real System Protection state.",
+                "Bấm Làm mới + kiểm tra trước để đọc trạng thái System Protection thật."));
             root.Controls.Add(_restorePointDiagnostics, 0, 3);
 
             _restorePointList = PanelUi.ListView(
-                new[] { "Created (local)", "Description", "Type", "Sequence" },
+                new[] { L("Created (local)", "Đã tạo (cục bộ)"), L("Description", "Mô tả"),
+                        L("Type", "Loại"), L("Sequence", "Số thứ tự") },
                 new[] { 170, 430, 210, 110 });
             root.Controls.Add(_restorePointList, 0, 4);
             page.Controls.Add(root);
@@ -269,26 +278,32 @@ namespace Optimizer {
             {
                 bool canUndo = entry.Kind == "TweakChange" && entry.Status == "Recorded";
                 if (canUndo) undoable++;
+                // Stored name/category may be in the language active at
+                // change time; display re-localizes by stable id
+                // (records themselves are never rewritten).
                 string title = entry.Kind == "TweakChange"
-                    ? (string.IsNullOrEmpty(entry.TweakName) ? entry.TweakId : entry.TweakName)
-                    : entry.Kind;
+                    ? TweakUndoHelper.DisplayName(entry, Vn)
+                    : TweakUndoHelper.DisplayKind(entry, Vn);
                 ListViewItem item = new ListViewItem(
                     entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                 item.SubItems.Add(title);
-                item.SubItems.Add(entry.Category ?? string.Empty);
+                item.SubItems.Add(TweakUndoHelper.DisplayCategory(entry, Vn));
                 item.SubItems.Add(entry.Kind == "TweakChange"
-                    ? TweakUndoHelper.StateText(entry.OldState) + " -> " + TweakUndoHelper.StateText(entry.NewState)
+                    ? TweakUndoHelper.StateText(entry.OldState, Vn) + " -> " +
+                      TweakUndoHelper.StateText(entry.NewState, Vn)
                     : "-");
-                item.SubItems.Add(entry.Status);
+                item.SubItems.Add(TweakUndoHelper.DisplayStatus(entry, Vn));
                 item.Tag = entry;
                 _historyList.Items.Add(item);
             }
             _historyList.EndUpdate();
             _undoAllBtn.Enabled = undoable > 0;
             _status.Text = entries.Count == 0
-                ? "No recorded changes yet. Change any tweak switch and it will appear here."
+                ? L("No recorded changes yet. Change any tweak switch and it will appear here.",
+                    "Chưa có thay đổi nào được ghi. Hãy đổi một công tắc tinh chỉnh và nó sẽ xuất hiện tại đây.")
                 : string.Format(CultureInfo.InvariantCulture,
-                    "{0} history entr{1}, {2} undoable. History file: {3}",
+                    L("{0} history entr{1}, {2} undoable. History file: {3}",
+                      "{0} mục lịch sử, {2} mục hoàn tác được. File lịch sử: {3}"),
                     entries.Count, entries.Count == 1 ? "y" : "ies", undoable, TweakUndoHelper.StorePath);
             UpdateHistoryDetail();
         }
@@ -305,22 +320,29 @@ namespace Optimizer {
             _undoSelectedBtn.Enabled = entry != null && entry.Kind == "TweakChange" && entry.Status == "Recorded";
             if (entry == null)
             {
-                _historyDetail.Text = "Select a row to see its detail. Rows marked Recorded can be undone; " +
-                    "Undo / Global Restore / Restore Point rows are the audit trail of actions taken here.";
+                _historyDetail.Text = L(
+                    "Select a row to see its detail. Rows marked Recorded can be undone; " +
+                    "Undo / Global Restore / Restore Point rows are the audit trail of actions taken here.",
+                    "Chọn một hàng để xem chi tiết. Hàng ghi Đã ghi có thể hoàn tác; " +
+                    "hàng Hoàn tác / Khôi phục toàn cục / Điểm khôi phục là dấu vết kiểm toán của hành động tại đây.");
                 return;
             }
+            string displayName = TweakUndoHelper.DisplayName(entry, Vn);
+            string displayCategory = TweakUndoHelper.DisplayCategory(entry, Vn);
             _historyDetail.Text =
-                "When: " + entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) +
-                " (local)\r\nAction: " + entry.Kind +
-                (string.IsNullOrEmpty(entry.TweakName) ? string.Empty : " — " + entry.TweakName) +
-                "\r\nCategory: " + (string.IsNullOrEmpty(entry.Category) ? "-" : entry.Category) +
-                "\r\nChange: " + TweakUndoHelper.StateText(entry.OldState) + " -> " +
-                TweakUndoHelper.StateText(entry.NewState) +
-                "\r\nStatus: " + entry.Status +
+                L("When: ", "Thời gian: ") + entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) +
+                L(" (local)\r\nAction: ", " (cục bộ)\r\nHành động: ") +
+                TweakUndoHelper.DisplayKind(entry, Vn) +
+                (string.IsNullOrEmpty(displayName) ? string.Empty : " — " + displayName) +
+                L("\r\nCategory: ", "\r\nDanh mục: ") +
+                (string.IsNullOrEmpty(displayCategory) ? "-" : displayCategory) +
+                L("\r\nChange: ", "\r\nThay đổi: ") + TweakUndoHelper.StateText(entry.OldState, Vn) + " -> " +
+                TweakUndoHelper.StateText(entry.NewState, Vn) +
+                L("\r\nStatus: ", "\r\nTrạng thái: ") + TweakUndoHelper.DisplayStatus(entry, Vn) +
                 (entry.UndoneUtc.HasValue
-                    ? " (undone " + entry.UndoneUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + ")"
+                    ? L(" (undone ", " (đã hoàn tác ") + entry.UndoneUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + ")"
                     : string.Empty) +
-                "\r\nDetail: " + (entry.Detail ?? string.Empty);
+                L("\r\nDetail: ", "\r\nChi tiết: ") + TweakUndoHelper.DisplayDetail(entry, Vn);
         }
 
         void UndoSelected()
@@ -328,27 +350,33 @@ namespace Optimizer {
             TweakUndoEntry entry = SelectedEntry();
             if (entry == null || entry.Kind != "TweakChange" || entry.Status != "Recorded")
             {
-                FluentMessageBox.Show(this, "Select a recorded tweak change first (Status = Recorded).",
-                    "Restore & Undo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(this,
+                    L("Select a recorded tweak change first (Status = Recorded).",
+                      "Hãy chọn một thay đổi tinh chỉnh đã ghi trước (Trạng thái = Đã ghi)."),
+                    L("Restore & Undo", "Khôi phục & Hoàn tác"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            string name = string.IsNullOrEmpty(entry.TweakName) ? entry.TweakId : entry.TweakName;
+            string name = TweakUndoHelper.DisplayName(entry, Vn);
             if (FluentMessageBox.Show(this,
-                    "Undo this change?\r\n\r\n" + name + ": " + TweakUndoHelper.StateText(entry.NewState) +
-                    " -> back to " + TweakUndoHelper.StateText(entry.OldState) +
-                    "\r\n\r\nThe switch will be set back using its normal code. Some tweaks need a restart to fully apply.",
-                    "Undo Selected Change", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    L("Undo this change?\r\n\r\n", "Hoàn tác thay đổi này?\r\n\r\n") +
+                    name + ": " + TweakUndoHelper.StateText(entry.NewState, Vn) +
+                    L(" -> back to ", " -> trở về ") + TweakUndoHelper.StateText(entry.OldState, Vn) +
+                    L("\r\n\r\nThe switch will be set back using its normal code. Some tweaks need a restart to fully apply.",
+                      "\r\n\r\nCông tắc sẽ được đưa về bằng mã thông thường của nó. Một số tinh chỉnh cần khởi động lại để áp dụng đầy đủ."),
+                    L("Undo Selected Change", "Hoàn tác thay đổi đã chọn"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
                 return;
             }
 
-            string message = "Undo handler is not available.";
+            string message = L("Undo handler is not available.", "Trình hoàn tác không khả dụng.");
             bool ok = _undoHandler != null && _undoHandler(entry, out message);
             if (ok) TweakUndoHelper.MarkUndone(entry.Id);
             TweakUndoHelper.RecordAudit("Undo", ok ? "Info" : "Failed",
                 "Undo selected '" + name + "': " + message);
             RefreshHistory();
-            FluentMessageBox.Show(this, message, "Undo Selected Change",
+            FluentMessageBox.Show(this, message, L("Undo Selected Change", "Hoàn tác thay đổi đã chọn"),
                 MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
@@ -361,16 +389,22 @@ namespace Optimizer {
             }
             if (pending.Count == 0)
             {
-                FluentMessageBox.Show(this, "There are no recorded changes to undo.",
-                    "Restore & Undo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(this,
+                    L("There are no recorded changes to undo.",
+                      "Không có thay đổi đã ghi nào để hoàn tác."),
+                    L("Restore & Undo", "Khôi phục & Hoàn tác"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (FluentMessageBox.Show(this,
                     string.Format(CultureInfo.InvariantCulture,
-                        "Undo all {0} recorded change(s), newest first?\r\n\r\nEach switch is set back to the state it had before its recorded change. " +
-                        "If the same tweak was changed several times, it ends at its earliest recorded state. A restart is recommended afterwards.",
+                        L("Undo all {0} recorded change(s), newest first?\r\n\r\nEach switch is set back to the state it had before its recorded change. " +
+                          "If the same tweak was changed several times, it ends at its earliest recorded state. A restart is recommended afterwards.",
+                          "Hoàn tác mọi {0} thay đổi đã ghi, từ mới nhất?\r\n\r\nMỗi công tắc được đưa về trạng thái trước thay đổi đã ghi của nó. " +
+                          "Nếu cùng một tinh chỉnh bị đổi nhiều lần, nó kết thúc ở trạng thái đã ghi sớm nhất. Khuyên khởi động lại sau đó."),
                         pending.Count),
-                    "Undo All Recorded Changes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    L("Undo All Recorded Changes", "Hoàn tác mọi thay đổi đã ghi"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 return;
             }
@@ -380,7 +414,7 @@ namespace Optimizer {
             List<string> failures = new List<string>();
             foreach (TweakUndoEntry entry in pending)
             {
-                string message = "Undo handler is not available.";
+                string message = L("Undo handler is not available.", "Trình hoàn tác không khả dụng.");
                 bool ok = _undoHandler != null && _undoHandler(entry, out message);
                 if (ok)
                 {
@@ -390,19 +424,23 @@ namespace Optimizer {
                 else
                 {
                     failed++;
-                    failures.Add((string.IsNullOrEmpty(entry.TweakName) ? entry.TweakId : entry.TweakName) + ": " + message);
+                    failures.Add(TweakUndoHelper.DisplayName(entry, Vn) + ": " + message);
                 }
             }
             string summary = string.Format(CultureInfo.InvariantCulture,
-                "Undo all finished: {0} undone, {1} failed.", succeeded, failed);
+                L("Undo all finished: {0} undone, {1} failed.",
+                  "Hoàn tác tất cả xong: {0} đã hoàn tác, {1} thất bại."), succeeded, failed);
             TweakUndoHelper.RecordAudit("UndoAll", failed == 0 ? "Info" : "Failed",
                 summary + (failures.Count > 0 ? " Failures: " + string.Join("; ", failures.ToArray()) : string.Empty));
             RefreshHistory();
             FluentMessageBox.Show(this,
                 summary + (failures.Count > 0
-                    ? "\r\n\r\nFailed (left recorded, not hidden):\r\n- " + string.Join("\r\n- ", failures.ToArray())
-                    : "\r\n\r\nA restart is recommended so every setting fully applies."),
-                "Undo All Recorded Changes", MessageBoxButtons.OK,
+                    ? L("\r\n\r\nFailed (left recorded, not hidden):\r\n- ",
+                        "\r\n\r\nThất bại (vẫn giữ đã ghi, không ẩn):\r\n- ") +
+                      string.Join("\r\n- ", failures.ToArray())
+                    : L("\r\n\r\nA restart is recommended so every setting fully applies.",
+                        "\r\n\r\nKhuyên khởi động lại để mọi cài đặt áp dụng đầy đủ.")),
+                L("Undo All Recorded Changes", "Hoàn tác mọi thay đổi đã ghi"), MessageBoxButtons.OK,
                 failed == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
@@ -415,21 +453,26 @@ namespace Optimizer {
                 : new List<string>();
             if (lines.Count == 0)
             {
-                _globalPreview.Text = "No tweak switches are currently ON, so Global Restore Defaults has nothing to turn OFF." +
+                _globalPreview.Text = L(
+                    "No tweak switches are currently ON, so Global Restore Defaults has nothing to turn OFF.",
+                    "Không công tắc tinh chỉnh nào đang BẬT, nên Khôi phục mặc định toàn cục không có gì để TẮT.") +
                     (_includeCisCheck.Checked
-                        ? "\r\nThe CIS Benchmark defaults would still be restored because that option is ticked."
+                        ? L("\r\nThe CIS Benchmark defaults would still be restored because that option is ticked.",
+                            "\r\nMặc định CIS Benchmark vẫn sẽ được khôi phục vì tùy chọn đó đã chọn.")
                         : string.Empty);
             }
             else
             {
                 _globalPreview.Text = string.Format(CultureInfo.InvariantCulture,
-                    "{0} tweak switch(es) are ON and would be turned OFF (Windows default):\r\n- {1}{2}",
+                    L("{0} tweak switch(es) are ON and would be turned OFF (Windows default):\r\n- {1}{2}",
+                      "{0} công tắc tinh chỉnh đang BẬT và sẽ bị TẮT (mặc định Windows):\r\n- {1}{2}"),
                     lines.Count, string.Join("\r\n- ", lines.ToArray()),
                     _includeCisCheck.Checked
-                        ? "\r\n\r\nPlus: the 19 CIS Benchmark settings would be restored to Windows defaults."
+                        ? L("\r\n\r\nPlus: the 19 CIS Benchmark settings would be restored to Windows defaults.",
+                            "\r\n\r\nThêm: 19 cài đặt CIS Benchmark sẽ được khôi phục về mặc định Windows.")
                         : string.Empty);
             }
-            _status.Text = "Preview only — nothing was changed.";
+            _status.Text = L("Preview only — nothing was changed.", "Chỉ xem trước — không có gì thay đổi.");
             return lines;
         }
 
@@ -439,26 +482,39 @@ namespace Optimizer {
             if (lines.Count == 0 && !_includeCisCheck.Checked)
             {
                 FluentMessageBox.Show(this,
-                    "No tweak switches are ON and the CIS option is not ticked, so there is nothing to restore.",
-                    "Global Restore Defaults", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    L("No tweak switches are ON and the CIS option is not ticked, so there is nothing to restore.",
+                      "Không công tắc tinh chỉnh nào đang BẬT và tùy chọn CIS chưa chọn, nên không có gì để khôi phục."),
+                    L("Global Restore Defaults", "Khôi phục mặc định toàn cục"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             string scope = lines.Count > 0
-                ? string.Format(CultureInfo.InvariantCulture, "{0} tweak switch(es) will be turned OFF", lines.Count)
-                : "No tweak switches will change";
-            if (_includeCisCheck.Checked) scope += ", and the CIS Benchmark settings will return to Windows defaults";
+                ? string.Format(CultureInfo.InvariantCulture,
+                    L("{0} tweak switch(es) will be turned OFF",
+                      "{0} công tắc tinh chỉnh sẽ bị TẮT"), lines.Count)
+                : L("No tweak switches will change", "Không công tắc tinh chỉnh nào thay đổi");
+            if (_includeCisCheck.Checked)
+                scope += L(", and the CIS Benchmark settings will return to Windows defaults",
+                           ", và cài đặt CIS Benchmark sẽ trở về mặc định Windows");
             if (FluentMessageBox.Show(this,
-                    "Global Restore Defaults?\r\n\r\n" + scope + ".\r\n\r\n" +
-                    "Services and protections return to Windows defaults. This does not uninstall apps, delete files, " +
-                    "or undo Execution Control blocks. Consider creating a System Restore Point first (tab 3).",
-                    "Global Restore Defaults", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    L("Global Restore Defaults?\r\n\r\n", "Khôi phục mặc định toàn cục?\r\n\r\n") +
+                    scope + ".\r\n\r\n" +
+                    L("Services and protections return to Windows defaults. This does not uninstall apps, delete files, " +
+                      "or undo Execution Control blocks. Consider creating a System Restore Point first (tab 3).",
+                      "Dịch vụ và bảo vệ trở về mặc định Windows. Thao tác này không gỡ ứng dụng, không xóa file, " +
+                      "không hoàn tác chặn của Execution Control. Hãy cân nhắc tạo Điểm khôi phục hệ thống trước (tab 3)."),
+                    L("Global Restore Defaults", "Khôi phục mặc định toàn cục"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 return;
             }
             if (FluentMessageBox.Show(this,
-                    "Final confirmation: apply Global Restore Defaults now?\r\n\r\n" +
-                    "The preview list on this tab is exactly what will change. A restart is recommended afterwards.",
-                    "Global Restore Defaults — Final Confirmation",
+                    L("Final confirmation: apply Global Restore Defaults now?\r\n\r\n" +
+                      "The preview list on this tab is exactly what will change. A restart is recommended afterwards.",
+                      "Xác nhận cuối: áp dụng Khôi phục mặc định toàn cục ngay?\r\n\r\n" +
+                      "Danh sách xem trước trên tab này là đúng những gì sẽ thay đổi. Khuyên khởi động lại sau đó."),
+                    L("Global Restore Defaults — Final Confirmation",
+                      "Khôi phục mặc định toàn cục — Xác nhận cuối"),
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 return;
@@ -475,16 +531,20 @@ namespace Optimizer {
                 failed = lines.Count;
             }
             string summary = string.Format(CultureInfo.InvariantCulture,
-                "Global Restore Defaults finished: {0} restored, {1} failed.", succeeded, failed);
+                L("Global Restore Defaults finished: {0} restored, {1} failed.",
+                  "Khôi phục mặc định toàn cục xong: {0} đã khôi phục, {1} thất bại."), succeeded, failed);
             TweakUndoHelper.RecordAudit("GlobalRestore", failed == 0 ? "Info" : "Failed",
                 summary + " Scope: " + scope + ".");
             _globalPreview.Text = summary +
                 (results.Count > 0 ? "\r\n\r\n" + string.Join("\r\n", results.ToArray()) : string.Empty) +
-                "\r\n\r\nA restart is recommended so every setting fully applies.";
+                L("\r\n\r\nA restart is recommended so every setting fully applies.",
+                  "\r\n\r\nKhuyên khởi động lại để mọi cài đặt áp dụng đầy đủ.");
             _status.Text = summary;
             RefreshHistory();
-            FluentMessageBox.Show(this, summary + "\r\n\r\nDetails are listed on this tab. A restart is recommended.",
-                "Global Restore Defaults", MessageBoxButtons.OK,
+            FluentMessageBox.Show(this, summary +
+                L("\r\n\r\nDetails are listed on this tab. A restart is recommended.",
+                  "\r\n\r\nChi tiết được liệt kê trên tab này. Khuyên khởi động lại."),
+                L("Global Restore Defaults", "Khôi phục mặc định toàn cục"), MessageBoxButtons.OK,
                 failed == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
@@ -504,7 +564,8 @@ namespace Optimizer {
         void RefreshRestorePoints()
         {
             if (_restorePointBusy) return;
-            SetRestorePointBusy(true, "Reading restore points and running preflight...");
+            SetRestorePointBusy(true, L("Reading restore points and running preflight...",
+                "Đang đọc điểm khôi phục và chạy kiểm tra trước..."));
             Task.Run(() =>
             {
                 RestorePointPreflight preflight = RestorePointHelper.Preflight();
@@ -520,18 +581,22 @@ namespace Optimizer {
                         ListViewItem item = new ListViewItem(point.CreationTimeLocal.ToString(
                             "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                         item.SubItems.Add(point.Description);
-                        item.SubItems.Add(point.TypeText);
+                        item.SubItems.Add(point.TypeTextFor(Vn));
                         item.SubItems.Add(point.SequenceNumber.ToString(CultureInfo.InvariantCulture));
                         _restorePointList.Items.Add(item);
                     }
                     _restorePointList.EndUpdate();
                     _restorePointDiagnostics.Text = preflight.Summary() +
-                        (string.IsNullOrEmpty(error) ? string.Empty : "\r\nList error: " + error);
+                        (string.IsNullOrEmpty(error) ? string.Empty
+                            : L("\r\nList error: ", "\r\nLỗi liệt kê: ") + error);
                     SetRestorePointBusy(false, !string.IsNullOrEmpty(error)
                         ? error
                         : points.Count == 0
-                            ? "No restore points found. See preflight diagnostics above."
-                            : string.Format(CultureInfo.InvariantCulture, "{0} restore point(s), newest first. Preflight updated.", points.Count));
+                            ? L("No restore points found. See preflight diagnostics above.",
+                                "Không tìm thấy điểm khôi phục. Xem chẩn đoán kiểm tra trước ở trên.")
+                            : string.Format(CultureInfo.InvariantCulture,
+                                L("{0} restore point(s), newest first. Preflight updated.",
+                                  "{0} điểm khôi phục, mới nhất trước. Kiểm tra trước đã cập nhật."), points.Count));
                 });
             });
         }
@@ -541,7 +606,8 @@ namespace Optimizer {
             if (_restorePointBusy) return;
             string name = (_restorePointName.Text ?? string.Empty).Trim();
             if (name.Length == 0) name = "AIO Tools IT Helpdesk - Before changes";
-            SetRestorePointBusy(true, "Running preflight and creating restore point — this can take a minute...");
+            SetRestorePointBusy(true, L("Running preflight and creating restore point — this can take a minute...",
+                "Đang chạy kiểm tra trước và tạo điểm khôi phục — có thể mất một phút..."));
             Task.Run(() =>
             {
                 RestorePointCreateResult result = RestorePointHelper.CreateVerified(name);
@@ -549,15 +615,19 @@ namespace Optimizer {
                 {
                     if (IsDisposed) return;
                     SetRestorePointBusy(false, result.Success
-                        ? "Restore point created and verified."
-                        : "Restore point not verified. See diagnostics.");
+                        ? L("Restore point created and verified.",
+                            "Điểm khôi phục đã tạo và xác minh.")
+                        : L("Restore point not verified. See diagnostics.",
+                            "Điểm khôi phục chưa xác minh. Xem chẩn đoán."));
                     _restorePointDiagnostics.Text = result.Message;
                     RefreshHistory();
                     if (result.NeedsEnable)
                     {
                         DialogResult choice = FluentMessageBox.Show(this,
-                            result.Message + "\r\n\r\nEnable System Protection on the system drive now?",
-                            "System Restore Point", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                            result.Message + L("\r\n\r\nEnable System Protection on the system drive now?",
+                                               "\r\n\r\nBật System Protection trên ổ hệ thống ngay?"),
+                            L("System Restore Point", "Điểm khôi phục hệ thống"),
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                         if (choice == DialogResult.Yes)
                         {
                             EnableProtection();
@@ -566,7 +636,8 @@ namespace Optimizer {
                     }
                     else
                     {
-                        FluentMessageBox.Show(this, result.Message, "System Restore Point",
+                        FluentMessageBox.Show(this, result.Message,
+                            L("System Restore Point", "Điểm khôi phục hệ thống"),
                             MessageBoxButtons.OK,
                             result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                     }
@@ -589,12 +660,14 @@ namespace Optimizer {
                   "Bật System Protection trên ổ hệ thống và đặt dung lượng shadow storage là " +
                   percent.ToString(CultureInfo.InvariantCulture) +
                   "%? Ứng dụng không tắt protection và không giảm dung lượng hiện có. Sau khi bật, ứng dụng sẽ thử tạo lại điểm khôi phục."),
-                "Enable System Protection", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                L("Enable System Protection", "Bật System Protection"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
             string name = (_restorePointName.Text ?? string.Empty).Trim();
             if (name.Length == 0) name = "AIO Tools IT Helpdesk - Before changes";
-            SetRestorePointBusy(true, "Enabling System Protection, then retrying restore point...");
+            SetRestorePointBusy(true, L("Enabling System Protection, then retrying restore point...",
+                "Đang bật System Protection, rồi thử lại điểm khôi phục..."));
             Task.Run(() =>
             {
                 string enableMessage;
@@ -607,11 +680,14 @@ namespace Optimizer {
                     if (IsDisposed) return;
                     string message = enableMessage;
                     if (createResult != null)
-                        message += "\r\n\r\nRetry creation:\r\n" + createResult.Message;
+                        message += L("\r\n\r\nRetry creation:\r\n",
+                                     "\r\n\r\nThử tạo lại:\r\n") + createResult.Message;
                     _restorePointDiagnostics.Text = message;
                     SetRestorePointBusy(false, createResult != null && createResult.Success
-                        ? "Protection enabled; restore point created and verified."
-                        : "System Protection step finished. See diagnostics.");
+                        ? L("Protection enabled; restore point created and verified.",
+                            "Protection đã bật; điểm khôi phục đã tạo và xác minh.")
+                        : L("System Protection step finished. See diagnostics.",
+                            "Bước System Protection đã xong. Xem chẩn đoán."));
                     RefreshHistory();
                     FluentMessageBox.Show(this, message, "System Protection",
                         MessageBoxButtons.OK,
