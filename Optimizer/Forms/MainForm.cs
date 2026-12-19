@@ -1435,6 +1435,8 @@ namespace Optimizer {
             // other code-created panel is deferred to first open via
             // the lazy factory registry (Forms/MainForm.LazyPanels.cs)
             // so startup does not construct ~17 heavy panels up front.
+            SafeInit("InitMenuBar", InitMenuBar);
+            SetVersionLabel();
             SafeInit("InitOverviewTab", InitOverviewTab);
             TraceOverviewReady();
             SafeInit("InitModernTabs", InitModernTabs);
@@ -1594,7 +1596,7 @@ namespace Optimizer {
                 LoadWindows10ToggleStates();
                 LoadWindows11ToggleStates();
 
-                windows10Tab.Text = "Windows 11";
+                windows10Tab.Text = Translate("windows10Tab");
                 vbsSw.Visible = true;
                 panelWin11Tweaks.Visible = true;
                 oldMixerSw.Visible = false;
@@ -2816,7 +2818,13 @@ namespace Optimizer {
                 }
             }
 
-            txtVersion.Text = txtVersion.Text.Replace("{VN}", Program.GetCurrentVersionTostring());
+            // Version label is set from the assembly version + build
+            // stamp, never from the {VN} translation placeholder: if
+            // translation threw before this line the header showed
+            // the raw placeholder (owner report "[VN]").
+            SetVersionLabel();
+            RefreshMenuBarLanguage();
+            if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
         }
 
         private void GetFootprint()
@@ -3186,6 +3194,8 @@ namespace Optimizer {
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            if (_overviewPanel != null) _overviewPanel.EnsureReady();
+            SetVersionLabel();
             RevealAfterFirstPaint();
             StartAlertChecks();
         }
@@ -3273,6 +3283,114 @@ namespace Optimizer {
                 if (_launchCloaked) WindowChrome.Cloak(this, false);
                 if (_launchFaded) Opacity = 1;
             }
+        }
+
+
+        // -------------------------------------------------- menu bar
+        // Classic top menu bar restored at owner request (2026-12-19):
+        // File / View / Tools / Help above the header, in addition to
+        // the sidebar menu. Items reuse existing tabs/handlers only.
+        MenuStrip _menuBar;
+        readonly System.Collections.Generic.List<ToolStripMenuItem> _menuItems =
+            new System.Collections.Generic.List<ToolStripMenuItem>();
+
+        void InitMenuBar()
+        {
+            if (_menuBar != null) return;
+            _menuBar = new MenuStrip
+            {
+                Dock = DockStyle.Top,
+                GripStyle = ToolStripGripStyle.Hidden,
+                BackColor = ThemeManager.Current.Sidebar,
+                ForeColor = ThemeManager.Current.TextPrimary,
+                Font = Typography.Get(10f, Typography.Weight.Regular),
+                Padding = new Padding(Draw.SI(8), Draw.SI(2), 0, Draw.SI(2))
+            };
+            ToolStripMenuItem file = MenuItem("File", "Tệp");
+            file.DropDownItems.Add(MenuItem("Open logs folder", "Mở thư mục log",
+                () => { try { System.Diagnostics.Process.Start(AppLog.LogDirectory); } catch { } }));
+            file.DropDownItems.Add(new ToolStripSeparator());
+            file.DropDownItems.Add(MenuItem("Exit", "Thoát", () => Close()));
+
+            ToolStripMenuItem view = MenuItem("View", "Xem");
+            view.DropDownItems.Add(MenuItem("Overview", "Tổng quan", () => SelectTab(overviewTab)));
+            view.DropDownItems.Add(MenuItem("Dashboard & History", "Bảng điều khiển & Lịch sử", () => SelectTab(dashboardTab)));
+            view.DropDownItems.Add(MenuItem("Windows Features", "Tính năng Windows", () => SelectTab(windows10Tab)));
+            view.DropDownItems.Add(new ToolStripSeparator());
+            view.DropDownItems.Add(MenuItem("Expand / collapse sidebar menu", "Mở rộng / thu gọn menu bên",
+                () => { sidebarNav.Visible = true; sidebarNav.Collapsed = !sidebarNav.Collapsed; }));
+
+            ToolStripMenuItem tools = MenuItem("Tools", "Công cụ");
+            tools.DropDownItems.Add(MenuItem("Cleaner", "Dọn dẹp", () => SelectTab(cleanerTab)));
+            tools.DropDownItems.Add(MenuItem("Hardware Diagnostics", "Chẩn đoán phần cứng", () => SelectTab(diagnosticsTab)));
+            tools.DropDownItems.Add(MenuItem("YARA Scanner", "Quét YARA", () => SelectTab(yaraScannerTab)));
+            tools.DropDownItems.Add(MenuItem("Report & Dispatch", "Báo cáo & Gửi đi", () => SelectTab(applicationConfigTab)));
+            tools.DropDownItems.Add(new ToolStripSeparator());
+            tools.DropDownItems.Add(MenuItem("Options", "Tùy chọn", () => SelectTab(optionsTab)));
+
+            ToolStripMenuItem help = MenuItem("Help", "Trợ giúp");
+            help.DropDownItems.Add(MenuItem("Check for update", "Kiểm tra cập nhật", () => CheckForUpdate()));
+            help.DropDownItems.Add(MenuItem("About / version", "Giới thiệu / phiên bản", () =>
+            {
+                string build = Program.GetBuildStampString();
+                FluentMessageBox.Show(
+                    Constants.APP_NAME + "\nVersion: " + Program.GetCurrentVersionTostring() +
+                    (build.Length > 0 ? "\nBuild: " + build : string.Empty),
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }));
+
+            _menuBar.Items.AddRange(new ToolStripItem[] { file, view, tools, help });
+            Controls.Add(_menuBar);
+            MainMenuStrip = _menuBar;
+            _menuBar.BringToFront();
+            RefreshMenuBarLanguage();
+            AppLog.Info("ui", "menu bar restored (File/View/Tools/Help)");
+        }
+
+        ToolStripMenuItem MenuItem(string en, string vn, Action onClick = null)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(en);
+            item.Tag = new string[] { en, vn };
+            item.ForeColor = ThemeManager.Current.TextPrimary;
+            if (onClick != null) item.Click += (s, e) => onClick();
+            _menuItems.Add(item);
+            return item;
+        }
+
+        void RefreshMenuBarLanguage()
+        {
+            if (_menuBar == null) return;
+            bool vn = IsVietnameseUi();
+            _menuBar.BackColor = ThemeManager.Current.Sidebar;
+            _menuBar.ForeColor = ThemeManager.Current.TextPrimary;
+            foreach (ToolStripMenuItem item in _menuItems)
+            {
+                string[] labels = item.Tag as string[];
+                if (labels != null && labels.Length == 2)
+                    item.Text = vn ? labels[1] : labels[0];
+                item.ForeColor = ThemeManager.Current.TextPrimary;
+            }
+        }
+
+        void SelectTab(TabPage page)
+        {
+            if (page != null && tabCollection.TabPages.Contains(page))
+                tabCollection.SelectedTab = page;
+        }
+
+        // Header version under the logo: assembly version + build
+        // stamp, independent of translation placeholder replacement.
+        void SetVersionLabel()
+        {
+            try
+            {
+                string build = Program.GetBuildStampString();
+                txtVersion.Text = (IsVietnameseUi() ? "Phiên bản: " : "Version: ") +
+                    Program.GetCurrentVersionTostring() +
+                    (build.Length > 0 ? "  •  Build " + build : string.Empty);
+                UpdateBottomStatusBar();
+            }
+            catch { }
         }
 
         static ModuleKind ModuleForTab(string name)
@@ -3370,6 +3488,11 @@ namespace Optimizer {
 
         private void SetupNavigation()
         {
+            // Menu bar (sidebar) must always be present and expanded
+            // at launch (owner: restore the menu bar as before).
+            sidebarNav.Visible = true;
+            sidebarNav.Collapsed = false;
+            sidebarNav.Width = Draw.SI(240);
             sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Heart);
             sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Shield);
             sidebarNav.SetGlyph(windows10Tab, SidebarNav.Glyph.Windows);
@@ -3413,7 +3536,7 @@ namespace Optimizer {
             {
                 page.TextChanged += (s, e) => UpdatePageTitle();
             }
-            tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); };
+            tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); if (opened == overviewTab && _overviewPanel != null) _overviewPanel.EnsureReady(); };
 
             _titleIconInset = lblPageTitle.Padding.Left;
             Padding titlePadding = lblPageTitle.Padding;
@@ -6615,8 +6738,11 @@ namespace Optimizer {
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";
+            overviewTab.BackColor = ThemeManager.Current.WindowBg;
             overviewTab.SuspendLayout();
             overviewTab.AutoScroll = true;
+            _overviewPanel.Dock = DockStyle.Fill;
+            _overviewPanel.BackColor = ThemeManager.Current.WindowBg;
             overviewTab.Controls.Add(_overviewPanel);
             overviewTab.ResumeLayout(false);
             tabCollection.TabPages.Insert(0, overviewTab);
@@ -6675,11 +6801,13 @@ namespace Optimizer {
                 "{0}  •  {1}  •  {2}  •  Host: {3}  •  Administrator",
                 os, bits, net, host);
 
+            string build = Program.GetBuildStampString();
             string right = string.Format(
                 CultureInfo.InvariantCulture,
-                "{0}  v{1}",
+                "{0}  v{1}{2}",
                 Constants.APP_NAME,
-                Program.GetCurrentVersionTostring());
+                Program.GetCurrentVersionTostring(),
+                build.Length > 0 ? "  •  Build " + build : string.Empty);
 
             _bottomStatusBar.SetInfo(left, right);
         }
@@ -6701,6 +6829,8 @@ namespace Optimizer {
                 return "Secure Erase";
             if (key == "overviewTab")
                 return "Overview";
+            if (key == "windows10Tab")
+                return IsVietnameseUi() ? "Tính năng Windows" : "Windows Features";
             if (key == "deviceDriverTab")
                 return "Devices & Drivers";
             if (key == "networkMonitorTab")

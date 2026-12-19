@@ -1,4 +1,4 @@
-﻿using System.Windows.Forms;
+using System.Windows.Forms;
 using Optimizer;
 
 namespace Optimizer
@@ -2827,7 +2827,7 @@ namespace Optimizer
             this.windows10Tab.Name = "windows10Tab";
             this.windows10Tab.Size = new System.Drawing.Size(1274, 675);
             this.windows10Tab.TabIndex = 1;
-            this.windows10Tab.Text = "Windows 10";
+            this.windows10Tab.Text = "Windows Features";
             // 
             // advancedTab
             // 
