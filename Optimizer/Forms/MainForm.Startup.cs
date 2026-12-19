@@ -255,17 +255,47 @@ namespace Optimizer {
             return true;
         }
 
-        /// <summary>
-        /// Silent launch-time update check (opt-in only: the caller
-        /// gates on Options.UpdateOnLaunch). Delegates to
-        /// CheckForUpdate(silentCheck: true), which queries the
-        /// GitHub Releases API on a background task and only shows
-        /// the update-available indicator - it never downloads or
-        /// installs anything by itself.
-        /// </summary>
+        /// <summary>Silent launch-time update check; same outcomes as <see cref="CheckForUpdate"/> with silentCheck.</summary>
         void CheckForUpdateOnLaunchAsync()
         {
-            CheckForUpdate(silentCheck: true);
+            CaptureUi();
+            Task.Run(() =>
+            {
+                // Test HTTPS directly. ICMP may be blocked even when GitHub is reachable.
+                using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
+                {
+                    return client.DownloadString(_latestVersionLink).Trim();
+                }
+            }).ContinueWith(t =>
+            {
+                OnUi(() =>
+                {
+                    if (t.IsFaulted)
+                    {
+                        Exception ex = t.Exception.GetBaseException();
+                        WebException webException = ex as WebException;
+                        string message = webException == null
+                            ? ex.ToString()
+                            : GetWebExceptionMessage("Could not check for updates", webException, _latestVersionLink);
+                        Logger.LogError("MainForm.CheckForUpdate", message, ex.StackTrace);
+                        return;
+                    }
+                    string latestVersion = t.Result;
+                    if (string.IsNullOrWhiteSpace(latestVersion)) return;
+
+                    Version latest;
+                    if (!TryParseReleaseVersion(latestVersion, out latest))
+                    {
+                        Logger.LogError("MainForm.CheckForUpdate", "The update service returned an invalid version number. Value: " + latestVersion, string.Empty);
+                        return;
+                    }
+
+                    if (latest.CompareTo(GetCurrentReleaseVersion()) > 0)
+                    {
+                        SetUpdateAvailableIndicatorVisible(true);
+                    }
+                });
+            }, TaskScheduler.Default);
         }
     }
 }

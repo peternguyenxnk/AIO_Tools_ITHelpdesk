@@ -15,13 +15,10 @@ namespace Optimizer {
     /// so this newer, less-verified surface can be troubleshot on its own.
     ///
     /// Honesty contract (no invented sensor/test claims):
-    ///  - GPU identity/driver come from Win32_VideoController (WMI);
-    ///    dedicated/shared graphics memory comes from DXGI 1.1
-    ///    (DxgiAdapterHelper, P2). AdapterRAM is a uint32 in WMI, so it
-    ///    can under-report or wrap on cards with more than ~4 GiB; the
-    ///    WMI row says so and the DXGI row carries the accurate
-    ///    dedicated/shared split. DXGI exposes no driver version, so
-    ///    driver data stays WMI-only.
+    ///  - GPU identity/driver/VRAM come from Win32_VideoController (WMI).
+    ///    AdapterRAM is a uint32 in that class, so it can under-report or
+    ///    wrap on cards with more than ~4 GiB; the row says so instead of
+    ///    presenting it as exact dedicated VRAM.
     ///  - The render check is an offscreen GDI+ (System.Drawing) 2D drawing
     ///    benchmark on a Bitmap. It is labelled "2D render smoke" everywhere
     ///    and is NOT a GPU stress/compute test: GDI+ may run on CPU or GPU
@@ -95,7 +92,7 @@ namespace Optimizer {
                                 : "not exposed");
                             detail.Append(" (Win32_VideoController AdapterRAM is uint32 and may " +
                                 "under-report/wrap above ~4 GiB or include shared memory; " +
-                                "see the DXGI adapter row for the accurate dedicated/shared split)");
+                                "use Task Manager/dxdiag for exact dedicated VRAM)");
                             if (width > 0 && height > 0)
                             {
                                 detail.Append(" · mode ").Append(width).Append("x").Append(height);
@@ -122,35 +119,6 @@ namespace Optimizer {
                     HardwareDiagnosticsHelper.Status.Info, "not exposed",
                     "Win32_VideoController returned no display adapter (possible in a VM " +
                     "without a display device). This is not by itself a failure.", watch));
-            }
-            // P2: DXGI 1.1 adapter rows (accurate dedicated/shared memory).
-            List<DxgiAdapterHelper.AdapterInfo> dxgiAdapters;
-            string dxgiError;
-            if (DxgiAdapterHelper.TryGetAdapters(out dxgiAdapters, out dxgiError))
-            {
-                foreach (DxgiAdapterHelper.AdapterInfo adapter in dxgiAdapters)
-                {
-                    results.Add(Make("GPU", "DXGI adapter / graphics memory",
-                        adapter.IsSoftware
-                            ? HardwareDiagnosticsHelper.Status.Info
-                            : HardwareDiagnosticsHelper.Status.Pass,
-                        DxgiAdapterHelper.FormatMemory(adapter.DedicatedVideoMemory) + " dedicated",
-                        (string.IsNullOrEmpty(adapter.Description) ? "Display adapter" : adapter.Description) +
-                        " · " + DxgiAdapterHelper.KindText(adapter) +
-                        " · vendor ID 0x" + adapter.VendorId.ToString("X4", CultureInfo.InvariantCulture) +
-                        " device ID 0x" + adapter.DeviceId.ToString("X4", CultureInfo.InvariantCulture) +
-                        " · " + DxgiAdapterHelper.MemorySummary(adapter) +
-                        " · GPU temperature/fan/utilization: N/A (DXGI exposes none; not estimated)",
-                        watch));
-                }
-            }
-            else
-            {
-                results.Add(Make("GPU", "DXGI adapter / graphics memory",
-                    HardwareDiagnosticsHelper.Status.Info, "not available",
-                    "DXGI 1.1 probe unavailable (" + dxgiError + "); WMI rows above still apply. " +
-                    "Dedicated VRAM cannot be stated exactly from AdapterRAM alone.",
-                    watch));
             }
             watch.Stop();
             return results;
@@ -418,27 +386,6 @@ namespace Optimizer {
                 }
             }
             catch { gpu = "GPU: query failed (see Diagnostics > GPU tab)"; }
-
-            // P2: accurate dedicated VRAM from DXGI beside the WMI name.
-            try
-            {
-                List<DxgiAdapterHelper.AdapterInfo> adapters;
-                string dxgiError;
-                if (DxgiAdapterHelper.TryGetAdapters(out adapters, out dxgiError))
-                {
-                    DxgiAdapterHelper.AdapterInfo first =
-                        DxgiAdapterHelper.FirstHardware(adapters);
-                    if (first != null && !first.IsSoftware)
-                        gpu += " · dedicated VRAM " +
-                            DxgiAdapterHelper.FormatMemory(first.DedicatedVideoMemory) +
-                            " · shared " +
-                            DxgiAdapterHelper.FormatMemory(first.SharedSystemMemory) +
-                            " (DXGI)";
-                    else if (first != null)
-                        gpu += " · software adapter (DXGI, no physical GPU)";
-                }
-            }
-            catch { /* WMI line above already states what is known */ }
 
             string battery = "Battery: no battery / not exposed";
             try

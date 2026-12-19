@@ -460,11 +460,11 @@ namespace Optimizer {
                     if (c.IsCompliant) pass++;
                 }
                 AddDistinct(inv.SecuritySummary, string.Format(CultureInfo.InvariantCulture,
-                    "CIS / Microsoft-baseline checklist controls compliant: {0}/{1}", pass, controls.Count));
+                    "CIS Windows 11 controls compliant: {0}/{1}", pass, controls.Count));
                 foreach (CisBenchmarkHelper.CisControl c in controls)
                 {
                     AddDistinct(inv.SecuritySummary,
-                        CisBenchmarkHelper.DisplayId(c) + " " + c.Title + ": " + (c.IsCompliant ? "PASS" : "FAIL"));
+                        "CIS " + c.CisId + " " + c.Title + ": " + (c.IsCompliant ? "PASS" : "FAIL"));
                 }
             }
             catch (Exception ex) { Warn(inv, "CIS probe failed", ex); }
@@ -493,12 +493,27 @@ namespace Optimizer {
 
         internal static string ComputeAssetId(string hostName, string serial)
         {
-            return AssetIdHelper.ComputeAssetId(hostName, serial);
+            string material = (hostName ?? string.Empty).Trim().ToUpperInvariant() + "|" +
+                              (string.IsNullOrWhiteSpace(serial)
+                                  ? "NO-SERIAL"
+                                  : serial.Trim().ToUpperInvariant());
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(material));
+                StringBuilder hex = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++)
+                {
+                    hex.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
+                }
+                return hex.ToString();
+            }
         }
 
         internal static string ShortAssetId(string assetId)
         {
-            return AssetIdHelper.ShortAssetId(assetId);
+            if (string.IsNullOrEmpty(assetId) || assetId.Length < 12) return "AST-UNKNOWN";
+            return "AST-" + assetId.Substring(0, 6).ToUpperInvariant() + "-" +
+                   assetId.Substring(6, 6).ToUpperInvariant();
         }
 
         static string ReadSerial()
@@ -514,7 +529,19 @@ namespace Optimizer {
 
         static bool IsUsableSerial(string serial)
         {
-            return AssetIdHelper.IsUsableSerial(serial);
+            if (string.IsNullOrWhiteSpace(serial)) return false;
+            string s = serial.Trim();
+            string[] placeholders =
+            {
+                "To be filled by O.E.M.", "Default string", "System Serial Number",
+                "None", "N/A", "Not Applicable", "0123456789", "00000000",
+                "Serial Number", "Unknown"
+            };
+            foreach (string p in placeholders)
+            {
+                if (string.Equals(s, p, StringComparison.OrdinalIgnoreCase)) return false;
+            }
+            return s.Length >= 3;
         }
 
         static void ReadManufacturerModel(AssetInventory inv)

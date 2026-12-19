@@ -6,12 +6,7 @@
     Stages the build output under the owner published-name convention
     AIO_Helpdesk_<Version>.exe (for example AIO_Helpdesk_1.0.2.exe,
     AIO_Helpdesk_1.0.3.exe) with the pinned official YARA engine at
-    tools\yara64.exe, the rules\ pack, the YARA BSD-3-Clause license,
-    the pinned PDFsharp-GDI 6.2.4 (MIT) DLL closure beside the exe
-    (PDF Tools merge/split/rotate/compress/password) and its MIT
-    license. 6.2.4 is the last MIT PDFsharp; 6.5.0+ is AGPL/commercial
-    and must never be packaged without owner legal review
-    (docs/PDF_LIBRARY_DECISION.md).
+    tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
 
@@ -146,25 +141,10 @@ Write-Host "Published names for version $resolvedVersion : $publishedExeName, $p
 
 $manifestPath = Join-Path $repoRoot 'tools\yara-release.json'
 $licensePath = Join-Path $repoRoot 'LICENSES\YARA-COPYING.txt'
-$pdfLicensePath = Join-Path $repoRoot 'LICENSES\PDFSHARP-MIT.txt'
-# Exact runtime closure of PDFsharp-GDI 6.2.4 on net48. MSBuild
-# CopyLocal places these beside Optimizer.exe in the build output;
-# packaging fails loudly if any is missing instead of shipping a
-# ZIP whose PDF Tools crash on first use.
-$pdfDlls = @(
-    'PdfSharp-gdi.dll', 'PdfSharp.Shared.dll', 'PdfSharp.System.dll',
-    'Microsoft.Extensions.Logging.Abstractions.dll',
-    'Microsoft.Extensions.DependencyInjection.Abstractions.dll',
-    'Microsoft.Bcl.AsyncInterfaces.dll',
-    'System.Threading.Tasks.Extensions.dll',
-    'System.Memory.dll', 'System.Buffers.dll',
-    'System.Numerics.Vectors.dll',
-    'System.Runtime.CompilerServices.Unsafe.dll'
-)
 $rulesDir = Join-Path $repoRoot 'rules'
 $templateRule = Join-Path $rulesDir 'helpdesk_template.yar'
 
-foreach ($required in @($manifestPath, $licensePath, $pdfLicensePath, $templateRule)) {
+foreach ($required in @($manifestPath, $licensePath, $templateRule)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
         throw "Required packaging file not found: $required"
     }
@@ -225,17 +205,6 @@ try {
 
     Copy-Item -LiteralPath $optimizerExe -Destination (Join-Path $packageFull $publishedExeName)
     Copy-Item -LiteralPath $optimizerConfig -Destination (Join-Path $packageFull $publishedConfigName)
-
-    # PDF library DLLs ship beside the exe (the .NET Framework loader
-    # probes the exe folder). Missing DLL = broken PDF Tools, so fail.
-    foreach ($pdfDll in $pdfDlls) {
-        $pdfDllSource = Join-Path $buildOutputFull $pdfDll
-        if (-not (Test-Path -LiteralPath $pdfDllSource -PathType Leaf)) {
-            throw "PDF library DLL missing from build output: $pdfDllSource (check Optimizer.csproj references + NuGet restore of PDFsharp-GDI 6.2.4)."
-        }
-        Copy-Item -LiteralPath $pdfDllSource -Destination (Join-Path $packageFull $pdfDll)
-    }
-    Copy-Item -LiteralPath $pdfLicensePath -Destination (Join-Path $packageFull 'LICENSES\PDFSHARP-MIT.txt')
 
     # Config name must follow the renamed exe or .NET Framework will
     # not load it; assert both published files and no build-name exe.

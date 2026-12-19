@@ -52,7 +52,6 @@ namespace Optimizer {
         // Scan-history tab
         ComboBox _scanKindCombo, _scanDaysCombo;
         PanelUi.BufferedListView _lvScanHistory;
-        Label _scanEmptyLbl;
         Label _scanHistoryStatus;
         List<ScanHistoryEntry> _scanHistory = new List<ScanHistoryEntry>();
 
@@ -480,9 +479,7 @@ namespace Optimizer {
             _lvScanHistory = PanelUi.ListView(
                 new[] { "Time (local)", "Type", "Title", "Status", "Detail" },
                 new[] { 145, 110, 240, 220, 520 });
-            root.Controls.Add(PanelUi.HostWithEmptyState(_lvScanHistory,
-                "No scan-history events match this filter yet.\nRun a diagnostic, YARA scan or report and it will appear here; or widen Type/Range above.\nChưa có sự kiện lịch sử quét khớp bộ lọc - hãy chạy chẩn đoán/quét YARA/báo cáo hoặc mở rộng bộ lọc.",
-                out _scanEmptyLbl), 0, 2);
+            root.Controls.Add(_lvScanHistory, 0, 2);
             _scanHistoryStatus = PanelUi.Label(
                 "Open this tab or press Refresh Timeline. New diagnostic/YARA/report events appear here after they finish.",
                 9f, Typography.Weight.Regular, true);
@@ -547,8 +544,6 @@ namespace Optimizer {
                 }
             }
             finally { _lvScanHistory.EndUpdate(); }
-            if (_scanEmptyLbl != null)
-                _scanEmptyLbl.Visible = _lvScanHistory.Items.Count == 0;
             _scanHistoryStatus.Text = filtered.Count + " event(s) shown of " +
                 _scanHistory.Count + " recorded. Store: " + ScanHistoryStore.StorePath;
         }

@@ -158,8 +158,8 @@ namespace Optimizer {
                 "What it does: turns all listed tweaks OFF after two confirmations.\nCaution: services and protections return to Windows defaults; a restart is recommended afterwards.",
                 "Tắt tất cả tweak trong danh sách sau hai lần xác nhận. Nên khởi động lại sau đó.");
             Hover(_includeCisCheck,
-                "Also restores the CIS / Microsoft-baseline checklist settings to Windows defaults (same action as Restore Defaults in the CIS tab; items whose restore would weaken the machine, e.g. re-enable RDP, are skipped).",
-                "Đồng thời khôi phục các cài đặt checklist CIS / Microsoft baseline về mặc định Windows (mục mà khôi phục sẽ làm yếu máy, ví dụ bật lại RDP, sẽ bị bỏ qua).");
+                "Also restores the 19 CIS Benchmark settings to Windows defaults (same action as Restore Defaults in the CIS tab).",
+                "Đồng thời khôi phục 19 cài đặt CIS Benchmark về mặc định Windows.");
             bar.Controls.AddRange(new Control[] { previewBtn, _globalRestoreBtn, _includeCisCheck });
             root.Controls.Add(bar, 0, 1);
 
@@ -379,7 +379,7 @@ namespace Optimizer {
                     "{0} tweak switch(es) are ON and would be turned OFF (Windows default):\r\n- {1}{2}",
                     lines.Count, string.Join("\r\n- ", lines.ToArray()),
                     _includeCisCheck.Checked
-                        ? "\r\n\r\nPlus: the CIS / Microsoft-baseline checklist settings would be restored to Windows defaults (restore-unsafe items skipped)."
+                        ? "\r\n\r\nPlus: the 19 CIS Benchmark settings would be restored to Windows defaults."
                         : string.Empty);
             }
             _status.Text = "Preview only — nothing was changed.";

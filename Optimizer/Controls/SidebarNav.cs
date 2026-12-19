@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -9,11 +9,6 @@ namespace Optimizer {
     /// <summary>
     /// Collapsible Fluent navigation pane that mirrors the pages of a <see cref="TabControl"/>.
     /// Page titles come from the tab pages themselves, so translations keep working.
-    /// P2: non-interactive module group headers (Overview / Hardening /
-    /// Security / Monitoring / Utilities / Reporting / System) are derived
-    /// from contiguous module runs via NavGroupLayout; nav order, keyboard
-    /// Up/Down and lazy panel loading (selection only) are unchanged.
-    /// Collapsed mode shows a separator line instead of header text.
     /// </summary>
     public sealed class SidebarNav : Control, IThemeable {
         TabControl _tabs;
@@ -28,7 +23,6 @@ namespace Optimizer {
         // With 30+ tabs the item list is taller than most windows; without scrolling
         // the lower modules were unreachable by mouse (final review 1.0.3).
         int _scrollOffset;
-        NavGroupLayout.Result _layout;
 
         const int MenuIndex = -1;
 
@@ -82,8 +76,6 @@ namespace Optimizer {
                 if (_collapsed == value) return;
                 _collapsed = value;
                 Width = _collapsed ? CollapsedWidth : Draw.SI(_expandedWidth);
-                _layout = null;
-                ClampScroll();
                 Invalidate();
                 CollapsedChanged?.Invoke(this, EventArgs.Empty);
             }
@@ -114,7 +106,6 @@ namespace Optimizer {
         {
             if (page == null) return;
             _modules[page.Name] = module;
-            _layout = null;
             Invalidate();
         }
 
@@ -124,22 +115,7 @@ namespace Optimizer {
             return page != null && _modules.TryGetValue(page.Name, out module) ? module : ModuleKind.Overview;
         }
 
-        int HeaderHeight { get { return Draw.SI(_collapsed ? 10 : 26); } }
-
-        NavGroupLayout.Result GroupLayout()
-        {
-            if (_layout == null)
-            {
-                List<string> modules = new List<string>();
-                foreach (TabPage page in _items) modules.Add(ModuleFor(page).ToString());
-                _layout = NavGroupLayout.Compute(modules,
-                    TopOffset + ItemHeight + Draw.SI(2), ItemHeight,
-                    Draw.SI(2), HeaderHeight, true);
-            }
-            return _layout;
-        }
-
-        int ContentHeight { get { return GroupLayout().ContentHeight + Draw.SI(8); } }
+        int ContentHeight { get { return TopOffset + (_items.Count + 1) * (ItemHeight + Draw.SI(2)) + Draw.SI(8); } }
         int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
 
         void ClampScroll()
@@ -230,8 +206,6 @@ namespace Optimizer {
                     p.TextChanged += Page_TextChanged;
                 }
             }
-            _layout = null;
-            ClampScroll();
             Invalidate();
         }
 
@@ -256,86 +230,17 @@ namespace Optimizer {
         Rectangle ItemRect(int index)
         {
             int pad = Draw.SI(4);
-            int y;
+            int y = TopOffset + (index + 1) * (ItemHeight + Draw.SI(2)) - _scrollOffset;
             if (index == MenuIndex) y = TopOffset;
-            else
-            {
-                NavGroupLayout.Result layout = GroupLayout();
-                y = (index >= 0 && index < layout.ItemY.Length
-                    ? layout.ItemY[index]
-                    : TopOffset + (index + 1) * (ItemHeight + Draw.SI(2))) - _scrollOffset;
-            }
             return new Rectangle(pad, y, Width - pad * 2, ItemHeight);
-        }
-
-        static string HeaderText(string module)
-        {
-            bool vn = OptionsHelper.CurrentOptions != null &&
-                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
-            switch (module)
-            {
-                case "Overview": return vn ? "TỔNG QUAN" : "OVERVIEW";
-                case "Hardening": return vn ? "TĂNG CƯỜNG BẢO MẬT" : "HARDENING";
-                case "Security": return vn ? "BẢO MẬT" : "SECURITY";
-                case "Monitoring": return vn ? "GIÁM SÁT" : "MONITORING";
-                case "Utilities": return vn ? "TIỆN ÍCH" : "UTILITIES";
-                case "Reporting": return vn ? "BÁO CÁO" : "REPORTING";
-                case "System": return vn ? "HỆ THỐNG" : "SYSTEM";
-                default: return (module ?? string.Empty).ToUpperInvariant();
-            }
-        }
-
-        void DrawHeaders(Graphics g, Palette p, int clipTop)
-        {
-            foreach (NavGroupLayout.HeaderRow header in GroupLayout().Headers)
-            {
-                int y = header.Y - _scrollOffset;
-                if (y + HeaderHeight < clipTop || y > Height) continue;
-                if (_collapsed)
-                {
-                    using (Pen line = new Pen(p.Stroke))
-                        g.DrawLine(line, Draw.SI(12), y + HeaderHeight / 2,
-                            Width - Draw.SI(12), y + HeaderHeight / 2);
-                }
-                else
-                {
-                    Rectangle tr = new Rectangle(Draw.SI(16), y,
-                        Width - Draw.SI(32), HeaderHeight);
-                    ModuleKind kind;
-                    Color accent = Enum.TryParse(header.Module, out kind)
-                        ? p.ModuleColor(kind) : p.TextSecondary;
-                    using (SolidBrush dot = new SolidBrush(accent))
-                        g.FillEllipse(dot, Draw.SI(8), y + (HeaderHeight - Draw.SI(6)) / 2,
-                            Draw.SI(6), Draw.SI(6));
-                    TextRenderer.DrawText(g, HeaderText(header.Module),
-                        Typography.Get(8.5f, Typography.Weight.Semibold), tr,
-                        p.TextSecondary,
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
-                        TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
-                        TextFormatFlags.NoPrefix);
-                }
-            }
         }
 
         int HitTest(Point pt)
         {
-            // Headers are not in _items, so they are never hit/selectable.
             if (ItemRect(MenuIndex).Contains(pt)) return MenuIndex;
             for (int i = 0; i < _items.Count; i++)
                 if (ItemRect(i).Contains(pt)) return i;
             return -2;
-        }
-
-        // DPI/truncation audit (P2): expanded items whose caption is
-        // ellipsized still expose the full text as a tooltip.
-        bool IsTextTruncated(int index)
-        {
-            if (index < 0 || index >= _items.Count) return false;
-            Rectangle r = ItemRect(index);
-            int tx = r.Left + CollapsedWidth - Draw.SI(4);
-            int available = r.Right - tx - Draw.SI(8);
-            if (available <= 0) return true;
-            return TextRenderer.MeasureText(_items[index].Text, Font).Width > available;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -346,8 +251,7 @@ namespace Optimizer {
             {
                 _hover = h;
                 Cursor = h != -2 ? Cursors.Hand : Cursors.Default;
-                if (h >= 0 && (_collapsed || IsTextTruncated(h)))
-                    _tip.SetToolTip(this, _items[h].Text);
+                if (_collapsed && h >= 0) _tip.SetToolTip(this, _items[h].Text);
                 else _tip.SetToolTip(this, null);
                 Invalidate();
             }
@@ -414,7 +318,6 @@ namespace Optimizer {
             int clipTop = ItemRect(MenuIndex).Bottom + Draw.SI(2);
             System.Drawing.Drawing2D.GraphicsState state = g.Save();
             g.SetClip(new Rectangle(0, clipTop, Width, Math.Max(0, Height - clipTop)));
-            DrawHeaders(g, p, clipTop);
             for (int i = 0; i < _items.Count; i++)
             {
                 Rectangle r = ItemRect(i);
