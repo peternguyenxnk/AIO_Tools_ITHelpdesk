@@ -20,7 +20,7 @@ namespace Optimizer {
         // assembly version (Properties/AssemblyInfo.cs, kept in sync
         // with version.txt and the published exe name). The legacy
         // Major/Minor floats above said 1.2 while the product was
-        // 1.0.3, so the header/status bar showed the wrong version
+        // 1.0.1, so the header/status bar showed the wrong version
         // (owner report 2026-12-19); never display them again.
         internal static string GetCurrentVersionTostring()
         {
@@ -32,11 +32,11 @@ namespace Optimizer {
                         "{0}.{1}.{2}", v.Major, v.Minor, Math.Max(0, v.Build));
             }
             catch { }
-            return "1.0.3";
+            return "1.0.1";
         }
 
         // Build stamp shown next to the version: exe file write time
-        // (UTC), so the owner can tell two 1.0.3 downloads apart.
+        // (UTC), so the owner can tell two 1.0.1 downloads apart.
         internal static string GetBuildStampString()
         {
             try

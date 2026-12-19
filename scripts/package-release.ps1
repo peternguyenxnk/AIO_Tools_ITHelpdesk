@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Stages the build output under the owner published-name convention
-    AIO_Helpdesk_Tools_<Version>.exe (for example AIO_Helpdesk_Tools_1.0.2.exe,
-    AIO_Helpdesk_Tools_1.0.3.exe) with the pinned official YARA engine at
+    AIO_Helpdesk_Tools_<Version>.exe (for example AIO_Helpdesk_Tools_1.0.1.exe)
+    with the pinned official YARA engine at
     tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
@@ -22,7 +22,7 @@
     (github.run_number / GITHUB_RUN_NUMBER: unique per workflow run,
     increments each new run) so two builds in the same minute still
     get different download names. Example:
-    AIO_Helpdesk_Tools_1.0.3_b20261219.0016.42.zip = v1.0.3, built
+    AIO_Helpdesk_Tools_1.0.1_b20261219.0016.42.zip = v1.0.1, built
     2026-12-19 00:16 UTC, workflow run 42. The exe inside the ZIP
     keeps the clean published name; only the ZIP/artifact name is
     stamped. GitHub Release assets stay clean (-CleanZipName) so
@@ -85,7 +85,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 
 # --- Version: single source of truth is version.txt -----------------------
 # CI may pass -Version (from the release tag); a leading v/V is stripped
-# (tag v1.0.3 -> version 1.0.3). The result must be X.Y.Z and, when
+# (tag v1.0.1 -> version 1.0.1). The result must be X.Y.Z and, when
 # version.txt exists, must equal it - a tag/version.txt mismatch fails
 # packaging instead of publishing a misnamed ZIP.
 $versionFilePath = Join-Path $repoRoot 'version.txt'
@@ -104,7 +104,7 @@ if (-not [string]::IsNullOrWhiteSpace($Version)) {
     throw 'No version available: pass -Version X.Y.Z or add version.txt to the repo root.'
 }
 if ($resolvedVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Invalid version '$resolvedVersion'. Expected X.Y.Z (for example 1.0.3); a leading v on a tag is stripped, anything else is rejected."
+    throw "Invalid version '$resolvedVersion'. Expected X.Y.Z (for example 1.0.1); a leading v on a tag is stripped, anything else is rejected."
 }
 if (-not [string]::IsNullOrWhiteSpace($fileVersion) -and $fileVersion -ne $resolvedVersion) {
     throw "Version mismatch: -Version/tag resolves to '$resolvedVersion' but version.txt says '$fileVersion'. version.txt is the single source of truth - fix the tag or version.txt before packaging."
@@ -253,7 +253,8 @@ try {
 
     $packagedYara = Join-Path $packageFull 'tools\yara64.exe'
     $packagedTemplate = Join-Path $packageFull 'rules\helpdesk_template.yar'
-    foreach ($required in @($packagedYara, $packagedTemplate)) {
+    $packagedBaseline = Join-Path $packageFull 'rules\windows_baseline.yar'
+    foreach ($required in @($packagedYara, $packagedTemplate, $packagedBaseline)) {
         if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
             throw "Packaged file missing: $required"
         }
@@ -265,13 +266,26 @@ try {
     }
     Write-Host "Bundled YARA version: $versionOutput"
 
+    # Syntax guard (2026-12-19 owner error): the probe used to compile
+    # only helpdesk_template.yar, so a syntax error in
+    # windows_baseline.yar ("unexpected ==" in Baseline_PE_RWX_Section)
+    # shipped and every scan ended Incomplete. Compile EVERY packaged
+    # rule file with the bundled engine; any failure fails packaging.
     $probePath = Join-Path $tempDir 'yara-probe.empty'
     New-Item -ItemType File -Path $probePath | Out-Null
-    & $packagedYara -N $packagedTemplate $probePath | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "Bundled template rule validation failed with exit code $LASTEXITCODE."
+    $packagedRules = @(Get-ChildItem -LiteralPath (Join-Path $packageFull 'rules') -File -Recurse |
+        Where-Object { $_.Extension -in @('.yar', '.yara') } |
+        Sort-Object FullName)
+    if ($packagedRules.Count -eq 0) {
+        throw 'No packaged YARA rule files found under rules\.'
     }
-    Write-Host 'Bundled template rule validated.'
+    foreach ($ruleFile in $packagedRules) {
+        $ruleOutput = (& $packagedYara -N $ruleFile.FullName $probePath 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Bundled YARA rule validation failed for $($ruleFile.Name) with exit code $LASTEXITCODE. Output: $ruleOutput"
+        }
+        Write-Host "Bundled YARA rule validated: $($ruleFile.Name)"
+    }
 
     # SHA256SUMS is generated from the staged tree, so it lists the
     # published AIO_Helpdesk versioned exe/config names automatically.

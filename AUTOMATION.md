@@ -14,8 +14,8 @@ To automate a range of operations using a provided template, follow these steps:
 
 2. **Edit the Template**: Customize the template configuration according to your needs.
 
-3. **Execute the Optimizer**: Run the optimizer executable with the edited template configuration using the
-  command: `optimizer.exe /config=template.json`
+3. **Execute AIO Tools IT Helpdesk**: Run the executable with the edited template configuration using the
+  command: `AIO_Helpdesk_Tools_1.0.1.exe /config=template.json`
 
 ## Template Configuration Options
 
@@ -142,7 +142,7 @@ To automate a range of operations using a provided template, follow these steps:
 ## Silent Weekly Report (`/sendreport`)
 
 ```powershell
-Optimizer.exe /sendreport
+AIO_Helpdesk_Tools_1.0.1.exe /sendreport
 ```
 
 Generates the ISO/IEC 27001 audit report with no UI and dispatches it to
@@ -163,7 +163,7 @@ enabled+valid channel configured, `1` report generation failed.
 ## Silent Weekly YARA Scan (`/yarascan`)
 
 ```powershell
-Optimizer.exe /yarascan
+AIO_Helpdesk_Tools_1.0.1.exe /yarascan
 ```
 
 Runs a silent recursive YARA scan of the Downloads folder and the Startup

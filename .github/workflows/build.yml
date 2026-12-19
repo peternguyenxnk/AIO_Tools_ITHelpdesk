@@ -27,7 +27,7 @@ jobs:
           $version = (Get-Content -LiteralPath 'version.txt' -Raw).Trim()
           if ($version -match '^[vV]') { $version = $version.Substring(1) }
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
-            throw "version.txt must contain X.Y.Z (for example 1.0.3); got '$version'."
+            throw "version.txt must contain X.Y.Z (for example 1.0.1); got '$version'."
           }
           $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd.HHmm') + '.${{ github.run_number }}'
           $zipName = "AIO_Helpdesk_Tools_${version}_b${stamp}.zip"
@@ -93,7 +93,7 @@ jobs:
           try {
             $names = $archive.Entries | ForEach-Object { $_.FullName.Replace('\\','/') }
             $version = '${{ steps.version.outputs.VERSION }}'
-            foreach ($required in @("AIO_Helpdesk_Tools_$version.exe", "AIO_Helpdesk_Tools_$version.exe.config", "tools/yara64.exe", "rules/helpdesk_template.yar", "SHA256SUMS.txt")) {
+            foreach ($required in @("AIO_Helpdesk_Tools_$version.exe", "AIO_Helpdesk_Tools_$version.exe.config", "tools/yara64.exe", "rules/helpdesk_template.yar", "rules/windows_baseline.yar", "SHA256SUMS.txt")) {
               if ($names -notcontains $required) { throw "ZIP smoke failed, missing entry: $required" }
             }
             if ($names -contains 'Optimizer.exe') { throw 'ZIP smoke failed: build-name Optimizer.exe must not ship.' }
