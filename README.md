@@ -24,6 +24,8 @@
 >
 > **UI note (2026-12-19, selective re-apply on pre-enhance v1.0.3):** classic File/View/Tools/Help menu bar restored above the header (EN/VN labels + beginner hover tips, existing tabs/handlers only, sidebar/tab order unchanged); header + bottom status bar show version 1.0.3 + build stamp from the assembly version; Overview blank-tab fix (`EnsureReady()` on Shown/tab selection/language change); the former Windows 10/11 tweak tab is now **Windows Features / Tính năng Windows** with Win11-only toggles suffixed `(Windows 11)` (CIS Benchmark Windows 11 unchanged). No P0-P3 enhancements were re-applied (no lazy panels, PDFsharp, unit tests, `/selftest`, CIS/GPU/cloud expansion, sidebar groups). Pending CI green + Windows menu/Overview smoke test + owner confirmation.
 
+> **UI simplify note (2026-12-19):** toggle catalog rows are simple auto-height TableLayoutPanel rows (name + one switch + ON/OFF only; detail in hover, disabled switch = cannot change here, Guide button = status-only); Overview panel owns its scrolling with root docked Top; HTML system report text is English only. Pending CI + Windows smoke at 100/150/200% DPI.
+
 **AIO Tools IT Helpdesk** is a standalone Windows administration and endpoint engineering utility built on top of the proven `hellzerg/optimizer` core, extended specifically for **IT Helpdesk, Desktop Support, and SysAdmin workflows**.
 
 - **Zero external DLLs:** `Newtonsoft.Json.dll` is embedded directly into the executable.
