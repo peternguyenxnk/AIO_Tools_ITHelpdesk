@@ -6,7 +6,7 @@
 > Status column: `local` = implemented locally only, `pending` = awaiting CI/Windows
 > proof, `confirmed` = owner-confirmed. Never mark confirmed without evidence.
 
-Last updated: 2026-12-19 (YARA best-practice sidecar + License Commands clean layout)
+Last updated: 2026-12-19 (Reports/Alerts merge + design standard + playbooks; local, pending CI + Windows smoke)
 
 ## Added
 
@@ -29,6 +29,8 @@ Last updated: 2026-12-19 (YARA best-practice sidecar + License Commands clean la
 | YARA status/action, rule-pack catalog/import/download safeguards | YARA batches | pending |
 | Watermark hide toggle (cosmetic) | License copy batch | pending |
 | Restore-point preflight diagnostics, confirmed enable/allocation/retry, new-sequence verification | Restore diagnostics | pending |
+| 12 helpdesk playbooks (No Internet, Printer Offline, Outlook Profile, Teams Cache, Slow PC, Disk Full, Windows Update Stuck, Wi-Fi Captive Portal, Domain Trust, BSOD Evidence, Suspected Malware, New Employee Setup) + Driver error kept; read-only checks first, confirm + verified restore point before first change, evidence/report step | Reports/alerts/design/playbooks | pending |
+| Owner working-UI design standard codified (docs/DESIGN_SYSTEM.md §11 + PROJECT_INSTRUCTIONS): tokens, 18/13/10/9 type, FluentButton/ToggleCard/SidebarNav/LayoutPanels/MoonToggle/Palette, geometry + screenshot gate | Reports/alerts/design/playbooks | pending |
 | YARA async sidecar service (YaraMatch/YaraScanResult/ScanPathAsync), validate-before-spawn, -w -p 2 -a 20 default, UTF-8, baseline windows_baseline.yar | YARA best practice | pending |
 
 ## Changed
@@ -49,6 +51,8 @@ Last updated: 2026-12-19 (YARA best-practice sidecar + License Commands clean la
 | Single-language UI, explanations in hover | License copy | pending |
 | YARA Scan Targets section cards, segmented quick targets, accent only on primary Scan | YARA layout | pending |
 | License Commands compact cards: one-line muted purpose, collapsible Details, short intro, grouped inputs, counted headers | License clean layout | pending |
+| Report & Dispatch + Alerts & Audit merged as Reports, Alerts & Audit (subtabs Reports & Dispatch \| Alerts & Audit), nav 26 -> 25; sidebar groups audited, no orphans: REPORTING & CONFIG = merged + Cloud Readiness, UTILITIES & TOOLS = Utilities + Options last, new APPS & MAINTENANCE group | Reports/alerts/design/playbooks | pending |
+| Owner UI redesign (MainForm, sidebar, toggle cards/catalog, FluentButton, LayoutPanels, MoonToggle, Palette) — owner-confirmed working 2026-12-19 17:45 +07; checkpoint backup `_backup_1.0.3_ui-redesigned-owner_2026-12-19/` local-only | Owner UI redesign | pending |
 | README/Markdown GitHub presentation, backup keep-5 rule | Docs | local |
 
 ## Removed
@@ -56,7 +60,7 @@ Last updated: 2026-12-19 (YARA best-practice sidecar + License Commands clean la
 | Change | Source batch | Status |
 |---|---|---|
 | Real-time System Dashboard UI (duplicate of Overview; shared helpers kept if Overview depends) | History batch | pending |
-| Standalone Startup, Hardware Diagnostics, Network Monitor, Hosts, Dashboard, Restore tabs (merged, features preserved) | Merge batches | pending |
+| Standalone Startup, Hardware Diagnostics, Network Monitor, Hosts, Dashboard, Restore, Report & Dispatch, Alerts & Audit tabs (merged, features preserved as subtabs) | Merge batches | pending |
 | Bilingual side text beside controls | License copy | pending |
 | P0–P3 enhancements (owner-ordered revert, not in 1.0.3) | Revert | local |
 
@@ -105,6 +109,10 @@ Last updated: 2026-12-19 (YARA best-practice sidecar + License Commands clean la
 ## Pending proof
 
 - CI green on pushed commit.
-- Fresh stamped ZIP Windows smoke: nav 26, History & Recovery, CIS profiles,
-  YARA packs, Overview unchanged, General/Options, License Commands.
+- Fresh stamped ZIP Windows smoke: nav 25, Reports, Alerts & Audit subtabs +
+  deep links, sidebar groups (Reporting = merged + Cloud, Utilities + Options
+  last, no orphan headers), playbooks read-only/confirm/evidence flow,
+  History & Recovery, CIS profiles, YARA packs, Overview unchanged,
+  General/Options, License Commands; EN/VN x light/dark x DPI 100/150/200
+  screenshots, [Geometry] issues=0.
 - Owner confirmation before 1.0.3 release and final changelog generation.

@@ -8,12 +8,15 @@ namespace Optimizer {
     /// <summary>
     /// PlaybooksPanel — Guided Remediation category (R2).
     ///
-    /// Flow enforced by the UI: pick playbook -> read symptom/steps ->
-    /// Start (creates a System Restore Point first, verified; if that
-    /// fails the user must explicitly choose to continue without one) ->
-    /// work steps one by one, each linking to the existing tool tab ->
-    /// mark done/skipped -> Verify -> Finish, or Rollback guidance.
-    /// Every event is written to the hash-chained audit log.
+    /// Flow enforced by the UI (owner safety flow, 2026-12-19):
+    /// pick playbook -> Start begins with READ-ONLY checks only ->
+    /// before the first Change step is opened or marked done, the
+    /// user must explicitly confirm and a System Restore Point is
+    /// created+verified (continuing without one is a separate
+    /// explicit choice) -> one change at a time -> Verify ->
+    /// Evidence/Report -> Finish, or Rollback guidance.
+    /// Evidence-only playbooks change nothing and never demand a
+    /// restore point. Every event is audit-logged.
     ///
     /// Playbooks contain NO remediation code of their own: steps link to
     /// Cleaner / Network / Startup / Drivers / Overview / Diagnostics /
@@ -38,10 +41,12 @@ namespace Optimizer {
         FluentButton _verifyBtn;
         FluentButton _rollbackBtn;
         FluentButton _finishBtn;
+        FluentButton _evidenceBtn;
 
         List<Playbook> _catalog = new List<Playbook>();
         Playbook _active;
         bool _restorePointCreated;
+        bool _changeGatePassed;
         readonly HashSet<int> _doneSteps = new HashSet<int>();
         readonly HashSet<int> _skippedSteps = new HashSet<int>();
 
@@ -63,11 +68,11 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(
                 L("GUIDED REMEDIATION", "KHẮC PHỤC CÓ HƯỚNG DẪN"),
                 L("Remediation Playbooks", "Playbook khắc phục"),
-                L("Step-by-step fixes with a restore point first, verification, and rollback.",
-                  "Sửa từng bước với điểm khôi phục trước, kiểm chứng và hoàn tác.")), 0, 0);
+                L("Read-only checks first, confirm before any change, then verify and collect evidence.",
+                  "Kiểm tra chỉ đọc trước, xác nhận trước mọi thay đổi, rồi kiểm chứng và thu thập bằng chứng.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _startBtn = PanelUi.Button("Start Playbook (restore point first)", 320,
+            _startBtn = PanelUi.Button("Start Playbook (read-only checks first)", 340,
                 ButtonKind.Primary, StartPlaybook);
             _openToolBtn = PanelUi.Button("Open Linked Tool", 170, ButtonKind.Standard,
                 OpenLinkedTool);
@@ -81,16 +86,21 @@ namespace Optimizer {
                 RollbackGuidance);
             _finishBtn = PanelUi.Button("Finish Playbook", 160, ButtonKind.Standard,
                 FinishPlaybook);
+            _evidenceBtn = PanelUi.Button("Evidence / Report", 170, ButtonKind.Standard,
+                OpenEvidenceReport);
             Hover(_startBtn,
-                "What it does: creates a System Restore Point, then unlocks steps.\nCaution: restore points do not protect personal files.",
-                "Tạo điểm khôi phục hệ thống trước, rồi mở các bước. Không bảo vệ tệp cá nhân.");
+                "What it does: starts the playbook with read-only checks.\nCaution: before the first change step you must confirm, and a verified restore point is created then.",
+                "Bắt đầu playbook với kiểm tra chỉ đọc. Trước bước thay đổi đầu tiên bạn phải xác nhận và điểm khôi phục được tạo khi đó.");
+            Hover(_evidenceBtn,
+                "What it does: opens Reports, Alerts & Audit > Reports & Dispatch to export evidence for the ticket.\nCaution: exporting changes nothing on this PC.",
+                "Mở Báo cáo, Cảnh báo & Kiểm toán > Báo cáo & Gửi đi để xuất bằng chứng cho ticket.");
             Hover(_rollbackBtn,
                 "What it does: shows per-step undo + restore options.\nCaution: read limits before using System Restore.",
                 "Hiển thị cách hoàn tác từng bước và khôi phục.");
             bar.Controls.AddRange(new Control[]
             {
                 _startBtn, _openToolBtn, _doneBtn, _skipBtn,
-                _verifyBtn, _rollbackBtn, _finishBtn
+                _verifyBtn, _rollbackBtn, _evidenceBtn, _finishBtn
             });
             root.Controls.Add(bar, 0, 1);
 
@@ -101,14 +111,15 @@ namespace Optimizer {
             root.Controls.Add(_playbookList, 0, 2);
 
             _stepList = PanelUi.ListView(
-                new[] { "#", "Step", "Linked tool", "State" },
-                new[] { 50, 560, 220, 160 });
+                new[] { "#", "Step", "Type", "Linked tool", "State" },
+                new[] { 50, 520, 130, 220, 140 });
             _stepList.SelectedIndexChanged += (s, e) => UpdateStepDetail();
             root.Controls.Add(_stepList, 0, 3);
 
             _detail = PanelUi.LogBox(
-                "Pick a playbook. Safety flow: explain -> restore point -> one change at a " +
-                "time -> verify -> rollback if verification fails. Every step is audit-logged. " +
+                "Pick a playbook. Safety flow: read-only checks first -> confirm before " +
+                "the first change (verified restore point then) -> one change at a time -> " +
+                "verify -> evidence/report -> rollback if verification fails. Every step is audit-logged. " +
                 "Restore-point limits: rolls back system files/registry/drivers, NOT personal " +
                 "files and not secure-erase/deleted data.");
             root.Controls.Add(_detail, 0, 4);
@@ -177,10 +188,10 @@ namespace Optimizer {
             RenderSteps(p);
             _detail.Text = L(p.TitleEn, p.TitleVn) + "\r\n" +
                 L(p.SymptomEn, p.SymptomVn) + "\r\n\r\n" +
-                L("Press Start Playbook: a System Restore Point is created and verified " +
-                  "first. Then work the steps in order, one change at a time.",
-                  "Bấm Bắt đầu Playbook: System Restore Point được tạo và kiểm chứng trước. " +
-                  "Sau đó làm các bước theo thứ tự, mỗi lần một thay đổi.");
+                L("Press Start Playbook: read-only checks come first. Before the first " +
+                  "change step you confirm explicitly and a verified restore point is created.",
+                  "Bấm Bắt đầu Playbook: kiểm tra chỉ đọc trước. Trước bước thay đổi đầu tiên " +
+                  "bạn xác nhận rõ ràng và điểm khôi phục được tạo, kiểm chứng.");
         }
 
         void RenderSteps(Playbook p)
@@ -199,6 +210,11 @@ namespace Optimizer {
                     {
                         (i + 1).ToString(),
                         L(step.TitleEn, step.TitleVn),
+                        step.Kind == PlaybookStepKind.Change
+                            ? L("CHANGE (confirm)", "THAY ĐỔI (xác nhận)")
+                            : step.Kind == PlaybookStepKind.Evidence
+                                ? L("EVIDENCE", "BẰNG CHỨNG")
+                                : L("READ-ONLY", "CHỈ ĐỌC"),
                         step.NavigateLabel.Length > 0 ? step.NavigateLabel : "(manual)",
                         state
                     });
@@ -246,6 +262,57 @@ namespace Optimizer {
                 SetStatus("Finish the active playbook first.");
                 return;
             }
+            // Read-only checks first: starting changes nothing and
+            // creates no restore point. The confirmation + verified
+            // restore point gate runs before the first Change step
+            // (EnsureChangeGate), so evidence-only playbooks never
+            // demand one.
+            _active = p;
+            _restorePointCreated = false;
+            _changeGatePassed = false;
+            _doneSteps.Clear();
+            _skippedSteps.Clear();
+            AuditChainHelper.Append("PlaybookStarted",
+                p.Id + " (" + p.TitleEn + "), read-only checks first.");
+            RenderSteps(p);
+            if (_stepList.Items.Count > 0) _stepList.Items[0].Selected = true;
+            UpdateStepDetail();
+            SetStatus("Playbook started: " + p.TitleEn +
+                " (read-only checks first; confirm before any change).");
+        }
+
+        // Gate before the first Change step: explicit confirmation,
+        // then a verified restore point. Continuing without one is
+        // a separate explicit choice. ReadOnly/Evidence steps and
+        // later Change steps pass straight through.
+        void EnsureChangeGate(int index, Action proceed)
+        {
+            Playbook p = _active;
+            if (p == null || index < 0 || index >= p.Steps.Count) return;
+            if (p.Steps[index].Kind != PlaybookStepKind.Change || _changeGatePassed)
+            {
+                proceed();
+                return;
+            }
+            if (_busy) return;
+            DialogResult confirm = FluentMessageBox.Show(this,
+                L("Step " + (index + 1) + " CHANGES this PC:\r\n" +
+                  p.Steps[index].TitleEn + "\r\n\r\n" +
+                  "Confirm to proceed. A System Restore Point will be " +
+                  "created and verified first; read-only checks are done.",
+                  "Bước " + (index + 1) + " THAY ĐỔI máy này:\r\n" +
+                  p.Steps[index].TitleVn + "\r\n\r\n" +
+                  "Xác nhận để tiếp tục. System Restore Point sẽ được tạo " +
+                  "và kiểm chứng trước; kiểm tra chỉ đọc đã xong."),
+                L("Confirm change step", "Xác nhận bước thay đổi"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (confirm != DialogResult.Yes)
+            {
+                AuditChainHelper.Append("PlaybookChangeDeclined",
+                    p.Id + " step " + (index + 1) + ": user declined change confirmation.");
+                SetStatus("Change step not confirmed - nothing was changed.");
+                return;
+            }
             _busy = true;
             SetStatus("Creating System Restore Point (verified)...");
             string description = "AIO Playbook: " + p.TitleEn;
@@ -261,34 +328,42 @@ namespace Optimizer {
                     {
                         DialogResult choice = FluentMessageBox.Show(this,
                             "Restore point could NOT be created/verified:\r\n" + message +
-                            "\r\n\r\nContinue WITHOUT a restore point? Rollback will " +
-                            "then rely only on per-step undo. (Windows throttles " +
-                            "restore points to one per 24 h by default - a recent " +
-                            "point may already cover you; check Restore & Undo.)",
+                            "\r\n\r\nContinue the change WITHOUT a restore point? " +
+                            "Rollback will then rely only on per-step undo. (Windows " +
+                            "throttles restore points to one per 24 h by default - a " +
+                            "recent point may already cover you; check Restore & Undo.)",
                             "Playbook safety", MessageBoxButtons.YesNo,
                             MessageBoxIcon.Warning);
                         if (choice != DialogResult.Yes)
                         {
-                            AuditChainHelper.Append("PlaybookAborted",
-                                p.Id + ": aborted, restore point failed: " + message);
-                            SetStatus("Playbook not started (no restore point).");
+                            AuditChainHelper.Append("PlaybookChangeAborted",
+                                p.Id + " step " + (index + 1) +
+                                ": aborted, restore point failed: " + message);
+                            SetStatus("Change step not started (no restore point).");
                             return;
                         }
                     }
-                    _active = p;
                     _restorePointCreated = created;
-                    _doneSteps.Clear();
-                    _skippedSteps.Clear();
-                    AuditChainHelper.Append("PlaybookStarted",
-                        p.Id + " (" + p.TitleEn + "), restore point " +
+                    _changeGatePassed = true;
+                    AuditChainHelper.Append("PlaybookChangeConfirmed",
+                        p.Id + " step " + (index + 1) + ", restore point " +
                         (created ? "created+verified" : "NOT created, user continued") + ".");
-                    RenderSteps(p);
-                    if (_stepList.Items.Count > 0) _stepList.Items[0].Selected = true;
-                    UpdateStepDetail();
-                    SetStatus("Playbook started: " + p.TitleEn +
-                        (created ? " (restore point ready)." : " (NO restore point)."));
+                    proceed();
                 });
             });
+        }
+
+        void OpenEvidenceReport()
+        {
+            Func<string, bool> handler = NavigateRequested;
+            bool opened = handler != null && handler("reports");
+            Playbook p = _active ?? SelectedPlaybook();
+            AuditChainHelper.Append(opened ? "PlaybookEvidenceOpened" : "PlaybookEvidenceOpenFailed",
+                (p != null ? p.Id : "(none)") +
+                ": Reports & Dispatch evidence/report link.");
+            SetStatus(opened
+                ? "Opened Reports & Dispatch - export the HTML report as ticket evidence."
+                : "Could not open Reports & Dispatch (target not available).");
         }
 
         void OpenLinkedTool()
@@ -300,6 +375,12 @@ namespace Optimizer {
                 SetStatus("Select a step first.");
                 return;
             }
+            PlaybookStep step = p.Steps[index];
+            EnsureChangeGate(index, () => OpenLinkedToolConfirmed(p, index));
+        }
+
+        void OpenLinkedToolConfirmed(Playbook p, int index)
+        {
             PlaybookStep step = p.Steps[index];
             if (step.NavigateTo.Length == 0)
             {
@@ -321,7 +402,7 @@ namespace Optimizer {
         {
             if (_active == null)
             {
-                SetStatus("Start the playbook first (restore point step).");
+                SetStatus("Start the playbook first (read-only checks).");
                 return;
             }
             int index = SelectedStepIndex();
@@ -330,6 +411,16 @@ namespace Optimizer {
                 SetStatus("Select a step first.");
                 return;
             }
+            if (done)
+            {
+                EnsureChangeGate(index, () => MarkStepConfirmed(true, index));
+                return;
+            }
+            MarkStepConfirmed(false, index);
+        }
+
+        void MarkStepConfirmed(bool done, int index)
+        {
             if (done)
             {
                 _doneSteps.Add(index);
@@ -363,8 +454,8 @@ namespace Optimizer {
                 "- Reproduce the original symptom: is it gone?\r\n" +
                 "- Steps done: " + _doneSteps.Count + ", skipped: " +
                 _skippedSteps.Count + ", remaining: " + remaining + ".\r\n" +
-                "- If NOT fixed: use Rollback Guidance, then escalate with a Report & " +
-                "Dispatch HTML report attached.\r\n" +
+                "- If NOT fixed: use Rollback Guidance, then escalate with a Reports & " +
+                "Dispatch HTML report attached (Evidence / Report button).\r\n" +
                 "- If fixed: Finish Playbook (audit-logged).";
             AuditChainHelper.Append("PlaybookVerify",
                 _active.Id + ": verification checklist shown, " + remaining +
@@ -427,16 +518,23 @@ namespace Optimizer {
                 (_restorePointCreated ? "created" : "not created") + ".");
             _detail.Text = "Playbook '" + _active.TitleEn + "' finished: " +
                 (resolved ? "RESOLVED." : "NOT resolved - see Rollback Guidance " +
-                    "and consider a Report & Dispatch report for escalation.") +
+                    "and consider a Reports & Dispatch report for escalation.") +
                 "\r\nAudit-logged. The restore point (if created) remains available " +
                 "in Restore & Undo until Windows ages it out.";
             SetStatus("Playbook finished (" + (resolved ? "resolved" : "not resolved") + ").");
             _active = null;
             _restorePointCreated = false;
+            _changeGatePassed = false;
             _doneSteps.Clear();
             _skippedSteps.Clear();
             Playbook selected = SelectedPlaybook();
             if (selected != null) RenderSteps(selected);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            PanelUi.AuditGeometry(this, "Playbooks");
         }
 
         public void ApplyTheme(Palette palette)

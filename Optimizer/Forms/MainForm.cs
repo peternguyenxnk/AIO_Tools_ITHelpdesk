@@ -1868,6 +1868,13 @@ namespace Optimizer {
             // removed; System/Scan History and Restore & Undo are
             // preserved as subtabs.
             SafeInit("InitHistoryRecoveryHost", InitHistoryRecoveryHost);
+            // Merge Alerts & Audit into the Report & Dispatch host
+            // before navigation setup, so the sidebar/menu only
+            // ever see the single Reports, Alerts & Audit entry
+            // (nav 26 -> 25). Reports & Dispatch and Alerts &
+            // Audit are preserved as subtabs; the background alert
+            // timer is unaffected.
+            SafeInit("InitReportsAlertsHost", InitReportsAlertsHost);
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -3264,6 +3271,11 @@ namespace Optimizer {
                         x.Key == "historySubTab" ||
                         x.Key == "restoreUndoSubTab" ||
                         x.Key == "networkMonitorTab" ||
+                        x.Key == "applicationConfigTab" ||
+                        x.Key == "alertsAuditTab" ||
+                        x.Key == "reportsAlertsAuditTab" ||
+                        x.Key == "reportsDispatchSubTab" ||
+                        x.Key == "alertsAuditSubTab" ||
                         x.Key == "networkToolboxSubTab" ||
                         x.Key == "networkMonitorSubTab" ||
                         x.Key == "hostsEditorSubTab") continue;
@@ -3306,6 +3318,7 @@ namespace Optimizer {
             RefreshHardwareLanguage();
             RefreshNetworkLanguage();
             RefreshHistoryRecoveryLanguage();
+            RefreshReportsAlertsLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
@@ -3634,6 +3647,8 @@ namespace Optimizer {
                 FixTabHeaderWidth(_networkTabs);
             if (_historyRecoveryTabs != null && _historyRecoveryTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_historyRecoveryTabs);
+            if (_reportsAlertsTabs != null && _reportsAlertsTabs.TabPages.Count > 0)
+                FixTabHeaderWidth(_reportsAlertsTabs);
 
             if (OptionsHelper.CurrentOptions.AutoStart && OptionsHelper.CurrentOptions.EnableTray)
             {
@@ -3753,7 +3768,7 @@ namespace Optimizer {
                             " new alert(s)";
                         string text = result.Raised.Count > 0
                             ? result.Raised[0].Title
-                            : "Open Alerts & Audit to review.";
+                            : "Open Reports, Alerts & Audit > Alerts & Audit to review.";
                         if (text.Length > 180) text = text.Substring(0, 180);
                         launcherIcon.ShowBalloonTip(10000, title, text,
                             ToolTipIcon.Warning);
@@ -3873,10 +3888,14 @@ namespace Optimizer {
                 "Opens the YARA malware-pattern scanner.",
                 "Mở trình quét mẫu mã độc YARA.",
                 () => SelectTab(yaraScannerTab)));
-            tools.DropDownItems.Add(MenuItem("Report & Dispatch", "Báo cáo & Gửi đi",
-                "Opens system report creation and sending (Teams/Slack/email/...).",
-                "Mở tạo báo cáo hệ thống và gửi đi (Teams/Slack/email/...).",
-                () => SelectTab(applicationConfigTab)));
+            tools.DropDownItems.Add(MenuItem("Reports & Dispatch", "Báo cáo & Gửi đi",
+                "Opens Reports, Alerts & Audit > Reports & Dispatch: system report creation and sending (Teams/Slack/email/...). Alerts & Audit is the other subtab.",
+                "Mở Báo cáo, Cảnh báo & Kiểm toán > Báo cáo & Gửi đi: tạo báo cáo hệ thống và gửi đi (Teams/Slack/email/...). Cảnh báo & Kiểm toán là tab con còn lại.",
+                () => ShowReportsDispatchSubTab()));
+            tools.DropDownItems.Add(MenuItem("Alerts & Audit", "Cảnh báo & Kiểm toán",
+                "Opens Reports, Alerts & Audit > Alerts & Audit: alert center, alert settings and the audit chain. Reports & Dispatch is the other subtab.",
+                "Mở Báo cáo, Cảnh báo & Kiểm toán > Cảnh báo & Kiểm toán: trung tâm cảnh báo, cài đặt cảnh báo và chuỗi kiểm toán. Báo cáo & Gửi đi là tab con còn lại.",
+                () => ShowAlertsAuditSubTab()));
             tools.DropDownItems.Add(new ToolStripSeparator());
             tools.DropDownItems.Add(MenuItem("Options", "Tùy chọn",
                 "Opens app options: language, theme and general settings.",
@@ -4064,10 +4083,19 @@ namespace Optimizer {
             catch { }
         }
 
+        // Sidebar groups (owner audit, 2026-12-19): EVERY nav tab is
+        // classified explicitly - no default/orphan group. Order of
+        // groups follows ReorderTabsForNavigation:
+        // OVERVIEW | SYSTEM & HARDENING | SECURITY & AUDIT |
+        // NETWORK & HARDWARE | APPS & MAINTENANCE |
+        // REPORTING & CONFIG (Reports, Alerts & Audit + Cloud
+        // Readiness) | UTILITIES & TOOLS (Utilities + Options last).
         static ModuleKind ModuleForTab(string name)
         {
             switch (name)
             {
+                case "overviewTab":
+                    return ModuleKind.Overview;
                 case "universalTab":
                 case "advancedTab":
                 case "executionControlTab":
@@ -4077,21 +4105,30 @@ namespace Optimizer {
                     return ModuleKind.Hardening;
                 case "yaraScannerTab":
                 case "secureEraseTab":
-                case "alertsAuditTab":
                     return ModuleKind.Security;
                 case "pingerTab":
                 case "diskActivityTab":
                 case "indiciumTab":
                 case "deviceDriverTab":
                     return ModuleKind.Monitoring;
+                case "appsTab":
+                case "modernAppsTab":
+                case "cleanerTab":
+                case "fileHandlesTab":
+                case "registryFixerTab":
+                case "integratorTab":
+                case "softwareLicenseTab":
+                case "playbooksTab":
+                    return ModuleKind.Maintenance;
                 case "applicationConfigTab":
                 case "cloudTab":
                     return ModuleKind.Reporting;
-                case "overviewTab":
-                    return ModuleKind.Overview;
                 case "utilitiesTab":
+                case "optionsTab":
                     return ModuleKind.Utilities;
                 default:
+                    // Unknown/future page: last group, never an
+                    // orphan header inside another group.
                     return ModuleKind.Utilities;
             }
         }
@@ -4107,14 +4144,17 @@ namespace Optimizer {
                 "overviewTab",
                 "universalTab", "advancedTab", "executionControlTab",
                 "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
-                "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
+                "yaraScannerTab", "secureEraseTab",
                 "pingerTab", "diskActivityTab",
                 "indiciumTab", "deviceDriverTab",
                 "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
                 "registryFixerTab", "integratorTab",
-                "softwareLicenseTab", "playbooksTab", "utilitiesTab",
+                "softwareLicenseTab", "playbooksTab",
+                // REPORTING & CONFIG: merged Reports, Alerts &
+                // Audit host (applicationConfigTab) + Cloud.
                 "applicationConfigTab", "cloudTab",
-                "optionsTab"
+                // UTILITIES & TOOLS: Utilities + Options last.
+                "utilitiesTab", "optionsTab"
             };
             List<TabPage> current = new List<TabPage>();
             foreach (TabPage page in tabCollection.TabPages) current.Add(page);
@@ -4185,15 +4225,17 @@ namespace Optimizer {
             sidebarNav.SetGlyph(yaraScannerTab, SidebarNav.Glyph.Bug);
             // Hardware host (indiciumTab, Chip above) also contains
             // the Diagnostics subtab; no separate sidebar glyph.
+            // Reports, Alerts & Audit host (applicationConfigTab)
+            // also contains the Alerts & Audit subtab; no separate
+            // sidebar glyph.
             sidebarNav.SetGlyph(applicationConfigTab, SidebarNav.Glyph.Send);
-            sidebarNav.SetGlyph(alertsAuditTab, SidebarNav.Glyph.Bell);
             sidebarNav.SetGlyph(softwareLicenseTab, SidebarNav.Glyph.Key);
             sidebarNav.SetGlyph(playbooksTab, SidebarNav.Glyph.Book);
             sidebarNav.SetGlyph(cloudTab, SidebarNav.Glyph.Cloud);
             sidebarNav.SetGlyph(utilitiesTab, SidebarNav.Glyph.Toolbox);
 
             // Feature-family accents (Palette.ModuleColor) + logical navigation order:
-            // Overview -> Hardening -> Security -> Monitoring -> Utilities -> Reporting -> Options.
+            // Overview -> Hardening -> Security -> Monitoring -> Maintenance -> Reporting -> Utilities (Options last).
             ReorderTabsForNavigation();
             foreach (TabPage page in tabCollection.TabPages)
                 sidebarNav.SetModule(page, ModuleForTab(page.Name));
@@ -7788,7 +7830,15 @@ namespace Optimizer {
             else if (target == "hardware") return ShowHardwareInventorySubTab();
             else if (target == "drivers") page = deviceDriverTab;
             else if (target == "software") page = softwareLicenseTab;
-            else if (target == "alerts") page = alertsAuditTab;
+            else if (target == "alerts") return ShowAlertsAuditSubTab();
+            else if (target == "reports") return ShowReportsDispatchSubTab();
+            else if (target == "yara") page = yaraScannerTab;
+            else if (target == "cis") page = cisBenchmarkTab;
+            else if (target == "restore") return ShowRestoreUndoSubTab();
+            else if (target == "security") page = browserAccountTab;
+            else if (target == "utilities") page = utilitiesTab;
+            else if (target == "cloud") page = cloudTab;
+            else if (target == "options") page = optionsTab;
             if (page == null || !tabCollection.TabPages.Contains(page)) return false;
             tabCollection.SelectedTab = page;
             return tabCollection.SelectedTab == page;
@@ -7934,8 +7984,12 @@ namespace Optimizer {
             if (key == "diagnosticsTab")
                 return "Hardware Diagnostics";
             if (key == "applicationConfigTab")
-                return "Report & Dispatch";
-            if (key == "alertsAuditTab")
+                return "Reports, Alerts & Audit";
+            if (key == "reportsAlertsAuditTab")
+                return "Reports, Alerts & Audit";
+            if (key == "reportsDispatchSubTab")
+                return "Reports & Dispatch";
+            if (key == "alertsAuditTab" || key == "alertsAuditSubTab")
                 return "Alerts & Audit";
             if (key == "softwareLicenseTab")
                 return "Software & License";

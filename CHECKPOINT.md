@@ -1,3 +1,18 @@
+### Reports, Alerts & Audit merge + design standard + playbooks (2026-12-19, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_reports-alerts-design-playbooks_2026-12-19/` local-only verified (34 visible + `.gitignore`/`.github`, version 1.0.3, 490 scanned, exclusions checked); nothing pruned, never commit backup.
+- Design standard: owner working UI codified `docs/DESIGN_SYSTEM.md` §11 + PROJECT_INSTRUCTIONS (tokens/module accents, 18/13/10/9, FluentButton/ToggleCard/SidebarNav/LayoutPanels/MoonToggle/Palette, geometry + screenshot gate). Overview untouched.
+- Merge: Report & Dispatch + Alerts & Audit -> Reports, Alerts & Audit, nav 26 -> 25, subtabs Reports & Dispatch | Alerts & Audit (`MainForm.ReportsAlerts.cs` host wrapper, panels unchanged, alert timer unaffected, menu/playbook/balloon deep links preserved, fail-safe standalone). Sidebar: REPORTING & CONFIG = merged + Cloud Readiness; UTILITIES & TOOLS = Utilities + Options last; new APPS & MAINTENANCE group; all 25 tabs explicitly classified, no orphans.
+- Playbooks: 12 requested (No Internet, Printer Offline, Outlook Profile, Teams Cache, Slow PC, Disk Full, Windows Update Stuck, Wi-Fi Captive Portal, Domain Trust, BSOD Evidence, Suspected Malware, New Employee Setup) + Driver kept = 13; READ-ONLY/CHANGE/EVIDENCE step kinds, read-only first, confirm + verified restore point before first change, evidence/report step + button, no fake actions.
+- Roslyn 190 exit 0, i18n 681/681, nav 25 classified 25/25, Overview untouched; Windows pending. Smoke: nav/groups/subtabs/deep links, alert balloon, playbook gate flow, EN/VN light/dark DPI 100/150/200 screenshots, [Geometry] issues=0.
+- Commit: `Preview_1.0.3_Reports Alerts Audit design playbooks` (exact file list in owner handoff; never `git add .`, never stage `_backup_*`).
+
+### Owner UI redesign checkpoint (2026-12-19 17:45 +07, owner-confirmed working)
+
+- Owner changed the UI themselves (with another agent) after the handoff backup `_backup_Pre_1.0.3_ui-redesign-handoff_2026-12-19/` and confirmed at 17:45 +07: UI works well. Checkpoint backup `_backup_1.0.3_ui-redesigned-owner_2026-12-19/` local-only, verified exclusions, never commit; nothing pruned.
+- Owner-modified UI files (mtime after handoff): `Optimizer/Forms/MainForm.cs`, `Optimizer/Controls/ToggleCatalogPanel.cs`, `FluentButton.cs`, `ToggleCard.cs`, `SidebarNav.cs`, `LayoutPanels.cs`, `MoonToggle.cs`, `Optimizer/Theme/Palette.cs`.
+- This checkpoint made no code/Overview edits; Overview protected rule unchanged. 1.0.3 remains Preview: CI + packaged-ZIP Windows smoke + owner version confirmation still required before release; owner UI-working confirmation is not a 1.0.3 release confirmation.
+
 ### YARA best-practice sidecar + License Commands clean layout (2026-12-19, pending CI + Windows smoke)
 
 - Backup `_backup_Pre_1.0.3_yara-bestpractice-license-clean_2026-12-19/` local-only verified (11 top entries, version 1.0.3, exclusions checked); nothing pruned, never commit backup.

@@ -1,7 +1,8 @@
 # AIO Tools IT Helpdesk — Design System & Aesthetics Direction
 
-Status: final-review proposal + safe polish implemented locally in v1.0.3 Preview
-(2026-12-19), pending CI + Windows screenshot smoke test. This document is the
+Status: owner working-UI standard (§11, owner-confirmed working
+2026-12-19 17:45 +07) + safe polish implemented locally in v1.0.3 Preview,
+pending CI + Windows screenshot smoke test for each new batch. This document is the
 single reference for future UI work; code tokens live in
 `Optimizer/Theme/Palette.cs` , `Optimizer/Theme/Typography.cs` and
 `Optimizer/Controls/PanelUi.cs` . No rendering hack may contradict it without an
@@ -20,8 +21,8 @@ not share the warning amber, or informational rows read as problems).
 only severity mapping; new panels reuse them.
 - **Module accents** (`ModuleKind` + `Palette.ModuleColor` , contrast-checked
 ≥3:1 against `Layer1` ): Overview = user accent, Hardening = sky,
-Security = violet, Monitoring = emerald, Utilities = amber,
-Reporting = pink. Used for: sidebar selected bar + glyph, panel category
+Security = violet, Monitoring = emerald, Maintenance = teal,
+Reporting = pink, Utilities = amber. Used for: sidebar selected bar + glyph, panel category
 chip (`PanelUi.Header(..., module)`), chart series identity. Never for body
 text, never as the only status signal (always pair with a text label).
 - **Light/dark:** every token has a light and a dark value; dark is the
@@ -49,10 +50,13 @@ gradient only on metric cards. WinForms has no real shadow: fake elevation =
 border + one-step-lighter fill, never layered transparent bitmaps.
 - Spacing on a 4 px grid (DPI-scaled via `Draw.SI` ); panel padding 12–16 px;
 toolbar buttons 34 px high, 8 px gaps, wrap instead of clipping.
-- Sidebar: 240 px expanded / 56 px collapsed, 40 px items, pinned menu button,
-mouse-wheel scrolling with a thin thumb, keyboard Up/Down keeps the selected
-item visible. Order: Overview → Hardening → Security → Monitoring →
-Utilities → Reporting → Options.
+- Sidebar: 240 px expanded / 56 px collapsed, 36 px items + 2 px gap,
+26 px group headers, pinned menu button, mouse-wheel scrolling with a
+thin thumb, keyboard Up/Down keeps the selected item visible. Groups:
+OVERVIEW | SYSTEM & HARDENING | SECURITY & AUDIT | NETWORK & HARDWARE |
+APPS & MAINTENANCE | REPORTING & CONFIG (Reports, Alerts & Audit +
+Cloud Readiness) | UTILITIES & TOOLS (Utilities + Options last).
+Every tab is classified explicitly; no orphan/default group (§11).
 
 ## 4. Iconography
 
@@ -110,7 +114,7 @@ frozen capture (no layered-window/blur P/Invoke).
 
 ## 9. Future (owner-approved batches only)
 
-Group headers inside the sidebar, animated gauge interpolation on the
+Animated gauge interpolation on the
 existing timer, card hover elevation, per-module header gradient, high-DPI
 screenshot pass at 100/125/150 %, RTL layout review with native speakers.
 Each needs Windows screenshot evidence before/after.
@@ -163,3 +167,77 @@ Status: implemented locally in Integrator Fonts + `PanelUi` guard;
 pending CI + Windows screenshot smoke (100/150 % DPI, light/dark,
 wide and stacked widths, a decorative font selected). No Windows
 verification is claimed until that smoke passes.
+
+## 11. Owner working-UI standard (2026-12-19, owner-confirmed working)
+
+Source of truth: the owner's own UI redesign, confirmed working
+2026-12-19 17:45 +07 (`FluentButton`, `ToggleCard`, `SidebarNav`,
+`LayoutPanels`, `MoonToggle`, `Palette`, `ToggleCatalogPanel`,
+`MainForm` shell). Every new/changed panel follows this standard
+project-wide; deviations need an owner-approved batch. Overview
+remains protected: this standard never authorizes Overview edits.
+
+### Tokens & typography
+
+- Colors only from `Palette` semantic tokens (see §1); module
+  accents via `Palette.ModuleColor(ModuleKind)`: Overview = user
+  accent, Hardening = sky, Security = violet, Monitoring =
+  emerald, Maintenance = teal, Reporting = pink, Utilities =
+  amber. Accent/module/severity color on headings, badges, glyphs
+  and the primary action only — body text stays
+  `TextPrimary`/`TextSecondary`, never all-accent/all-red.
+- Type ramp pinned with `Typography.Pin` (never multiplied by
+  DPI): title 18 pt, section 13 pt, label/button 10 pt,
+  description/switch 9 pt. Nothing below 9 pt in panel content
+  (sidebar group headers 8.5 pt semibold are the one shell
+  exception). Single app language only; explanation in hover
+  (What / Click / Don't / Caution), not bilingual side text.
+
+### Components (reuse, never re-invent)
+
+- `FluentButton`: `ButtonKind.Primary` = accent fill +
+  `OnAccent` text, exactly one primary action per view;
+  `Standard` = `ControlFill` + stroke; `Subtle` = transparent.
+  Hover/pressed/disabled/focus states come from the control;
+  radius `Palette.ControlRadius` (6), text single-line ellipsis,
+  measured width — a button is never clipped, covered or
+  overlapped at any DPI.
+- `MoonToggle` + `ToggleCard`: one switch + ON/OFF only (track
+  42x22, control height 28, card height 46, label inset 20,
+  switch right inset 16, margin-bottom 6). State is read from
+  real Windows on open/refresh, never the app's last saved
+  value; unchangeable = disabled switch, reason in hover. No
+  Managed/Unsupported/Unknown/risk lines in the UI.
+- `LayoutPanels`: `CardPanel` radius 12 (`Palette.CardRadius`),
+  padding 20/16/16/16, 1 px `Stroke`; `StackPanel` measured
+  AutoSize rows; `ColumnsPanel` page padding 20, min column
+  380, responsive 2 -> 1 columns; `FluentGroup` section 13 pt.
+  Measured AutoSize + wrap everywhere (§10): no fixed-height
+  text rows, no `Dock=Fill` in AutoSize rows, no absolute bounds
+  for wrapping text, vertical scroll only.
+- `SidebarNav`: 240 px expanded / 56 px collapsed, item 36 px +
+  2 px gap, group header 26 px, glyph 16 px grid, selected bar
+  + glyph in module color, wheel/keyboard scroll keeps the
+  selected item visible. Groups, in order, every tab classified
+  explicitly (no orphan/default group): OVERVIEW |
+  SYSTEM & HARDENING | SECURITY & AUDIT | NETWORK & HARDWARE |
+  APPS & MAINTENANCE | REPORTING & CONFIG (Reports, Alerts &
+  Audit + Cloud Readiness) | UTILITIES & TOOLS (Utilities +
+  Options last). Merged features are subtabs of one host entry
+  (`MoonTabs`, 10 pt semibold), never a second sidebar entry.
+- Status honesty: green only after a completed check, amber =
+  incomplete/running, red = confirmed problem, grey = not run.
+  No fake/placeholder features; not-yet-deployed (cloud) is
+  labeled as such. N/A is a first-class state with a reason.
+
+### Geometry & screenshot gate (mandatory)
+
+- Every changed panel calls `PanelUi.AuditGeometry(root,
+  "Panel.Name")` on resize/layout (log-only); `[Geometry]`
+  issues must be 0 in the Windows smoke log.
+- No UI batch is "fixed"/"done" on compile evidence alone:
+  screenshot gate EN + VN x light + dark x DPI 100/150/200 from
+  the packaged ZIP on Windows, checking no clipped/covered/
+  overlapped buttons or text, group headers, subtab titles and
+  toggle ON/OFF alignment. Until then the batch is reported as
+  local-only, pending CI + Windows smoke + owner confirmation.
