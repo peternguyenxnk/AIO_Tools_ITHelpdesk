@@ -587,7 +587,7 @@ namespace Optimizer {
                 if (string.IsNullOrEmpty(driveRoot) || driveRoot.Length < 2) return "Unknown";
                 string letter = driveRoot.Substring(0, 1);
                 ManagementScope scope = new ManagementScope(
-                    "\\.\root\Microsoft\Windows\Storage");
+                    @"\\.\root\Microsoft\Windows\Storage");
                 scope.Options.Timeout = TimeSpan.FromSeconds(5);
                 scope.Connect();
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(scope,
