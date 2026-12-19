@@ -663,7 +663,6 @@ namespace Optimizer {
                     doc.SecuritySettings.PermitPrint = options.PermitPrint;
                     doc.SecuritySettings.PermitFullQualityPrint = options.PermitPrint;
                     doc.SecuritySettings.PermitExtractContent = options.PermitCopy;
-                    doc.SecuritySettings.PermitAccessibilityExtractContent = options.PermitCopy;
                     doc.SecuritySettings.PermitModifyDocument = options.PermitModify;
                     doc.SecuritySettings.PermitAssembleDocument = options.PermitModify;
                     doc.SecuritySettings.PermitAnnotations = options.PermitAnnotate;
