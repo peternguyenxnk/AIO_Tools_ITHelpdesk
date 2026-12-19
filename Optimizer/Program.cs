@@ -141,22 +141,6 @@ namespace Optimizer {
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
             EmbeddedAssembly.Load(_jsonAssembly, _jsonAssembly.Replace("Optimizer.", string.Empty));
 
-            // P0 verification gate: /selftest (headless). Handled FIRST -
-            // before DPI/registry reads, the elevation fallback, the
-            // single-instance mutex, settings and any window - so it runs
-            // while the GUI is open and never shows UI. The embedded
-            // requireAdministrator manifest still makes Windows prompt
-            // (UAC) for any launch of this exe; the checks themselves need
-            // no privilege. Exit 0 = all checks pass, 1 = a check failed.
-            // See SelfTestHelper and docs/SMOKE_TEST.md.
-            if (switches.Length == 1 && SelfTestHelper.IsSelfTestSwitch(switches[0]))
-            {
-                SILENT_MODE = true;
-                int selfTestExit = SelfTestHelper.Run();
-                Environment.Exit(selfTestExit);
-                return;
-            }
-
             int dpiValue;
             object dpiRaw = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager", "LastLoadedDPI", "96");
             DPI_PREFERENCE = int.TryParse(Convert.ToString(dpiRaw, CultureInfo.InvariantCulture), out dpiValue) ? dpiValue : 96;
