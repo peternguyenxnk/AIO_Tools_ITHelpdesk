@@ -19,6 +19,57 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### Network + Network Monitor + Hosts merged into one Network tab (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_network-merge_2026-12-19/` local-only (Optimizer +
+  `version.txt` 1.0.3 + README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS; 6 entries,
+  exclusions verified — no `01_OriginalSourceCode`/`docs`/owner docs/`config.js`/other
+  backups/`.git`/`bin`/`obj`; `.gitignore` covers `_backup_*/`; never commit).
+  Keep-5 note: no backup was pruned in this batch (pruning needs a verified replacement
+  plus an owner-confirmed list).
+- **Merge:** standalone Network Monitor and Hosts tabs removed (nav 29 -> 27); **Network**
+  host (`pingerTab`, Pulse glyph, Monitoring) with subtabs **Toolbox | Monitor | Hosts**
+  (EN/VN: Toolbox/Hộp công cụ, Monitor/Giám sát, Hosts/Hosts). Toolbox is the existing
+  `netTools` (DNS switcher | Pinger | Tools) reparented unchanged — Tools keeps Overview,
+  Traceroute, DNS Lookup, Port Checker, Quick Fix, Public IP, Speed Test, Wake-on-LAN and
+  Scan History; Monitor is the former `networkMonitorTab` page moved into the host unchanged
+  (Adapters + throughput chart, Connections, Listening Ports, Process Sockets, ARP, DNS
+  Cache, Wi-Fi Analyzer, LAN Scanner, live 2 s auto-refresh/filter/actions, scan-history
+  recording); Hosts is the designer `hostsEditorTab` page moved in unchanged (entries,
+  add/remove/block, search, lock/read-only, backup-before-overwrite, restore default).
+  Host-wrapper only (`Forms/MainForm.Network.cs`, same pattern as Hardware / Apps &
+  Startup) — no panel rewrite. The inner Tools page was relabelled from "Toolbox" to
+  "Tools/Công cụ" so it is not confused with the outer Toolbox subtab.
+- **Gates/links:** `DisablePinger` removes only the Toolbox subtab (+ tray Network item);
+  `DisableHostsEditor` removes only the Hosts subtab (+ tray Hosts item); Monitor has no
+  disable gate and stays reachable; host removed only when empty. Failsafe: if any of the
+  three pages/panels failed to initialise, nothing is moved and all three tabs stay
+  standalone (logged). Menu Tools (Network Toolbox / Network Monitor / Hosts Editor), tray
+  Network/Hosts, Overview Network widget, playbook network steps (Monitor for diagnostics,
+  Toolbox for Quick Fix) and the Toolbox LAN Scanner/Wi-Fi/Connections buttons open the
+  correct subtab (Monitor buttons also select their section via
+  `NetworkMonitorPanel.ShowSection`). Hover/playbook wording updated to
+  "Network > Toolbox/Monitor/Hosts".
+- **i18n:** EN/VN keys `networkToolboxSubTab`/`networkMonitorSubTab`/`hostsEditorSubTab`
+  added (665/665, equal); Translate skips the moved-page keys and
+  `RefreshNetworkLanguage` owns host + subtab titles (other languages: key when present,
+  else English).
+- **Files:** new `Optimizer/Forms/MainForm.Network.cs`; `Optimizer/Forms/MainForm.cs`,
+  `Optimizer/Forms/MainForm.ModernTabs.cs`, `Optimizer/Optimizer.csproj`,
+  `Optimizer/Controls/NetworkMonitorPanel.cs`, `Optimizer/Controls/NetworkToolsPanel.cs`,
+  `Optimizer/Controls/OverviewPanel.cs`, `Optimizer/FeatureDescriptions.cs`,
+  `Optimizer/PlaybookHelper.cs`, `Optimizer/Resources/i18n/EN.json`,
+  `Optimizer/Resources/i18n/VN.json`, README, CHANGELOG, CHECKPOINT,
+  PROJECT_INSTRUCTIONS.
+- **Verification:** nav order array 27 (no `networkMonitorTab`/`hostsEditorTab`), sidebar
+  glyphs 27, i18n EN/VN 665/665, Roslyn net48 `/warnaserror` compile of the 186 csproj
+  files exit 0 in the workspace mirror — **not** CI/Windows verified; Windows smoke still
+  required (27 tabs, three subtabs, deep links, DisablePinger/DisableHostsEditor gates,
+  EN/VN titles, light/dark, DPI).
+- **Commit:** `Preview_1.0.3_Merge Network Monitor Hosts tabs` (combined with earlier
+  uncommitted 1.0.3 batches if still uncommitted — verify staged vs unstaged, explicit
+  paths only).
+
 ### Hardware + Hardware Diagnostics merged into one Hardware tab (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** no new backup — covered by the same verified local backup as the Dashboard batch

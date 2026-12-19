@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Optimizer {
-    /// <summary>Network Toolbox tab (UI only; logic in NetworkToolsHelper + NetworkExtrasHelper). Classified: Overview / Traceroute / DNS Lookup / Port Checker / Quick Fix / Public IP / Speed Test / Wake-on-LAN / Scan History.</summary>
+    /// <summary>Network Toolbox tools panel (UI only; logic in NetworkToolsHelper + NetworkExtrasHelper), shown on the Tools page of Network &gt; Toolbox. Classified: Overview / Traceroute / DNS Lookup / Port Checker / Quick Fix / Public IP / Speed Test / Wake-on-LAN / Scan History.</summary>
     internal sealed class NetworkToolsPanel : UserControl {
         internal event Action<string> NavigateRequested;
         readonly ToolTip _tips = new ToolTip { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 20000 };
@@ -64,7 +64,7 @@ namespace Optimizer {
         FluentButton LinkButton(string text, string target)
         {
             FluentButton b = PanelUi.Button(text, 130, ButtonKind.Standard, () => { Action<string> h = NavigateRequested; if (h != null) h(target); });
-            Tip(b, "Opens the Network Monitor tab (" + text + ") instead of duplicating it here.");
+            Tip(b, "Opens Network > Monitor (" + text + ") instead of duplicating it here.");
             return b;
         }
 
@@ -75,7 +75,7 @@ namespace Optimizer {
             FluentButton refresh = PanelUi.Button("Refresh my connection", 190, ButtonKind.Primary, RefreshOverview);
             Tip(refresh, "What it does: Shows this PC's network adapters, IP address, gateway (router) and DNS servers.\n\nUse it when: You need your IP for support, or to check whether the PC got a valid address from the router.");
             bar.Controls.Add(refresh);
-            bar.Controls.Add(PanelUi.Label("More detail lives in Network Monitor:", 10f, Typography.Weight.Regular, true));
+            bar.Controls.Add(PanelUi.Label("More detail lives in Network > Monitor:", 10f, Typography.Weight.Regular, true));
             bar.Controls.Add(LinkButton("LAN Scanner", "lan"));
             bar.Controls.Add(LinkButton("Wi-Fi Analyzer", "wifi"));
             bar.Controls.Add(LinkButton("Connections", "connections"));

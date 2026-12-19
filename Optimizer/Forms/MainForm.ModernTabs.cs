@@ -142,11 +142,17 @@ namespace Optimizer {
 
         void InitNetworkToolsUi()
         {
-            _networkToolsPage = new TabPage("Toolbox");
+            // Inner page of the Toolbox subtab; labelled "Tools"
+            // (RefreshNetworkLanguage localises it) so it is not
+            // confused with the outer Toolbox subtab.
+            _networkToolsPage = new TabPage("Tools");
+            _networkToolsPage.Name = "networkToolsPage";
             NetworkToolsPanel panel = new NetworkToolsPanel();
             panel.NavigateRequested += target =>
             {
-                if (networkMonitorTab != null) tabCollection.SelectedTab = networkMonitorTab;
+                // LAN Scanner / Wi-Fi Analyzer / Connections live
+                // in Network > Monitor, on their own section.
+                ShowNetworkMonitorSubTab(target);
             };
             _networkToolsPage.Controls.Add(panel);
             netTools.TabPages.Add(_networkToolsPage);
@@ -182,8 +188,10 @@ namespace Optimizer {
                 SafeSetTabText(cisBenchmarkTab, Translate("cisBenchmarkTab"));
             if (deviceDriverTab != null)
                 SafeSetTabText(deviceDriverTab, Translate("deviceDriverTab"));
-            if (networkMonitorTab != null)
-                SafeSetTabText(networkMonitorTab, Translate("networkMonitorTab"));
+            // Monitor is a subtab of the Network host now;
+            // RefreshNetworkLanguage owns host + subtab titles
+            // (guarded until the host is built).
+            RefreshNetworkLanguage();
             if (dashboardTab != null)
                 SafeSetTabText(dashboardTab, Translate("dashboardTab"));
             if (yaraScannerTab != null)

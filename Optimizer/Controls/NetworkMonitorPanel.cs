@@ -171,6 +171,31 @@ namespace Optimizer {
             RefreshActiveTab(false);
         }
 
+        // Deep link from Network > Toolbox (LAN Scanner / Wi-Fi
+        // Analyzer / Connections buttons), menu, Overview and
+        // playbooks: select one monitor section. Unknown/empty
+        // targets keep the current section. Selecting fires
+        // SelectedIndexChanged, which refreshes that section;
+        // no scan starts by itself.
+        internal void ShowSection(string section)
+        {
+            if (_tabs == null || string.IsNullOrEmpty(section)) return;
+            TabPage page = null;
+            switch (section)
+            {
+                case "adapters": page = _tabAdapters; break;
+                case "connections": page = _tabConnections; break;
+                case "ports": page = _tabPorts; break;
+                case "processes": page = _tabProcesses; break;
+                case "arp": page = _tabArp; break;
+                case "dns": page = _tabDns; break;
+                case "wifi": page = _tabWifi; break;
+                case "lan": page = _tabScan; break;
+            }
+            if (page != null && _tabs.TabPages.Contains(page))
+                _tabs.SelectedTab = page;
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
@@ -829,12 +854,13 @@ namespace Optimizer {
                 else
                 {
                     // Batch E item 16: persist finished scans to local history
-                    // (Toolbox > Scan History). RecordScan never throws into
+                    // (Network > Toolbox > Tools > Scan History).
+                    // RecordScan never throws into
                     // the scanner; a save failure only changes this status.
                     bool saved = NetworkExtrasHelper.RecordScan(prefix, devices);
                     _scanStatusLbl.Text = string.Format(CultureInfo.InvariantCulture,
                         "Scan complete: {0} active host(s) found.{1}", devices.Count,
-                        saved ? " Saved to scan history (Network Toolbox > Scan History)."
+                        saved ? " Saved to scan history (Network > Toolbox > Tools > Scan History)."
                               : " (Scan history could not be saved; see log.)");
                 }
             }
