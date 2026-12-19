@@ -247,7 +247,7 @@ namespace Optimizer {
                 "  signature image stamp.\r\n" +
                 "- PDF Info, Images to PDF, Extract JPEG, drag and drop.\r\n\r\n" +
                 "Originals are never modified and existing files are\r\n" +
-                "never overwritten.""));
+                "never overwritten."));
             split.Controls.Add(_output, 1, 0);
             root.Controls.Add(split, 0, 5);
 
