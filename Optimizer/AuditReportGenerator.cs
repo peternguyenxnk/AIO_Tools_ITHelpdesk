@@ -81,8 +81,13 @@ namespace Optimizer {
 
             // Redaction (Batch B item 7): applied to inputs, to the
             // canonical text BEFORE the digest, and as a final HTML sweep.
+            // Report language follows the app language (EN/VN full,
+            // other app languages documented English fallback).
+            Options optsEarly = OptionsHelper.CurrentOptions ?? new Options();
+            ComputerHealthReport.ReportLanguage language =
+                ComputerHealthReport.ResolveLanguage(optsEarly.LanguageCode);
             ReportRedactionOptions redaction = ReportRedactionHelper.Load();
-            string redactionSummary = redaction.Describe();
+            string redactionSummary = redaction.Describe(language.Vietnamese);
             operatorName = ReportRedactionHelper.Redact(operatorName, redaction);
             customHosts = customHosts
                 .Select(h => ReportRedactionHelper.Redact(h, redaction)).ToList();
@@ -114,12 +119,22 @@ namespace Optimizer {
             Report(progress, "Assessing ISO controls and risks...");
             SystemReportAssessment assessment = SystemReportAssessor.Assess(
                 data, rows, blockedExts, blockedInts, blockedLols,
-                customHosts.Count, yara);
+                customHosts.Count, yara, language.Vietnamese);
+            Report(progress, language.Vietnamese
+                ? "Thu thập sức khỏe máy tính..."
+                : "Collecting computer health...");
+            ComputerHealthReport.HealthData health = CollectHealthWithTimeout();
+            ComputerHealthReport.SessionSnapshot before =
+                ComputerHealthReport.GetBefore();
+            ComputerHealthReport.SessionSnapshot after =
+                ComputerHealthReport.CaptureSessionSnapshot(
+                    health == null ? null : health.Overview);
 
             string canonical = BuildCanonical(reportId, utcNow, appConfig,
                 hostName, operatorName, osDetails, toolVer, activeCount,
                 exceptionCount, rows, blockedExts, blockedInts, blockedLols,
-                extAction, customHosts, redactionSummary, yara, data, assessment);
+                extAction, customHosts, redactionSummary, yara, data, assessment,
+                language, health, before, after);
             string sha256 = ComputeSha256Hex(
                 ReportRedactionHelper.Redact(canonical, redaction));
 
@@ -151,6 +166,10 @@ namespace Optimizer {
                 ActiveControlsCount = activeCount,
                 ExceptionsCount = exceptionCount,
                 Yara = yara,
+                Language = language,
+                Health = health,
+                Before = before,
+                After = after,
                 Data = data,
                 Assessment = assessment
             };
@@ -209,7 +228,21 @@ namespace Optimizer {
                     "Note: {0}", operatorNote.Trim()).AppendLine();
             }
             summary.AppendFormat(CultureInfo.InvariantCulture,
-                "Redaction: {0}", redactionSummary).AppendLine();
+                language.Vietnamese
+                    ? "Sức khỏe máy tính: {0} | Trước/Sau: {1}"
+                    : "Computer health: {0} | Before/After: {1}",
+                health == null || health.Overview == null ? "N/A"
+                    : health.Overview.Score + "/100",
+                (before != null && before.Available ? "Before OK" : "Before N/A") +
+                " / " + (after != null && after.Available ? "After OK" : "After N/A"))
+                .AppendLine();
+            summary.AppendFormat(CultureInfo.InvariantCulture,
+                language.Vietnamese ? "Che giấu: {0}" : "Redaction: {0}",
+                redactionSummary).AppendLine();
+            summary.AppendFormat(CultureInfo.InvariantCulture,
+                "Design by {0} - {1} - Whatsapp/Telegram: {2}",
+                Constants.AUTHOR, Constants.CONTACT_EMAIL,
+                Constants.CONTACT_WHATSAPP).AppendLine();
             summary.AppendFormat(CultureInfo.InvariantCulture,
                 "SHA-256: {0}", sha256);
 
@@ -269,6 +302,60 @@ namespace Optimizer {
             catch { /* progress UI must never break generation */ }
         }
 
+        static ComputerHealthReport.HealthData CollectHealthWithTimeout()
+        {
+            try
+            {
+                Task<ComputerHealthReport.HealthData> task = Task.Run(
+                    delegate { return ComputerHealthReport.CollectHealthData(); });
+                if (task.Wait(TimeSpan.FromSeconds(60))) return task.Result;
+                ComputerHealthReport.HealthData health =
+                    new ComputerHealthReport.HealthData();
+                health.Notes.Add("Computer health collector timed out after " +
+                    "60 s and was abandoned; health section shows N/A where " +
+                    "no other collector covers the value.");
+                AppLog.Warn("report", "health collector timeout 60s");
+                return health;
+            }
+            catch (Exception ex)
+            {
+                ComputerHealthReport.HealthData health =
+                    new ComputerHealthReport.HealthData();
+                health.Notes.Add("Computer health collector failed (" +
+                    ex.GetType().Name + "); health section shows N/A where " +
+                    "no other collector covers the value.");
+                AppLog.Error("AuditReportGenerator.CollectHealth", ex);
+                return health;
+            }
+        }
+
+        static void AppendSnapshotCanonical(StringBuilder c, string tag,
+            ComputerHealthReport.SessionSnapshot snap)
+        {
+            if (snap == null || !snap.Available)
+            {
+                c.AppendLine(tag + "=UNAVAILABLE");
+                return;
+            }
+            c.AppendLine(tag + "=" + snap.CapturedLocal.ToString(
+                "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) +
+                "|score=" + (snap.HealthScore.HasValue
+                    ? snap.HealthScore.Value.ToString(
+                        CultureInfo.InvariantCulture) : "NA") +
+                "|free=" + (snap.SystemDriveFreeBytes.HasValue
+                    ? snap.SystemDriveFreeBytes.Value.ToString(
+                        CultureInfo.InvariantCulture) : "NA") +
+                "|startup=" + (snap.StartupEnabledCount.HasValue
+                    ? snap.StartupEnabledCount.Value.ToString(
+                        CultureInfo.InvariantCulture) : "NA") +
+                "|tweaks=" + (snap.TweaksAppliedCount.HasValue
+                    ? snap.TweaksAppliedCount.Value.ToString(
+                        CultureInfo.InvariantCulture) : "NA") +
+                "|ram=" + (snap.RamUsedPercent.HasValue
+                    ? snap.RamUsedPercent.Value.ToString("0",
+                        CultureInfo.InvariantCulture) : "NA"));
+        }
+
         // Canonical payload covered by the SHA-256 digest. Includes every
         // Batch G section's evidence (counts + item lines) so changing any
         // section changes the digest. Redaction is applied by the caller
@@ -281,7 +368,11 @@ namespace Optimizer {
             List<string> blockedInts, List<string> blockedLols,
             string extAction, List<string> customHosts,
             string redactionSummary, YaraScannerHelper.ScanResult yara,
-            SystemReportData data, SystemReportAssessment assessment)
+            SystemReportData data, SystemReportAssessment assessment,
+            ComputerHealthReport.ReportLanguage language,
+            ComputerHealthReport.HealthData health,
+            ComputerHealthReport.SessionSnapshot before,
+            ComputerHealthReport.SessionSnapshot after)
         {
             StringBuilder c = new StringBuilder();
             c.AppendLine("REPORT_ID=" + reportId);
@@ -391,6 +482,30 @@ namespace Optimizer {
             }
             foreach (string note in data.CollectorNotes)
                 c.AppendLine("COLLECTOR_NOTE=" + note);
+            c.AppendLine("REPORT_LANGUAGE=" + language.AppLanguageName +
+                "|html=" + language.HtmlLang + "|fallback=" + language.IsFallback);
+            if (health != null)
+            {
+                OverviewHealthHelper.OverviewSnapshot ov = health.Overview;
+                c.AppendLine("HEALTH_SCORE=" + (ov == null ? "NA" :
+                    ov.Score.ToString(CultureInfo.InvariantCulture)));
+                c.AppendLine("HEALTH_WHEA30=" + (health.WheaCount30.HasValue
+                    ? health.WheaCount30.Value.ToString(
+                        CultureInfo.InvariantCulture) : "NA"));
+                c.AppendLine("HEALTH_DISKERR30=" +
+                    (health.DiskErrorCount30.HasValue
+                        ? health.DiskErrorCount30.Value.ToString(
+                            CultureInfo.InvariantCulture) : "NA"));
+                c.AppendLine("HEALTH_HISTORY30=" + health.History30.Count);
+                c.AppendLine("HEALTH_VM=" + health.IsVirtualMachine);
+                foreach (ComputerHealthReport.LicenseLine lic in health.Licenses)
+                    c.AppendLine("LICENSE=" + lic.Product + "|" + lic.Status +
+                        "|" + lic.MaskedKey);
+                foreach (string note in health.Notes)
+                    c.AppendLine("HEALTH_NOTE=" + note);
+            }
+            AppendSnapshotCanonical(c, "BEFORE", before);
+            AppendSnapshotCanonical(c, "AFTER", after);
             if (yara != null)
             {
                 c.AppendLine("YARA_ENGINE=" + yara.EnginePath + "|" + yara.EngineVersion);

@@ -49,6 +49,8 @@ namespace Optimizer {
         readonly List<TableLayoutPanel> _optCardTables = new List<TableLayoutPanel>();
 
         TableLayoutPanel _optRoot;
+        Label _optPlainHeader;
+        FluentLabel _optContact;
         FluentLabel _optAppearanceHeader, _optLanguageHeader, _optBehaviorHeader;
         FluentLabel _optUpdatesHeader, _optTroubleHeader, _optAboutHeader;
         FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint;
@@ -69,10 +71,36 @@ namespace Optimizer {
                 // Static root first, in front of every designer leftover,
                 // so the tab can never render as a blank page even if a
                 // section below fails.
+                // Plain standard header with explicit colors, docked
+                // top: Options is never a blank page even if a card
+                // section fails (owner report 2026-12-19). Restores at
+                // least the original Options visibility contract
+                // (owner-authorized narrow read of original Options
+                // configuration only; no original code copied).
+                Palette palette = ThemeManager.Current;
+                _optPlainHeader = new Label
+                {
+                    Name = "optionsPlainHeader",
+                    Dock = DockStyle.Top,
+                    Height = Draw.SI(38),
+                    AutoSize = false,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Font = Typography.Get(13f, Typography.Weight.Semibold),
+                    ForeColor = palette.TextPrimary,
+                    BackColor = palette.WindowBg,
+                    Padding = new Padding(Draw.SI(16), 0, 0, 0),
+                    Text = T("optPlainHeader",
+                        "Options - appearance, language, behavior, updates, troubleshooting, about")
+                };
+                optionsTab.Controls.Add(_optPlainHeader);
                 _optRoot = new TableLayoutPanel
                 {
                     Name = "optionsRoot",
-                    Dock = DockStyle.Top,
+                    // Explicit bounds in FitOptionsLayout, not Dock=Top
+                    // inside an AutoScroll tab (collapsed root height).
+                    Dock = DockStyle.None,
+                    Location = new Point(0, Draw.SI(42)),
+                    Width = Draw.SI(1000),
                     ColumnCount = 1,
                     GrowStyle = TableLayoutPanelGrowStyle.FixedSize,
                     Margin = new Padding(0),
@@ -81,6 +109,7 @@ namespace Optimizer {
                 _optRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
                 optionsTab.Controls.Add(_optRoot);
                 _optRoot.BringToFront();
+                _optPlainHeader.BringToFront();
 
                 // Hide the legacy designer layout up front (its real
                 // controls are reparented into the sections below;
@@ -544,8 +573,11 @@ namespace Optimizer {
             _optAboutText = OptionsLabel(string.Empty, 9.5f, Typography.Weight.Regular, LabelTone.Primary);
             _optAboutVersion = OptionsLabel(string.Empty, 9f, Typography.Weight.Regular, LabelTone.Secondary);
             _optAboutVersion.AutoEllipsis = true;
+            _optContact = OptionsLabel(string.Empty, 9.5f,
+                Typography.Weight.Regular, LabelTone.Primary);
             AddOptionsRow(inner, _optAboutText);
             AddOptionsRow(inner, _optAboutVersion);
+            AddOptionsRow(inner, _optContact);
 
             FlowLayoutPanel flow = new FlowLayoutPanel
             {
@@ -650,6 +682,13 @@ namespace Optimizer {
                     "Update check is notify-only: this app never downloads or installs an update by itself. Open GitHub Releases and download the ZIP manually so you can verify it.");
                 if (_optLogFolder != null) _optLogFolder.Text =
                     T("optLogFolder", "Logs folder:") + " " + AppLog.LogDirectory;
+                if (_optPlainHeader != null) _optPlainHeader.Text =
+                    T("optPlainHeader",
+                        "Options - appearance, language, behavior, updates, troubleshooting, about");
+                if (_optContact != null) _optContact.Text = string.Format(
+                    T("optContact", "Design by {0} - {1} - Whatsapp/Telegram: {2}"),
+                    Constants.AUTHOR, Constants.CONTACT_EMAIL,
+                    Constants.CONTACT_WHATSAPP);
                 if (_optAboutText != null) _optAboutText.Text = string.Format(
                     T("optAboutText", "{0} by {1}. All-in-one Windows endpoint hardening, network diagnostics, execution control and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers."),
                     Constants.APP_NAME, Constants.AUTHOR);
@@ -756,8 +795,21 @@ namespace Optimizer {
                 if (_optRoot == null) return;
                 optionsTab.AutoScroll = true;
                 optionsTab.BackColor = ThemeManager.Current.WindowBg;
+                optionsTab.ForeColor = ThemeManager.Current.TextPrimary;
+                // Re-theme the whole Options tree on show: labels built
+                // before a theme change must never stay white-on-light.
+                ThemeManager.Apply(_optRoot);
+                if (_optPlainHeader != null)
+                {
+                    _optPlainHeader.ForeColor =
+                        ThemeManager.Current.TextPrimary;
+                    _optPlainHeader.BackColor =
+                        ThemeManager.Current.WindowBg;
+                    _optPlainHeader.Visible = true;
+                }
                 _optRoot.Visible = true;
                 _optRoot.BringToFront();
+                if (_optPlainHeader != null) _optPlainHeader.BringToFront();
                 RefreshOptionsState();
                 FitOptionsLayout();
                 _optRoot.Invalidate(true);
@@ -789,10 +841,16 @@ namespace Optimizer {
         // No fixed section heights anywhere.
         void FitOptionsLayout()
         {
-            if (_optRoot == null || _optFitting || _optRoot.Width <= 0) return;
+            if (_optRoot == null || _optFitting) return;
             _optFitting = true;
             try
             {
+                int tabWidth = optionsTab.ClientSize.Width;
+                if (tabWidth <= 0) tabWidth = Draw.SI(1000);
+                int rootWidth = Math.Max(Draw.SI(600),
+                    tabWidth - SystemInformation.VerticalScrollBarWidth);
+                if (_optRoot.Width != rootWidth) _optRoot.Width = rootWidth;
+                _optRoot.Location = new Point(0, Draw.SI(42));
                 if (_optSwatches != null)
                 {
                     int available = Math.Max(Draw.SI(120),
@@ -813,10 +871,17 @@ namespace Optimizer {
                         card.Padding.Vertical;
                     if (height > 0 && card.Height != height) card.Height = height;
                 }
-                int rootHeight = _optRoot.GetPreferredSize(new Size(_optRoot.Width, 0)).Height;
+                // Root height = explicit sum of row heights + margins
+                // + padding. GetPreferredSize on this TableLayoutPanel
+                // collapsed to near zero (Dock=Fill cards in AutoSize
+                // rows), which squeezed every section invisible.
+                int rootHeight = _optRoot.Padding.Vertical;
+                foreach (Control row in _optRoot.Controls)
+                    rootHeight += row.Height + row.Margin.Vertical;
                 if (rootHeight > 0 && _optRoot.Height != rootHeight)
                     _optRoot.Height = rootHeight;
-                Size min = new Size(0, _optRoot.Height + Draw.SI(8));
+                Size min = new Size(0,
+                    _optRoot.Bottom + Draw.SI(8));
                 if (optionsTab.AutoScrollMinSize != min)
                     optionsTab.AutoScrollMinSize = min;
             }

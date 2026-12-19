@@ -567,6 +567,8 @@
 	"optCopiedDiagnostics": "Diagnostics copied to the clipboard. Paste them into your support report.",
 	"optLogFolder": "Logs folder:",
 	"optAboutText": "{0} by {1}. All-in-one Windows endpoint hardening, network diagnostics, execution control and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers.",
+	"optContact": "Design by {0} - {1} - Whatsapp/Telegram: {2}",
+	"optPlainHeader": "Options - appearance, language, behavior, updates, troubleshooting, about",
 	"optSectionFailed": "This section could not be loaded. See the logs folder (Troubleshooting) for details.",
 	"themeModeToggle": "Dark mode",
 	"dpiAwarenessToggle": "High-DPI compatibility",

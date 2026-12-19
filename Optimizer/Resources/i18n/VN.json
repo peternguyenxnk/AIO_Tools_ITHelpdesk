@@ -567,6 +567,8 @@
   "optCopiedDiagnostics": "Đã sao chép chẩn đoán vào bộ nhớ tạm. Hãy dán vào báo cáo hỗ trợ của bạn.",
   "optLogFolder": "Thư mục log:",
   "optAboutText": "{0} của {1}. Bộ công cụ tất cả trong một cho IT Helpdesk: tăng cường bảo mật máy Windows, chẩn đoán mạng, kiểm soát thực thi và kiểm toán ISO/IEC 27001.",
+  "optContact": "Thiết kế bởi {0} - {1} - Whatsapp/Telegram: {2}",
+  "optPlainHeader": "Tùy chọn - giao diện, ngôn ngữ, hành vi, cập nhật, khắc phục sự cố, giới thiệu",
   "optSectionFailed": "Không tải được mục này. Xem thư mục log (Khắc phục sự cố) để biết chi tiết.",
   "themeModeToggle": "Chế độ tối",
   "dpiAwarenessToggle": "Tương thích High-DPI",

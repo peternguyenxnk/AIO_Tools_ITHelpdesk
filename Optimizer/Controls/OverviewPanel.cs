@@ -35,6 +35,7 @@ namespace Optimizer {
         readonly OverviewHealthHelper.LiveSampler _sampler =
             new OverviewHealthHelper.LiveSampler();
 
+        Label _plainHeader;
         TableLayoutPanel _root;
         TableLayoutPanel _header;
         Label _titleLabel;
@@ -139,9 +140,30 @@ namespace Optimizer {
         void BuildUi()
         {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
-            _root = new TableLayoutPanel
+            // Plain standard header, always visible with explicit
+            // colors in both themes, docked top above the card root.
+            // Even if card layout ever collapses, Overview is never a
+            // blank page (owner report 2026-12-19).
+            Palette palette = ThemeManager.Current;
+            _plainHeader = new Label
             {
                 Dock = DockStyle.Top,
+                Height = Draw.SI(38),
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = Typography.Get(13f, Typography.Weight.Semibold),
+                ForeColor = palette.TextPrimary,
+                BackColor = palette.WindowBg,
+                Text = L("Overview - machine health at a glance",
+                    "Tổng quan - sức khỏe máy trong một màn hình")
+            };
+            Controls.Add(_plainHeader);
+            _root = new TableLayoutPanel
+            {
+                // Explicit bounds in ApplyLayout, not Dock=Top inside an
+                // AutoScroll container (dock sizing there depends on the
+                // scroll display rectangle and collapsed the root).
+                Dock = DockStyle.None,
                 ColumnCount = 1,
                 RowCount = 7,
                 Margin = new Padding(0),
@@ -253,6 +275,8 @@ namespace Optimizer {
             _root.Controls.Add(_statusLabel, 0, 6);
 
             Controls.Add(_root);
+            _root.BringToFront();
+            _plainHeader.BringToFront();
             SetPlaceholderCards();
         }
 
@@ -398,8 +422,7 @@ namespace Optimizer {
                     _root.RowStyles[i].Height = Draw.SI(same[i]);
                     sameTotal += same[i];
                 }
-                _root.Height = Draw.SI(sameTotal);
-                AutoScrollMinSize = new Size(0, Draw.SI(sameTotal + 24));
+                PlaceRoot(sameTotal);
                 return;
             }
 
@@ -487,10 +510,25 @@ namespace Optimizer {
                 // panel's own AutoScrollMinSize is the whole contract.
                 MinimumSize = Size.Empty;
                 _root.MinimumSize = Size.Empty;
-                _root.Height = Draw.SI(total);
-                AutoScrollMinSize = new Size(0, Draw.SI(total + 24));
+                PlaceRoot(total);
             }
             finally { _root.ResumeLayout(true); }
+        }
+
+        // Explicit root bounds below the plain header; width from the
+        // real client width (fallback 1100 at first handle creation).
+        void PlaceRoot(int totalLogical)
+        {
+            int width = ClientSize.Width;
+            if (width <= 0) width = Draw.SI(1100);
+            int rootWidth = Math.Max(Draw.SI(600),
+                width - Padding.Horizontal);
+            _root.Location = new Point(Padding.Left,
+                Padding.Top + Draw.SI(42));
+            _root.Size = new Size(rootWidth, Draw.SI(totalLogical));
+            _root.Visible = true;
+            AutoScrollMinSize = new Size(0,
+                Draw.SI(totalLogical + 24) + Draw.SI(42));
         }
 
         static int[] RowHeights(int mode)
@@ -555,6 +593,9 @@ namespace Optimizer {
         {
             if (IsDisposed) return;
             _titleLabel.Text = L("Overview", "Tổng quan");
+            if (_plainHeader != null)
+                _plainHeader.Text = L("Overview - machine health at a glance",
+                    "Tổng quan - sức khỏe máy trong một màn hình");
             _subtitleLabel.Text = L(
                 "Machine health at a glance - score, live load and what needs attention.",
                 "Sức khỏe máy trong một màn hình - điểm, tải trực tiếp và việc cần chú ý.");
@@ -673,7 +714,17 @@ namespace Optimizer {
             try
             {
                 BackColor = ThemeManager.Current.WindowBg;
+                ForeColor = ThemeManager.Current.TextPrimary;
                 ApplyTheme(ThemeManager.Current);
+                if (_plainHeader != null)
+                {
+                    _plainHeader.ForeColor =
+                        ThemeManager.Current.TextPrimary;
+                    _plainHeader.BackColor =
+                        ThemeManager.Current.WindowBg;
+                    _plainHeader.Visible = true;
+                    _plainHeader.BringToFront();
+                }
                 _layoutMode = -1;
                 ApplyLayout();
                 AutoScrollPosition = Point.Empty;
@@ -1425,6 +1476,11 @@ namespace Optimizer {
         {
             if (palette == null) return;
             PanelUi.ApplyTheme(this, palette);
+            if (_plainHeader != null)
+            {
+                _plainHeader.ForeColor = palette.TextPrimary;
+                _plainHeader.BackColor = palette.WindowBg;
+            }
             UpdateAdminBadge(_snapshot != null
                 ? _snapshot.IsAdministrator
                 : OverviewHealthHelper.IsAdministrator());
