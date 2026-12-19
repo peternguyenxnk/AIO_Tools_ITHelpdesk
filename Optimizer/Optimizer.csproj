@@ -223,6 +223,7 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="AuditReportGenerator.cs" />
+    <Compile Include="QuickReportHelper.cs" />
     <Compile Include="SystemReportCollectors.cs" />
     <Compile Include="SystemReportAssessment.cs" />
     <Compile Include="SystemReportHtmlRenderer.cs" />
