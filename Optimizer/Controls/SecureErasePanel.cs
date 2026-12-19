@@ -15,9 +15,11 @@ namespace Optimizer {
     ///  1 Decide (Clear/Purge/Destroy + decision helper, executes nothing)
     ///  2 File/Folder Clear (IMPLEMENTED: overwrite + verify + rename/delete)
     ///  3 Free-Space Wipe (IMPLEMENTED, bounded, non-system drive only)
-    ///  4 Purge/Destroy Guidance (GUIDANCE ONLY - this app never issues a
-    ///    drive sanitize command and never erases a disk/partition; an
-    ///    operator-attested record can document external work)
+    ///  4 Purge/Destroy (read-only disk enumeration + hard blocks; guided
+    ///    BitLocker crypto-erase for eligible secondary drives behind
+    ///    /unsafe + typed ENABLE PURGE + admin; this app never issues a
+    ///    drive sanitize command and never erases a disk/partition;
+    ///    operator-attested records document external work)
     ///  5 Records (sanitization records stored in %APPDATA%)
     /// UI only: all logic lives in SecureEraseHelper. Never one-click:
     /// preview + acknowledgement + typed confirmation + double confirm.
@@ -35,6 +37,7 @@ namespace Optimizer {
         ComboBox _reuseCombo;
         ComboBox _sensitiveCombo;
         ComboBox _workingCombo;
+        ComboBox _legalHoldCombo;
         TextBox _recommendBox;
 
         TextBox _targetPathBox;
@@ -63,11 +66,36 @@ namespace Optimizer {
         TextBox _freeLog;
         FreeSpacePreview _freePreview;
 
+        PanelUi.BufferedListView _diskList;
+        FluentButton _refreshDisksBtn;
+        Label _purgeGateLabel;
+        TextBox _enablePurgeBox;
+        FluentButton _enablePurgeBtn;
+        TextBox _diskPreviewBox;
+        CheckBox _encryptedBeforeCheck;
+        CheckBox _bridgeAckCheck;
+        TextBox _purgeSerialBox;
+        TextBox _purgeWordBox;
+        FluentButton _showStepsBtn;
+        TextBox _purgeStepsBox;
+        ComboBox _purgeOutcomeCombo;
+        FluentButton _createPurgeRecordBtn;
+        List<PurgeDiskInfo> _disks = new List<PurgeDiskInfo>();
+        PurgeDiskInfo _selectedDisk;
+        bool _purgeEnabledThisSession; // default OFF; never persisted
+        string _stepsRevealedSerial = string.Empty;
+
         ComboBox _attestClassCombo;
         TextBox _attestMediaBox;
         TextBox _attestSerialBox;
         TextBox _attestMethodBox;
         TextBox _attestVerifyBox;
+        TextBox _attestOperatorBox;
+        TextBox _attestWitnessBox;
+        TextBox _attestVendorBox;
+        TextBox _attestCertBox;
+        TextBox _attestChainBox;
+        TextBox _attestDateBox;
 
         PanelUi.BufferedListView _recordList;
         TextBox _recordPreview;
@@ -89,7 +117,7 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(
                 I18n.T("SECURITY / SECURE ERASE (NIST SP 800-88)"),
                 I18n.T("Secure Erase / Media Sanitization"),
-                I18n.T("Clear is implemented for files/free space. Purge and Destroy are guidance only - never one-click.")), 0, 0);
+                I18n.T("Clear is implemented for files/free space. Purge is guided only and Destroy is attested - never one-click.")), 0, 0);
             _tabs = PanelUi.Tabs(BuildDecideTab(), BuildFileTab(), BuildFreeSpaceTab(),
                 BuildGuidanceTab(), BuildCertificatesTab());
             root.Controls.Add(_tabs, 0, 1);
@@ -159,16 +187,16 @@ namespace Optimizer {
             AddClassRow(list, "Purge",
                 "Laboratory-resistant: ATA/NVMe Secure Erase/Sanitize, cryptographic erase, degauss (magnetic only). Media usually reusable.",
                 "Chống phòng lab: Secure Erase/Sanitize ATA/NVMe, xóa mật mã, khử từ (chỉ từ tính). Thường dùng tiếp được.",
-                "GUIDANCE ONLY (tab 4) - never executed here");
+                "GUIDED (tab 4) - enumeration + BitLocker guided record; no sanitize command is executed here");
             AddClassRow(list, "Destroy",
                 "Laboratory-resistant AND media unusable afterwards: shred, disintegrate, incinerate.",
                 "Chống phòng lab VÀ media không dùng được nữa: hủy cắt, nghiền, đốt.",
-                "GUIDANCE ONLY (tab 4) - never executed here");
+                "GUIDANCE + ATTESTED RECORD (tab 4) - never executed here");
             root.Controls.Add(list, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.Add(PanelUi.Label(I18n.T("Media:"), 9.5f, Typography.Weight.Regular, true));
-            _mediaCombo = PanelUi.Combo(new[] { I18n.T("HDD"), I18n.T("SSD"), I18n.T("NVMe"), I18n.T("USB") }, 0, 110);
+            _mediaCombo = PanelUi.Combo(new[] { I18n.T("HDD"), I18n.T("SSD"), I18n.T("NVMe"), I18n.T("USB"), I18n.T("SD card"), I18n.T("Optical"), I18n.T("Tape") }, 0, 110);
             bar.Controls.Add(_mediaCombo);
             bar.Controls.Add(PanelUi.Label(I18n.T("Reuse/transfer?"), 9.5f, Typography.Weight.Regular, true));
             _reuseCombo = PanelUi.Combo(new[] { I18n.T("Yes - reuse/transfer"), I18n.T("No - dispose") }, 0, 190);
@@ -179,6 +207,9 @@ namespace Optimizer {
             bar.Controls.Add(PanelUi.Label(I18n.T("Drive works?"), 9.5f, Typography.Weight.Regular, true));
             _workingCombo = PanelUi.Combo(new[] { I18n.T("Yes - detected"), I18n.T("No - dead/undetected") }, 0, 190);
             bar.Controls.Add(_workingCombo);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Legal hold?"), 9.5f, Typography.Weight.Regular, true));
+            _legalHoldCombo = PanelUi.Combo(new[] { I18n.T("No legal hold"), I18n.T("Yes - legal hold") }, 0, 170);
+            bar.Controls.Add(_legalHoldCombo);
             FluentButton recommendBtn = PanelUi.Button(I18n.T("Recommend"), 150, ButtonKind.Primary, Recommend);
             Hover(recommendBtn,
                 "Shows a Clear/Purge/Destroy recommendation from your four answers. It erases nothing.",
@@ -206,11 +237,12 @@ namespace Optimizer {
 
         void Recommend()
         {
-            string media = _mediaCombo.SelectedItem.ToString();
             bool reuse = _reuseCombo.SelectedIndex == 0;
             bool sensitive = _sensitiveCombo.SelectedIndex == 1;
             bool working = _workingCombo.SelectedIndex == 0;
-            _recommendBox.Text = SecureEraseHelper.Recommend(media, reuse, sensitive, working);
+            bool legalHold = _legalHoldCombo.SelectedIndex == 1;
+            _recommendBox.Text = SecureEraseHelper.RecommendDecision(
+                _mediaCombo.SelectedIndex, reuse, sensitive, working, legalHold);
             SetStatus("Recommendation shown. Nothing was erased.");
         }
 
@@ -615,20 +647,131 @@ namespace Optimizer {
         }
 
         // ------------------------------------------------------------------
-        // Tab 4: Purge/Destroy guidance only + attested record
+        // Tab 4: Purge/Destroy - read-only enumeration, hard blocks, gated
+        // guided BitLocker crypto-erase, guidance/checklist, attested form.
+        // This app never issues a sanitize command and never erases a
+        // disk/partition; guided steps are executed by the operator in
+        // Windows tools and documented as attested (not app-executed).
         // ------------------------------------------------------------------
         TabPage BuildGuidanceTab()
         {
-            TabPage page = new TabPage(I18n.T("4 · Purge/Destroy Guidance"));
-            TableLayoutPanel root = PanelUi.Rows(0, 210);
+            TabPage page = new TabPage(I18n.T("4 · Purge/Destroy"));
+            page.AutoScroll = true;
+            TableLayoutPanel root = PanelUi.Rows(
+                46, 180, 100, 46, 200, 46, 46, 220, 46, 250, 54, 42, 42, 42, 42, 42, 42);
+            root.Dock = DockStyle.Top;
+            root.AutoSize = true;
+            root.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            page.Resize += (s, e) =>
+            {
+                int w = page.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
+                if (w > Draw.SI(320) && root.Width != w) root.Width = w;
+            };
+
+            // (a) Read-only physical disk enumeration (always visible).
+            FlowLayoutPanel diskBar = PanelUi.Toolbar();
+            _refreshDisksBtn = PanelUi.Button(I18n.T("Refresh disks (read-only)"), 240,
+                ButtonKind.Primary, RefreshDisks);
+            Hover(_refreshDisksBtn,
+                "Re-reads physical disks, volumes and BitLocker status. Read-only; erases nothing.",
+                "Đọc lại ổ vật lý, volume và trạng thái BitLocker. Chỉ đọc; không xóa gì.");
+            diskBar.Controls.Add(_refreshDisksBtn);
+            diskBar.Controls.Add(PanelUi.Label(
+                I18n.T("Physical disks (read-only). Blocked disks stay visible with the reason - there is no override."),
+                9.5f, Typography.Weight.Regular, true));
+            root.Controls.Add(diskBar, 0, 0);
+
+            _diskList = PanelUi.ListView(
+                new[] { I18n.T("Disk"), I18n.T("Model"), I18n.T("Serial"), I18n.T("Size"),
+                        I18n.T("Bus"), I18n.T("Media"), I18n.T("Volumes"),
+                        I18n.T("BitLocker"), I18n.T("Status") },
+                new[] { 60, 240, 200, 110, 110, 90, 170, 170, 200 });
+            _diskList.SelectedIndexChanged += (s, e) => OnDiskSelected();
+            root.Controls.Add(_diskList, 0, 1);
+
+            // (b) Gated guided-Purge section / locked explanation.
+            _purgeGateLabel = Explain(string.Empty);
+            root.Controls.Add(_purgeGateLabel, 0, 2);
+
+            FlowLayoutPanel enableBar = PanelUi.Toolbar();
+            enableBar.Controls.Add(PanelUi.Label(
+                I18n.T("Type ENABLE PURGE to enable guided Purge for this session:"),
+                9.5f, Typography.Weight.Regular, true));
+            _enablePurgeBox = PathBox(200);
+            _enablePurgeBox.TextChanged += (s, e) => UpdatePurgeGate();
+            enableBar.Controls.Add(_enablePurgeBox);
+            _enablePurgeBtn = PanelUi.Button(I18n.T("Enable guided Purge"), 220,
+                ButtonKind.Standard, EnablePurge);
+            Hover(_enablePurgeBtn,
+                "Enables the guided BitLocker crypto-erase section for this session only. Nothing is erased by enabling.",
+                "Bật phần crypto-erase BitLocker có hướng dẫn cho phiên này. Bật không xóa gì cả.");
+            enableBar.Controls.Add(_enablePurgeBtn);
+            root.Controls.Add(enableBar, 0, 3);
+
+            _diskPreviewBox = PanelUi.LogBox(I18n.T(
+                "Select a disk above to see its partitions, hard-block reasons and capability guidance."));
+            root.Controls.Add(_diskPreviewBox, 0, 4);
+
+            FlowLayoutPanel attestBar = PanelUi.Toolbar();
+            _encryptedBeforeCheck = PanelUi.Check(I18n.T(
+                "I attest this volume was BitLocker-encrypted BEFORE sensitive data was written to it"), false);
+            _encryptedBeforeCheck.CheckedChanged += (s, e) => UpdatePurgeGate();
+            attestBar.Controls.Add(_encryptedBeforeCheck);
+            _bridgeAckCheck = PanelUi.Check(I18n.T(
+                "I understand this USB enclosure may not pass sanitize commands"), false);
+            _bridgeAckCheck.CheckedChanged += (s, e) => UpdatePurgeGate();
+            attestBar.Controls.Add(_bridgeAckCheck);
+            root.Controls.Add(attestBar, 0, 5);
+
+            FlowLayoutPanel confirmBar = PanelUi.Toolbar();
+            confirmBar.Controls.Add(PanelUi.Label(I18n.T("Type the full serial:"),
+                9.5f, Typography.Weight.Regular, true));
+            _purgeSerialBox = PathBox(240);
+            _purgeSerialBox.TextChanged += (s, e) => UpdatePurgeGate();
+            confirmBar.Controls.Add(_purgeSerialBox);
+            confirmBar.Controls.Add(PanelUi.Label(I18n.T("Type PURGE:"),
+                9.5f, Typography.Weight.Regular, true));
+            _purgeWordBox = PathBox(120);
+            _purgeWordBox.TextChanged += (s, e) => UpdatePurgeGate();
+            confirmBar.Controls.Add(_purgeWordBox);
+            _showStepsBtn = PanelUi.Button(I18n.T("Show guided steps…"), 220,
+                ButtonKind.Primary, ShowGuidedSteps);
+            Hover(_showStepsBtn,
+                "Re-verifies the disk identity, then shows the exact operator steps. This app executes none of them.",
+                "Xác minh lại danh tính ổ, rồi hiện các bước chính xác cho người thực hiện. Ứng dụng không thực thi bước nào.");
+            confirmBar.Controls.Add(_showStepsBtn);
+            root.Controls.Add(confirmBar, 0, 6);
+
+            _purgeStepsBox = PanelUi.LogBox(I18n.T(
+                "Guided steps appear here only after gating, attestation, typed serial and typed PURGE. " +
+                "There is no cancel once you delete key protectors outside this app - closing this app does not stop external steps."));
+            root.Controls.Add(_purgeStepsBox, 0, 7);
+
+            FlowLayoutPanel outcomeBar = PanelUi.Toolbar();
+            outcomeBar.Controls.Add(PanelUi.Label(I18n.T("Outcome:"),
+                9.5f, Typography.Weight.Regular, true));
+            _purgeOutcomeCombo = PanelUi.Combo(new[] {
+                I18n.T("Completed and verified empty"),
+                I18n.T("Failed - steps failed or data still readable"),
+                I18n.T("Aborted before deleting key protectors") }, 0, 420);
+            outcomeBar.Controls.Add(_purgeOutcomeCombo);
+            _createPurgeRecordBtn = PanelUi.Button(I18n.T("Create Purge record…"), 240,
+                ButtonKind.Primary, CreateGuidedPurgeRecord);
+            Hover(_createPurgeRecordBtn,
+                "Saves a hash-chained Purge record stating YOU executed the steps outside this app.",
+                "Lưu biên bản Purge nối chuỗi hash ghi rõ BẠN đã thực hiện các bước ngoài ứng dụng.");
+            outcomeBar.Controls.Add(_createPurgeRecordBtn);
+            root.Controls.Add(outcomeBar, 0, 8);
+
+            // (c) Guidance + Destroy checklist.
             TextBox guidance = PanelUi.LogBox(GuidanceText());
             guidance.Font = Typography.Get(10f, Typography.Weight.Regular);
-            root.Controls.Add(guidance, 0, 0);
+            root.Controls.Add(guidance, 0, 9);
 
-            TableLayoutPanel attest = PanelUi.Rows(44, 42, 42, 42, 38);
-            attest.Controls.Add(Explain(
+            // (d) Attested-record form (Phase C fields).
+            root.Controls.Add(Explain(I18n.T(
                 "Operator-attested record (for Purge/Destroy done OUTSIDE this app): saved as a certificate " +
-                "clearly marked NOT executed/verified by this app."), 0, 0);
+                "clearly marked NOT executed/verified by this app. Serial is required for Destroy.")), 0, 10);
             FlowLayoutPanel row1 = PanelUi.Toolbar();
             row1.Controls.Add(PanelUi.Label(I18n.T("Class:"), 9.5f, Typography.Weight.Regular, true));
             _attestClassCombo = PanelUi.Combo(new[] { I18n.T("Purge"), I18n.T("Destroy") }, 0, 130);
@@ -639,73 +782,475 @@ namespace Optimizer {
             row1.Controls.Add(PanelUi.Label(I18n.T("Serial:"), 9.5f, Typography.Weight.Regular, true));
             _attestSerialBox = PathBox(220);
             row1.Controls.Add(_attestSerialBox);
-            attest.Controls.Add(row1, 0, 1);
+            root.Controls.Add(row1, 0, 11);
             FlowLayoutPanel row2 = PanelUi.Toolbar();
             row2.Controls.Add(PanelUi.Label(I18n.T("Method/tool:"), 9.5f, Typography.Weight.Regular, true));
             _attestMethodBox = PathBox(520);
             row2.Controls.Add(_attestMethodBox);
-            attest.Controls.Add(row2, 0, 2);
+            root.Controls.Add(row2, 0, 12);
             FlowLayoutPanel row3 = PanelUi.Toolbar();
             row3.Controls.Add(PanelUi.Label(I18n.T("Verification:"), 9.5f, Typography.Weight.Regular, true));
             _attestVerifyBox = PathBox(520);
             row3.Controls.Add(_attestVerifyBox);
-            attest.Controls.Add(row3, 0, 3);
+            root.Controls.Add(row3, 0, 13);
             FlowLayoutPanel row4 = PanelUi.Toolbar();
+            row4.Controls.Add(PanelUi.Label(I18n.T("Operator:"), 9.5f, Typography.Weight.Regular, true));
+            _attestOperatorBox = PathBox(200);
+            _attestOperatorBox.Text = Environment.UserName;
+            row4.Controls.Add(_attestOperatorBox);
+            row4.Controls.Add(PanelUi.Label(I18n.T("Witness (optional):"), 9.5f, Typography.Weight.Regular, true));
+            _attestWitnessBox = PathBox(200);
+            row4.Controls.Add(_attestWitnessBox);
+            row4.Controls.Add(PanelUi.Label(I18n.T("Date performed (yyyy-MM-dd):"), 9.5f, Typography.Weight.Regular, true));
+            _attestDateBox = PathBox(140);
+            row4.Controls.Add(_attestDateBox);
+            root.Controls.Add(row4, 0, 14);
+            FlowLayoutPanel row5 = PanelUi.Toolbar();
+            row5.Controls.Add(PanelUi.Label(I18n.T("Vendor:"), 9.5f, Typography.Weight.Regular, true));
+            _attestVendorBox = PathBox(220);
+            row5.Controls.Add(_attestVendorBox);
+            row5.Controls.Add(PanelUi.Label(I18n.T("Certificate no.:"), 9.5f, Typography.Weight.Regular, true));
+            _attestCertBox = PathBox(180);
+            row5.Controls.Add(_attestCertBox);
+            row5.Controls.Add(PanelUi.Label(I18n.T("Chain of custody:"), 9.5f, Typography.Weight.Regular, true));
+            _attestChainBox = PathBox(220);
+            row5.Controls.Add(_attestChainBox);
+            root.Controls.Add(row5, 0, 15);
+            FlowLayoutPanel row6 = PanelUi.Toolbar();
             FluentButton createBtn = PanelUi.Button(I18n.T("Create attested record…"), 260, ButtonKind.Primary, CreateAttested);
             Hover(createBtn,
                 "Saves a certificate stating YOU performed this outside the app. It does not erase anything.",
                 "Lưu chứng nhận ghi rõ BẠN đã thực hiện ngoài ứng dụng. Không xóa gì cả.");
-            row4.Controls.Add(createBtn);
-            attest.Controls.Add(row4, 0, 4);
-            root.Controls.Add(attest, 0, 1);
+            row6.Controls.Add(createBtn);
+            root.Controls.Add(row6, 0, 16);
+
             page.Controls.Add(root);
+            UpdatePurgeGate();
+            RefreshDisks();
             return page;
+        }
+
+        bool PurgeUnlocked
+        {
+            get {
+                return _purgeEnabledThisSession &&
+                    PurgeHelper.LaunchedWithUnsafeSwitch() &&
+                    PurgeHelper.IsAdministrator();
+            }
+        }
+
+        void UpdatePurgeGate()
+        {
+            if (_purgeGateLabel == null || _showStepsBtn == null ||
+                _createPurgeRecordBtn == null) return;
+            bool unsafeMode = PurgeHelper.LaunchedWithUnsafeSwitch();
+            bool admin = PurgeHelper.IsAdministrator();
+            if (!unsafeMode || !admin)
+            {
+                _purgeGateLabel.Text = I18n.T(
+                    "Drive Purge is disabled. It can erase an entire secondary drive and is available only with /unsafe and the experimental Purge setting. The Windows system drive can never be purged from inside Windows - use the manufacturer/BIOS guidance below.") +
+                    (!unsafeMode
+                        ? " " + I18n.T("This session was not launched with /unsafe.")
+                        : " " + I18n.T("This session is not running as administrator."));
+            }
+            else if (!_purgeEnabledThisSession)
+            {
+                _purgeGateLabel.Text = I18n.T(
+                    "Guided Purge is locked for this session. Type ENABLE PURGE below to enable it (this session only, default OFF). " +
+                    "Even when enabled, this app never issues ATA/NVMe sanitize commands: it guides an operator-executed BitLocker crypto-erase on eligible secondary drives and records it as attested. " +
+                    "The Windows system drive can never be purged from inside Windows.");
+            }
+            else
+            {
+                _purgeGateLabel.Text = I18n.T(
+                    "Guided Purge is ENABLED for this session. Select an eligible (not blocked) BitLocker-protected secondary disk, attest the encryption precondition, " +
+                    "type its full serial and PURGE, then follow the guided steps in Windows tools. Hard-blocked disks have no override.");
+            }
+            bool canEnable = unsafeMode && admin && !_purgeEnabledThisSession;
+            _enablePurgeBox.Enabled = canEnable;
+            _enablePurgeBtn.Enabled = canEnable &&
+                string.Equals((_enablePurgeBox.Text ?? string.Empty).Trim(), "ENABLE PURGE",
+                    StringComparison.Ordinal);
+            bool unlocked = PurgeUnlocked;
+            bool eligible = unlocked && _selectedDisk != null && _selectedDisk.GuidedEligible;
+            _encryptedBeforeCheck.Enabled = eligible;
+            _bridgeAckCheck.Enabled = eligible && _selectedDisk.IsUsbEnclosure;
+            if (_selectedDisk == null || !_selectedDisk.IsUsbEnclosure)
+                _bridgeAckCheck.Checked = false;
+            _purgeSerialBox.Enabled = eligible;
+            _purgeWordBox.Enabled = eligible;
+            _showStepsBtn.Enabled = PurgeConfirmReady();
+            _purgeOutcomeCombo.Enabled = unlocked && _stepsRevealedSerial.Length > 0;
+            _createPurgeRecordBtn.Enabled = unlocked && _stepsRevealedSerial.Length > 0 &&
+                _selectedDisk != null &&
+                string.Equals(_stepsRevealedSerial, _selectedDisk.Serial,
+                    StringComparison.OrdinalIgnoreCase);
+        }
+
+        bool PurgeConfirmReady()
+        {
+            if (!PurgeUnlocked || _selectedDisk == null || !_selectedDisk.GuidedEligible)
+                return false;
+            if (!_encryptedBeforeCheck.Checked) return false;
+            if (_selectedDisk.IsUsbEnclosure && !_bridgeAckCheck.Checked) return false;
+            if (!string.Equals((_purgeSerialBox.Text ?? string.Empty).Trim(),
+                    _selectedDisk.Serial, StringComparison.OrdinalIgnoreCase))
+                return false;
+            return string.Equals((_purgeWordBox.Text ?? string.Empty).Trim(), "PURGE",
+                StringComparison.Ordinal);
+        }
+
+        void EnablePurge()
+        {
+            if (!PurgeHelper.LaunchedWithUnsafeSwitch() || !PurgeHelper.IsAdministrator())
+            {
+                UpdatePurgeGate();
+                return;
+            }
+            if (!string.Equals((_enablePurgeBox.Text ?? string.Empty).Trim(), "ENABLE PURGE",
+                    StringComparison.Ordinal))
+                return;
+            _purgeEnabledThisSession = true;
+            _enablePurgeBox.Text = string.Empty;
+            SetStatus("Guided Purge enabled for this session. Nothing was erased.");
+            UpdatePurgeGate();
+        }
+
+        void RefreshDisks()
+        {
+            if (_diskList == null) return;
+            _refreshDisksBtn.Enabled = false;
+            SetStatus("Reading physical disks (read-only)…");
+            Task.Run(() =>
+            {
+                List<PurgeDiskInfo> disks = PurgeHelper.Enumerate();
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    _disks = disks;
+                    _selectedDisk = null;
+                    _stepsRevealedSerial = string.Empty;
+                    _diskList.BeginUpdate();
+                    try
+                    {
+                        _diskList.Items.Clear();
+                        foreach (PurgeDiskInfo disk in _disks)
+                        {
+                            ListViewItem item = new ListViewItem(
+                                disk.Index.ToString(CultureInfo.InvariantCulture));
+                            item.SubItems.Add(disk.Model.Length > 0 ? disk.Model : "N/A");
+                            item.SubItems.Add(disk.Serial.Length > 0 ? disk.Serial : "N/A");
+                            item.SubItems.Add(disk.SizeBytes >= 0
+                                ? SecureEraseHelper.FormatBytes(disk.SizeBytes) : "N/A");
+                            item.SubItems.Add(disk.Bus);
+                            item.SubItems.Add(disk.MediaType);
+                            item.SubItems.Add(VolumesSummary(disk));
+                            item.SubItems.Add(BitLockerSummary(disk));
+                            item.SubItems.Add(disk.IsBlocked
+                                ? I18n.T("BLOCKED")
+                                : disk.GuidedEligible
+                                    ? I18n.T("Eligible (guided)")
+                                    : I18n.T("Guidance only"));
+                            item.Tag = disk;
+                            _diskList.Items.Add(item);
+                        }
+                    }
+                    finally { _diskList.EndUpdate(); }
+                    _refreshDisksBtn.Enabled = true;
+                    _diskPreviewBox.Text = _disks.Count == 0
+                        ? I18n.T("No physical disks were reported. Enumeration is read-only; check that the drive is connected and refresh.")
+                        : I18n.T("Select a disk above to see its partitions, hard-block reasons and capability guidance.");
+                    SetStatus("Physical disks listed (read-only). Nothing was erased.");
+                    UpdatePurgeGate();
+                });
+            });
+        }
+
+        static string VolumesSummary(PurgeDiskInfo disk)
+        {
+            List<string> parts = new List<string>();
+            foreach (PurgeVolumeInfo volume in disk.Volumes)
+                if (volume.Letter.Length > 0) parts.Add(volume.Letter);
+            return parts.Count > 0 ? string.Join(" ", parts.ToArray()) : "N/A";
+        }
+
+        static string BitLockerSummary(PurgeDiskInfo disk)
+        {
+            bool anyKnown = false;
+            foreach (PurgeVolumeInfo volume in disk.Volumes)
+            {
+                if (volume.BitLockerEligible)
+                    return volume.Letter + " " + I18n.T("Protection on");
+                if (volume.BitLockerProtection >= 0) anyKnown = true;
+            }
+            return anyKnown ? I18n.T("Not protected") : "N/A";
+        }
+
+        void OnDiskSelected()
+        {
+            _selectedDisk = _diskList.SelectedItems.Count > 0
+                ? _diskList.SelectedItems[0].Tag as PurgeDiskInfo
+                : null;
+            _stepsRevealedSerial = string.Empty;
+            _purgeSerialBox.Text = string.Empty;
+            _purgeWordBox.Text = string.Empty;
+            _encryptedBeforeCheck.Checked = false;
+            _bridgeAckCheck.Checked = false;
+            if (_selectedDisk != null)
+                _diskPreviewBox.Text = DiskPreviewText(_selectedDisk);
+            UpdatePurgeGate();
+        }
+
+        static string DiskPreviewText(PurgeDiskInfo disk)
+        {
+            List<string> lines = new List<string>();
+            lines.Add(string.Format(CultureInfo.InvariantCulture,
+                I18n.T("Disk {0}: {1}  serial {2}  {3}  bus {4}  media {5}  health {6}  removable {7}"),
+                disk.Index,
+                disk.Model.Length > 0 ? disk.Model : "N/A",
+                disk.Serial.Length > 0 ? disk.Serial : "N/A",
+                disk.SizeBytes >= 0 ? SecureEraseHelper.FormatBytes(disk.SizeBytes) : "N/A",
+                disk.Bus, disk.MediaType, disk.Health,
+                disk.Removable.HasValue
+                    ? (disk.Removable.Value ? I18n.T("Yes") : I18n.T("No"))
+                    : "N/A"));
+            lines.Add(I18n.T("Partitions/volumes that would be lost:"));
+            if (disk.Volumes.Count == 0)
+                lines.Add("  " + I18n.T("(none reported)"));
+            foreach (PurgeVolumeInfo volume in disk.Volumes)
+            {
+                string bitLocker = volume.BitLockerProtection < 0
+                    ? "BitLocker N/A"
+                    : volume.BitLockerEligible
+                        ? "BitLocker " + I18n.T("Protection on") + " (" +
+                          PurgeHelper.BitLockerMethodText(volume.BitLockerMethod) + ")"
+                        : volume.BitLockerMethod > 0
+                            ? "BitLocker " + I18n.T("Protection off/suspended") + " (" +
+                              PurgeHelper.BitLockerMethodText(volume.BitLockerMethod) + ")"
+                            : "BitLocker " + I18n.T("Not protected");
+                lines.Add("  " + (volume.Letter.Length > 0 ? volume.Letter : I18n.T("(no letter)")) +
+                    "  " + (volume.Label.Length > 0 ? "'" + volume.Label + "'  " : string.Empty) +
+                    (volume.FileSystem.Length > 0 ? volume.FileSystem + "  " : string.Empty) +
+                    (volume.SizeBytes >= 0 ? SecureEraseHelper.FormatBytes(volume.SizeBytes) + "  " : string.Empty) +
+                    (volume.PartitionType.Length > 0 ? "[" + volume.PartitionType + "]  " : string.Empty) +
+                    bitLocker);
+            }
+            if (disk.IsBlocked)
+            {
+                lines.Add(I18n.T("HARD-BLOCKED - no override exists:"));
+                foreach (PurgeBlock block in disk.Blocks)
+                    lines.Add("  - " + (block.Arg.Length > 0
+                        ? string.Format(CultureInfo.InvariantCulture, I18n.T(block.Template), block.Arg)
+                        : I18n.T(block.Template)));
+            }
+            else if (disk.GuidedEligible)
+            {
+                lines.Add(I18n.T("Eligible for guided BitLocker crypto-erase after gating, attestation and typed confirmation."));
+            }
+            else
+            {
+                lines.Add(I18n.T("Not hard-blocked, but no BitLocker-protected volume was found, so guided crypto-erase is not offered. Use manufacturer/BIOS guidance below and an attested record."));
+            }
+            lines.Add(I18n.T("Capability guidance (read-only probing):"));
+            foreach (string key in disk.CapabilityKeys)
+                lines.Add("  - " + I18n.T(key));
+            lines.Add(I18n.T("All partitions and data on this drive will be permanently lost if you purge it. This cannot be undone."));
+            return string.Join("\r\n", lines.ToArray());
+        }
+
+        void ShowGuidedSteps()
+        {
+            if (!PurgeConfirmReady() || _busy) return;
+            PurgeDiskInfo expected = _selectedDisk;
+            string confirm = string.Format(CultureInfo.InvariantCulture,
+                I18n.T("Purge {0} (serial {1}, {2}) using {3}? All partitions and data on this drive will be permanently lost. This cannot be undone."),
+                expected.Model, expected.Serial,
+                expected.SizeBytes >= 0 ? SecureEraseHelper.FormatBytes(expected.SizeBytes) : "N/A",
+                I18n.T("guided BitLocker crypto-erase (executed by you in Windows tools, not by this app)"));
+            if (FluentMessageBox.Show(confirm + "\r\n\r\n" +
+                    I18n.T("Sanitizing… do not power off, disconnect, or close this app. Closing the app does not stop the drive."),
+                    I18n.T("Guided Purge"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+                != DialogResult.Yes)
+                return;
+            _showStepsBtn.Enabled = false;
+            SetStatus("Re-verifying disk identity (read-only)…");
+            Task.Run(() =>
+            {
+                string errorKey;
+                PurgeDiskInfo fresh = PurgeHelper.Reverify(expected, out errorKey);
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    if (fresh == null || !fresh.GuidedEligible)
+                    {
+                        _stepsRevealedSerial = string.Empty;
+                        _purgeStepsBox.Text = I18n.T(fresh == null ? errorKey :
+                            "This disk no longer has a BitLocker-protected volume. Aborted - refresh the disk list.");
+                        SetStatus("Guided Purge aborted before any step was shown. Nothing was erased by this app.");
+                        UpdatePurgeGate();
+                        return;
+                    }
+                    _selectedDisk = fresh;
+                    _stepsRevealedSerial = fresh.Serial;
+                    _purgeStepsBox.Text = GuidedStepsText(fresh);
+                    SetStatus("Guided steps shown. This app executes none of them.");
+                    UpdatePurgeGate();
+                });
+            });
+        }
+
+        static string GuidedStepsText(PurgeDiskInfo disk)
+        {
+            List<string> lines = new List<string>();
+            lines.Add(string.Format(CultureInfo.InvariantCulture,
+                I18n.T("Guided BitLocker crypto-erase for {0} (serial {1}). You execute these steps in Windows tools; this app does not."),
+                disk.Model, disk.Serial));
+            lines.Add(I18n.T("Before you start: verified backup, no legal hold, recovery key saved to your vault (never into this app), correct drive letter(s) below re-checked against the serial above."));
+            int step = 1;
+            foreach (PurgeVolumeInfo volume in disk.BitLockerVolumes)
+            {
+                lines.Add(string.Format(CultureInfo.InvariantCulture,
+                    I18n.T("Step {0}: open an elevated terminal and run:  manage-bde -status {1}   Confirm 'Fully Encrypted' and 'Protection On' for this exact letter."),
+                    step++, volume.Letter));
+                lines.Add(string.Format(CultureInfo.InvariantCulture,
+                    I18n.T("Step {0}: destroy the key protectors for that volume:  manage-bde -protectors -delete {1}   After this the volume cannot be unlocked again - there is no undo and no cancel."),
+                    step++, volume.Letter));
+            }
+            lines.Add(string.Format(CultureInfo.InvariantCulture,
+                I18n.T("Step {0}: in Disk Management, format each listed volume (or delete its partition and create a new simple volume) so the drive is reusable and empty."),
+                step++));
+            lines.Add(string.Format(CultureInfo.InvariantCulture,
+                I18n.T("Step {0}: verify - the volume opens empty, manage-bde -status shows no BitLocker protection on the new volume, and a sampled look at the drive shows no old files/partitions. Sampled verification sees user-addressable space only."),
+                step++));
+            lines.Add(I18n.T("If any step fails or old data is still readable, stop: choose the Failed outcome below and create the record - it will honestly say NOT sanitized. Use the manufacturer tool or Destroy, and keep the record with the drive."));
+            lines.Add(I18n.T("Verification found readable data after Purge. Treat this drive as NOT sanitized. Use the manufacturer tool or Destroy, and keep this record with the drive."));
+            lines.Add(I18n.T("When done, choose the outcome below and create the Purge record. Closing this app does not stop steps you already started outside it."));
+            return string.Join("\r\n", lines.ToArray());
+        }
+
+        void CreateGuidedPurgeRecord()
+        {
+            if (_busy || _selectedDisk == null || _stepsRevealedSerial.Length == 0) return;
+            PurgeDiskInfo expected = _selectedDisk;
+            int outcome = _purgeOutcomeCombo.SelectedIndex;
+            bool completed = outcome == 0;
+            if (FluentMessageBox.Show(
+                    I18n.T("Create a hash-chained Purge record for this drive stating YOU executed the guided steps outside this app?"),
+                    I18n.T("Guided Purge"), MessageBoxButtons.YesNo, MessageBoxIcon.Question)
+                != DialogResult.Yes)
+                return;
+            SetBusy(true);
+            SetStatus("Re-verifying disk identity before recording (read-only)…");
+            Task.Run(() =>
+            {
+                string errorKey;
+                PurgeDiskInfo fresh = PurgeHelper.Reverify(expected, out errorKey);
+                PanelUi.Ui(this, () =>
+                {
+                    SetBusy(false);
+                    if (IsDisposed) return;
+                    if (fresh == null)
+                    {
+                        FluentMessageBox.Show(I18n.T(errorKey) + "\r\n\r\n" +
+                            I18n.T("No record was created. If you already executed steps, document them with the attested-record form below."),
+                            I18n.T("Guided Purge"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        UpdatePurgeGate();
+                        return;
+                    }
+                    List<string> letters = new List<string>();
+                    foreach (PurgeVolumeInfo volume in expected.BitLockerVolumes)
+                        letters.Add(volume.Letter);
+                    string media = fresh.Model + " (" +
+                        (fresh.SizeBytes >= 0 ? SecureEraseHelper.FormatBytes(fresh.SizeBytes) : "N/A") +
+                        ", " + fresh.Bus + ", " + fresh.MediaType + ", disk " +
+                        fresh.Index.ToString(CultureInfo.InvariantCulture) + ")";
+                    string method = "Guided BitLocker crypto-erase (operator-executed manage-bde -protectors -delete + format) on " +
+                        string.Join(", ", letters.ToArray());
+                    string verification = completed
+                        ? "Operator-attested: volume(s) formatted empty, manage-bde shows no protection on the new volume, sampled check found no old files. Sampled verification of user-addressable space only."
+                        : outcome == 1
+                            ? "Operator-reported failure / readable data after guided steps. Treat as NOT sanitized."
+                            : "Operator aborted before deleting key protectors; no crypto-erase was performed.";
+                    string notes = "Gating: /unsafe + typed ENABLE PURGE (session) + administrator. " +
+                        "Attested: volume encrypted before sensitive data was written. " +
+                        "Typed full serial and PURGE confirmed at " +
+                        DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC. " +
+                        (fresh.IsUsbEnclosure
+                            ? "USB enclosure bridge warning acknowledged. "
+                            : string.Empty) +
+                        "Disk identity re-verified immediately before steps and before recording. " +
+                        "Executed by operator in Windows tools, not by this app.";
+                    SecureEraseResult result = SecureEraseHelper.CreateGuidedPurgeRecord(
+                        media, fresh.Serial, method, verification, completed, notes);
+                    _stepsRevealedSerial = string.Empty;
+                    _purgeSerialBox.Text = string.Empty;
+                    _purgeWordBox.Text = string.Empty;
+                    SetStatus((completed
+                        ? "Guided Purge record saved: "
+                        : "FAILED guided Purge record saved (drive NOT sanitized): ") +
+                        result.RecordTextPath);
+                    RefreshRecords();
+                    UpdatePurgeGate();
+                    _tabs.SelectedIndex = 4;
+                });
+            });
         }
 
         static string GuidanceText()
         {
             return
-"GUIDANCE ONLY - THIS APP DOES NOT EXECUTE PURGE OR DESTROY\r\n" +
-"==========================================================\r\n\r\n" +
-"Why: issuing ATA/NVMe sanitize commands or erasing a disk/partition from a\r\n" +
-"running Windows helpdesk app is high-risk (wrong target = irreversible loss,\r\n" +
-"system disk cannot sanitize itself while Windows runs). Use the verified\r\n" +
-"paths below, then document with an attested record (form below).\r\n\r\n" +
+"GUIDANCE - THIS APP NEVER ISSUES ATA/NVMe SANITIZE COMMANDS\r\n" +
+"===========================================================\r\n\r\n" +
+"Why: sanitize commands from a running Windows helpdesk app are high-risk\r\n" +
+"(wrong target = irreversible loss; USB bridges/RAID/virtual disks can block\r\n" +
+"or mistranslate commands; the system disk cannot sanitize itself while\r\n" +
+"Windows runs). This tab enumerates disks read-only, hard-blocks unsafe\r\n" +
+"targets with reasons, guides an operator-executed BitLocker crypto-erase\r\n" +
+"for eligible secondary drives, and documents everything else with an\r\n" +
+"attested record (form below).\r\n\r\n" +
 "PURGE - SSD / NVMe / HDD to be reused or transferred\r\n" +
 "1. Back up, verify backup, check legal hold. Record model + serial + size\r\n" +
-"   from the label/Hardware tab and photograph it for the ticket.\r\n" +
-"2. Preferred: manufacturer tool (Samsung Magician, WD Dashboard, Crucial\r\n" +
-"   Storage Executive, Micron/Seagate/Kioxia tools) Secure Erase / Sanitize,\r\n" +
-"   or BIOS/UEFI setup 'Secure Erase' / 'NVMe Sanitize' if offered. Boot from\r\n" +
-"   the vendor/USB environment when sanitizing the system disk - never from\r\n" +
-"   the disk being erased. Follow the vendor steps exactly; a frozen/locked\r\n" +
-"   drive may need the vendor's documented power-cycle procedure.\r\n" +
-"3. BitLocker crypto-erase (only if the volume was BitLocker-encrypted BEFORE\r\n" +
-"   sensitive data was written): confirm encryption + protectors in Manage\r\n" +
-"   BitLocker, save the recovery key to your vault, then remove protectors /\r\n" +
-"   format per your policy so keys are destroyed. If it was encrypted later,\r\n" +
-"   plaintext may remain in free space - prefer manufacturer Purge.\r\n" +
-"4. Verify: vendor tool success message + drive re-detected empty/unallocated,\r\n" +
-"   sampled read shows zeros/no partitions. Document serial, tool+version,\r\n" +
-"   method, verification, operator, date (attested record below).\r\n\r\n" +
-"DESTROY - dead drives, sensitive media leaving control, no reuse\r\n" +
-"Use a certified destruction vendor or a shredder/disintegrator rated for the\r\n" +
-"media type and particle size your policy requires (flash chips must be\r\n" +
-"destroyed, not just the case). Keep chain-of-custody + destruction\r\n" +
-"certificate with serials. Do not burn/bend/drill drives as a substitute.\r\n\r\n" +
-"REFUSAL EXPLAINED: partition/disk erase buttons are deliberately absent.\r\n" +
-"File Clear (tab 2) and bounded free-space wipe (tab 3) are the only erase\r\n" +
-"actions this app executes, and both refuse system/protected targets.\r\n\r\n" +
-"HƯỚNG DẪN - ỨNG DỤNG KHÔNG THỰC THI PURGE/DESTROY\r\n" +
-"==================================================\r\n" +
-"Purge SSD/NVMe/HDD tái sử dụng/chuyển giao: sao lưu + kiểm tra, ghi model/\r\n" +
-"serial/size, dùng công cụ hãng hoặc BIOS/UEFI Secure Erase/NVMe Sanitize,\r\n" +
-"khởi động từ môi trường ngoài khi xóa ổ hệ thống. Crypto-erase BitLocker chỉ\r\n" +
-"tin cậy khi volume đã mã hóa TRƯỚC khi ghi dữ liệu nhạy cảm. Kiểm chứng bằng\r\n" +
-"thông báo hãng + ổ trống, rồi lập biên bản attested bên dưới.\r\n" +
-"Destroy: dùng nhà cung cấp hủy chứng nhận/máy hủy đúng loại media (phải hủy\r\n" +
-"chip flash, không chỉ vỏ), giữ chuỗi bàn giao + chứng nhận hủy kèm serial.\r\n" +
-"Không có nút xóa phân vùng/ổ đĩa trong ứng dụng - đó là chủ ý an toàn.";
+"   from the label/disk list above and photograph it for the ticket.\r\n" +
+"2. Preferred for system drives and blocked disks: manufacturer tool\r\n" +
+"   (Samsung Magician, WD Dashboard, Crucial Storage Executive,\r\n" +
+"   Micron/Seagate/Kioxia tools) Secure Erase / Sanitize, or BIOS/UEFI\r\n" +
+"   'Secure Erase' / 'NVMe Sanitize' if offered. Boot from the vendor/USB\r\n" +
+"   environment when sanitizing the system disk - never from the disk being\r\n" +
+"   erased. A frozen/locked drive may need the vendor's documented\r\n" +
+"   power-cycle procedure; never attempt freeze-bypass tricks.\r\n" +
+"3. BitLocker crypto-erase (guided section above) is only a valid Purge if\r\n" +
+"   the volume was BitLocker-encrypted BEFORE sensitive data was written.\r\n" +
+"   Encrypting later leaves possible plaintext in free space/over-\r\n" +
+"   provisioned cells - prefer manufacturer Purge then.\r\n" +
+"4. Verify: vendor success message + drive re-detected empty/unallocated,\r\n" +
+"   sampled read shows zeros/no partitions. Sampled verification sees\r\n" +
+"   user-addressable space only, never over-provisioned cells or HPA/DCO.\r\n" +
+"   Document serial, tool+version, method, verification, operator, date.\r\n\r\n" +
+"DESTROY CHECKLIST - dead drives, sensitive media leaving control, no reuse\r\n" +
+"[ ] Record model + serial + size; photograph the label for the ticket.\r\n" +
+"[ ] Chain of custody: who held it, when, seal/bag number (form below).\r\n" +
+"[ ] Certified destruction vendor, or in-house shredder/disintegrator rated\r\n" +
+"    for this media type and your policy particle size. For SSD/NVMe/USB/SD\r\n" +
+"    the flash chips must be destroyed, not just the case.\r\n" +
+"[ ] Degauss only magnetic media (HDD/tape) and only per policy; a\r\n" +
+"    degaussed HDD is unusable afterwards.\r\n" +
+"[ ] Witness present if policy requires it; record operator + witness.\r\n" +
+"[ ] Obtain the destruction certificate listing serials; enter vendor +\r\n" +
+"    certificate number in the attested record below and attach the scan\r\n" +
+"    to the ticket. Serial is required for a Destroy record.\r\n" +
+"[ ] Never burn, bend, drill, microwave or hammer drives as a substitute,\r\n" +
+"    and never put media in general waste.\r\n\r\n" +
+"HƯỚNG DẪN - ỨNG DỤNG KHÔNG BAO GIỜ GỬI LỆNH SANITIZE ATA/NVMe\r\n" +
+"==============================================================\r\n" +
+"Tab này liệt kê ổ chỉ-đọc, chặn cứng các mục tiêu không an toàn kèm lý do,\r\n" +
+"hướng dẫn crypto-erase BitLocker do người thực hiện trên ổ phụ đủ điều\r\n" +
+"kiện, và lập biên bản attested cho các trường hợp còn lại. Purge ổ hệ\r\n" +
+"thống/bị chặn: dùng công cụ hãng hoặc BIOS/UEFI Secure Erase/NVMe Sanitize\r\n" +
+"từ môi trường ngoài. Crypto-erase BitLocker chỉ tin cậy khi volume đã mã\r\n" +
+"hóa TRƯỚC khi ghi dữ liệu nhạy cảm. Destroy: ghi model/serial, chụp nhãn,\r\n" +
+"chuỗi bàn giao, nhà cung cấp hủy chứng nhận/máy hủy đúng loại media (phải\r\n" +
+"hủy chip flash, không chỉ vỏ), người chứng kiến nếu quy định yêu cầu,\r\n" +
+"chứng nhận hủy kèm serial. Không đốt/bẻ/khoan/đập ổ thay cho hủy đúng chuẩn.";
         }
 
         void CreateAttested()
@@ -715,13 +1260,29 @@ namespace Optimizer {
             string serial = (_attestSerialBox.Text ?? string.Empty).Trim();
             string method = (_attestMethodBox.Text ?? string.Empty).Trim();
             string verify = (_attestVerifyBox.Text ?? string.Empty).Trim();
+            string cls = _attestClassCombo.SelectedIndex == 1 ? "Destroy" : "Purge";
             if (media.Length == 0 || method.Length == 0)
             {
                 FluentMessageBox.Show(I18n.T("Enter at least the media (model/size) and the method/tool used."),
                     "Attested record", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            string cls = _attestClassCombo.SelectedItem.ToString();
+            if (cls == "Destroy" && serial.Length == 0)
+            {
+                FluentMessageBox.Show(I18n.T("A serial number is required for a Destroy record. Enter the serial from the media label."),
+                    "Attested record", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string datePerformed = (_attestDateBox.Text ?? string.Empty).Trim();
+            DateTime parsedDate;
+            if (datePerformed.Length > 0 &&
+                !DateTime.TryParseExact(datePerformed, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDate))
+            {
+                FluentMessageBox.Show(I18n.T("Date performed must use yyyy-MM-dd, or be left empty."),
+                    "Attested record", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             if (FluentMessageBox.Show(
                     "Create an operator-attested " + cls + " record for '" + media + "'?\r\n\r\n" +
                     "It will state this was NOT executed or verified by this app.",
@@ -729,7 +1290,19 @@ namespace Optimizer {
                 != DialogResult.Yes)
                 return;
             SecureEraseResult result = SecureEraseHelper.CreateAttestedRecord(
-                cls, media, serial, method, verify, "Attested in Secure Erase tab 4.");
+                cls, media, serial, method, verify, "Attested in Secure Erase tab 4.",
+                (_attestOperatorBox.Text ?? string.Empty).Trim(),
+                (_attestWitnessBox.Text ?? string.Empty).Trim(),
+                (_attestVendorBox.Text ?? string.Empty).Trim(),
+                (_attestCertBox.Text ?? string.Empty).Trim(),
+                (_attestChainBox.Text ?? string.Empty).Trim(),
+                datePerformed);
+            if (result.Status != "Completed")
+            {
+                FluentMessageBox.Show(string.Join("\r\n", result.Messages.ToArray()),
+                    "Attested record", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             SetStatus("Attested " + cls + " record saved: " + result.RecordTextPath);
             RefreshRecords();
             _tabs.SelectedIndex = 4;
@@ -894,6 +1467,10 @@ namespace Optimizer {
             _busy = busy;
             _cancelBtn.Enabled = busy;
             _freeCancelBtn.Enabled = busy;
+            if (_refreshDisksBtn != null) _refreshDisksBtn.Enabled = !busy;
+            if (busy && _showStepsBtn != null) _showStepsBtn.Enabled = false;
+            if (busy && _createPurgeRecordBtn != null) _createPurgeRecordBtn.Enabled = false;
+            if (!busy) UpdatePurgeGate();
             if (busy)
             {
                 _eraseBtn.Enabled = false;

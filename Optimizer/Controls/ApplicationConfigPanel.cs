@@ -32,6 +32,7 @@ namespace Optimizer {
         Label _noteLabel;
         FluentButton _exportHtmlBtn;
         FluentButton _exportPdfBtn;
+        FluentButton _exportQuickBtn;
         FluentButton _sendSelectedBtn;
         FluentButton _reloadBtn;
         FluentButton _saveBtn;
@@ -295,6 +296,7 @@ namespace Optimizer {
             _reloadBtn = MakeButton("Reload config.js", ButtonKind.Standard, 130, () => ReloadFromConfigJs(true));
             _exportHtmlBtn = MakeButton("Export & View HTML", ButtonKind.Standard, 155, () => ExportAndPreviewReport());
             _exportPdfBtn = MakeButton("Export PDF (print)", ButtonKind.Standard, 160, () => ExportPdfGuidance());
+            _exportQuickBtn = MakeButton(I18n.T("Export Quick Report"), ButtonKind.Standard, 170, () => ExportQuickReport());
             _sendSelectedBtn = MakeButton("Send Audit Report", ButtonKind.Primary, 155, () => SendToSelectedChannelsAsync());
 
             _revealSecretsChk = MakeCheck("Show tokens/passwords", false);
@@ -303,7 +305,7 @@ namespace Optimizer {
 
             actionFlow.Controls.AddRange(new Control[]
             {
-                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _sendSelectedBtn, _revealSecretsChk
+                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _exportQuickBtn, _sendSelectedBtn, _revealSecretsChk
             });
             grid.Controls.Add(actionFlow, 0, 3);
             grid.SetColumnSpan(actionFlow, 4);
@@ -1031,6 +1033,59 @@ namespace Optimizer {
             {
                 AppendLog("[ERROR] Report generation failed: " + ex.Message);
                 FluentMessageBox.Show(this, "Report generation failed:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+
+        // Quick Report: one-page summary beside the full ISO report,
+        // which is unchanged. Save dialog first, then collect async.
+        async void ExportQuickReport()
+        {
+            string fileName;
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Title = I18n.T("Export Quick Report"),
+                Filter = "HTML (*.html)|*.html",
+                FileName = "QuickReport_" + Environment.MachineName + "_" +
+                    DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".html"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                fileName = dialog.FileName;
+            }
+            SetBusy(true);
+            try
+            {
+                SyncUiToModel();
+                QuickReportHelper.QuickReportResult result = await QuickReportHelper
+                    .BuildAndSaveAsync(_config, fileName, ReportProgress(),
+                        System.Threading.CancellationToken.None);
+                AppendLog("[OK] Generated quick report: " + result.FilePath +
+                    " | Verdict: " + result.Verdict + " | Score: " + result.Score +
+                    "/100 | SHA-256: " + result.Sha256Digest.Substring(0, 16) + "...");
+                try
+                {
+                    Process.Start(new ProcessStartInfo(result.FilePath) { UseShellExecute = true });
+                }
+                catch
+                {
+                    FluentMessageBox.Show(this,
+                        I18n.T("Quick report saved to:") + "\n" + result.FilePath,
+                        I18n.T("Export Quick Report"),
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERROR] Quick report failed: " + ex.Message);
+                FluentMessageBox.Show(this,
+                    I18n.T("Quick report failed:") + "\n" + ex.Message,
+                    I18n.T("Export Quick Report"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {

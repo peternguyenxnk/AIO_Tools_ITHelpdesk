@@ -70,7 +70,8 @@ namespace Optimizer {
                 L("Alerts & Audit", "Cảnh báo & Kiểm toán"),
                 L("Opt-in local threshold alerts (default off) and the tamper-evident audit log.",
                   "Cảnh báo ngưỡng cục bộ tự chọn bật (mặc định tắt) và nhật ký kiểm toán chống sửa đổi.")), 0, 0);
-            _tabs = PanelUi.Tabs(BuildCenterTab(), BuildSettingsTab(), BuildAuditTab());
+            _tabs = PanelUi.Tabs(BuildCenterTab(), BuildSettingsTab(), BuildAuditTab(),
+                BuildDiagnosticsTab());
             _tabs.SelectedIndexChanged += (s, e) =>
             {
                 RefreshAlerts();
@@ -570,6 +571,13 @@ namespace Optimizer {
                     SetStatus("Audit log export failed.");
                 }
             }
+        }
+
+        TabPage BuildDiagnosticsTab()
+        {
+            TabPage page = new TabPage(I18n.T("4 · Diagnostics & Snapshots"));
+            page.Controls.Add(new DiagnosticSnapshotPanel());
+            return page;
         }
 
         public void ApplyTheme(Palette palette)

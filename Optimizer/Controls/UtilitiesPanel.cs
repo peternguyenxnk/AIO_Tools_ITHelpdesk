@@ -18,6 +18,12 @@ namespace Optimizer {
         readonly PdfToolsPanel _pdfPanel;
         readonly ScreenshotPanel _screenshotPanel;
         readonly ImageCompressionPanel _compressionPanel;
+        readonly FileHashPanel _hashPanel;
+        MoonTabs _tabs;
+        TabPage _pdfPage;
+        TabPage _shotPage;
+        TabPage _compressPage;
+        TabPage _hashPage;
 
         public UtilitiesPanel()
         {
@@ -28,13 +34,16 @@ namespace Optimizer {
             _pdfPanel = new PdfToolsPanel();
             _screenshotPanel = new ScreenshotPanel();
             _compressionPanel = new ImageCompressionPanel();
+            _hashPanel = new FileHashPanel();
 
-            TabPage pdfPage = new TabPage(I18n.T("PDF Tools"));
-            pdfPage.Controls.Add(_pdfPanel);
-            TabPage shotPage = new TabPage(I18n.T("Screenshot / Capture"));
-            shotPage.Controls.Add(_screenshotPanel);
-            TabPage compressPage = new TabPage(I18n.T("File Compression"));
-            compressPage.Controls.Add(_compressionPanel);
+            _pdfPage = new TabPage(I18n.T("PDF Tools"));
+            _pdfPage.Controls.Add(_pdfPanel);
+            _shotPage = new TabPage(I18n.T("Screenshot / Capture"));
+            _shotPage.Controls.Add(_screenshotPanel);
+            _compressPage = new TabPage(I18n.T("File Compression"));
+            _compressPage.Controls.Add(_compressionPanel);
+            _hashPage = new TabPage(I18n.T("Hash & Duplicates"));
+            _hashPage.Controls.Add(_hashPanel);
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header(
@@ -43,9 +52,20 @@ namespace Optimizer {
                 "Everyday helpdesk tools that work fully offline: PDF info and images-to-PDF, " +
                 "screenshot capture with annotation, and image compression. Originals are never overwritten.",
                 ModuleKind.Utilities), 0, 0);
-            root.Controls.Add(PanelUi.Tabs(pdfPage, shotPage, compressPage), 0, 1);
+            _tabs = PanelUi.Tabs(_pdfPage, _shotPage, _compressPage, _hashPage);
+            root.Controls.Add(_tabs, 0, 1);
             Controls.Add(root);
             ApplyTheme(ThemeManager.Current);
+        }
+
+        // Ctrl+K deep links into a Utilities sub-tab.
+        public void SelectUtility(string key)
+        {
+            if (_tabs == null) return;
+            if (key == "pdf") _tabs.SelectedTab = _pdfPage;
+            else if (key == "screenshot") _tabs.SelectedTab = _shotPage;
+            else if (key == "compression") _tabs.SelectedTab = _compressPage;
+            else if (key == "hash") _tabs.SelectedTab = _hashPage;
         }
 
         public void ApplyTheme(Palette palette)
@@ -54,6 +74,7 @@ namespace Optimizer {
             _pdfPanel.ApplyTheme(palette);
             _screenshotPanel.ApplyTheme(palette);
             _compressionPanel.ApplyTheme(palette);
+            _hashPanel.ApplyTheme(palette);
         }
     }
 }
