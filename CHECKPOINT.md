@@ -1,3 +1,30 @@
+### License Commands invisible rows fix (2026-12-19, pending CI + Windows smoke)
+
+- Backup `_backup_Pre_1.0.3_license-commands-rows_2026-12-19/` local-only.
+- Root cause Dock=Fill panels in AutoSize rows collapsed; explicit 64px cards/34px headers, padding 20, wrapped muted intro, responsive inputs, vertical scroll, geometry/catalog logs. Copy-only preserved, Overview untouched.
+- Catalog audit 24: Windows 13, PowerShell 3, Office 8; first win-dli, last office-remhst.
+- Roslyn 188 exit 0, i18n 678/678, nav 26; Windows pending.
+
+### History & Recovery merge + CIS profiles + YARA rule packs (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_history-recovery-cis-yara_2026-12-19/` local-only, never commit.
+- **History & Recovery:** Dashboard & History + Restore & Undo merged, nav 27 → 26;
+  System & Scan History | Restore & Undo subtabs preserved. Real-time Dashboard UI removed
+  after dependency audit; `SystemDashboardHelper` kept untouched because Overview depends
+  on it. Overview code untouched.
+- **Overview protected:** governance rule recorded — no Overview-affecting code without
+  explicit owner confirmation.
+- **CIS Benchmark:** renamed from CIS Benchmark Win11; Windows 11 profile default,
+  Windows 10 profile persisted; 19 vs 18 counted controls, Copilot not counted on Win10,
+  honest subset/not-full-benchmark wording.
+- **YARA packs:** catalog YARA Forge Core/Extended/Full with GitHub digest verification,
+  user confirmation, traversal/executable guards, staging compile validation, additive
+  `rules\packs\` install, enable/disable, per-pack rollback; signature-base/Elastic
+  documented-only.
+- **Version diff:** `VERSION_DIFF_1.0.3_vs_1.0.2.md` created and maintained every batch.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 188 files exit 0; i18n 678/678;
+  nav 26. Windows/CI not yet proven.
+
 # Session Checkpoint — AIO Tools IT Helpdesk
 
 <!-- toc:start -->

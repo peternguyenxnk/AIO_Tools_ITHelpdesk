@@ -122,6 +122,23 @@ delete backups silently or as a side effect of another task.
 
 ---
 
+## 🔒 Overview Protected Rule (owner-approved 2026-12-19)
+
+Overview is complete. **No code affecting Overview may be changed without explicit owner
+confirmation** — `OverviewPanel`, Overview helpers, navigation/deep links, shared helpers
+it depends on, and layout/theme changes altering its rendering. Stop and ask first; when
+removing duplicate UI elsewhere, keep any shared helper Overview depends on.
+
+---
+
+## 📋 Version Diff Maintenance — Global Rule (owner-approved 2026-12-19)
+
+Maintain `VERSION_DIFF_1.0.3_vs_1.0.2.md` in **every batch** that changes user-visible
+behaviour, packaging, safety, or known limitations: Added / Changed / Removed / Fixed /
+Security / Known partials, with source batch and proof status. The final GitHub Release
+changelog is generated from this diff after CI green + Windows smoke + owner confirmation;
+never mark an item confirmed without evidence.
+
 ## 🧠 Knowledge-First Rule (KFR-01)
 
 **Before any new feature/module:** Ask owner if related knowledge should go to `01_Knowledge_Wiki/` . If yes,
@@ -232,6 +249,15 @@ Based on MyLabs monitoring requirements, prioritize:
 
 **Rule: every build/CI/runtime error encountered gets logged here with root cause + fix + prevention, so no
 agent repeats it. Read this section before writing code.**
+
+<details>
+<summary><strong>2026-12-19 - License Commands rows invisible (Dock Fill in AutoSize row)</strong></summary>
+
+- **Root cause:** Dock=Fill row panels inside AutoSize TableLayout rows collapsed to zero height; catalog was configured (24 rows) but not visible.
+- **Fix:** explicit 64px command cards / 34px headers, padding 20, wrapped intro/inputs, vertical scroll, catalog + geometry + visible-row logging.
+- **Prevention:** never put Dock=Fill content panels in AutoSize rows without explicit height/minimum; log row count and first-row bounds for generated lists.
+
+</details>
 
 <details>
 <summary><strong>2026-12-19 - License Commands copy-only + watermark semantics + single-language UI rule</strong></summary>
