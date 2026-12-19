@@ -729,6 +729,8 @@ namespace Optimizer {
             { "PDF Info...", new string[] { "Thông tin PDF...", "PDF 信息..." } },
             { "Merge PDFs...", new string[] { "Gộp PDF...", "合并 PDF..." } },
             { "Hash & Duplicates", new string[] { "Hash & Trùng lặp", "哈希与重复文件" } },
+            { "Copy", new string[] { "Sao chép", "复制" } },
+            { "Size", new string[] { "Dung lượng", "大小" } },
             { "Type to filter - Up/Down to move - Enter to open - Esc to close", new string[] { "Gõ để lọc - Lên/Xuống để chọn - Enter để mở - Esc để đóng", "输入以筛选 - 上/下移动 - 回车打开 - Esc 关闭" } },
             { "Pick File...", new string[] { "Chọn tệp...", "选择文件..." } },
             { "Compute Hash", new string[] { "Tính hash", "计算哈希" } },
