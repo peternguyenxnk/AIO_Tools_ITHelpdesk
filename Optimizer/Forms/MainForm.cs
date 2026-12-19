@@ -4276,6 +4276,95 @@ namespace Optimizer {
             LogTabMembership("ReorderTabsForNavigation");
         }
 
+        // Ctrl+K quick search: overlay over the existing tabs only;
+        // navigation itself is untouched (SelectedTab + Utilities
+        // sub-tab selection). Advanced appears only when its tab
+        // exists, i.e. in /unsafe mode.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.K))
+            {
+                ShowCommandPalette();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        static string PaletteKeywords(string tabName)
+        {
+            switch (tabName)
+            {
+                case "overviewTab": return "home health score tong quan trang chu suc khoe";
+                case "universalTab": return "general tweaks privacy performance tinh chinh cai dat";
+                case "advancedTab": return "advanced server policy nang cao may chu";
+                case "executionControlTab": return "block script lolbin chan script kiem soat thuc thi";
+                case "cisBenchmarkTab": return "cis benchmark hardening score chuan bao mat";
+                case "restoreUndoTab": return "history undo restore point lich su hoan tac khoi phuc diem khoi phuc";
+                case "browserAccountTab": return "browser account password mfa trinh duyet tai khoan mat khau";
+                case "yaraScannerTab": return "yara malware virus scan quet virus ma doc";
+                case "secureEraseTab": return "secure erase wipe delete shred xoa an toan xoa vinh vien";
+                case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
+                case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
+                case "indiciumTab": return "hardware diagnostics smart cpu ram gpu phan cung chan doan";
+                case "deviceDriverTab": return "device driver wifi profile thiet bi trinh dieu khien";
+                case "appsTab": return "apps download install ung dung tai cai dat";
+                case "modernAppsTab": return "installed apps uninstall startup go cai dat khoi dong cung may";
+                case "cleanerTab": return "cleaner cleanup temp don dep rac";
+                case "fileHandlesTab": return "file handles locked process unlock tep bi khoa mo khoa";
+                case "registryFixerTab": return "registry fix repair sua registry";
+                case "integratorTab": return "integrator context menu take ownership menu chuot phai";
+                case "softwareLicenseTab": return "software license windows office ban quyen kich hoat";
+                case "playbooksTab": return "playbooks guide incident huong dan xu ly su co";
+                case "applicationConfigTab": return "reports alerts audit dispatch bao cao canh bao kiem toan";
+                case "cloudTab": return "cloud readiness dam may";
+                case "utilitiesTab": return "utilities tools pdf screenshot compression hash tien ich cong cu";
+                case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
+                default: return string.Empty;
+            }
+        }
+
+        void ShowCommandPalette()
+        {
+            List<CommandPaletteEntry> entries = new List<CommandPaletteEntry>();
+            foreach (TabPage page in tabCollection.TabPages)
+            {
+                if (page.Name == "advancedTab" && !Program.UNSAFE_MODE) continue;
+                TabPage target = page;
+                entries.Add(new CommandPaletteEntry {
+                    Title = page.Text,
+                    Detail = string.Empty,
+                    Keywords = PaletteKeywords(page.Name),
+                    Go = () => { tabCollection.SelectedTab = target; }
+                });
+            }
+            AddUtilityPaletteEntry(entries, "pdf", "PDF Tools",
+                "pdf merge split rotate metadata gop tach xoay");
+            AddUtilityPaletteEntry(entries, "screenshot", "Screenshot / Capture",
+                "screenshot capture annotate chup man hinh");
+            AddUtilityPaletteEntry(entries, "compression", "File Compression",
+                "compress image resize nen anh giam dung luong");
+            AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
+                "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
+            using (CommandPaletteForm palette = new CommandPaletteForm(entries))
+                palette.ShowDialog(this);
+        }
+
+        void AddUtilityPaletteEntry(List<CommandPaletteEntry> entries, string key,
+            string title, string keywords)
+        {
+            if (utilitiesTab == null || !tabCollection.TabPages.Contains(utilitiesTab)) return;
+            entries.Add(new CommandPaletteEntry {
+                Title = I18n.T(title),
+                Detail = I18n.T("Utilities"),
+                Keywords = keywords,
+                Go = () =>
+                {
+                    tabCollection.SelectedTab = utilitiesTab;
+                    if (_utilitiesPanel != null) _utilitiesPanel.SelectUtility(key);
+                }
+            });
+        }
+
         private void SetupNavigation()
         {
             // Sidebar menu must always be present and expanded at
