@@ -663,5 +663,11 @@
   "yaraIncompleteError": "⚠ Chưa hoàn tất / lỗi",
   "yaraNotScannedYet": "○ Chưa quét",
   "yaraStatusLegend": "Chú thích trạng thái: ✓ Không khớp (xanh lá, chỉ khi quét hoàn tất) · ✕ Khớp — cần điều tra (đỏ) · ⚠ Chưa hoàn tất / lỗi (vàng, chưa kết luận được) · ○ Chưa quét (xám)",
-  "yaraNoMatchHonest": "Không khớp không đảm bảo an toàn; hãy theo dõi và quét lại định kỳ."
+  "yaraNoMatchHonest": "Không khớp không đảm bảo an toàn; hãy theo dõi và quét lại định kỳ.",
+  "licenseCommandsTab": "Lệnh bản quyền",
+  "licenseCommandsHint": "Nhấp chuột trái vào dòng lệnh: lệnh chính xác được sao chép và chạy trong cửa sổ PowerShell nâng quyền hiện rõ (-NoExit). Lệnh cần nhập/nguy hiểm sẽ hỏi, kiểm tra và xác nhận (mặc định Không) trước.",
+  "licenseFullKeyExplain": "Khóa OA3 trong firmware hiện đầy đủ nếu có; khóa Windows/Office đang cài chỉ hiện 5 ký tự cuối; bản quyền số có thể không có khóa đầy đủ. Không bao giờ giải mã DigitalProductId.",
+  "licenseKeyVault": "Kho khóa của tôi (tùy chọn, mã hóa DPAPI)",
+  "licenseKmsOrgOnly": "Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập - không bao giờ dùng KMS công cộng.",
+  "licenseOsppNotFound": "Không tìm thấy ospp.vbs - không phát hiện Office volume; Office Microsoft 365/thuê bao không dùng ospp.vbs."
 }

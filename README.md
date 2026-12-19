@@ -38,6 +38,28 @@ and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers</strong>
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **License Commands
+> subtab** — Software & License subtabs are now Installed Software | License & Activation |
+> **License Commands / Lệnh bản quyền** | Unused Candidates (main nav stays 27). The old
+> license admin buttons + 4 unlabeled inputs (hidden cscript, output buried in a detail
+> box, placeholder only in tooltips — why they "seemed not to work") became grouped
+> Windows (`slmgr.vbs` /dli /dlv /xpr /ipk /ato /upk /cpky /rearm /skms /ckms) and Office
+> (`ospp.vbs` /dstatus /inpkey /unpkey /act /sethst /remhst) command rows: name EN/VN,
+> description EN/VN, exact monospace command with full `cscript //nologo` paths, risk badge
+> (LOW/REVIEW/HIGH-ATTENTION). **Left-click a row copies the exact command AND runs it in a
+> visible elevated PowerShell `-NoExit` window** (script via `-EncodedCommand` Base64
+> UTF-16LE, no shell interpolation); input commands prompt + validate (5x5 key, KMS
+> host/port, Office last-5) and destructive commands confirm (default No) before any
+> copy/run. KMS is only the organization host the owner types — no public KMS. `ospp.vbs`
+> is located in the documented Office16/15/14 paths (both Program Files roots) or shown
+> honestly not-found. Full-key honesty EN/VN on the License tab: OA3 firmware key full when
+> present; installed Windows/Office keys partial last-5 only; digital license may have no
+> full key; `DigitalProductId` never decoded. Optional owner-entered key vault:
+> DPAPI-CurrentUser encrypted, masked list, explicit show/copy, delete, never
+> logged/exported/reported. All inputs now have visible EN/VN labels, standard 18/13/10/9
+> type, auto-height wrapping (no clipping), light/dark. Backup:
+> `_backup_Pre_1.0.3_license-commands_2026-12-19/` (local only, never commit; keep-5:
+> nothing pruned).
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): **Network + Network
 > Monitor + Hosts merged into one Network tab** — subtabs **Toolbox | Monitor | Hosts**
 > (nav 29 -> 27). Toolbox keeps the DNS switcher, Pinger and the Tools page (Overview /
