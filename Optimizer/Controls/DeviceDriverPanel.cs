@@ -102,7 +102,7 @@ namespace Optimizer {
             var page = new TabPage("Device Health (PnP)");
             var layout = MakeTwoRowLayout(44);
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true }; // wrap to next row, never clip two-line buttons
             _refreshDevBtn = MakeBtn("Refresh Devices", 135, () => LoadDevicesTab());
             _scanHwBtn = MakeBtn("Scan Hardware Changes", 170, () => RunScanHardwareAsync());
             _openDevMgmtBtn = MakeBtn("Open Device Manager", 160, () => LaunchProcess("devmgmt.msc", ""));
@@ -259,11 +259,11 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(42)));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar auto-height, never clipped
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));
 
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
             _refreshHealthBtn = MakeBtn("Run Health Check", 150, () => LoadHealthTab());
             bar.Controls.Add(_refreshHealthBtn);
 
@@ -318,19 +318,26 @@ namespace Optimizer {
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(topHeight)));
+            // Auto-height toolbar row (topHeight kept only as the
+            // caller's historical minimum hint): a fixed 44px row
+            // clipped the two-line "Scan Hardware Changes" / "Open
+            // Device Manager" buttons; the wrapping bar now grows.
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             return layout;
         }
 
         FluentButton MakeBtn(string text, int width, Action onClick)
         {
+            Font font = Typography.Get(10f, Typography.Weight.Semibold);
+            Size size = PanelUi.MeasuredButtonSize(text, font, width, 34);
             var btn = new FluentButton
             {
                 Text = text,
-                Width = Draw.SI(width),
-                Height = Draw.SI(31),
-                Margin = new Padding(0, 0, Draw.SI(8), 0)
+                Width = size.Width,
+                Height = size.Height,
+                Font = font,
+                Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4))
             };
             btn.Click += (s, e) => onClick();
             return btn;

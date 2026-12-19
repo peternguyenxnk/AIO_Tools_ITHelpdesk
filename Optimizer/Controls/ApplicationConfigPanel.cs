@@ -226,7 +226,7 @@ namespace Optimizer {
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(34)));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(40)));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(46)));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(52))); 
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // action toolbar wraps, never clipped
             host.Controls.Add(grid);
 
             _dispatchTitleLabel = MakeLabel("ISO/IEC 27001 HTML Audit Report & Channel Dispatch", true);
@@ -287,7 +287,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
+                WrapContents = true,
                 Padding = new Padding(0, Draw.SI(4), 0, 0)
             };
 
@@ -501,7 +501,7 @@ namespace Optimizer {
             };
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(48)));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // action toolbar wraps, never clipped
             g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(34)));
 
             _deliveryList = PanelUi.ListView(
@@ -513,7 +513,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
+                WrapContents = true,
                 Padding = new Padding(0, Draw.SI(6), 0, 0)
             };
             _retrySelectedBtn = MakeButton("Retry selected", ButtonKind.Primary, 150, () => RetrySelectedAsync());
@@ -551,7 +551,7 @@ namespace Optimizer {
             g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(150)));
             g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(36)));
             g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(44)));
-            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(52)));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // secret actions wrap, never clipped
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             Label redactTitle = MakeLabel("Report redaction (applied before the SHA-256 digest, state printed in the report)", true);
@@ -588,7 +588,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                WrapContents = true
             };
             _protectSecretsBtn = MakeButton("Protect secrets now (DPAPI)", ButtonKind.Primary, 230, () => SaveToConfigJs());
             _restorePlaintextBtn = MakeButton("Restore plaintext to config.js", ButtonKind.Standard, 240, () => RestorePlaintextSecrets());
@@ -643,7 +643,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                WrapContents = true
             };
             flow.Controls.AddRange(new Control[] { badge, validateBtn, testBtn });
             return flow;
@@ -669,7 +669,9 @@ namespace Optimizer {
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             for (int i = 0; i < rows; i++)
             {
-                g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(42)));
+                // Auto-height form rows: a fixed 42px row clipped
+                // wrapped action buttons/labels at high DPI.
+                g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             }
             return g;
         }
@@ -728,14 +730,16 @@ namespace Optimizer {
 
         FluentButton MakeButton(string text, ButtonKind kind, int width, Action onClick)
         {
+            Font font = Typography.Get(10f, Typography.Weight.Semibold);
+            Size size = PanelUi.MeasuredButtonSize(text, font, width + 18, 36);
             FluentButton btn = new FluentButton
             {
                 Text = text,
                 Kind = kind,
-                Width = Draw.SI(width + 18),
-                Height = Draw.SI(36),
-                Font = Typography.Get(10f, Typography.Weight.Semibold),
-                Margin = new Padding(0, 0, Draw.SI(8), 0)
+                Width = size.Width,
+                Height = size.Height,
+                Font = font,
+                Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4))
             };
             btn.Click += (s, e) => { if (!_isBusy) onClick(); };
             _allButtons.Add(btn);

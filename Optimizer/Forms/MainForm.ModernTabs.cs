@@ -154,17 +154,20 @@ namespace Optimizer {
 
         void RefreshModernTabStrings()
         {
-            RefreshCleanerStrings();
-            RefreshFileHandlesStrings();
-            RefreshDiskActivityStrings();
-            RefreshDnsStrings();
-            RefreshPingerStrings();
-            RefreshHostsStrings();
-            RefreshAppsStrings();
-            RefreshIntegratorStrings();
-            RefreshRegistryStrings();
-            RefreshOptionsStrings();
-            RefreshExecutionControlStrings();
+            // Each tab isolated: one Refresh* failure must never skip
+            // the tabs after it (empty-Options root cause: Options was
+            // chained after nine other refreshes in one SafeInit).
+            SafeInit("RefreshCleanerStrings", RefreshCleanerStrings);
+            SafeInit("RefreshFileHandlesStrings", RefreshFileHandlesStrings);
+            SafeInit("RefreshDiskActivityStrings", RefreshDiskActivityStrings);
+            SafeInit("RefreshDnsStrings", RefreshDnsStrings);
+            SafeInit("RefreshPingerStrings", RefreshPingerStrings);
+            SafeInit("RefreshHostsStrings", RefreshHostsStrings);
+            SafeInit("RefreshAppsStrings", RefreshAppsStrings);
+            SafeInit("RefreshIntegratorStrings", RefreshIntegratorStrings);
+            SafeInit("RefreshRegistryStrings", RefreshRegistryStrings);
+            SafeInit("RefreshOptionsStrings", RefreshOptionsStrings);
+            SafeInit("RefreshExecutionControlStrings", RefreshExecutionControlStrings);
         }
 
         void RefreshExecutionControlStrings()

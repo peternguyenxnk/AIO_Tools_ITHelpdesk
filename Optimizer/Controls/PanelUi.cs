@@ -20,15 +20,33 @@ namespace Optimizer {
             }
         }
 
+        /// <summary>Measured button size: never narrower/shorter than the
+        /// actual text at the current font/DPI plus padding, so a label
+        /// can never wrap to two lines inside a one-line button and clip
+        /// (Devices screenshot: "Scan Hardware Changes" / "Open Device
+        /// Manager"). The requested width is a minimum, not a cap; in a
+        /// wrapping toolbar the button moves to the next row instead.</summary>
+        internal static Size MeasuredButtonSize(string text, Font font, int minWidth, int minHeight)
+        {
+            Font f = font ?? Typography.Get(10f, Typography.Weight.Semibold);
+            int textWidth = string.IsNullOrEmpty(text)
+                ? 0 : TextRenderer.MeasureText(text, f).Width;
+            int w = Math.Max(Draw.SI(minWidth), textWidth + Draw.SI(28));
+            int h = Math.Max(Draw.SI(minHeight), f.Height + Draw.SI(14));
+            return new Size(w, h);
+        }
+
         internal static FluentButton Button(string text, int width, ButtonKind kind, Action onClick)
         {
+            Font font = Typography.Get(10f, Typography.Weight.Semibold);
+            Size size = MeasuredButtonSize(text, font, width, 34);
             FluentButton btn = new FluentButton
             {
                 Text = text,
                 Kind = kind,
-                Width = Draw.SI(width),
-                Height = Draw.SI(34),
-                Font = Typography.Get(10f, Typography.Weight.Semibold),
+                Width = size.Width,
+                Height = size.Height,
+                Font = font,
                 Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4))
             };
             if (onClick != null) btn.Click += (s, e) => onClick();
@@ -200,6 +218,15 @@ namespace Optimizer {
         {
             if (string.IsNullOrEmpty(text)) return p.TextPrimary;
             string t = text.Trim().ToUpperInvariant();
+            // YARA status column (check order: "NO MATCH" contains "MATCH").
+            if (t.Contains("NO MATCH") || t.Contains("KHÔNG KHỚP"))
+                return p.Success;
+            if (t.Contains("NOT SCANNED") || t.Contains("CHƯA QUÉT"))
+                return p.TextSecondary;
+            if (t.Contains("INCOMPLETE") || t.Contains("CHƯA HOÀN TẤT"))
+                return p.Warning;
+            if (t.Contains("MATCH") || t.Contains("KHỚP —") || t.Contains("KHỚP -"))
+                return p.Danger;
             if (t == "PASS" || t == "OK" || t == "HEALTHY" || t == "CLEAN" || t == "LOW")
                 return p.Success;
             if (t == "INFO")
@@ -283,7 +310,16 @@ namespace Optimizer {
                 // every panel root. Header is auto-height now, so
                 // this row must be AutoSize too; a fixed 74 row
                 // clipped wrapped header text over the toolbar.
-                root.RowStyles.Add(h == 74
+                // 28/30 = status-label rows and 38-46 = toolbar rows:
+                // also AutoSize. A fixed-height toolbar row clipped
+                // two-line/wrapped buttons at 150-200% DPI and with
+                // long VN labels (Devices screenshot); with AutoSize
+                // the wrapping FlowLayoutPanel grows to as many rows
+                // as it needs and nothing is covered. Taller rows
+                // (log boxes, description blocks, cards) stay absolute.
+                bool auto = h == 74 || h == 28 || h == 30 ||
+                    (h >= 38 && h <= 46);
+                root.RowStyles.Add(auto
                     ? new RowStyle(SizeType.AutoSize)
                     : h > 0
                         ? new RowStyle(SizeType.Absolute, Draw.SI(h))

@@ -59,6 +59,31 @@ namespace Optimizer {
         string _enginePath;
         CancellationTokenSource _scanCancellation;
         YaraScannerHelper.ScanResult _lastResult;
+        // Per-process YARA status (PID -> status/action), kept across
+        // process-list refreshes. A process is only "No match" after a
+        // completed scan of that process; never by default.
+        readonly Dictionary<int, string[]> _processStatus =
+            new Dictionary<int, string[]>();
+
+        static bool Vn
+        {
+            get
+            {
+                try
+                {
+                    return OptionsHelper.CurrentOptions != null &&
+                        OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                }
+                catch { return false; }
+            }
+        }
+
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
+        static string StatusNoMatch { get { return L("\u2713 No match", "\u2713 Không khớp"); } }
+        static string StatusMatch { get { return L("\u2715 Match \u2014 investigate", "\u2715 Khớp \u2014 cần điều tra"); } }
+        static string StatusIncomplete { get { return L("\u26a0 Incomplete / error", "\u26a0 Chưa hoàn tất / lỗi"); } }
+        static string StatusNotScanned { get { return L("\u25cb Not scanned yet", "\u25cb Chưa quét"); } }
 
         public YaraScannerPanel()
         {
@@ -145,8 +170,9 @@ namespace Optimizer {
             root.Controls.Add(optionsBar, 0, 2);
 
             _lvProcesses = PanelUi.ListView(
-                new[] { "PID", "Process", "Working Set", "Executable Path" },
-                new[] { 80, 190, 120, 560 });
+                new[] { "PID", "Process", L("Status", "Trạng thái"), "Working Set",
+                        "Executable Path", L("Recommended Action", "Hành động đề xuất") },
+                new[] { 70, 170, 190, 110, 380, 340 });
             _lvProcesses.DoubleClick += (s, e) => ScanSelectedProcess();
             root.Controls.Add(_lvProcesses, 0, 3);
 
@@ -227,7 +253,7 @@ namespace Optimizer {
         TabPage BuildFindingsTab()
         {
             TabPage page = new TabPage("3 · Findings & Report");
-            TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
+            TableLayoutPanel root = PanelUi.Rows(74, 42, 28, 0, 28);
             root.Controls.Add(PanelUi.Header(
                 "SECURITY / THREAT TRIAGE",
                 "Findings & ISO/IEC 27001 Report",
@@ -246,14 +272,24 @@ namespace Optimizer {
             });
             root.Controls.Add(bar, 0, 1);
 
-            _lvFindings = PanelUi.ListView(
-                new[] { "Status", "Rule", "Matched Target", "SHA-256", "Size" },
-                new[] { 90, 210, 420, 300, 100 });
-            root.Controls.Add(_lvFindings, 0, 2);
-
-            _findingsStatus = PanelUi.Label("No scan has run yet in this session.",
+            Label legend = PanelUi.Label(
+                L("Status legend: \u2713 No match (green, completed scan only) \u00b7 \u2715 Match \u2014 investigate (red) \u00b7 \u26a0 Incomplete / error (amber, not safe to conclude) \u00b7 \u25cb Not scanned yet (grey)",
+                  "Chú thích trạng thái: \u2713 Không khớp (xanh lá, chỉ khi quét hoàn tất) \u00b7 \u2715 Khớp \u2014 cần điều tra (đỏ) \u00b7 \u26a0 Chưa hoàn tất / lỗi (vàng, chưa kết luận được) \u00b7 \u25cb Chưa quét (xám)"),
                 9f, Typography.Weight.Regular, true);
-            root.Controls.Add(_findingsStatus, 0, 3);
+            root.Controls.Add(legend, 0, 2);
+
+            _lvFindings = PanelUi.ListView(
+                new[] { L("Status", "Trạng thái"), "Rule", "Matched Target", "SHA-256", "Size",
+                        L("Recommended Action", "Hành động đề xuất") },
+                new[] { 200, 200, 360, 260, 90, 380 });
+            root.Controls.Add(_lvFindings, 0, 3);
+
+            _findingsStatus = PanelUi.Label(
+                StatusNotScanned + L(" \u2014 no scan has run yet in this session. Run a scan on tab 1 first.",
+                                     " \u2014 chưa có lần quét nào trong phiên này. Hãy quét ở tab 1 trước."),
+                9.5f, Typography.Weight.Semibold, false);
+            root.Controls.Add(_findingsStatus, 0, 4);
+            RenderNotScannedRow();
 
             page.Controls.Add(root);
             return page;
@@ -616,8 +652,18 @@ namespace Optimizer {
                             ListViewItem item = new ListViewItem(
                                 process.Id.ToString(CultureInfo.InvariantCulture)) { Tag = process };
                             item.SubItems.Add(process.Name);
+                            string[] status;
+                            if (!_processStatus.TryGetValue(process.Id, out status))
+                                status = new[]
+                                {
+                                    StatusNotScanned,
+                                    L("Double-click to scan this process memory, or monitor it.",
+                                      "Bấm đúp để quét bộ nhớ tiến trình này, hoặc theo dõi nó.")
+                                };
+                            item.SubItems.Add(status[0]);
                             item.SubItems.Add(PanelUi.FormatBytes(process.WorkingSetBytes));
                             item.SubItems.Add(process.Path);
+                            item.SubItems.Add(status[1]);
                             _lvProcesses.Items.Add(item);
                         }
                     }
@@ -700,6 +746,10 @@ namespace Optimizer {
                 return;
             }
 
+            List<int> scannedProcessIds = new List<int>();
+            foreach (YaraScannerHelper.YaraTarget target in targets)
+                if (target.Kind == YaraScannerHelper.TargetKind.Process)
+                    scannedProcessIds.Add(target.ProcessId);
             _scanCancellation = new CancellationTokenSource();
             CancellationToken token = _scanCancellation.Token;
             string engine = _enginePath;
@@ -723,6 +773,7 @@ namespace Optimizer {
                     _scanBtn.Enabled = true;
                     _cancelBtn.Enabled = false;
                     _lastResult = result;
+                    UpdateProcessStatus(result, scannedProcessIds);
                     RenderFindings(result);
                     _scanStatus.Text = result.Cancelled ? "Scan cancelled."
                         : result.TimedOut ? "Scan timed out — partial results shown."
@@ -749,41 +800,141 @@ namespace Optimizer {
 
         // ------------------------------------------------------------------ findings actions
 
+        void RenderNotScannedRow()
+        {
+            if (_lvFindings == null) return;
+            _lvFindings.Items.Clear();
+            ListViewItem item = new ListViewItem(StatusNotScanned);
+            item.SubItems.Add(L("No scan yet", "Chưa quét"));
+            item.SubItems.Add(L("Choose a target on tab 1 and press Scan Selected Target, or double-click a process.",
+                                "Chọn mục tiêu ở tab 1 và bấm Scan Selected Target, hoặc bấm đúp một tiến trình."));
+            item.SubItems.Add(string.Empty);
+            item.SubItems.Add(string.Empty);
+            item.SubItems.Add(L("Run a scan first - there is no result to act on yet.",
+                                "Hãy quét trước - chưa có kết quả để xử lý."));
+            _lvFindings.Items.Add(item);
+        }
+
+        static string RecommendedActionFor(YaraScannerHelper.Finding finding)
+        {
+            if (finding == null) return string.Empty;
+            if (finding.SizeBytes < 0)
+                return L("Investigate the process: check its executable path and signer, note the PID/rule, then rescan. Do not kill it blindly - a match is an indicator, not proof.",
+                         "Điều tra tiến trình: kiểm tra đường dẫn file chạy và người ký, ghi lại PID/quy tắc, rồi quét lại. Đừng tắt tiến trình một cách mù quáng - khớp là dấu hiệu, không phải bằng chứng.");
+            return L("Quarantine the file (button above), check its signer/path and SHA-256, then rescan after handling. A match is an indicator, not proof.",
+                     "Cách ly file (nút phía trên), kiểm tra người ký/đường dẫn và SHA-256, rồi quét lại sau khi xử lý. Khớp là dấu hiệu, không phải bằng chứng.");
+        }
+
+        void UpdateProcessStatus(YaraScannerHelper.ScanResult result, List<int> scannedProcessIds)
+        {
+            if (result == null || scannedProcessIds == null || scannedProcessIds.Count == 0) return;
+            bool incomplete = result.Cancelled || result.TimedOut || result.Errors.Count > 0;
+            foreach (int pid in scannedProcessIds)
+            {
+                bool matched = false;
+                foreach (YaraScannerHelper.Finding finding in result.Findings)
+                {
+                    int findingPid;
+                    if (finding.SizeBytes < 0 &&
+                        int.TryParse(finding.Target, NumberStyles.Integer,
+                            CultureInfo.InvariantCulture, out findingPid) && findingPid == pid)
+                        matched = true;
+                }
+                if (matched)
+                    _processStatus[pid] = new[]
+                    {
+                        StatusMatch,
+                        L("Investigate: check executable path/signer, note PID + rule, rescan. Do not kill blindly.",
+                          "Điều tra: kiểm tra đường dẫn/người ký, ghi PID + quy tắc, quét lại. Đừng tắt mù quáng.")
+                    };
+                else if (incomplete)
+                    _processStatus[pid] = new[]
+                    {
+                        StatusIncomplete,
+                        L("Scan did not complete - not safe to conclude. Fix the error and rescan this process.",
+                          "Quét chưa hoàn tất - chưa kết luận được. Sửa lỗi rồi quét lại tiến trình này.")
+                    };
+                else
+                    _processStatus[pid] = new[]
+                    {
+                        StatusNoMatch,
+                        L("Monitor and rescan periodically. No match is not a guarantee the process is safe.",
+                          "Theo dõi và quét lại định kỳ. Không khớp không đảm bảo tiến trình an toàn.")
+                    };
+            }
+            RefreshProcesses();
+        }
+
         void RenderFindings(YaraScannerHelper.ScanResult result)
         {
+            bool incomplete = result.Cancelled || result.TimedOut || result.Errors.Count > 0;
             _lvFindings.BeginUpdate();
             try
             {
                 _lvFindings.Items.Clear();
                 if (result.Findings.Count == 0)
                 {
-                    bool incomplete = result.Cancelled || result.TimedOut || result.Errors.Count > 0;
-                    ListViewItem clean = new ListViewItem(incomplete ? "INCOMPLETE" : "CLEAN");
+                    ListViewItem clean = new ListViewItem(incomplete ? StatusIncomplete : StatusNoMatch);
                     clean.SubItems.Add(incomplete
-                        ? "No match in the part scanned - scan did not complete cleanly, do NOT treat as clean"
-                        : "No rule matched (scan completed)");
+                        ? L("No match in the part scanned - scan did not complete cleanly, do NOT treat as clean",
+                            "Không khớp trong phần đã quét - quét chưa hoàn tất, KHÔNG coi là sạch")
+                        : L("No rule matched (scan completed)",
+                            "Không quy tắc nào khớp (quét đã hoàn tất)"));
                     clean.SubItems.Add(result.TargetsDescription);
                     clean.SubItems.Add(string.Empty);
                     clean.SubItems.Add(string.Empty);
+                    clean.SubItems.Add(incomplete
+                        ? L("Fix the error/timeout and rescan before concluding anything.",
+                            "Sửa lỗi/hết thời gian rồi quét lại trước khi kết luận bất cứ điều gì.")
+                        : L("Monitor and rescan periodically. No match is not a guarantee of safety - rules only find what they describe.",
+                            "Theo dõi và quét lại định kỳ. Không khớp không đảm bảo an toàn - quy tắc chỉ tìm thấy những gì chúng mô tả."));
                     _lvFindings.Items.Add(clean);
                 }
-                foreach (YaraScannerHelper.Finding finding in result.Findings)
+                else
                 {
-                    ListViewItem item = new ListViewItem("MATCH") { Tag = finding };
-                    item.SubItems.Add(finding.RuleName);
-                    item.SubItems.Add(finding.Target);
-                    item.SubItems.Add(finding.Sha256);
-                    item.SubItems.Add(finding.SizeBytes >= 0
-                        ? PanelUi.FormatBytes(finding.SizeBytes) : "process memory");
-                    _lvFindings.Items.Add(item);
+                    if (incomplete)
+                    {
+                        ListViewItem warn = new ListViewItem(StatusIncomplete);
+                        warn.SubItems.Add(L("Scan did not complete cleanly - more matches may exist in the unscanned part",
+                                            "Quét chưa hoàn tất - có thể còn kết quả khớp ở phần chưa quét"));
+                        warn.SubItems.Add(result.TargetsDescription);
+                        warn.SubItems.Add(string.Empty);
+                        warn.SubItems.Add(string.Empty);
+                        warn.SubItems.Add(L("Handle the matches below, fix the error, then rescan the whole target.",
+                                            "Xử lý các kết quả khớp bên dưới, sửa lỗi, rồi quét lại toàn bộ mục tiêu."));
+                        _lvFindings.Items.Add(warn);
+                    }
+                    foreach (YaraScannerHelper.Finding finding in result.Findings)
+                    {
+                        ListViewItem item = new ListViewItem(StatusMatch) { Tag = finding };
+                        item.SubItems.Add(finding.RuleName);
+                        item.SubItems.Add(finding.Target);
+                        item.SubItems.Add(finding.Sha256);
+                        item.SubItems.Add(finding.SizeBytes >= 0
+                            ? PanelUi.FormatBytes(finding.SizeBytes)
+                            : L("process memory", "bộ nhớ tiến trình"));
+                        item.SubItems.Add(RecommendedActionFor(finding));
+                        _lvFindings.Items.Add(item);
+                    }
                 }
             }
             finally { _lvFindings.EndUpdate(); }
 
-            _findingsStatus.Text = result.Findings.Count + " match(es) · engine " +
+            string summary = result.Findings.Count > 0
+                ? StatusMatch + L(" - ", " - ") + result.Findings.Count +
+                  L(" match(es) to investigate. A match is an indicator, not proof.",
+                    " kết quả khớp cần điều tra. Khớp là dấu hiệu, không phải bằng chứng.")
+                : incomplete
+                    ? StatusIncomplete +
+                      L(" - no match in the part scanned, but the scan did not complete. Not safe to conclude; rescan.",
+                        " - không khớp trong phần đã quét, nhưng quét chưa hoàn tất. Chưa kết luận được; hãy quét lại.")
+                    : StatusNoMatch +
+                      L(" - scan completed, no rule matched. This is not a guarantee of safety; monitor and rescan periodically.",
+                        " - quét đã hoàn tất, không quy tắc nào khớp. Đây không phải đảm bảo an toàn; hãy theo dõi và quét lại định kỳ.");
+            _findingsStatus.Text = summary + " \u00b7 " +
                 (string.IsNullOrEmpty(result.EngineVersion) ? result.EnginePath : result.EngineVersion) +
-                " · " + result.FinishedUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC" +
-                (result.Errors.Count > 0 ? " · notes: " + string.Join(" | ", result.Errors.ToArray()) : string.Empty);
+                " \u00b7 " + result.FinishedUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC" +
+                (result.Errors.Count > 0 ? L(" \u00b7 notes: ", " \u00b7 ghi chú: ") + string.Join(" | ", result.Errors.ToArray()) : string.Empty);
         }
 
         void ExportHtmlReport()

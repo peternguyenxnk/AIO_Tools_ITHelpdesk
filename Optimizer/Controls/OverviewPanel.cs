@@ -214,7 +214,8 @@ namespace Optimizer {
                     WidgetButtonText(i), 150, ButtonKind.Subtle,
                     () => Navigate(target));
                 _widgetButtons[i].Dock = DockStyle.Bottom;
-                _widgetButtons[i].Height = Draw.SI(30);
+                // Keep PanelUi.Button's measured height: forcing 30px
+                // clipped two-line VN labels at high DPI.
                 _widgetButtons[i].Margin = new Padding(Draw.SI(5), 0, Draw.SI(5), Draw.SI(5));
                 _widgetHosts[i] = new Panel
                 {
@@ -282,9 +283,9 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, 0)
             };
             titles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            titles.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(18)));
-            titles.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(30)));
-            titles.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(20)));
+            titles.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            titles.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            titles.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Label chip = PanelUi.Label("HOME / OVERVIEW", 8.5f, Typography.Weight.Semibold, false);
             chip.Tag = "accent";
             chip.Margin = new Padding(0);
@@ -415,11 +416,12 @@ namespace Optimizer {
                     _header.ColumnCount = 1;
                     _header.RowCount = 2;
                     _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    _header.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(72)));
-                    _header.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(46)));
+                    _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                    _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                     _header.Controls.Add(headerParts[0], 0, 0);
                     _header.Controls.Add(headerParts[1], 0, 1);
-                    headerH = 118;
+                    // Titles + up to two wrapped action-button rows.
+                    headerH = 156;
                     FillGrid(_summaryGrid, _summaryCards, 2);
                     summaryH = 4 * 98;
                     FillScoreHealth(1);
@@ -441,7 +443,9 @@ namespace Optimizer {
                     _header.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
                     _header.Controls.Add(headerParts[0], 0, 0);
                     _header.Controls.Add(headerParts[1], 1, 0);
-                    headerH = 74;
+                    // Room for titles plus a second wrapped action row
+                    // (measured buttons / VN labels at high DPI).
+                    headerH = 96;
                     if (mode == 2)
                     {
                         FillGrid(_summaryGrid, _summaryCards, 8);
@@ -491,9 +495,9 @@ namespace Optimizer {
 
         static int[] RowHeights(int mode)
         {
-            if (mode == 0) return new[] { 118, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
-            if (mode == 2) return new[] { 74, 118, 272, 158, 118, 248, 30 };
-            return new[] { 74, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
+            if (mode == 0) return new[] { 156, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
+            if (mode == 2) return new[] { 96, 118, 272, 158, 118, 248, 30 };
+            return new[] { 96, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
         }
 
         void FillScoreHealth(int columns)
@@ -580,6 +584,9 @@ namespace Optimizer {
             Color color = isAdmin
                 ? (p.IsDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 101, 52))
                 : (p.IsDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(146, 64, 14));
+            _adminBadge.Width = Math.Max(Draw.SI(150),
+                TextRenderer.MeasureText(_adminBadge.Text, _adminBadge.Font).Width + Draw.SI(24));
+            _adminBadge.Height = Math.Max(Draw.SI(34), _adminBadge.Font.Height + Draw.SI(14));
             _adminBadge.ForeColor = color;
             _adminBadge.BackColor = ColorMath.Blend(p.Layer1, color, p.IsDark ? 0.16 : 0.10);
         }
@@ -678,7 +685,11 @@ namespace Optimizer {
                 Invalidate(true);
                 AppLog.Info("overview", "EnsureReady size=" + ClientSize.Width + "x" +
                     ClientSize.Height + " root=" + _root.Width + "x" + _root.Height +
+                    " rootControls=" + _root.Controls.Count +
+                    " controls=" + CountControls(this) +
+                    " visible=" + Visible + " rootVisible=" + _root.Visible +
                     " scrollMin=" + AutoScrollMinSize.Height +
+                    " scrollPos=" + AutoScrollPosition.X + "," + AutoScrollPosition.Y +
                     " staticLoaded=" + _staticLoaded);
             }
             catch (Exception ex)
@@ -686,6 +697,14 @@ namespace Optimizer {
                 AppLog.Error("OverviewPanel.EnsureReady", ex);
                 _statusLabel.Text = L("Overview failed to load: ", "Tổng quan tải thất bại: ") + ex.Message;
             }
+        }
+
+        static int CountControls(Control root)
+        {
+            int count = 0;
+            foreach (Control child in root.Controls)
+                count += 1 + CountControls(child);
+            return count;
         }
 
         void EnsureStatic()
@@ -706,31 +725,55 @@ namespace Optimizer {
                 OverviewHealthHelper.OverviewSnapshot snap = null;
                 OverviewHealthHelper.WidgetData widgets = null;
                 Exception error = null;
-                try
-                {
-                    snap = OverviewHealthHelper.Collect();
-                    widgets = OverviewHealthHelper.CollectWidgets();
-                }
+                Exception widgetError = null;
+                // Independent sections: a widget-collect failure must
+                // not lose the machine summary/health snapshot, and
+                // vice versa. Each section keeps its placeholder /
+                // error text instead of blanking the whole tab.
+                try { snap = OverviewHealthHelper.Collect(); }
                 catch (Exception ex) { error = ex; }
+                try { widgets = OverviewHealthHelper.CollectWidgets(); }
+                catch (Exception ex) { widgetError = ex; }
                 PanelUi.Ui(this, () =>
                 {
                     _collecting = false;
                     if (IsDisposed) return;
                     _refreshBtn.Enabled = true;
+                    if (widgetError != null)
+                    {
+                        AppLog.Error("OverviewPanel.CollectWidgets", widgetError);
+                        _widgets = null;
+                        RenderWidgets();
+                    }
+                    else
+                    {
+                        _widgets = widgets;
+                    }
                     if (error != null)
                     {
                         AppLog.Error("OverviewPanel.RefreshStatic", error);
-                        _statusLabel.Text = L("Overview read failed: ", "Đọc tổng quan thất bại: ") +
+                        _statusLabel.Text = L("Overview summary read failed (widgets/live sections still shown): ",
+                            "Đọc tóm tắt tổng quan thất bại (phần widget/trực tiếp vẫn hiển thị): ") +
                             error.Message;
+                        if (_widgets != null) RenderWidgets();
                         return;
                     }
                     _snapshot = snap;
-                    _widgets = widgets;
                     _staticLoaded = true;
                     OverviewHealthHelper.Score(_snapshot, _lastRamPercent);
                     _lastScore = -1;
-                    RenderSnapshot();
-                    RenderWidgets();
+                    try { RenderSnapshot(); }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("OverviewPanel.RenderSnapshot", ex);
+                        _statusLabel.Text = L("Overview summary render failed: ",
+                            "Hiển thị tóm tắt tổng quan thất bại: ") + ex.Message;
+                    }
+                    try { RenderWidgets(); }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("OverviewPanel.RenderWidgets", ex);
+                    }
                     if (manual)
                         _statusLabel.Text = L("Refreshed ", "Đã làm mới ") +
                             snap.CollectedLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
