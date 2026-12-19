@@ -38,7 +38,7 @@ namespace Optimizer {
             _softwareSearchLabel = new Label
             {
                 Name = "lblSoftwareSearch",
-                Text = "Search:",
+                Text = I18n.T("Search:"),
                 AutoSize = true,
                 Font = Typography.Get(10f, Typography.Weight.Semibold),
                 Margin = new Padding(0, Draw.SI(10), Draw.SI(6), Draw.SI(4))

@@ -90,14 +90,14 @@ namespace Optimizer {
 
             TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
             root.Controls.Add(PanelUi.Header(
-                "MONITORING / HARDWARE INVENTORY",
-                "Hardware",
-                "Grouped inventory with health badges. Sizes are GiB (1 GiB = 2^30 bytes)."), 0, 0);
+                I18n.T("MONITORING / HARDWARE INVENTORY"),
+                I18n.T("Hardware"),
+                I18n.T("Grouped inventory with health badges. Sizes are GiB (1 GiB = 2^30 bytes).")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            bar.Controls.Add(PanelUi.Button("Refresh", 120, ButtonKind.Primary, delegate { LoadAsync(); }));
-            bar.Controls.Add(PanelUi.Button("Save Report...", 140, ButtonKind.Standard, SaveReport));
-            bar.Controls.Add(PanelUi.Button("Copy All", 110, ButtonKind.Standard, CopyAll));
+            bar.Controls.Add(PanelUi.Button(I18n.T("Refresh"), 120, ButtonKind.Primary, delegate { LoadAsync(); }));
+            bar.Controls.Add(PanelUi.Button(I18n.T("Save Report..."), 140, ButtonKind.Standard, SaveReport));
+            bar.Controls.Add(PanelUi.Button(I18n.T("Copy All"), 110, ButtonKind.Standard, CopyAll));
             root.Controls.Add(bar, 0, 1);
 
             List<TabPage> pages = new List<TabPage>();
@@ -111,13 +111,13 @@ namespace Optimizer {
                 else
                 {
                     TableLayoutPanel layout = PanelUi.Rows(34, 0);
-                    Label summary = PanelUi.Label("Loading...", 10.5f, Typography.Weight.Semibold, false);
+                    Label summary = PanelUi.Label(I18n.T("Loading..."), 10.5f, Typography.Weight.Semibold, false);
                     summary.AutoSize = false;
                     summary.Dock = DockStyle.Fill;
                     _summaries[group] = summary;
                     layout.Controls.Add(summary, 0, 0);
                     PanelUi.BufferedListView lv = PanelUi.ListView(
-                        new[] { "Status", "Property", "Value" }, new[] { 84, 300, 620 });
+                        new[] { I18n.T("Status"), I18n.T("Property"), I18n.T("Value") }, new[] { 84, 300, 620 });
                     _lists[group] = lv;
                     layout.Controls.Add(lv, 0, 1);
                     page.Controls.Add(layout);
@@ -126,7 +126,7 @@ namespace Optimizer {
             }
             root.Controls.Add(PanelUi.Tabs(pages.ToArray()), 0, 2);
 
-            _status = PanelUi.Label("Loading hardware inventory...", 9.5f, Typography.Weight.Regular, true);
+            _status = PanelUi.Label(I18n.T("Loading hardware inventory..."), 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 3);
             Controls.Add(root);
 
@@ -137,7 +137,7 @@ namespace Optimizer {
         Control BuildStoragePage()
         {
             TableLayoutPanel layout = PanelUi.Rows(64, 0, 44, 190);
-            _storageSummary = PanelUi.Label("Loading disk summary...", 10.5f, Typography.Weight.Semibold, false);
+            _storageSummary = PanelUi.Label(I18n.T("Loading disk summary..."), 10.5f, Typography.Weight.Semibold, false);
             _storageSummary.AutoSize = false;
             _storageSummary.Dock = DockStyle.Fill;
             layout.Controls.Add(_storageSummary, 0, 0);
@@ -153,14 +153,14 @@ namespace Optimizer {
             layout.Controls.Add(_cards, 0, 1);
 
             FlowLayoutPanel actions = PanelUi.Toolbar();
-            actions.Controls.Add(PanelUi.Button("Measure read/write speed ->", 240, ButtonKind.Primary,
+            actions.Controls.Add(PanelUi.Button(I18n.T("Measure read/write speed ->"), 240, ButtonKind.Primary,
                 delegate { Navigate("diagnostics"); }));
-            actions.Controls.Add(PanelUi.Button("Quick SMART / disk test ->", 230, ButtonKind.Standard,
+            actions.Controls.Add(PanelUi.Button(I18n.T("Quick SMART / disk test ->"), 230, ButtonKind.Standard,
                 delegate { Navigate("diagnostics"); }));
             layout.Controls.Add(actions, 0, 2);
 
             PanelUi.BufferedListView health = PanelUi.ListView(
-                new[] { "Status", "Property", "Value" }, new[] { 84, 300, 620 });
+                new[] { I18n.T("Status"), I18n.T("Property"), I18n.T("Value") }, new[] { 84, 300, 620 });
             _lists["Storage"] = health;
             layout.Controls.Add(health, 0, 3);
             return layout;
@@ -170,7 +170,7 @@ namespace Optimizer {
         {
             Action<string> handler = NavigateRequested;
             if (handler != null) handler(target);
-            else _status.Text = "Open Hardware > Diagnostics > Disk & SMART to run the test.";
+            else _status.Text = I18n.T("Open Hardware > Diagnostics > Disk & SMART to run the test.");
         }
 
         public void ApplyTheme(Palette palette)
@@ -190,7 +190,7 @@ namespace Optimizer {
         {
             if (_loading) return;
             _loading = true;
-            _status.Text = "Loading hardware inventory...";
+            _status.Text = I18n.T("Loading hardware inventory...");
             Task.Run(delegate
             {
                 Inventory data;
@@ -270,7 +270,7 @@ namespace Optimizer {
                 _cards.Controls.Add(card);
             }
             if (partitions.Count == 0)
-                _cards.Controls.Add(PanelUi.Label("No partitions exposed by Windows.", 10f,
+                _cards.Controls.Add(PanelUi.Label(I18n.T("No partitions exposed by Windows."), 10f,
                     Typography.Weight.Regular, true));
             _cards.ResumeLayout();
         }
@@ -756,7 +756,7 @@ namespace Optimizer {
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "Save failed: " + ex.Message, "Hardware",
+                    MessageBox.Show(this, "Save failed: " + ex.Message, I18n.T("Hardware"),
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
@@ -767,7 +767,7 @@ namespace Optimizer {
             try
             {
                 Clipboard.SetText(BuildTextReport());
-                _status.Text = "Hardware inventory copied to clipboard.";
+                _status.Text = I18n.T("Hardware inventory copied to clipboard.");
             }
             catch (Exception ex) { _status.Text = "Clipboard failed: " + ex.Message; }
         }

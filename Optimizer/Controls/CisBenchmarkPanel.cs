@@ -82,7 +82,7 @@ namespace Optimizer {
         // App-language only (owner rule 2026-12-19): EN or VN, never
         // both. Vn mirrors IsVietnameseUi for short call sites.
         static bool Vn { get { return IsVietnameseUi(); } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         string ProfileHoverText()
         {
@@ -216,7 +216,7 @@ namespace Optimizer {
                 _profile == CisScoringProfile.Windows10 ? 1 : 0, 205);
             _profileFilter.SelectedIndexChanged += (s, e) => ProfileSelectionChanged();
             _searchBox.TextChanged += (s, e) => RefreshTable();
-            _statusFilter = PanelUi.Combo(new[] { L("Status: All", "Trạng thái: Tất cả"), "Status: PASS", "Status: FAIL", "Status: N/A" }, 0, 130);
+            _statusFilter = PanelUi.Combo(new[] { L("Status: All", "Trạng thái: Tất cả"), I18n.T("Status: PASS"), I18n.T("Status: FAIL"), I18n.T("Status: N/A") }, 0, 130);
             _statusFilter.SelectedIndexChanged += (s, e) => RefreshTable();
             _levelFilter = PanelUi.Combo(new[] { L("Level: All", "Cấp: Tất cả"), L("Level 1 (L1)", "Cấp 1 (L1)"), L("Level 2 (L2)", "Cấp 2 (L2)"), L("Unclassified", "Chưa phân loại") }, 0, 140);
             _levelFilter.SelectedIndexChanged += (s, e) => RefreshTable();

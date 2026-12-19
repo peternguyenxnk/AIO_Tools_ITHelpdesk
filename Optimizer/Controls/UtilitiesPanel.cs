@@ -13,7 +13,7 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         readonly PdfToolsPanel _pdfPanel;
         readonly ScreenshotPanel _screenshotPanel;
@@ -29,17 +29,17 @@ namespace Optimizer {
             _screenshotPanel = new ScreenshotPanel();
             _compressionPanel = new ImageCompressionPanel();
 
-            TabPage pdfPage = new TabPage("PDF Tools");
+            TabPage pdfPage = new TabPage(I18n.T("PDF Tools"));
             pdfPage.Controls.Add(_pdfPanel);
-            TabPage shotPage = new TabPage("Screenshot / Capture");
+            TabPage shotPage = new TabPage(I18n.T("Screenshot / Capture"));
             shotPage.Controls.Add(_screenshotPanel);
-            TabPage compressPage = new TabPage("File Compression");
+            TabPage compressPage = new TabPage(I18n.T("File Compression"));
             compressPage.Controls.Add(_compressionPanel);
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header(
                 L("UTILITIES", "TIỆN ÍCH"),
-                "Utilities",
+                I18n.T("Utilities"),
                 "Everyday helpdesk tools that work fully offline: PDF info and images-to-PDF, " +
                 "screenshot capture with annotation, and image compression. Originals are never overwritten.",
                 ModuleKind.Utilities), 0, 0);

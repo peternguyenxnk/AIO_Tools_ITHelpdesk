@@ -60,14 +60,14 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 0, 30);
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / BROWSER & ACCOUNT SECURITY",
-                "Browser & Account Security",
-                "Read-only extension audit + local account/MFA posture. Badges are review prompts, not accusations."), 0, 0);
+                I18n.T("SECURITY / BROWSER & ACCOUNT SECURITY"),
+                I18n.T("Browser & Account Security"),
+                I18n.T("Read-only extension audit + local account/MFA posture. Badges are review prompts, not accusations.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab());
             root.Controls.Add(_tabs, 0, 1);
 
-            _status = PanelUi.Label("Ready. Open this tab to collect (read-only).",
+            _status = PanelUi.Label(I18n.T("Ready. Open this tab to collect (read-only)."),
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 2);
             Controls.Add(root);
@@ -90,7 +90,7 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         void Hover(Control control, string english, string vietnamese)
         {
@@ -99,7 +99,7 @@ namespace Optimizer {
 
         TabPage BuildBrowsersTab()
         {
-            TabPage page = new TabPage("1 · Browsers & Extensions");
+            TabPage page = new TabPage(I18n.T("1 · Browsers & Extensions"));
             TableLayoutPanel root = PanelUi.Rows(64, 42, 110, 0, 96);
             root.Controls.Add(Explain(L(
                 "Chrome/Edge extensions are read from each profile's Extensions folder manifest.json; " +
@@ -112,8 +112,8 @@ namespace Optimizer {
                 "(chặn quảng cáo, quản lý mật khẩu) cũng bị REVIEW.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _refreshBtn = PanelUi.Button("Refresh (read-only)", 180, ButtonKind.Primary, RefreshAll);
-            _exportBtn = PanelUi.Button("Export CSV…", 140, ButtonKind.Standard, ExportCsv);
+            _refreshBtn = PanelUi.Button(I18n.T("Refresh (read-only)"), 180, ButtonKind.Primary, RefreshAll);
+            _exportBtn = PanelUi.Button(I18n.T("Export CSV…"), 140, ButtonKind.Standard, ExportCsv);
             Hover(_refreshBtn,
                 "Re-reads browser extension metadata and local accounts. It never modifies a profile.",
                 "Đọc lại metadata extension và tài khoản cục bộ. Không bao giờ sửa profile.");
@@ -122,7 +122,7 @@ namespace Optimizer {
                 "Lưu bảng extension/tài khoản thành CSV để đính kèm ticket/biên bản.");
             bar.Controls.Add(_refreshBtn);
             bar.Controls.Add(_exportBtn);
-            bar.Controls.Add(PanelUi.Label("Search:", 9.5f, Typography.Weight.Regular, true));
+            bar.Controls.Add(PanelUi.Label(I18n.T("Search:"), 9.5f, Typography.Weight.Regular, true));
             _searchBox = new TextBox {
                 Width = Draw.SI(220),
                 Font = Typography.Get(10f, Typography.Weight.Regular),
@@ -130,20 +130,20 @@ namespace Optimizer {
             };
             _searchBox.TextChanged += (s, e) => ApplyExtensionFilter();
             bar.Controls.Add(_searchBox);
-            bar.Controls.Add(PanelUi.Label("Risk:", 9.5f, Typography.Weight.Regular, true));
+            bar.Controls.Add(PanelUi.Label(I18n.T("Risk:"), 9.5f, Typography.Weight.Regular, true));
             _riskCombo = PanelUi.Combo(
-                new[] { "All badges", "LOW", "REVIEW", "HIGH-ATTENTION" }, 0, 170);
+                new[] { I18n.T("All badges"), I18n.T("LOW"), I18n.T("REVIEW"), I18n.T("HIGH-ATTENTION") }, 0, 170);
             _riskCombo.SelectedIndexChanged += (s, e) => ApplyExtensionFilter();
             bar.Controls.Add(_riskCombo);
             root.Controls.Add(bar, 0, 1);
 
             _browserList = PanelUi.ListView(
-                new[] { "Browser", "Version", "Profiles", "Extensions", "Executable / note" },
+                new[] { I18n.T("Browser"), I18n.T("Version"), I18n.T("Profiles"), I18n.T("Extensions"), I18n.T("Executable / note") },
                 new[] { 170, 130, 80, 95, 420 });
             root.Controls.Add(_browserList, 0, 2);
 
             _extensionList = PanelUi.ListView(
-                new[] { "Badge", "Browser / Profile", "Extension", "Version", "State", "Source", L("Why flagged", "Lý do gắn cờ") },
+                new[] { I18n.T("Badge"), I18n.T("Browser / Profile"), I18n.T("Extension"), I18n.T("Version"), I18n.T("State"), I18n.T("Source"), L("Why flagged", "Lý do gắn cờ") },
                 new[] { 130, 190, 240, 90, 110, 160, 420 });
             _extensionList.SelectedIndexChanged += (s, e) => ShowSelectedExtension();
             root.Controls.Add(_extensionList, 0, 3);
@@ -157,7 +157,7 @@ namespace Optimizer {
 
         TabPage BuildAccountsTab()
         {
-            TabPage page = new TabPage("2 · Accounts & Sign-in");
+            TabPage page = new TabPage(I18n.T("2 · Accounts & Sign-in"));
             TableLayoutPanel root = PanelUi.Rows(64, 0, 150, 110);
             root.Controls.Add(Explain(L(
                 "Local users and Administrators members from WMI (Win32_UserAccount / Win32_GroupUser), plus " +
@@ -168,16 +168,16 @@ namespace Optimizer {
                 "xác minh được từ ứng dụng cục bộ này — xem tab Hướng dẫn.")), 0, 0);
 
             _accountList = PanelUi.ListView(
-                new[] { "Account", "Kind", "Admin?", "State", "Password", L("Observation", "Quan sát") },
+                new[] { I18n.T("Account"), I18n.T("Kind"), I18n.T("Admin?"), I18n.T("State"), I18n.T("Password"), L("Observation", "Quan sát") },
                 new[] { 200, 190, 90, 130, 170, 520 });
             _accountList.SelectedIndexChanged += (s, e) => ShowSelectedAccount();
             root.Controls.Add(_accountList, 0, 1);
 
-            _policyBox = PanelUi.LogBox("Password & lockout policy will appear after Refresh.");
+            _policyBox = PanelUi.LogBox(I18n.T("Password & lockout policy will appear after Refresh."));
             root.Controls.Add(_policyBox, 0, 2);
 
             _accountDetail = PanelUi.LogBox(
-                "Select an account for details. Administrator members and collection notes appear here after Refresh.");
+                I18n.T("Select an account for details. Administrator members and collection notes appear here after Refresh."));
             root.Controls.Add(_accountDetail, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -185,7 +185,7 @@ namespace Optimizer {
 
         TabPage BuildGuidanceTab()
         {
-            TabPage page = new TabPage("3 · Guidance");
+            TabPage page = new TabPage(I18n.T("3 · Guidance"));
             TableLayoutPanel root = PanelUi.Rows(0);
             TextBox guidance = PanelUi.LogBox(GuidanceText());
             guidance.Font = Typography.Get(10f, Typography.Weight.Regular);
@@ -250,7 +250,7 @@ namespace Optimizer {
             if (split < 0) return en;
             string vn = en.Substring(split);
             en = en.Substring(0, split).TrimEnd();
-            return Vn ? vn : en;
+            return I18n.Pick(en, vn);
         }
 
         void RefreshAll()

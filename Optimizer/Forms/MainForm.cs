@@ -583,7 +583,7 @@ namespace Optimizer {
                     catch (Exception ex)
                     {
                         Logger.LogError("MainForm.CheckForUpdate.OpenReleases", ex.Message, ex.StackTrace);
-                        FluentMessageBox.Show("Could not open the Releases page. Visit github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases manually.");
+                        FluentMessageBox.Show(I18n.T("Could not open the Releases page. Visit github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases manually."));
                     }
                 }
             }
@@ -3367,6 +3367,11 @@ namespace Optimizer {
             // ON/OFF pill + obsolete suffix follow the UI language;
             // translation above overwrote every card name.
             RefreshGeneralToggleLanguage(universalTabLayout);
+            // Code-built panels snapshot their language at construction;
+            // re-localize built controls (Overview subtree excluded) so a
+            // language switch never leaves the previous language behind.
+            I18n.Apply(this);
+            FeatureDescriptions.Apply(this);
         }
 
         private void GetFootprint()
@@ -3914,7 +3919,7 @@ namespace Optimizer {
                 "Opens Hardware > Diagnostics: hardware checks (disk, battery, GPU, peripherals).",
                 "Mở Phần cứng > Chẩn đoán: kiểm tra phần cứng (ổ đĩa, pin, GPU, thiết bị ngoại vi).",
                 () => ShowDiagnosticsSubTab()));
-            tools.DropDownItems.Add(MenuItem("Network Toolbox", "Hộp công cụ mạng",
+            tools.DropDownItems.Add(MenuItem(I18n.T("Network Toolbox"), "Hộp công cụ mạng",
                 "Opens Network > Toolbox > Tools: traceroute, DNS lookup, port checker, quick fix, public IP, speed test, Wake-on-LAN and scan history. DNS switcher and Pinger are the other Toolbox pages.",
                 "Mở Mạng > Hộp công cụ > Công cụ: traceroute, tra cứu DNS, kiểm tra cổng, sửa nhanh, IP công cộng, đo tốc độ, Wake-on-LAN và lịch sử quét. Đổi DNS và Ping là các trang còn lại của Hộp công cụ.",
                 () => ShowNetworkToolboxSubTab(true)));
@@ -8010,7 +8015,7 @@ namespace Optimizer {
             if (key == "restoreUndoSubTab")
                 return "Restore & Undo";
             if (key == "browserAccountTab")
-                return "Browser & Account Security";
+                return I18n.T("Browser & Account Security");
             if (key == "secureEraseTab")
                 return "Secure Erase";
             if (key == "overviewTab")

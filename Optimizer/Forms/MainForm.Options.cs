@@ -525,7 +525,7 @@ namespace Optimizer {
             _btnOpenReleases = new FluentButton
             {
                 Name = "btnOpenReleases",
-                Text = "Open GitHub Releases",
+                Text = I18n.T("Open GitHub Releases"),
                 Cursor = Cursors.Hand
             };
             _btnOpenReleases.Click += delegate { OpenGitHubReleases(); };
@@ -568,11 +568,11 @@ namespace Optimizer {
 
             AddOptionsAction(inner, btnViewLog, "optDescViewLog",
                 "Review errors AIO Tools IT Helpdesk has logged on this PC.");
-            _btnOpenLogs = new FluentButton { Name = "btnOpenLogs", Text = "Open logs folder", Cursor = Cursors.Hand };
+            _btnOpenLogs = new FluentButton { Name = "btnOpenLogs", Text = I18n.T("Open logs folder"), Cursor = Cursors.Hand };
             _btnOpenLogs.Click += delegate { AppLog.OpenLogFolder(); };
             AddOptionsAction(inner, _btnOpenLogs, "optDescOpenLogs",
                 "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");
-            _btnCopyDiagnostics = new FluentButton { Name = "btnCopyDiagnostics", Text = "Copy diagnostics", Cursor = Cursors.Hand };
+            _btnCopyDiagnostics = new FluentButton { Name = "btnCopyDiagnostics", Text = I18n.T("Copy diagnostics"), Cursor = Cursors.Hand };
             _btnCopyDiagnostics.Click += delegate { CopyOptionsDiagnostics(); };
             AddOptionsAction(inner, _btnCopyDiagnostics, "optDescCopyDiagnostics",
                 "Copy version, build, Windows, language/theme and log-folder details to the clipboard for a support report. No passwords, tokens or settings values are included.");

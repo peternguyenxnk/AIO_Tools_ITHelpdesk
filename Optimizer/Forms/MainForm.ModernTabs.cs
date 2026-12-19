@@ -145,7 +145,7 @@ namespace Optimizer {
             // Inner page of the Toolbox subtab; labelled "Tools"
             // (RefreshNetworkLanguage localises it) so it is not
             // confused with the outer Toolbox subtab.
-            _networkToolsPage = new TabPage("Tools");
+            _networkToolsPage = new TabPage(I18n.T("Tools"));
             _networkToolsPage.Name = "networkToolsPage";
             NetworkToolsPanel panel = new NetworkToolsPanel();
             panel.NavigateRequested += target =>

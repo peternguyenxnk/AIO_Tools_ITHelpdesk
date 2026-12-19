@@ -163,7 +163,7 @@ namespace Optimizer {
 
             _filterLabel = new Label
             {
-                Text = "Filter:",
+                Text = I18n.T("Filter:"),
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
                 Margin = new Padding(Draw.SI(14), Draw.SI(8), Draw.SI(6), 0)
@@ -178,7 +178,7 @@ namespace Optimizer {
 
             _summaryBadgeLabel = new Label
             {
-                Text = "Live Blocked: 0 | Pending: 0",
+                Text = I18n.T("Live Blocked: 0 | Pending: 0"),
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
                 Margin = new Padding(Draw.SI(8), Draw.SI(8), 0, 0)
@@ -196,7 +196,7 @@ namespace Optimizer {
 
             _actionLabel = new Label
             {
-                Text = "Extension Block Action:",
+                Text = I18n.T("Extension Block Action:"),
                 AutoSize = true,
                 Font = Typography.Get(9F, Typography.Weight.Semibold),
                 Margin = new Padding(0, Draw.SI(6), Draw.SI(8), 0)
@@ -218,7 +218,7 @@ namespace Optimizer {
 
             _hkcuMode = new CheckBox
             {
-                Text = "Test Mode (HKCU only for file extensions — safe per-user testing)",
+                Text = I18n.T("Test Mode (HKCU only for file extensions — safe per-user testing)"),
                 AutoSize = true,
                 Font = Typography.Get(9F, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(5), 0, 0)
@@ -242,9 +242,9 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(8))
             };
 
-            _extTab = new TabPage("File Extensions (.ps1, .vbs, .bat)");
-            _intTab = new TabPage("Script Interpreters (PowerShell, CMD, WSH)");
-            _lolTab = new TabPage("LOLBins (CertUtil, BitsAdmin, MSBuild)");
+            _extTab = new TabPage(I18n.T("File Extensions (.ps1, .vbs, .bat)"));
+            _intTab = new TabPage(I18n.T("Script Interpreters (PowerShell, CMD, WSH)"));
+            _lolTab = new TabPage(I18n.T("LOLBins (CertUtil, BitsAdmin, MSBuild)"));
 
             _extTable = CreateRuleTable(_extRules, true);
             _intTable = CreateRuleTable(_intRules, false);
@@ -275,7 +275,7 @@ namespace Optimizer {
             };
             _previewLabel = new Label
             {
-                Text = "Live Registry & IFEO Policy Inspector:",
+                Text = I18n.T("Live Registry & IFEO Policy Inspector:"),
                 AutoSize = true,
                 Dock = DockStyle.Top,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
@@ -1021,7 +1021,7 @@ namespace Optimizer {
                 };
                 var ok = new FluentButton
                 {
-                    Text = "Add Target",
+                    Text = I18n.T("Add Target"),
                     DialogResult = DialogResult.OK,
                     Left = Draw.SI(196),
                     Top = Draw.SI(88),
@@ -1030,7 +1030,7 @@ namespace Optimizer {
                 };
                 var cancel = new FluentButton
                 {
-                    Text = "Cancel",
+                    Text = I18n.T("Cancel"),
                     DialogResult = DialogResult.Cancel,
                     Left = Draw.SI(294),
                     Top = Draw.SI(88),

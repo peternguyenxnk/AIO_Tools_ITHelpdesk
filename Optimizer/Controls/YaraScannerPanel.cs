@@ -119,7 +119,7 @@ namespace Optimizer {
             }
         }
 
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         static string StatusNoMatch { get { return L("\u2713 No match", "\u2713 Không khớp"); } }
         static string StatusMatch { get { return L("\u2715 Match \u2014 investigate", "\u2715 Khớp \u2014 cần điều tra"); } }
@@ -916,12 +916,12 @@ namespace Optimizer {
 
         TabPage BuildRulesTab()
         {
-            TabPage page = new TabPage("2 · Rules & Engine");
+            TabPage page = new TabPage(I18n.T("2 · Rules & Engine"));
             TableLayoutPanel root = PanelUi.Rows(74, 80, 42, 0, 104);
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / THREAT TRIAGE",
-                "YARA Engine & Rule Pack",
-                "The official yara64.exe is never downloaded automatically — place it next to the app, in tools\\, or browse to it."), 0, 0);
+                I18n.T("SECURITY / THREAT TRIAGE"),
+                I18n.T("YARA Engine & Rule Pack"),
+                I18n.T("The official yara64.exe is never downloaded automatically — place it next to the app, in tools\\, or browse to it.")), 0, 0);
 
             TableLayoutPanel engineArea = PanelUi.Rows(38, 38);
             FlowLayoutPanel engineBar = PanelUi.Toolbar();
@@ -935,35 +935,35 @@ namespace Optimizer {
             {
                 PanelUi.Label("yara64.exe", 9.5f, Typography.Weight.Regular, true),
                 _enginePathBox,
-                PanelUi.Button("Browse…", 95, ButtonKind.Standard, BrowseEngine),
-                PanelUi.Button("Auto-Locate", 110, ButtonKind.Standard, RefreshEngine),
-                PanelUi.Button("Official Downloads", 150, ButtonKind.Subtle,
+                PanelUi.Button(I18n.T("Browse…"), 95, ButtonKind.Standard, BrowseEngine),
+                PanelUi.Button(I18n.T("Auto-Locate"), 110, ButtonKind.Standard, RefreshEngine),
+                PanelUi.Button(I18n.T("Official Downloads"), 150, ButtonKind.Subtle,
                     () => OpenExternal(YaraScannerHelper.OfficialReleasesUrl))
             });
             engineArea.Controls.Add(engineBar, 0, 0);
-            _engineStatus = PanelUi.Label("Checking for yara64.exe…", 9f, Typography.Weight.Regular, true);
+            _engineStatus = PanelUi.Label(I18n.T("Checking for yara64.exe…"), 9f, Typography.Weight.Regular, true);
             engineArea.Controls.Add(_engineStatus, 0, 1);
             root.Controls.Add(engineArea, 0, 1);
 
             FlowLayoutPanel rulesBar = PanelUi.Toolbar();
             rulesBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Refresh Rules", 125, ButtonKind.Standard, RefreshRules),
-                PanelUi.Button("Import Rule (.yar)…", 165, ButtonKind.Standard, ImportRule),
-                PanelUi.Button("Validate Selected Rules", 185, ButtonKind.Primary, ValidateSelectedRules),
-                PanelUi.Button("Open rules\\ Folder", 150, ButtonKind.Subtle, OpenRulesFolder),
-                PanelUi.Label("Ticked rules are used for scanning.", 9f, Typography.Weight.Regular, true)
+                PanelUi.Button(I18n.T("Refresh Rules"), 125, ButtonKind.Standard, RefreshRules),
+                PanelUi.Button(I18n.T("Import Rule (.yar)…"), 165, ButtonKind.Standard, ImportRule),
+                PanelUi.Button(I18n.T("Validate Selected Rules"), 185, ButtonKind.Primary, ValidateSelectedRules),
+                PanelUi.Button(I18n.T("Open rules\\ Folder"), 150, ButtonKind.Subtle, OpenRulesFolder),
+                PanelUi.Label(I18n.T("Ticked rules are used for scanning."), 9f, Typography.Weight.Regular, true)
             });
             root.Controls.Add(rulesBar, 0, 2);
 
             _lvRules = PanelUi.ListView(
-                new[] { "Use", "Rule File", "Category", "Size", "Modified" },
+                new[] { I18n.T("Use"), I18n.T("Rule File"), I18n.T("Category"), I18n.T("Size"), I18n.T("Modified") },
                 new[] { 60, 300, 180, 100, 160 });
             _lvRules.CheckBoxes = true;
             root.Controls.Add(_lvRules, 0, 3);
 
             _rulesLog = PanelUi.LogBox(
-                "Rules live in " + YaraScannerHelper.RulesDirectory + " (*.yar / *.yara, subfolders = categories). " +
+                I18n.T("Rules live in ") + YaraScannerHelper.RulesDirectory + " (*.yar / *.yara, subfolders = categories). " +
                 "Only import rules from sources you trust and verify their hashes; rule files are code-like input to the engine.");
             root.Controls.Add(_rulesLog, 0, 4);
 
@@ -975,20 +975,20 @@ namespace Optimizer {
 
         TabPage BuildFindingsTab()
         {
-            TabPage page = new TabPage("3 · Findings & Report");
+            TabPage page = new TabPage(I18n.T("3 · Findings & Report"));
             TableLayoutPanel root = PanelUi.Rows(74, 42, 28, 0, 28);
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / THREAT TRIAGE",
-                "Findings & ISO/IEC 27001 Report",
-                "Matches with SHA-256 hashes. Results attach automatically to the next ISO 27001 audit report you generate."), 0, 0);
+                I18n.T("SECURITY / THREAT TRIAGE"),
+                I18n.T("Findings & ISO/IEC 27001 Report"),
+                I18n.T("Matches with SHA-256 hashes. Results attach automatically to the next ISO 27001 audit report you generate.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Export HTML Report…", 175, ButtonKind.Primary, ExportHtmlReport),
-                PanelUi.Button("Copy SHA-256 of Selected", 205, ButtonKind.Standard, CopySelectedHash),
-                PanelUi.Button("Open Matched Folder", 170, ButtonKind.Standard, OpenSelectedFolder),
-                Tip(PanelUi.Button("Quarantine Selected File…", 205, ButtonKind.Standard, QuarantineSelected),
+                PanelUi.Button(I18n.T("Export HTML Report…"), 175, ButtonKind.Primary, ExportHtmlReport),
+                PanelUi.Button(I18n.T("Copy SHA-256 of Selected"), 205, ButtonKind.Standard, CopySelectedHash),
+                PanelUi.Button(I18n.T("Open Matched Folder"), 170, ButtonKind.Standard, OpenSelectedFolder),
+                Tip(PanelUi.Button(I18n.T("Quarantine Selected File…"), 205, ButtonKind.Standard, QuarantineSelected),
                     "Moves the matched file into a safe quarantine folder and renames it so it cannot run. " +
                     "A YARA match is an indicator, not proof of malware - you can restore the file later " +
                     "from the Quarantine tab. System files are refused.")
@@ -1002,7 +1002,7 @@ namespace Optimizer {
             root.Controls.Add(legend, 0, 2);
 
             _lvFindings = PanelUi.ListView(
-                new[] { L("Status", "Trạng thái"), "Rule", "Matched Target", "SHA-256", "Size",
+                new[] { L("Status", "Trạng thái"), I18n.T("Rule"), I18n.T("Matched Target"), "SHA-256", I18n.T("Size"),
                         L("Recommended Action", "Hành động đề xuất") },
                 new[] { 200, 200, 360, 260, 90, 380 });
             root.Controls.Add(_lvFindings, 0, 3);
@@ -1023,36 +1023,36 @@ namespace Optimizer {
 
         TabPage BuildQuarantineTab()
         {
-            TabPage page = new TabPage("4 · Quarantine");
+            TabPage page = new TabPage(I18n.T("4 · Quarantine"));
             TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 28);
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / THREAT TRIAGE",
-                "Quarantine - Isolated Matched Files",
+                I18n.T("SECURITY / THREAT TRIAGE"),
+                I18n.T("Quarantine - Isolated Matched Files"),
                 "Matched files moved here cannot run (renamed .quarantine). Restore puts a file back exactly " +
                 "where it was; permanent delete cannot be undone. A match is an indicator, not proof."), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                Tip(PanelUi.Button("Refresh List", 120, ButtonKind.Standard, RefreshQuarantine),
+                Tip(PanelUi.Button(I18n.T("Refresh List"), 120, ButtonKind.Standard, RefreshQuarantine),
                     "Reloads the quarantine list from disk."),
-                Tip(PanelUi.Button("Restore Selected…", 160, ButtonKind.Primary, RestoreSelectedQuarantine),
+                Tip(PanelUi.Button(I18n.T("Restore Selected…"), 160, ButtonKind.Primary, RestoreSelectedQuarantine),
                     "Puts the file back at its original location after verifying its SHA-256. " +
                     "Restore never overwrites a file that is already there."),
-                Tip(PanelUi.Button("Delete Permanently…", 185, ButtonKind.Standard, DeleteSelectedQuarantine),
+                Tip(PanelUi.Button(I18n.T("Delete Permanently…"), 185, ButtonKind.Standard, DeleteSelectedQuarantine),
                     "Permanently deletes the quarantined file. This cannot be undone - only do this " +
                     "when you are sure the file is harmful or not needed."),
-                Tip(PanelUi.Button("Open Quarantine Folder", 195, ButtonKind.Subtle, OpenQuarantineFolder),
+                Tip(PanelUi.Button(I18n.T("Open Quarantine Folder"), 195, ButtonKind.Subtle, OpenQuarantineFolder),
                     "Opens the quarantine folder in Explorer. Do not rename or run files in there.")
             });
             root.Controls.Add(bar, 0, 1);
 
             _lvQuarantine = PanelUi.ListView(
-                new[] { "Original File", "Rule", "Size", "Quarantined (UTC)", "SHA-256" },
+                new[] { I18n.T("Original File"), I18n.T("Rule"), I18n.T("Size"), I18n.T("Quarantined (UTC)"), "SHA-256" },
                 new[] { 420, 200, 100, 160, 300 });
             root.Controls.Add(_lvQuarantine, 0, 2);
 
-            _quarantineStatus = PanelUi.Label("Quarantine folder: " + YaraQuarantineHelper.QuarantineFolder,
+            _quarantineStatus = PanelUi.Label(I18n.T("Quarantine folder: ") + YaraQuarantineHelper.QuarantineFolder,
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_quarantineStatus, 0, 3);
             page.Controls.Add(root);
@@ -1063,11 +1063,11 @@ namespace Optimizer {
 
         TabPage BuildPackScheduleTab()
         {
-            TabPage page = new TabPage("5 · Rule Pack & Weekly Scan");
+            TabPage page = new TabPage(I18n.T("5 · Rule Pack & Weekly Scan"));
             TableLayoutPanel root = PanelUi.Rows(74, 30, 42, 118, 42, 42, 42, 0, 42, 28);
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / THREAT TRIAGE",
-                "Rule Pack Catalog, Import & Weekly Scheduled Scan",
+                I18n.T("SECURITY / THREAT TRIAGE"),
+                I18n.T("Rule Pack Catalog, Import & Weekly Scheduled Scan"),
                 "Download a curated pack (SHA-256 verified, compile-checked, previous version backed up), " +
                 "import a local pack, enable/disable packs, and schedule a weekly Downloads + Startup scan."), 0, 0);
 
@@ -1085,35 +1085,35 @@ namespace Optimizer {
                                "documented-only entries explain why they are not offered.");
             catalogBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Catalog", 9.5f, Typography.Weight.Regular, true),
+                PanelUi.Label(I18n.T("Catalog"), 9.5f, Typography.Weight.Regular, true),
                 _catalogCombo,
-                Tip(PanelUi.Button("Download Catalog Pack…", 195, ButtonKind.Primary, DownloadCatalogPack),
+                Tip(PanelUi.Button(I18n.T("Download Catalog Pack…"), 195, ButtonKind.Primary, DownloadCatalogPack),
                     "Asks for confirmation with source and license first. The exact release tag and SHA-256 " +
                     "come from the GitHub API; unverified packs are refused. Rules must compile before installing."),
-                Tip(PanelUi.Button("Open Source Page", 150, ButtonKind.Subtle, OpenCatalogSource),
+                Tip(PanelUi.Button(I18n.T("Open Source Page"), 150, ButtonKind.Subtle, OpenCatalogSource),
                     "Opens the selected pack's project page in your browser so you can check the source and license.")
             });
             root.Controls.Add(catalogBar, 0, 2);
 
             _lvPacks = PanelUi.ListView(
-                new[] { "Installed Pack", "Version", "State", "Rule Files", "Source / License" },
+                new[] { I18n.T("Installed Pack"), I18n.T("Version"), I18n.T("State"), I18n.T("Rule Files"), I18n.T("Source / License") },
                 new[] { 300, 170, 100, 90, 520 });
             root.Controls.Add(_lvPacks, 0, 3);
 
             FlowLayoutPanel packActionsBar = PanelUi.Toolbar();
             packActionsBar.Controls.AddRange(new Control[]
             {
-                Tip(PanelUi.Button("Enable Selected Pack", 175, ButtonKind.Standard,
+                Tip(PanelUi.Button(I18n.T("Enable Selected Pack"), 175, ButtonKind.Standard,
                         () => SetSelectedPackEnabled(true)),
                     "Compile-checks the pack with the enabled rules, then makes its rules visible to manual and scheduled scans. " +
                     "Enabling a YARA Forge tier disables the other tiers because they overlap."),
-                Tip(PanelUi.Button("Disable Selected Pack", 180, ButtonKind.Standard,
+                Tip(PanelUi.Button(I18n.T("Disable Selected Pack"), 180, ButtonKind.Standard,
                         () => SetSelectedPackEnabled(false)),
                     "Renames the pack's rules to *.disabled so manual and scheduled scans no longer use them. Nothing is deleted."),
-                Tip(PanelUi.Button("Rollback Previous Version…", 215, ButtonKind.Standard, RollbackSelectedPack),
+                Tip(PanelUi.Button(I18n.T("Rollback Previous Version…"), 215, ButtonKind.Standard, RollbackSelectedPack),
                     "Restores the previous version of the selected pack (backed up automatically before each update). " +
                     "The current version is backed up first, so this can be undone."),
-                Tip(PanelUi.Button("Refresh Packs", 125, ButtonKind.Subtle, RefreshPackStatus),
+                Tip(PanelUi.Button(I18n.T("Refresh Packs"), 125, ButtonKind.Subtle, RefreshPackStatus),
                     "Reloads the installed-pack list from rules\\packs\\.")
             });
             root.Controls.Add(packActionsBar, 0, 4);
@@ -1121,14 +1121,14 @@ namespace Optimizer {
             FlowLayoutPanel packBar = PanelUi.Toolbar();
             packBar.Controls.AddRange(new Control[]
             {
-                Tip(PanelUi.Button("Import Pack ZIP…", 150, ButtonKind.Standard, ImportPackZip),
+                Tip(PanelUi.Button(I18n.T("Import Pack ZIP…"), 150, ButtonKind.Standard, ImportPackZip),
                     "Imports a local rule-pack ZIP into rules\\packs\\. A manifest.json, when present, is hash-verified; " +
                     "community packs without one are compile-checked and their file hashes recorded. Manual rules are not touched."),
-                Tip(PanelUi.Button("Import Pack Folder…", 170, ButtonKind.Standard, ImportPackFolder),
+                Tip(PanelUi.Button(I18n.T("Import Pack Folder…"), 170, ButtonKind.Standard, ImportPackFolder),
                     "Same verified import, from a folder instead of a ZIP."),
-                Tip(PanelUi.Button("Legacy Rules Rollback…", 185, ButtonKind.Subtle, RollbackLegacyRules),
+                Tip(PanelUi.Button(I18n.T("Legacy Rules Rollback…"), 185, ButtonKind.Subtle, RollbackLegacyRules),
                     "Only for backups made by the old whole-rules import. New packs roll back per pack above."),
-                PanelUi.Label("Only import packs from sources you trust.", 9f, Typography.Weight.Regular, true)
+                PanelUi.Label(I18n.T("Only import packs from sources you trust."), 9f, Typography.Weight.Regular, true)
             });
             root.Controls.Add(packBar, 0, 5);
 
@@ -1151,23 +1151,23 @@ namespace Optimizer {
                               "discarded if the hash does not match exactly.");
             urlBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("HTTPS ZIP URL", 9.5f, Typography.Weight.Regular, true), _packUrlBox,
-                PanelUi.Label("Expected SHA-256", 9.5f, Typography.Weight.Regular, true), _packHashBox,
-                Tip(PanelUi.Button("Download & Import…", 175, ButtonKind.Standard, DownloadPack),
+                PanelUi.Label(I18n.T("HTTPS ZIP URL"), 9.5f, Typography.Weight.Regular, true), _packUrlBox,
+                PanelUi.Label(I18n.T("Expected SHA-256"), 9.5f, Typography.Weight.Regular, true), _packHashBox,
+                Tip(PanelUi.Button(I18n.T("Download & Import…"), 175, ButtonKind.Standard, DownloadPack),
                     "Downloads the ZIP, verifies its SHA-256, then runs the same verified pack import.")
             });
             root.Controls.Add(urlBar, 0, 6);
 
             _packLog = PanelUi.LogBox(
-                "Packs install side by side under rules\\packs\\<pack-id>\\ with a generated pack.json " +
+                I18n.T("Packs install side by side under rules\\packs\\<pack-id>\\ with a generated pack.json " +
                 "(source, license, version, ZIP and per-file SHA-256). Executable/script payloads and unsafe " +
                 "ZIP paths are rejected; rules must compile before installing. Backups of previous pack " +
-                "versions stay on this PC only, under %APPDATA%.");
+                "versions stay on this PC only, under %APPDATA%."));
             root.Controls.Add(_packLog, 0, 7);
 
             FlowLayoutPanel scheduleBar = PanelUi.Toolbar();
             _scanDayCombo = PanelUi.Combo(
-                new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }, 0, 130);
+                new[] { I18n.T("Monday"), I18n.T("Tuesday"), I18n.T("Wednesday"), I18n.T("Thursday"), I18n.T("Friday"), I18n.T("Saturday"), I18n.T("Sunday") }, 0, 130);
             _scanTimePicker = new DateTimePicker
             {
                 Format = DateTimePickerFormat.Time,
@@ -1181,21 +1181,21 @@ namespace Optimizer {
             Tip(_scanTimePicker, "Time of day (24-hour) for the automatic scan.");
             scheduleBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Weekly scan every", 9.5f, Typography.Weight.Regular, true),
+                PanelUi.Label(I18n.T("Weekly scan every"), 9.5f, Typography.Weight.Regular, true),
                 _scanDayCombo, _scanTimePicker,
-                Tip(PanelUi.Button("Create Weekly Scan…", 185, ButtonKind.Primary, CreateWeeklyScan),
+                Tip(PanelUi.Button(I18n.T("Create Weekly Scan…"), 185, ButtonKind.Primary, CreateWeeklyScan),
                     "Registers a Windows Task Scheduler task that scans Downloads + Startup folders weekly. " +
                     "It runs only while you are logged on and stores no password."),
-                Tip(PanelUi.Button("Remove Weekly Scan…", 185, ButtonKind.Standard, RemoveWeeklyScan),
+                Tip(PanelUi.Button(I18n.T("Remove Weekly Scan…"), 185, ButtonKind.Standard, RemoveWeeklyScan),
                     "Removes the weekly scan task. Manual scans keep working."),
-                Tip(PanelUi.Button("Check Status", 120, ButtonKind.Subtle, CheckWeeklyScanStatus),
+                Tip(PanelUi.Button(I18n.T("Check Status"), 120, ButtonKind.Subtle, CheckWeeklyScanStatus),
                     "Asks Task Scheduler whether the weekly scan task exists.")
             });
             root.Controls.Add(scheduleBar, 0, 8);
 
             _scheduleStatus = PanelUi.Label(
-                "Weekly scan results are saved under %APPDATA%\\AIO_Tools_ITHelpdesk\\yara-scans; " +
-                "a summary is dispatched to enabled channels only when there are matches or errors.",
+                I18n.T("Weekly scan results are saved under %APPDATA%\\AIO_Tools_ITHelpdesk\\yara-scans; " +
+                "a summary is dispatched to enabled channels only when there are matches or errors."),
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_scheduleStatus, 0, 9);
             page.Controls.Add(root);
@@ -1236,8 +1236,8 @@ namespace Optimizer {
             _enginePath = YaraScannerHelper.LocateEngine(preferred);
             if (_enginePath == null)
             {
-                _engineStatus.Text = "yara64.exe not found. Download the official release, then place yara64.exe " +
-                                     "next to the AIO_Helpdesk_Tools executable (or in tools\\) and press Auto-Locate.";
+                _engineStatus.Text = I18n.T("yara64.exe not found. Download the official release, then place yara64.exe " +
+                                     "next to the AIO_Helpdesk_Tools executable (or in tools\\) and press Auto-Locate.");
                 return;
             }
             _enginePathBox.Text = _enginePath;

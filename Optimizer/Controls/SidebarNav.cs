@@ -106,16 +106,15 @@ namespace Optimizer {
 
         static string ModuleGroupLabel(ModuleKind kind)
         {
-            bool vn = OptionsHelper.CurrentOptions != null && OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
             switch (kind)
             {
-                case ModuleKind.Overview: return vn ? "TỔNG QUAN" : "OVERVIEW";
-                case ModuleKind.Hardening: return vn ? "HỆ THỐNG & TỐI ƯU" : "SYSTEM & HARDENING";
-                case ModuleKind.Security: return vn ? "BẢO MẬT & KIỂM TRA" : "SECURITY & AUDIT";
-                case ModuleKind.Monitoring: return vn ? "MẠNG & PHẦN CỨNG" : "NETWORK & HARDWARE";
-                case ModuleKind.Maintenance: return vn ? "ỨNG DỤNG & BẢO TRÌ" : "APPS & MAINTENANCE";
-                case ModuleKind.Utilities: return vn ? "TIỆN ÍCH & CÔNG CỤ" : "UTILITIES & TOOLS";
-                case ModuleKind.Reporting: return vn ? "BÁO CÁO & CẤU HÌNH" : "REPORTING & CONFIG";
+                case ModuleKind.Overview: return I18n.Pick("OVERVIEW", "TỔNG QUAN");
+                case ModuleKind.Hardening: return I18n.Pick("SYSTEM & HARDENING", "HỆ THỐNG & TỐI ƯU");
+                case ModuleKind.Security: return I18n.Pick("SECURITY & AUDIT", "BẢO MẬT & KIỂM TRA");
+                case ModuleKind.Monitoring: return I18n.Pick("NETWORK & HARDWARE", "MẠNG & PHẦN CỨNG");
+                case ModuleKind.Maintenance: return I18n.Pick("APPS & MAINTENANCE", "ỨNG DỤNG & BẢO TRÌ");
+                case ModuleKind.Utilities: return I18n.Pick("UTILITIES & TOOLS", "TIỆN ÍCH & CÔNG CỤ");
+                case ModuleKind.Reporting: return I18n.Pick("REPORTING & CONFIG", "BÁO CÁO & CẤU HÌNH");
                 default: return "SYSTEM";
             }
         }

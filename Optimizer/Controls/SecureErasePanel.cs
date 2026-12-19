@@ -86,13 +86,13 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 0, 30);
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / SECURE ERASE (NIST SP 800-88)",
-                "Secure Erase / Media Sanitization",
-                "Clear is implemented for files/free space. Purge and Destroy are guidance only - never one-click."), 0, 0);
+                I18n.T("SECURITY / SECURE ERASE (NIST SP 800-88)"),
+                I18n.T("Secure Erase / Media Sanitization"),
+                I18n.T("Clear is implemented for files/free space. Purge and Destroy are guidance only - never one-click.")), 0, 0);
             _tabs = PanelUi.Tabs(BuildDecideTab(), BuildFileTab(), BuildFreeSpaceTab(),
                 BuildGuidanceTab(), BuildCertificatesTab());
             root.Controls.Add(_tabs, 0, 1);
-            _status = PanelUi.Label("Ready. Start with tab 1 (Decide). Nothing is erased without preview + typed confirmation.",
+            _status = PanelUi.Label(I18n.T("Ready. Start with tab 1 (Decide). Nothing is erased without preview + typed confirmation."),
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 2);
             Controls.Add(root);
@@ -115,7 +115,7 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         void Hover(Control control, string english, string vietnamese)
         {
@@ -136,7 +136,7 @@ namespace Optimizer {
         // ------------------------------------------------------------------
         TabPage BuildDecideTab()
         {
-            TabPage page = new TabPage("1 · Decide");
+            TabPage page = new TabPage(I18n.T("1 · Decide"));
             TableLayoutPanel root = PanelUi.Rows(92, 150, 46, 0);
             root.Controls.Add(Explain(L(
                 "BEGINNER WARNINGS: back up first and verify the backup; erased data cannot be recovered; " +
@@ -149,7 +149,7 @@ namespace Optimizer {
                 "các nhóm Clear/Purge/Destroy vẫn giữ nguyên.")), 0, 0);
 
             PanelUi.BufferedListView list = PanelUi.ListView(
-                new[] { "Class", L("Meaning", "Ý nghĩa"), L("In this app", "Trong ứng dụng này") },
+                new[] { I18n.T("Class"), L("Meaning", "Ý nghĩa"), L("In this app", "Trong ứng dụng này") },
                 new[] { 110, 760, 300 });
             AddClassRow(list, "Clear",
                 "Logical overwrite via standard read/write; protects against simple recovery tools. Media stays usable.",
@@ -166,19 +166,19 @@ namespace Optimizer {
             root.Controls.Add(list, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            bar.Controls.Add(PanelUi.Label("Media:", 9.5f, Typography.Weight.Regular, true));
-            _mediaCombo = PanelUi.Combo(new[] { "HDD", "SSD", "NVMe", "USB" }, 0, 110);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Media:"), 9.5f, Typography.Weight.Regular, true));
+            _mediaCombo = PanelUi.Combo(new[] { I18n.T("HDD"), I18n.T("SSD"), I18n.T("NVMe"), I18n.T("USB") }, 0, 110);
             bar.Controls.Add(_mediaCombo);
-            bar.Controls.Add(PanelUi.Label("Reuse/transfer?", 9.5f, Typography.Weight.Regular, true));
-            _reuseCombo = PanelUi.Combo(new[] { "Yes - reuse/transfer", "No - dispose" }, 0, 190);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Reuse/transfer?"), 9.5f, Typography.Weight.Regular, true));
+            _reuseCombo = PanelUi.Combo(new[] { I18n.T("Yes - reuse/transfer"), I18n.T("No - dispose") }, 0, 190);
             bar.Controls.Add(_reuseCombo);
-            bar.Controls.Add(PanelUi.Label("Sensitive?", 9.5f, Typography.Weight.Regular, true));
-            _sensitiveCombo = PanelUi.Combo(new[] { "Low sensitivity", "Sensitive" }, 0, 160);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Sensitive?"), 9.5f, Typography.Weight.Regular, true));
+            _sensitiveCombo = PanelUi.Combo(new[] { I18n.T("Low sensitivity"), I18n.T("Sensitive") }, 0, 160);
             bar.Controls.Add(_sensitiveCombo);
-            bar.Controls.Add(PanelUi.Label("Drive works?", 9.5f, Typography.Weight.Regular, true));
-            _workingCombo = PanelUi.Combo(new[] { "Yes - detected", "No - dead/undetected" }, 0, 190);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Drive works?"), 9.5f, Typography.Weight.Regular, true));
+            _workingCombo = PanelUi.Combo(new[] { I18n.T("Yes - detected"), I18n.T("No - dead/undetected") }, 0, 190);
             bar.Controls.Add(_workingCombo);
-            FluentButton recommendBtn = PanelUi.Button("Recommend", 150, ButtonKind.Primary, Recommend);
+            FluentButton recommendBtn = PanelUi.Button(I18n.T("Recommend"), 150, ButtonKind.Primary, Recommend);
             Hover(recommendBtn,
                 "Shows a Clear/Purge/Destroy recommendation from your four answers. It erases nothing.",
                 "Hiển thị khuyến nghị Clear/Purge/Destroy từ 4 lựa chọn. Không xóa gì cả.");
@@ -186,10 +186,10 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 2);
 
             _recommendBox = PanelUi.LogBox(
-                "Answer the four questions, then Recommend.\r\n" +
+                I18n.T("Answer the four questions, then Recommend.\r\n" +
                 "Media advice: HDD - Clear overwrite is meaningful, Purge for sensitive transfer. " +
                 "SSD/NVMe - prefer manufacturer/BIOS Purge; file overwrite is weakened by wear-leveling. " +
-                "USB flash - Purge support varies; Destroy is often the honest option for sensitive sticks.");
+                "USB flash - Purge support varies; Destroy is often the honest option for sensitive sticks."));
             root.Controls.Add(_recommendBox, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -218,7 +218,7 @@ namespace Optimizer {
         // ------------------------------------------------------------------
         TabPage BuildFileTab()
         {
-            TabPage page = new TabPage("2 · File/Folder Clear");
+            TabPage page = new TabPage(I18n.T("2 · File/Folder Clear"));
             TableLayoutPanel root = PanelUi.Rows(84, 46, 46, 92, 84, 26, 46, 0);
             root.Controls.Add(Explain(L(
                 "IMPLEMENTED (Clear): overwrite file content (1 pass is the NIST-documented Clear technique for " +
@@ -234,9 +234,9 @@ namespace Optimizer {
             FlowLayoutPanel pathBar = PanelUi.Toolbar();
             _targetPathBox = PathBox(520);
             pathBar.Controls.Add(_targetPathBox);
-            FluentButton browseFile = PanelUi.Button("Browse file…", 140, ButtonKind.Standard, BrowseFile);
-            FluentButton browseFolder = PanelUi.Button("Browse folder…", 160, ButtonKind.Standard, BrowseFolder);
-            FluentButton previewBtn = PanelUi.Button("Preview (read-only)", 190, ButtonKind.Primary, PreviewTarget);
+            FluentButton browseFile = PanelUi.Button(I18n.T("Browse file…"), 140, ButtonKind.Standard, BrowseFile);
+            FluentButton browseFolder = PanelUi.Button(I18n.T("Browse folder…"), 160, ButtonKind.Standard, BrowseFolder);
+            FluentButton previewBtn = PanelUi.Button(I18n.T("Preview (read-only)"), 190, ButtonKind.Primary, PreviewTarget);
             Hover(previewBtn,
                 "Counts files/bytes and checks protected paths. Read-only; erases nothing.",
                 "Đếm file/dung lượng và kiểm tra đường dẫn bảo vệ. Chỉ đọc; không xóa gì.");
@@ -246,23 +246,23 @@ namespace Optimizer {
             root.Controls.Add(pathBar, 0, 1);
 
             FlowLayoutPanel optBar = PanelUi.Toolbar();
-            optBar.Controls.Add(PanelUi.Label("Passes:", 9.5f, Typography.Weight.Regular, true));
-            _passesCombo = PanelUi.Combo(new[] { "1 pass (NIST Clear)", "3 passes (slower, more wear)" }, 0, 280);
+            optBar.Controls.Add(PanelUi.Label(I18n.T("Passes:"), 9.5f, Typography.Weight.Regular, true));
+            _passesCombo = PanelUi.Combo(new[] { I18n.T("1 pass (NIST Clear)"), I18n.T("3 passes (slower, more wear)") }, 0, 280);
             optBar.Controls.Add(_passesCombo);
-            optBar.Controls.Add(PanelUi.Label("Pattern:", 9.5f, Typography.Weight.Regular, true));
-            _patternCombo = PanelUi.Combo(new[] { "Fixed zeros", "Random" }, 0, 160);
+            optBar.Controls.Add(PanelUi.Label(I18n.T("Pattern:"), 9.5f, Typography.Weight.Regular, true));
+            _patternCombo = PanelUi.Combo(new[] { I18n.T("Fixed zeros"), I18n.T("Random") }, 0, 160);
             optBar.Controls.Add(_patternCombo);
             root.Controls.Add(optBar, 0, 2);
 
-            _previewBox = PanelUi.LogBox("Preview will show exact file count and total size before anything can be erased.");
+            _previewBox = PanelUi.LogBox(I18n.T("Preview will show exact file count and total size before anything can be erased."));
             root.Controls.Add(_previewBox, 0, 3);
 
             FlowLayoutPanel confirmBar = PanelUi.Toolbar();
             _ackCheck = PanelUi.Check(
-                "I backed up what I need, this is not under legal hold, and recovery will be impossible.", false);
+                I18n.T("I backed up what I need, this is not under legal hold, and recovery will be impossible."), false);
             _ackCheck.CheckedChanged += (s, e) => UpdateEraseEnabled();
             confirmBar.Controls.Add(_ackCheck);
-            _typedHint = PanelUi.Label("Type confirmation after Preview.", 9.5f, Typography.Weight.Regular, true);
+            _typedHint = PanelUi.Label(I18n.T("Type confirmation after Preview."), 9.5f, Typography.Weight.Regular, true);
             confirmBar.Controls.Add(_typedHint);
             _typedBox = PathBox(180);
             _typedBox.TextChanged += (s, e) => UpdateEraseEnabled();
@@ -273,18 +273,18 @@ namespace Optimizer {
             root.Controls.Add(_progress, 0, 5);
 
             FlowLayoutPanel actionBar = PanelUi.Toolbar();
-            _eraseBtn = PanelUi.Button("Erase previewed files…", 240, ButtonKind.Primary, ErasePreviewed);
+            _eraseBtn = PanelUi.Button(I18n.T("Erase previewed files…"), 240, ButtonKind.Primary, ErasePreviewed);
             _eraseBtn.Enabled = false;
             Hover(_eraseBtn,
                 "Overwrites then deletes ONLY the previewed files, after two more confirmations. Irreversible.",
                 "Ghi đè rồi xóa CHỈ các file đã preview, sau hai lần xác nhận nữa. Không thể hoàn tác.");
-            _cancelBtn = PanelUi.Button("Cancel", 120, ButtonKind.Standard, CancelCurrent);
+            _cancelBtn = PanelUi.Button(I18n.T("Cancel"), 120, ButtonKind.Standard, CancelCurrent);
             _cancelBtn.Enabled = false;
             actionBar.Controls.Add(_eraseBtn);
             actionBar.Controls.Add(_cancelBtn);
             root.Controls.Add(actionBar, 0, 6);
 
-            _eraseLog = PanelUi.LogBox("Erase log and certificate paths will appear here.");
+            _eraseLog = PanelUi.LogBox(I18n.T("Erase log and certificate paths will appear here."));
             root.Controls.Add(_eraseLog, 0, 7);
             page.Controls.Add(root);
             return page;
@@ -426,7 +426,7 @@ namespace Optimizer {
         // ------------------------------------------------------------------
         TabPage BuildFreeSpaceTab()
         {
-            TabPage page = new TabPage("3 · Free-Space Wipe");
+            TabPage page = new TabPage(I18n.T("3 · Free-Space Wipe"));
             TableLayoutPanel root = PanelUi.Rows(84, 46, 92, 84, 26, 46, 0);
             root.Controls.Add(Explain(L(
                 "IMPLEMENTED with bounds: fills a new private subfolder on a NON-system drive with pattern files " +
@@ -441,25 +441,25 @@ namespace Optimizer {
             FlowLayoutPanel pathBar = PanelUi.Toolbar();
             _freeFolderBox = PathBox(520);
             pathBar.Controls.Add(_freeFolderBox);
-            FluentButton browse = PanelUi.Button("Browse folder…", 160, ButtonKind.Standard, BrowseFreeFolder);
-            FluentButton previewBtn = PanelUi.Button("Preview (read-only)", 190, ButtonKind.Primary, PreviewFreeSpace);
+            FluentButton browse = PanelUi.Button(I18n.T("Browse folder…"), 160, ButtonKind.Standard, BrowseFreeFolder);
+            FluentButton previewBtn = PanelUi.Button(I18n.T("Preview (read-only)"), 190, ButtonKind.Primary, PreviewFreeSpace);
             pathBar.Controls.Add(browse);
             pathBar.Controls.Add(previewBtn);
-            pathBar.Controls.Add(PanelUi.Label("Pattern:", 9.5f, Typography.Weight.Regular, true));
-            _freePatternCombo = PanelUi.Combo(new[] { "Fixed zeros", "Random" }, 0, 160);
+            pathBar.Controls.Add(PanelUi.Label(I18n.T("Pattern:"), 9.5f, Typography.Weight.Regular, true));
+            _freePatternCombo = PanelUi.Combo(new[] { I18n.T("Fixed zeros"), I18n.T("Random") }, 0, 160);
             pathBar.Controls.Add(_freePatternCombo);
             root.Controls.Add(pathBar, 0, 1);
 
             _freePreviewBox = PanelUi.LogBox(
-                "Pick a folder on a non-system drive, then Preview. Preview shows available space, reserve kept free, and bytes to write.");
+                I18n.T("Pick a folder on a non-system drive, then Preview. Preview shows available space, reserve kept free, and bytes to write."));
             root.Controls.Add(_freePreviewBox, 0, 2);
 
             FlowLayoutPanel confirmBar = PanelUi.Toolbar();
             _freeAckCheck = PanelUi.Check(
-                "I understand this fills free space, adds SSD wear, and is Clear-level only.", false);
+                I18n.T("I understand this fills free space, adds SSD wear, and is Clear-level only."), false);
             _freeAckCheck.CheckedChanged += (s, e) => UpdateWipeEnabled();
             confirmBar.Controls.Add(_freeAckCheck);
-            _freeTypedHint = PanelUi.Label("Type confirmation after Preview.", 9.5f, Typography.Weight.Regular, true);
+            _freeTypedHint = PanelUi.Label(I18n.T("Type confirmation after Preview."), 9.5f, Typography.Weight.Regular, true);
             confirmBar.Controls.Add(_freeTypedHint);
             _freeTypedBox = PathBox(180);
             _freeTypedBox.TextChanged += (s, e) => UpdateWipeEnabled();
@@ -470,18 +470,18 @@ namespace Optimizer {
             root.Controls.Add(_freeProgress, 0, 4);
 
             FlowLayoutPanel actionBar = PanelUi.Toolbar();
-            _wipeBtn = PanelUi.Button("Wipe free space…", 220, ButtonKind.Primary, WipeFreeSpace);
+            _wipeBtn = PanelUi.Button(I18n.T("Wipe free space…"), 220, ButtonKind.Primary, WipeFreeSpace);
             _wipeBtn.Enabled = false;
             Hover(_wipeBtn,
                 "Writes pattern filler files up to the previewed target, then deletes them. Two confirmations follow.",
                 "Ghi file lấp theo mẫu tới mức đã preview rồi xóa chúng. Sẽ có hai lần xác nhận.");
-            _freeCancelBtn = PanelUi.Button("Cancel", 120, ButtonKind.Standard, CancelCurrent);
+            _freeCancelBtn = PanelUi.Button(I18n.T("Cancel"), 120, ButtonKind.Standard, CancelCurrent);
             _freeCancelBtn.Enabled = false;
             actionBar.Controls.Add(_wipeBtn);
             actionBar.Controls.Add(_freeCancelBtn);
             root.Controls.Add(actionBar, 0, 5);
 
-            _freeLog = PanelUi.LogBox("Free-space wipe log and certificate paths will appear here.");
+            _freeLog = PanelUi.LogBox(I18n.T("Free-space wipe log and certificate paths will appear here."));
             root.Controls.Add(_freeLog, 0, 6);
             page.Controls.Add(root);
             return page;
@@ -595,7 +595,7 @@ namespace Optimizer {
         // ------------------------------------------------------------------
         TabPage BuildGuidanceTab()
         {
-            TabPage page = new TabPage("4 · Purge/Destroy Guidance");
+            TabPage page = new TabPage(I18n.T("4 · Purge/Destroy Guidance"));
             TableLayoutPanel root = PanelUi.Rows(0, 210);
             TextBox guidance = PanelUi.LogBox(GuidanceText());
             guidance.Font = Typography.Get(10f, Typography.Weight.Regular);
@@ -606,28 +606,28 @@ namespace Optimizer {
                 "Operator-attested record (for Purge/Destroy done OUTSIDE this app): saved as a certificate " +
                 "clearly marked NOT executed/verified by this app."), 0, 0);
             FlowLayoutPanel row1 = PanelUi.Toolbar();
-            row1.Controls.Add(PanelUi.Label("Class:", 9.5f, Typography.Weight.Regular, true));
-            _attestClassCombo = PanelUi.Combo(new[] { "Purge", "Destroy" }, 0, 130);
+            row1.Controls.Add(PanelUi.Label(I18n.T("Class:"), 9.5f, Typography.Weight.Regular, true));
+            _attestClassCombo = PanelUi.Combo(new[] { I18n.T("Purge"), I18n.T("Destroy") }, 0, 130);
             row1.Controls.Add(_attestClassCombo);
-            row1.Controls.Add(PanelUi.Label("Media (model/size):", 9.5f, Typography.Weight.Regular, true));
+            row1.Controls.Add(PanelUi.Label(I18n.T("Media (model/size):"), 9.5f, Typography.Weight.Regular, true));
             _attestMediaBox = PathBox(300);
             row1.Controls.Add(_attestMediaBox);
-            row1.Controls.Add(PanelUi.Label("Serial:", 9.5f, Typography.Weight.Regular, true));
+            row1.Controls.Add(PanelUi.Label(I18n.T("Serial:"), 9.5f, Typography.Weight.Regular, true));
             _attestSerialBox = PathBox(220);
             row1.Controls.Add(_attestSerialBox);
             attest.Controls.Add(row1, 0, 1);
             FlowLayoutPanel row2 = PanelUi.Toolbar();
-            row2.Controls.Add(PanelUi.Label("Method/tool:", 9.5f, Typography.Weight.Regular, true));
+            row2.Controls.Add(PanelUi.Label(I18n.T("Method/tool:"), 9.5f, Typography.Weight.Regular, true));
             _attestMethodBox = PathBox(520);
             row2.Controls.Add(_attestMethodBox);
             attest.Controls.Add(row2, 0, 2);
             FlowLayoutPanel row3 = PanelUi.Toolbar();
-            row3.Controls.Add(PanelUi.Label("Verification:", 9.5f, Typography.Weight.Regular, true));
+            row3.Controls.Add(PanelUi.Label(I18n.T("Verification:"), 9.5f, Typography.Weight.Regular, true));
             _attestVerifyBox = PathBox(520);
             row3.Controls.Add(_attestVerifyBox);
             attest.Controls.Add(row3, 0, 3);
             FlowLayoutPanel row4 = PanelUi.Toolbar();
-            FluentButton createBtn = PanelUi.Button("Create attested record…", 260, ButtonKind.Primary, CreateAttested);
+            FluentButton createBtn = PanelUi.Button(I18n.T("Create attested record…"), 260, ButtonKind.Primary, CreateAttested);
             Hover(createBtn,
                 "Saves a certificate stating YOU performed this outside the app. It does not erase anything.",
                 "Lưu chứng nhận ghi rõ BẠN đã thực hiện ngoài ứng dụng. Không xóa gì cả.");
@@ -693,7 +693,7 @@ namespace Optimizer {
             string verify = (_attestVerifyBox.Text ?? string.Empty).Trim();
             if (media.Length == 0 || method.Length == 0)
             {
-                FluentMessageBox.Show("Enter at least the media (model/size) and the method/tool used.",
+                FluentMessageBox.Show(I18n.T("Enter at least the media (model/size) and the method/tool used."),
                     "Attested record", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -716,7 +716,7 @@ namespace Optimizer {
         // ------------------------------------------------------------------
         TabPage BuildCertificatesTab()
         {
-            TabPage page = new TabPage("5 · Records");
+            TabPage page = new TabPage(I18n.T("5 · Records"));
             TableLayoutPanel root = PanelUi.Rows(64, 46, 0, 0);
             root.Controls.Add(Explain(L(
                 "Every executed Clear/free-space wipe and every attested Purge/Destroy saves a sanitization " +
@@ -726,13 +726,13 @@ namespace Optimizer {
                 "sanitization (JSON + TXT + HTML, kèm SHA-256 của hồ sơ) trong %APPDATA%\\AIO_Tools_ITHelpdesk\\" +
                 "secure-erase, cộng một dòng audit trong lịch sử Restore & Undo. Xuất bản sao cho ticket.")), 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton refreshBtn = PanelUi.Button("Refresh", 130, ButtonKind.Primary, RefreshRecords);
-            FluentButton openBtn = PanelUi.Button("Open folder", 150, ButtonKind.Standard, OpenRecordFolder);
-            FluentButton exportHtml = PanelUi.Button("Export HTML…", 160, ButtonKind.Standard,
+            FluentButton refreshBtn = PanelUi.Button(I18n.T("Refresh"), 130, ButtonKind.Primary, RefreshRecords);
+            FluentButton openBtn = PanelUi.Button(I18n.T("Open folder"), 150, ButtonKind.Standard, OpenRecordFolder);
+            FluentButton exportHtml = PanelUi.Button(I18n.T("Export HTML…"), 160, ButtonKind.Standard,
                 () => ExportSelected(".html"));
-            FluentButton exportTxt = PanelUi.Button("Export TXT…", 150, ButtonKind.Standard,
+            FluentButton exportTxt = PanelUi.Button(I18n.T("Export TXT…"), 150, ButtonKind.Standard,
                 () => ExportSelected(".txt"));
-            FluentButton exportJson = PanelUi.Button("Export JSON…", 160, ButtonKind.Standard,
+            FluentButton exportJson = PanelUi.Button(I18n.T("Export JSON…"), 160, ButtonKind.Standard,
                 () => ExportSelected(".json"));
             bar.Controls.Add(refreshBtn);
             bar.Controls.Add(openBtn);
@@ -740,10 +740,10 @@ namespace Optimizer {
             bar.Controls.Add(exportTxt);
             bar.Controls.Add(exportJson);
             root.Controls.Add(bar, 0, 1);
-            _recordList = PanelUi.ListView(new[] { "Record file", "Full path" }, new[] { 420, 760 });
+            _recordList = PanelUi.ListView(new[] { I18n.T("Record file"), I18n.T("Full path") }, new[] { 420, 760 });
             _recordList.SelectedIndexChanged += (s, e) => ShowSelectedRecord();
             root.Controls.Add(_recordList, 0, 2);
-            _recordPreview = PanelUi.LogBox("Select a record to preview it. Refresh after an erase/wipe/attested record.");
+            _recordPreview = PanelUi.LogBox(I18n.T("Select a record to preview it. Refresh after an erase/wipe/attested record."));
             root.Controls.Add(_recordPreview, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -804,7 +804,7 @@ namespace Optimizer {
             string txtPath = SelectedRecordPath();
             if (txtPath == null)
             {
-                FluentMessageBox.Show("Select a record first.", "Records",
+                FluentMessageBox.Show(I18n.T("Select a record first."), "Records",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }

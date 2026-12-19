@@ -72,21 +72,21 @@ namespace Optimizer {
                   "Kiểm tra chỉ đọc trước, xác nhận trước mọi thay đổi, rồi kiểm chứng và thu thập bằng chứng.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _startBtn = PanelUi.Button("Start Playbook (read-only checks first)", 340,
+            _startBtn = PanelUi.Button(I18n.T("Start Playbook (read-only checks first)"), 340,
                 ButtonKind.Primary, StartPlaybook);
-            _openToolBtn = PanelUi.Button("Open Linked Tool", 170, ButtonKind.Standard,
+            _openToolBtn = PanelUi.Button(I18n.T("Open Linked Tool"), 170, ButtonKind.Standard,
                 OpenLinkedTool);
-            _doneBtn = PanelUi.Button("Mark Step Done", 150, ButtonKind.Standard,
+            _doneBtn = PanelUi.Button(I18n.T("Mark Step Done"), 150, ButtonKind.Standard,
                 () => MarkStep(true));
-            _skipBtn = PanelUi.Button("Skip Step", 110, ButtonKind.Subtle,
+            _skipBtn = PanelUi.Button(I18n.T("Skip Step"), 110, ButtonKind.Subtle,
                 () => MarkStep(false));
-            _verifyBtn = PanelUi.Button("Verify Result", 140, ButtonKind.Standard,
+            _verifyBtn = PanelUi.Button(I18n.T("Verify Result"), 140, ButtonKind.Standard,
                 VerifyResult);
-            _rollbackBtn = PanelUi.Button("Rollback Guidance", 180, ButtonKind.Subtle,
+            _rollbackBtn = PanelUi.Button(I18n.T("Rollback Guidance"), 180, ButtonKind.Subtle,
                 RollbackGuidance);
-            _finishBtn = PanelUi.Button("Finish Playbook", 160, ButtonKind.Standard,
+            _finishBtn = PanelUi.Button(I18n.T("Finish Playbook"), 160, ButtonKind.Standard,
                 FinishPlaybook);
-            _evidenceBtn = PanelUi.Button("Evidence / Report", 170, ButtonKind.Standard,
+            _evidenceBtn = PanelUi.Button(I18n.T("Evidence / Report"), 170, ButtonKind.Standard,
                 OpenEvidenceReport);
             Hover(_startBtn,
                 "What it does: starts the playbook with read-only checks.\nCaution: before the first change step you must confirm, and a verified restore point is created then.",
@@ -105,26 +105,26 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _playbookList = PanelUi.ListView(
-                new[] { "Playbook", "Symptom", "Steps" },
+                new[] { I18n.T("Playbook"), I18n.T("Symptom"), I18n.T("Steps") },
                 new[] { 320, 640, 80 });
             _playbookList.SelectedIndexChanged += (s, e) => OnPlaybookSelected();
             root.Controls.Add(_playbookList, 0, 2);
 
             _stepList = PanelUi.ListView(
-                new[] { "#", "Step", "Type", "Linked tool", "State" },
+                new[] { "#", I18n.T("Step"), I18n.T("Type"), I18n.T("Linked tool"), I18n.T("State") },
                 new[] { 50, 520, 130, 220, 140 });
             _stepList.SelectedIndexChanged += (s, e) => UpdateStepDetail();
             root.Controls.Add(_stepList, 0, 3);
 
             _detail = PanelUi.LogBox(
-                "Pick a playbook. Safety flow: read-only checks first -> confirm before " +
+                I18n.T("Pick a playbook. Safety flow: read-only checks first -> confirm before " +
                 "the first change (verified restore point then) -> one change at a time -> " +
                 "verify -> evidence/report -> rollback if verification fails. Every step is audit-logged. " +
                 "Restore-point limits: rolls back system files/registry/drivers, NOT personal " +
-                "files and not secure-erase/deleted data.");
+                "files and not secure-erase/deleted data."));
             root.Controls.Add(_detail, 0, 4);
 
-            _status = PanelUi.Label("Ready.", 9f, Typography.Weight.Regular, true);
+            _status = PanelUi.Label(I18n.T("Ready."), 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 5);
             Controls.Add(root);
         }
@@ -133,7 +133,7 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         void Hover(Control control, string english, string vietnamese)
         {

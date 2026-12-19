@@ -407,6 +407,7 @@
     <Compile Include="NetworkMonitor.cs" />
     <Compile Include="NetworkScanner.cs" />
     <Compile Include="OptimizeHelper.cs" />
+    <Compile Include="I18n.cs" />
     <Compile Include="OptionsHelper.cs" />
     <Compile Include="Theme\Palette.cs" />
     <Compile Include="Theme\ThemeManager.cs" />

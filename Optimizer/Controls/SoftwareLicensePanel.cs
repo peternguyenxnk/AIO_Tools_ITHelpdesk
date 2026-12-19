@@ -128,7 +128,7 @@ namespace Optimizer {
             _tabs = PanelUi.Tabs(BuildSoftwareTab(), BuildLicenseTab(),
                 BuildLicenseCommandsTab(), BuildUnusedTab());
             root.Controls.Add(_tabs, 0, 1);
-            _status = PanelUi.Label("Open this tab to load inventory.", 9f,
+            _status = PanelUi.Label(I18n.T("Open this tab to load inventory."), 9f,
                 Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 2);
             Controls.Add(root);
@@ -167,7 +167,7 @@ namespace Optimizer {
         }
         static string L(string english, string vietnamese)
         {
-            return Vn ? vietnamese : english;
+            return I18n.Pick(english, vietnamese);
         }
 
         void Hover(Control control, string english, string vietnamese)
@@ -184,7 +184,7 @@ namespace Optimizer {
 
         TabPage BuildSoftwareTab()
         {
-            TabPage page = new TabPage("1 · Installed Software");
+            TabPage page = new TabPage(I18n.T("1 · Installed Software"));
             TableLayoutPanel root = PanelUi.Rows(58, 42, 0, 72);
             root.Controls.Add(Explain(L(
                 "From the Windows Uninstall registry (HKLM/HKCU, 64-bit + 32-bit views). " +
@@ -195,9 +195,9 @@ namespace Optimizer {
                 "Xuất CSV không chứa khóa bản quyền.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton refreshBtn = PanelUi.Button("Refresh Inventory", 170,
+            FluentButton refreshBtn = PanelUi.Button(I18n.T("Refresh Inventory"), 170,
                 ButtonKind.Primary, RefreshAll);
-            FluentButton csvBtn = PanelUi.Button("Export CSV (no keys)", 190,
+            FluentButton csvBtn = PanelUi.Button(I18n.T("Export CSV (no keys)"), 190,
                 ButtonKind.Standard, ExportCsv);
             _searchBox = new TextBox
             {
@@ -206,7 +206,7 @@ namespace Optimizer {
                 Margin = new Padding(Draw.SI(8), Draw.SI(4), Draw.SI(8), Draw.SI(4))
             };
             _searchBox.TextChanged += (s, e) => RenderSoftware();
-            Label searchLabel = PanelUi.Label("Search:", Typography.LabelPt,
+            Label searchLabel = PanelUi.Label(I18n.T("Search:"), Typography.LabelPt,
                 Typography.Weight.Regular, false);
             Hover(csvBtn,
                 "What it does: saves name/version/publisher/date/size CSV.\nCaution: no keys are ever included.",
@@ -216,12 +216,12 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _softwareList = PanelUi.ListView(
-                new[] { "Name", "Version", "Publisher", "Installed", "Size", "Source" },
+                new[] { I18n.T("Name"), I18n.T("Version"), I18n.T("Publisher"), I18n.T("Installed"), I18n.T("Size"), I18n.T("Source") },
                 new[] { 340, 140, 220, 110, 110, 150 });
             _softwareList.SelectedIndexChanged += (s, e) => UpdateSoftwareDetail();
             root.Controls.Add(_softwareList, 0, 2);
 
-            _softwareDetail = PanelUi.LogBox("Select a row for detail and observation.");
+            _softwareDetail = PanelUi.LogBox(I18n.T("Select a row for detail and observation."));
             root.Controls.Add(_softwareDetail, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -353,9 +353,9 @@ namespace Optimizer {
                 "Khóa không bao giờ bị ghi log, xuất file hay đưa vào báo cáo.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton revealBtn = PanelUi.Button("Show / Hide Keys", 170,
+            FluentButton revealBtn = PanelUi.Button(I18n.T("Show / Hide Keys"), 170,
                 ButtonKind.Primary, ToggleReveal);
-            FluentButton copyBtn = PanelUi.Button("Copy Selected Key", 180,
+            FluentButton copyBtn = PanelUi.Button(I18n.T("Copy Selected Key"), 180,
                 ButtonKind.Standard, CopyRevealedKey);
             Hover(revealBtn,
                 "What it does: shows/hides own-machine keys on this tab.\nCaution: anyone seeing your screen can read revealed keys.",
@@ -367,7 +367,7 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _licenseList = PanelUi.ListView(
-                new[] { "Product", "Status", "Key (own machine)" },
+                new[] { I18n.T("Product"), I18n.T("Status"), I18n.T("Key (own machine)") },
                 new[] { 360, 220, 360 });
             _licenseList.SelectedIndexChanged += (s, e) => UpdateLicenseDetail();
             root.Controls.Add(_licenseList, 0, 2);
@@ -457,13 +457,13 @@ namespace Optimizer {
             grid.SetRowSpan(savedCell, 2);
 
             FlowLayoutPanel actions = PanelUi.Toolbar();
-            FluentButton saveBtn = PanelUi.Button("Save to Vault", 140,
+            FluentButton saveBtn = PanelUi.Button(I18n.T("Save to Vault"), 140,
                 ButtonKind.Primary, SaveVaultEntry);
-            FluentButton showBtn = PanelUi.Button("Show", 90,
+            FluentButton showBtn = PanelUi.Button(I18n.T("Show"), 90,
                 ButtonKind.Standard, ShowVaultEntry);
-            FluentButton copyVaultBtn = PanelUi.Button("Copy", 90,
+            FluentButton copyVaultBtn = PanelUi.Button(I18n.T("Copy"), 90,
                 ButtonKind.Standard, CopyVaultEntry);
-            FluentButton deleteBtn = PanelUi.Button("Delete", 90,
+            FluentButton deleteBtn = PanelUi.Button(I18n.T("Delete"), 90,
                 ButtonKind.Standard, DeleteVaultEntry);
             Hover(saveBtn,
                 "What it does: encrypts label + key with DPAPI (your Windows user, this machine).\nCaution: another user/machine cannot read it; keep your original record too.",
@@ -1501,7 +1501,7 @@ namespace Optimizer {
 
         TabPage BuildUnusedTab()
         {
-            TabPage page = new TabPage("4 · Unused Candidates (>180d)");
+            TabPage page = new TabPage(I18n.T("4 · Unused Candidates (>180d)"));
             TableLayoutPanel root = PanelUi.Rows(72, 0, 84);
             root.Controls.Add(Explain(L(
                 "Review hints ONLY: programs installed more than 180 days ago. Windows does not " +
@@ -1516,14 +1516,14 @@ namespace Optimizer {
                 "tự gỡ gì cả; kiểm tra rồi dùng Windows Settings.")), 0, 0);
 
             _unusedList = PanelUi.ListView(
-                new[] { "Name", "Version", "Publisher", "Installed", "Age / observation" },
+                new[] { I18n.T("Name"), I18n.T("Version"), I18n.T("Publisher"), I18n.T("Installed"), I18n.T("Age / observation") },
                 new[] { 340, 130, 210, 110, 420 });
             _unusedList.SelectedIndexChanged += (s, e) => UpdateUnusedDetail();
             root.Controls.Add(_unusedList, 0, 1);
 
             _unusedDetail = PanelUi.LogBox(
-                "Select a candidate. Before uninstalling: confirm you recognize it, check " +
-                "whether other apps depend on it (runtimes!), and note license/account details.");
+                I18n.T("Select a candidate. Before uninstalling: confirm you recognize it, check " +
+                "whether other apps depend on it (runtimes!), and note license/account details."));
             root.Controls.Add(_unusedDetail, 0, 2);
             page.Controls.Add(root);
             return page;
@@ -1551,8 +1551,8 @@ namespace Optimizer {
                 }
                 _unusedList.EndUpdate();
                 if (count == 0 && _loaded)
-                    _unusedDetail.Text = "No programs installed >180 days ago were found " +
-                        "(or install dates are unknown).";
+                    _unusedDetail.Text = I18n.T("No programs installed >180 days ago were found " +
+                        "(or install dates are unknown).");
             });
         }
 

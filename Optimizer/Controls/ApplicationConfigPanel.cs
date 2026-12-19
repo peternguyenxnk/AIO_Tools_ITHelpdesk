@@ -338,7 +338,7 @@ namespace Optimizer {
 
         TabPage BuildSlackTab()
         {
-            TabPage tab = new TabPage("#  Slack") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TabPage tab = new TabPage(I18n.T("#  Slack")) { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
             TableLayoutPanel g = CreateFormGrid(7);
 
             _slackEnabledChk = MakeCheck("Enable Slack Reporting (Webhook and/or Bot File Upload)", false);
@@ -491,7 +491,7 @@ namespace Optimizer {
 
         TabPage BuildDeliveryTab()
         {
-            TabPage tab = new TabPage("Delivery Log & Retry") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
+            TabPage tab = new TabPage(I18n.T("Delivery Log & Retry")) { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)) };
             TableLayoutPanel g = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -505,7 +505,7 @@ namespace Optimizer {
             g.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(34)));
 
             _deliveryList = PanelUi.ListView(
-                new[] { "Time (local)", "Channel", "Kind", "Status", "Attempts", "Next retry", "Detail (no secrets, no report body)" },
+                new[] { I18n.T("Time (local)"), I18n.T("Channel"), I18n.T("Kind"), I18n.T("Status"), I18n.T("Attempts"), I18n.T("Next retry"), I18n.T("Detail (no secrets, no report body)") },
                 new[] { 150, 130, 80, 90, 80, 150, 420 });
             g.Controls.Add(_deliveryList, 0, 0);
 
@@ -538,7 +538,7 @@ namespace Optimizer {
 
         TabPage BuildPrivacyTab()
         {
-            TabPage tab = new TabPage("Privacy & Secrets") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)), AutoScroll = true };
+            TabPage tab = new TabPage(I18n.T("Privacy & Secrets")) { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(14)), AutoScroll = true };
             TableLayoutPanel g = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -616,7 +616,7 @@ namespace Optimizer {
             // Batch C items 8-10 live in their own panel (classified
             // sub-tabs: Asset Inventory / Change Diff / Weekly Schedule)
             // so this file stays focused on channels + dispatch.
-            TabPage tab = new TabPage("Asset & Schedule") { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(10)) };
+            TabPage tab = new TabPage(I18n.T("Asset & Schedule")) { UseVisualStyleBackColor = true, Padding = new Padding(Draw.SI(10)) };
             _assetPanel = new AssetSchedulePanel();
             tab.Controls.Add(_assetPanel);
             return tab;
@@ -626,7 +626,7 @@ namespace Optimizer {
         {
             Label badge = new Label
             {
-                Text = "MISSING",
+                Text = I18n.T("MISSING"),
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
                 BorderStyle = BorderStyle.FixedSingle,
@@ -1340,13 +1340,13 @@ namespace Optimizer {
             }
             else if (plaintextInEditor)
             {
-                _secretStatusLbl.Text = "Secret storage: secrets are currently plaintext (legacy config.js or unsaved edits). " +
-                    "Click 'Protect secrets now (DPAPI)' / Save to migrate them.";
+                _secretStatusLbl.Text = I18n.T("Secret storage: secrets are currently plaintext (legacy config.js or unsaved edits). " +
+                    "Click 'Protect secrets now (DPAPI)' / Save to migrate them.");
             }
             else
             {
-                _secretStatusLbl.Text = "Secret storage: no channel secrets set yet. After you add tokens/passwords and Save, " +
-                    "they are DPAPI-protected and blanked in config.js.";
+                _secretStatusLbl.Text = I18n.T("Secret storage: no channel secrets set yet. After you add tokens/passwords and Save, " +
+                    "they are DPAPI-protected and blanked in config.js.");
             }
         }
 

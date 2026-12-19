@@ -77,7 +77,7 @@ namespace Optimizer {
                 RefreshAudit();
             };
             root.Controls.Add(_tabs, 0, 1);
-            _status = PanelUi.Label("Ready.", 9f, Typography.Weight.Regular, true);
+            _status = PanelUi.Label(I18n.T("Ready."), 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 2);
             Controls.Add(root);
         }
@@ -100,7 +100,7 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         void Hover(Control control, string english, string vietnamese)
         {
@@ -116,7 +116,7 @@ namespace Optimizer {
 
         TabPage BuildCenterTab()
         {
-            TabPage page = new TabPage("1 · Notification Center");
+            TabPage page = new TabPage(I18n.T("1 · Notification Center"));
             TableLayoutPanel root = PanelUi.Rows(58, 42, 0, 84);
             root.Controls.Add(Explain(L(
                 "Local alerts only - nothing leaves this PC. Checks: disk free %, SMART/disk health, " +
@@ -128,17 +128,17 @@ namespace Optimizer {
                 "trong baseline đã duyệt. Cảnh báo TẮT cho đến khi bạn bật ở tab Cài đặt; Kiểm tra ngay chạy một lượt thủ công.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton checkBtn = PanelUi.Button("Check Now", 130, ButtonKind.Primary,
+            FluentButton checkBtn = PanelUi.Button(I18n.T("Check Now"), 130, ButtonKind.Primary,
                 () => RunCheckManual());
-            FluentButton readBtn = PanelUi.Button("Mark Read", 120, ButtonKind.Standard,
+            FluentButton readBtn = PanelUi.Button(I18n.T("Mark Read"), 120, ButtonKind.Standard,
                 () => MutateSelected(e => AlertCenterHelper.MarkRead(e.Id), "Marked read."));
-            FluentButton snoozeBtn = PanelUi.Button("Snooze 24 h", 130, ButtonKind.Standard,
+            FluentButton snoozeBtn = PanelUi.Button(I18n.T("Snooze 24 h"), 130, ButtonKind.Standard,
                 () => MutateSelected(e => AlertCenterHelper.Snooze(e.Id, 24),
                     "Snoozed for 24 hours."));
-            FluentButton dismissBtn = PanelUi.Button("Dismiss", 110, ButtonKind.Subtle,
+            FluentButton dismissBtn = PanelUi.Button(I18n.T("Dismiss"), 110, ButtonKind.Subtle,
                 () => MutateSelected(e => AlertCenterHelper.Dismiss(e.Id),
                     "Dismissed (kept in history; same condition will not re-alert for 7 days)."));
-            FluentButton allReadBtn = PanelUi.Button("Mark All Read", 140, ButtonKind.Subtle,
+            FluentButton allReadBtn = PanelUi.Button(I18n.T("Mark All Read"), 140, ButtonKind.Subtle,
                 () =>
                 {
                     AlertCenterHelper.MarkAllRead();
@@ -156,13 +156,13 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _alertList = PanelUi.ListView(
-                new[] { "When (local)", "Severity", "Category", "Alert", "State" },
+                new[] { I18n.T("When (local)"), I18n.T("Severity"), I18n.T("Category"), I18n.T("Alert"), I18n.T("State") },
                 new[] { 150, 100, 140, 420, 220 });
             _alertList.SelectedIndexChanged += (s, e) => UpdateAlertDetail();
             root.Controls.Add(_alertList, 0, 2);
 
             _alertDetail = PanelUi.LogBox(
-                "Select an alert to see what it means and what to do.");
+                I18n.T("Select an alert to see what it means and what to do."));
             root.Controls.Add(_alertDetail, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -198,8 +198,8 @@ namespace Optimizer {
                 }
                 _alertList.EndUpdate();
                 if (_alerts.Count == 0)
-                    _alertDetail.Text = "No alerts yet. Enable opt-in alerts on the " +
-                        "Settings tab, or press Check Now for a one-off pass.";
+                    _alertDetail.Text = I18n.T("No alerts yet. Enable opt-in alerts on the " +
+                        "Settings tab, or press Check Now for a one-off pass.");
             });
         }
 
@@ -256,7 +256,7 @@ namespace Optimizer {
 
         TabPage BuildSettingsTab()
         {
-            TabPage page = new TabPage("2 · Alert Settings (opt-in)");
+            TabPage page = new TabPage(I18n.T("2 · Alert Settings (opt-in)"));
             TableLayoutPanel root = PanelUi.Rows(58, 0, 42, 84);
             root.Controls.Add(Explain(L(
                 "Master switch defaults OFF - no checks, no balloons, no nagging until you opt in. " +
@@ -275,22 +275,22 @@ namespace Optimizer {
                 AutoScroll = true,
                 Margin = new Padding(0)
             };
-            _enabledCheck = PanelUi.Check("Enable threshold alerts (opt-in)", false);
-            _diskCheck = PanelUi.Check("Low disk free space - alert below % free:", true);
+            _enabledCheck = PanelUi.Check(I18n.T("Enable threshold alerts (opt-in)"), false);
+            _diskCheck = PanelUi.Check(I18n.T("Low disk free space - alert below % free:"), true);
             _diskPercent = Number(10, 1, 50);
-            _smartCheck = PanelUi.Check("SMART / physical-disk health warning or unhealthy", true);
-            _batteryCheck = PanelUi.Check("Battery wear - alert at/above % wear:", true);
+            _smartCheck = PanelUi.Check(I18n.T("SMART / physical-disk health warning or unhealthy"), true);
+            _batteryCheck = PanelUi.Check(I18n.T("Battery wear - alert at/above % wear:"), true);
             _batteryPercent = Number(30, 5, 90);
-            _tempCheck = PanelUi.Check("High temperature (only if exposed) - alert at/above °C:", true);
+            _tempCheck = PanelUi.Check(I18n.T("High temperature (only if exposed) - alert at/above °C:"), true);
             _tempC = Number(75, 40, 110);
-            _updateCheck = PanelUi.Check("Windows Update install failures - look back days:", true);
+            _updateCheck = PanelUi.Check(I18n.T("Windows Update install failures - look back days:"), true);
             _updateDays = Number(14, 1, 90);
             _startupCheck = PanelUi.Check(
-                "New startup item not in approved baseline", true);
+                I18n.T("New startup item not in approved baseline"), true);
             _balloonCheck = PanelUi.Check(
-                "Also show tray balloon for NEW alerts (needs tray icon on)", false);
+                I18n.T("Also show tray balloon for NEW alerts (needs tray icon on)"), false);
             Label intervalLabel = PanelUi.Label(
-                "Periodic check while app runs, every minutes:", 9.5f,
+                I18n.T("Periodic check while app runs, every minutes:"), 9.5f,
                 Typography.Weight.Regular, false);
             _intervalMinutes = Number(60, 15, 1440);
             Hover(_enabledCheck,
@@ -314,18 +314,18 @@ namespace Optimizer {
             root.Controls.Add(form, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton saveBtn = PanelUi.Button("Save Settings", 150, ButtonKind.Primary,
+            FluentButton saveBtn = PanelUi.Button(I18n.T("Save Settings"), 150, ButtonKind.Primary,
                 SaveSettingsFromUi);
             FluentButton baselineBtn = PanelUi.Button(
-                "Accept Current Startup as Baseline", 300, ButtonKind.Standard,
+                I18n.T("Accept Current Startup as Baseline"), 300, ButtonKind.Standard,
                 AcceptBaseline);
             bar.Controls.AddRange(new Control[] { saveBtn, baselineBtn });
             root.Controls.Add(bar, 0, 2);
 
             _settingsLog = PanelUi.LogBox(
-                "Startup baseline: first check records current startup items and alerts " +
+                I18n.T("Startup baseline: first check records current startup items and alerts " +
                 "only on NEW ones after that. Use Accept Current Startup as Baseline after " +
-                "installing software you trust.");
+                "installing software you trust."));
             root.Controls.Add(_settingsLog, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -438,7 +438,7 @@ namespace Optimizer {
 
         TabPage BuildAuditTab()
         {
-            TabPage page = new TabPage("3 · Audit Log (hash-chained)");
+            TabPage page = new TabPage(I18n.T("3 · Audit Log (hash-chained)"));
             TableLayoutPanel root = PanelUi.Rows(72, 42, 0, 96);
             root.Controls.Add(Explain(
                 "Append-only JSONL log: each entry hash-chains to the previous one and is " +
@@ -450,11 +450,11 @@ namespace Optimizer {
                 "| Nhật ký chống sửa đổi, không phải chữ ký pháp lý."), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton verifyBtn = PanelUi.Button("Verify Chain", 150, ButtonKind.Primary,
+            FluentButton verifyBtn = PanelUi.Button(I18n.T("Verify Chain"), 150, ButtonKind.Primary,
                 VerifyChain);
-            FluentButton exportBtn = PanelUi.Button("Export Log Copy...", 190,
+            FluentButton exportBtn = PanelUi.Button(I18n.T("Export Log Copy..."), 190,
                 ButtonKind.Standard, ExportLog);
-            FluentButton refreshBtn = PanelUi.Button("Refresh", 110, ButtonKind.Subtle,
+            FluentButton refreshBtn = PanelUi.Button(I18n.T("Refresh"), 110, ButtonKind.Subtle,
                 () =>
                 {
                     RefreshAudit();
@@ -467,13 +467,13 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _auditList = PanelUi.ListView(
-                new[] { "#", "When (UTC)", "Actor", "Action", "Detail (redacted)", "Hash" },
+                new[] { "#", I18n.T("When (UTC)"), I18n.T("Actor"), I18n.T("Action"), I18n.T("Detail (redacted)"), I18n.T("Hash") },
                 new[] { 60, 150, 120, 170, 420, 160 });
             _auditList.SelectedIndexChanged += (s, e) => UpdateAuditDetail();
             root.Controls.Add(_auditList, 0, 2);
 
             _auditDetail = PanelUi.LogBox(
-                "Select an entry, or press Verify Chain. Log file: " +
+                I18n.T("Select an entry, or press Verify Chain. Log file: ") +
                 AuditChainHelper.LogPath);
             root.Controls.Add(_auditDetail, 0, 3);
             page.Controls.Add(root);

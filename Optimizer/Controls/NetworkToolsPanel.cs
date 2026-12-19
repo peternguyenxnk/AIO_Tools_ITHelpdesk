@@ -29,7 +29,7 @@ namespace Optimizer {
         {
             Dock = DockStyle.Fill;
             TableLayoutPanel root = PanelUi.Rows(74, 0);
-            root.Controls.Add(PanelUi.Header("NETWORK / TOOLBOX", "Network Toolbox", "Beginner-friendly network checks: your connection, route, DNS names, open ports and quick fixes. Hover any button for a plain-language explanation."), 0, 0);
+            root.Controls.Add(PanelUi.Header(I18n.T("NETWORK / TOOLBOX"), I18n.T("Network Toolbox"), I18n.T("Beginner-friendly network checks: your connection, route, DNS names, open ports and quick fixes. Hover any button for a plain-language explanation.")), 0, 0);
             root.Controls.Add(PanelUi.Tabs(Page("1 \u00b7 Overview", BuildOverview()), Page("2 \u00b7 Traceroute", BuildTrace()), Page("3 \u00b7 DNS Lookup", BuildDns()), Page("4 \u00b7 Port Checker", BuildPort()), Page("5 \u00b7 Quick Fix", BuildFix()), Page("6 \u00b7 Public IP", BuildPublicIp()), Page("7 \u00b7 Speed Test", BuildSpeed()), Page("8 \u00b7 Wake-on-LAN", BuildWol()), Page("9 \u00b7 Scan History", BuildHistory())), 0, 1);
             Controls.Add(root);
             // Local saved data only (no network): Wake-on-LAN devices + scan history.
@@ -58,7 +58,7 @@ namespace Optimizer {
 
         FluentButton CancelButton()
         {
-            return PanelUi.Button("Cancel", 90, ButtonKind.Standard, () => { CancellationTokenSource cts = _cts; if (cts != null) cts.Cancel(); });
+            return PanelUi.Button(I18n.T("Cancel"), 90, ButtonKind.Standard, () => { CancellationTokenSource cts = _cts; if (cts != null) cts.Cancel(); });
         }
 
         FluentButton LinkButton(string text, string target)
@@ -72,17 +72,17 @@ namespace Optimizer {
         {
             TableLayoutPanel root = PanelUi.Rows(40, 0, 40);
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton refresh = PanelUi.Button("Refresh my connection", 190, ButtonKind.Primary, RefreshOverview);
+            FluentButton refresh = PanelUi.Button(I18n.T("Refresh my connection"), 190, ButtonKind.Primary, RefreshOverview);
             Tip(refresh, "What it does: Shows this PC's network adapters, IP address, gateway (router) and DNS servers.\n\nUse it when: You need your IP for support, or to check whether the PC got a valid address from the router.");
             bar.Controls.Add(refresh);
-            bar.Controls.Add(PanelUi.Label("More detail lives in Network > Monitor:", 10f, Typography.Weight.Regular, true));
+            bar.Controls.Add(PanelUi.Label(I18n.T("More detail lives in Network > Monitor:"), 10f, Typography.Weight.Regular, true));
             bar.Controls.Add(LinkButton("LAN Scanner", "lan"));
             bar.Controls.Add(LinkButton("Wi-Fi Analyzer", "wifi"));
             bar.Controls.Add(LinkButton("Connections", "connections"));
             root.Controls.Add(bar, 0, 0);
             _overviewLog = PanelUi.LogBox(string.Empty);
             root.Controls.Add(_overviewLog, 0, 1);
-            root.Controls.Add(PanelUi.Label("Tip: 169.254.x.x means the router did not give this PC an address. Try Quick Fix, then Renew IP address.", 10f, Typography.Weight.Regular, true), 0, 2);
+            root.Controls.Add(PanelUi.Label(I18n.T("Tip: 169.254.x.x means the router did not give this PC an address. Try Quick Fix, then Renew IP address."), 10f, Typography.Weight.Regular, true), 0, 2);
             return root;
         }
 
@@ -91,14 +91,14 @@ namespace Optimizer {
             TableLayoutPanel root = PanelUi.Rows(40, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _traceHost = Input("1.1.1.1", 260);
-            FluentButton btn = PanelUi.Button("Trace route", 130, ButtonKind.Primary, RunTrace);
+            FluentButton btn = PanelUi.Button(I18n.T("Trace route"), 130, ButtonKind.Primary, RunTrace);
             Tip(btn, "What it does: Shows every router (hop) your traffic passes through to reach the target, with delay per hop.\n\nUse it when: Ping is slow/failing and you want to see where it stops. Stars (*) mean that hop did not reply; that alone is not always a fault.");
-            bar.Controls.Add(PanelUi.Label("Target:", 10.5f, Typography.Weight.Semibold, false));
+            bar.Controls.Add(PanelUi.Label(I18n.T("Target:"), 10.5f, Typography.Weight.Semibold, false));
             bar.Controls.Add(_traceHost);
             bar.Controls.Add(btn);
             bar.Controls.Add(CancelButton());
             root.Controls.Add(bar, 0, 0);
-            _traceLog = PanelUi.LogBox("Enter a host/IP and select Trace route.");
+            _traceLog = PanelUi.LogBox(I18n.T("Enter a host/IP and select Trace route."));
             root.Controls.Add(_traceLog, 0, 1);
             return root;
         }
@@ -109,15 +109,15 @@ namespace Optimizer {
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _dnsHost = Input("example.com", 260);
             _dnsType = PanelUi.Combo(new[] { "A", "AAAA", "CNAME", "MX", "TXT", "NS" }, 0, 100);
-            FluentButton btn = PanelUi.Button("Look up", 120, ButtonKind.Primary, RunDns);
+            FluentButton btn = PanelUi.Button(I18n.T("Look up"), 120, ButtonKind.Primary, RunDns);
             Tip(btn, "What it does: Asks DNS what a name points to. A = IPv4, AAAA = IPv6, CNAME = alias, MX = mail servers, TXT = text records (verification/SPF), NS = name servers.\n\nUse it when: A website/mail does not work and you want to check whether the name resolves at all.");
-            bar.Controls.Add(PanelUi.Label("Name:", 10.5f, Typography.Weight.Semibold, false));
+            bar.Controls.Add(PanelUi.Label(I18n.T("Name:"), 10.5f, Typography.Weight.Semibold, false));
             bar.Controls.Add(_dnsHost);
             bar.Controls.Add(_dnsType);
             bar.Controls.Add(btn);
             bar.Controls.Add(CancelButton());
             root.Controls.Add(bar, 0, 0);
-            _dnsLog = PanelUi.LogBox("Enter a domain and select Look up.");
+            _dnsLog = PanelUi.LogBox(I18n.T("Enter a domain and select Look up."));
             root.Controls.Add(_dnsLog, 0, 1);
             return root;
         }
@@ -128,16 +128,16 @@ namespace Optimizer {
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _portHost = Input("example.com", 240);
             _portNum = Input("443", 80);
-            FluentButton btn = PanelUi.Button("Check port", 130, ButtonKind.Primary, RunPort);
+            FluentButton btn = PanelUi.Button(I18n.T("Check port"), 130, ButtonKind.Primary, RunPort);
             Tip(btn, "What it does: Tries a TCP connection to host:port (443 = HTTPS, 3389 = Remote Desktop, 445 = file sharing, 22 = SSH).\n\nOPEN means something accepted. CLOSED/no answer means the service is off or a firewall blocks it.");
-            bar.Controls.Add(PanelUi.Label("Host:", 10.5f, Typography.Weight.Semibold, false));
+            bar.Controls.Add(PanelUi.Label(I18n.T("Host:"), 10.5f, Typography.Weight.Semibold, false));
             bar.Controls.Add(_portHost);
-            bar.Controls.Add(PanelUi.Label("Port:", 10.5f, Typography.Weight.Semibold, false));
+            bar.Controls.Add(PanelUi.Label(I18n.T("Port:"), 10.5f, Typography.Weight.Semibold, false));
             bar.Controls.Add(_portNum);
             bar.Controls.Add(btn);
             bar.Controls.Add(CancelButton());
             root.Controls.Add(bar, 0, 0);
-            _portLog = PanelUi.LogBox("Common ports: 80 HTTP, 443 HTTPS, 3389 Remote Desktop, 445 SMB file sharing, 22 SSH.");
+            _portLog = PanelUi.LogBox(I18n.T("Common ports: 80 HTTP, 443 HTTPS, 3389 Remote Desktop, 445 SMB file sharing, 22 SSH."));
             root.Controls.Add(_portLog, 0, 1);
             return root;
         }
@@ -146,13 +146,13 @@ namespace Optimizer {
         {
             TableLayoutPanel root = PanelUi.Rows(84, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton flush = PanelUi.Button("Flush DNS cache", 160, ButtonKind.Standard, () => RunFix("Flush DNS", t => NetworkToolsHelper.FlushDns(t)));
+            FluentButton flush = PanelUi.Button(I18n.T("Flush DNS cache"), 160, ButtonKind.Standard, () => RunFix("Flush DNS", t => NetworkToolsHelper.FlushDns(t)));
             Tip(flush, "What it does: Forgets remembered website addresses so Windows asks DNS again.\n\nSafe: yes. Use it when a site moved or shows an old/wrong address.");
-            FluentButton renew = PanelUi.Button("Renew IP address", 170, ButtonKind.Standard, () => RunFix("Renew IP", t => NetworkToolsHelper.RenewDhcp(t, null)));
+            FluentButton renew = PanelUi.Button(I18n.T("Renew IP address"), 170, ButtonKind.Standard, () => RunFix("Renew IP", t => NetworkToolsHelper.RenewDhcp(t, null)));
             Tip(renew, "What it does: Releases this PC's IP address and asks the router for a fresh one (DHCP).\n\nCaution: network drops for a few seconds; downloads/calls disconnect.");
-            FluentButton winsock = PanelUi.Button("Reset Winsock...", 160, ButtonKind.Standard, () => ConfirmReset("Reset Winsock?", "This resets the Windows socket catalog. Some VPN/antivirus network filters may need reinstalling, and a restart is required.", t => NetworkToolsHelper.ResetWinsock(t)));
+            FluentButton winsock = PanelUi.Button(I18n.T("Reset Winsock..."), 160, ButtonKind.Standard, () => ConfirmReset("Reset Winsock?", "This resets the Windows socket catalog. Some VPN/antivirus network filters may need reinstalling, and a restart is required.", t => NetworkToolsHelper.ResetWinsock(t)));
             Tip(winsock, "What it does: Repairs the Windows networking catalog (Winsock) when programs cannot connect although Wi-Fi looks fine.\n\nCaution: restart required; VPN/antivirus filters may need reinstalling.");
-            FluentButton tcpip = PanelUi.Button("Reset TCP/IP...", 160, ButtonKind.Standard, () => ConfirmReset("Reset TCP/IP?", "This resets TCP/IP settings to defaults. Static IP/DNS settings will be lost and a restart is required.", t => NetworkToolsHelper.ResetTcpIp(t)));
+            FluentButton tcpip = PanelUi.Button(I18n.T("Reset TCP/IP..."), 160, ButtonKind.Standard, () => ConfirmReset("Reset TCP/IP?", "This resets TCP/IP settings to defaults. Static IP/DNS settings will be lost and a restart is required.", t => NetworkToolsHelper.ResetTcpIp(t)));
             Tip(tcpip, "What it does: Resets the TCP/IP stack to factory defaults, a last-resort network repair.\n\nCaution: static IP/DNS settings are lost; restart required. Note your settings first.");
             bar.Controls.Add(flush);
             bar.Controls.Add(renew);
@@ -160,7 +160,7 @@ namespace Optimizer {
             bar.Controls.Add(tcpip);
             bar.Controls.Add(CancelButton());
             root.Controls.Add(bar, 0, 0);
-            _fixLog = PanelUi.LogBox("Start with Flush DNS (safe). Renew IP drops the connection briefly. Winsock/TCP-IP resets ask for confirmation and need a restart.");
+            _fixLog = PanelUi.LogBox(I18n.T("Start with Flush DNS (safe). Renew IP drops the connection briefly. Winsock/TCP-IP resets ask for confirmation and need a restart."));
             root.Controls.Add(_fixLog, 0, 1);
             return root;
         }
@@ -180,20 +180,20 @@ namespace Optimizer {
         {
             TableLayoutPanel root = PanelUi.Rows(40, 58, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton btn = PanelUi.Button("Check my public IP", 200, ButtonKind.Primary, RunPublicIp);
+            FluentButton btn = PanelUi.Button(I18n.T("Check my public IP"), 200, ButtonKind.Primary, RunPublicIp);
             Tip(btn, "What it does: Asks an external service (ipify, with Cloudflare trace as fallback) what public IP address your internet connection appears from.\n\nPrivacy: this contacts that external service, which will see your public IP - that is how it can answer. Nothing is sent until you click, and no other data is included.\n\nUse it when: Support asks for your public/WAN IP, or you want to confirm a VPN is active. This is not your local 192.168.x.x address.");
             bar.Controls.Add(btn);
             bar.Controls.Add(CancelButton());
             root.Controls.Add(bar, 0, 0);
             root.Controls.Add(NoteLabel("Privacy note: nothing is checked automatically. Clicking the button contacts ipify (api.ipify.org) over HTTPS; if that fails, Cloudflare trace (cloudflare.com/cdn-cgi/trace) is tried. The service sees your public IP address. ISP/organization is not available from these sources, so it is not shown or guessed."), 0, 1);
-            _publicIpLog = PanelUi.LogBox("Not checked yet. Click \"Check my public IP\" when you want to look it up.");
+            _publicIpLog = PanelUi.LogBox(I18n.T("Not checked yet. Click \"Check my public IP\" when you want to look it up."));
             root.Controls.Add(_publicIpLog, 0, 2);
             return root;
         }
 
         void RunPublicIp()
         {
-            _publicIpLog.Text = "Contacting ipify over HTTPS...";
+            _publicIpLog.Text = I18n.T("Contacting ipify over HTTPS...");
             RunAsync(_publicIpLog, token =>
             {
                 NetworkExtrasHelper.PublicIpResult result = NetworkExtrasHelper.GetPublicIp(token);
@@ -225,23 +225,23 @@ namespace Optimizer {
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
             _speedDownloadUrl = Input(string.Empty, 520);
             Tip(_speedDownloadUrl, "Paste a direct link to a test file you control or trust (https preferred), ideally 10 MB or larger, for example https://your-server.example/testfile.bin\n\nWhy no built-in server? The well-known Cloudflare speed endpoints now require an authorization token for third-party use, so this app does not use them without permission. Your own server/NAS or an ISP test file you trust works.");
-            bar1.Controls.Add(PanelUi.Label("Download test-file URL:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(PanelUi.Label(I18n.T("Download test-file URL:"), 10.5f, Typography.Weight.Semibold, false));
             bar1.Controls.Add(_speedDownloadUrl);
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
             _speedUploadUrl = Input(string.Empty, 520);
             Tip(_speedUploadUrl, "Optional. Only fill this if you have a server that accepts an HTTP POST of random data (for example your own test server). Leave empty to measure latency + download only - upload is then honestly reported as not measured, never guessed.");
-            bar2.Controls.Add(PanelUi.Label("Upload URL (optional):", 10.5f, Typography.Weight.Semibold, false));
+            bar2.Controls.Add(PanelUi.Label(I18n.T("Upload URL (optional):"), 10.5f, Typography.Weight.Semibold, false));
             bar2.Controls.Add(_speedUploadUrl);
             root.Controls.Add(bar2, 0, 1);
 
             FlowLayoutPanel bar3 = PanelUi.Toolbar();
             _speedSize = PanelUi.Combo(new[] { "5 MB", "10 MB", "25 MB" }, 1, 110);
             Tip(_speedSize, "Maximum download size for the test. Larger = steadier result but uses more data. Upload (if a URL is given) uses the same size, capped at 10 MB. The test stops at this size even if the server file is bigger.");
-            FluentButton start = PanelUi.Button("Start speed test...", 190, ButtonKind.Primary, RunSpeed);
+            FluentButton start = PanelUi.Button(I18n.T("Start speed test..."), 190, ButtonKind.Primary, RunSpeed);
             Tip(start, "What it does: Pings the download host (latency), downloads up to the selected size while timing it, and uploads random data if you gave an upload URL.\n\nData warning: this uses real data (you will be asked to confirm the approximate MB first). Avoid it on metered/mobile connections. Results are single-connection and include connection setup, so treat them as a practical estimate, not a lab measurement.");
-            bar3.Controls.Add(PanelUi.Label("Test size:", 10.5f, Typography.Weight.Semibold, false));
+            bar3.Controls.Add(PanelUi.Label(I18n.T("Test size:"), 10.5f, Typography.Weight.Semibold, false));
             bar3.Controls.Add(_speedSize);
             bar3.Controls.Add(start);
             bar3.Controls.Add(CancelButton());
@@ -249,7 +249,7 @@ namespace Optimizer {
 
             _speedProgress = new ProgressBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, Value = 0, Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(2)) };
             root.Controls.Add(_speedProgress, 0, 3);
-            _speedLog = PanelUi.LogBox("Enter a download test-file URL, then Start. No built-in speed server is used: Cloudflare's speed endpoints require an authorization token for third-party use, so the test runs against a URL you choose. Latency + download are measured; upload only if you provide an upload URL.");
+            _speedLog = PanelUi.LogBox(I18n.T("Enter a download test-file URL, then Start. No built-in speed server is used: Cloudflare's speed endpoints require an authorization token for third-party use, so the test runs against a URL you choose. Latency + download are measured; upload only if you provide an upload URL."));
             root.Controls.Add(_speedLog, 0, 4);
             return root;
         }
@@ -367,24 +367,24 @@ namespace Optimizer {
             Tip(_wolMac, "The target computer's network-card MAC address, for example AA:BB:CC:DD:EE:FF. Find it in Network Monitor > Scan/ARP, on the device label, or with ipconfig /all on that PC (Physical Address). Hyphens and bare hex are accepted and normalized.");
             Tip(_wolBroadcast, "Broadcast address of your LAN, normally ending in .255 (pre-filled from this PC's adapter). Wake-on-LAN broadcasts do not cross routers, so the target must be on the same local network.");
             Tip(_wolPort, "UDP port for the magic packet. 9 (discard) is the usual choice; some devices use 7.");
-            bar1.Controls.Add(PanelUi.Label("Name:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(PanelUi.Label(I18n.T("Name:"), 10.5f, Typography.Weight.Semibold, false));
             bar1.Controls.Add(_wolName);
-            bar1.Controls.Add(PanelUi.Label("MAC:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(PanelUi.Label(I18n.T("MAC:"), 10.5f, Typography.Weight.Semibold, false));
             bar1.Controls.Add(_wolMac);
-            bar1.Controls.Add(PanelUi.Label("Broadcast:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(PanelUi.Label(I18n.T("Broadcast:"), 10.5f, Typography.Weight.Semibold, false));
             bar1.Controls.Add(_wolBroadcast);
-            bar1.Controls.Add(PanelUi.Label("Port:", 10.5f, Typography.Weight.Semibold, false));
+            bar1.Controls.Add(PanelUi.Label(I18n.T("Port:"), 10.5f, Typography.Weight.Semibold, false));
             bar1.Controls.Add(_wolPort);
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            FluentButton send = PanelUi.Button("Send wake packet", 190, ButtonKind.Primary, RunWolSend);
+            FluentButton send = PanelUi.Button(I18n.T("Send wake packet"), 190, ButtonKind.Primary, RunWolSend);
             Tip(send, "What it does: Broadcasts a 102-byte magic packet (6x 0xFF + the MAC repeated 16 times) 3 times by UDP.\n\nBefore it can work: Wake-on-LAN must be enabled in the target's BIOS/UEFI and in its network adapter settings (Device Manager > adapter > Power Management / Advanced: Wake on Magic Packet), and the target normally needs a wired Ethernet connection and standby power. Sending does not prove it woke up.");
-            FluentButton save = PanelUi.Button("Save device", 140, ButtonKind.Standard, RunWolSave);
+            FluentButton save = PanelUi.Button(I18n.T("Save device"), 140, ButtonKind.Standard, RunWolSave);
             Tip(save, "Saves name/MAC/broadcast/port to this PC (%APPDATA%\\AIO_Tools_ITHelpdesk\\wol-devices.json, no secrets) so you can wake it again with one click. Saving the same MAC updates the existing entry.");
-            FluentButton remove = PanelUi.Button("Remove selected", 160, ButtonKind.Standard, RunWolRemove);
+            FluentButton remove = PanelUi.Button(I18n.T("Remove selected"), 160, ButtonKind.Standard, RunWolRemove);
             Tip(remove, "Removes the selected saved device from this PC's list. It does not change anything on the target device.");
-            FluentButton refresh = PanelUi.Button("Refresh list", 130, ButtonKind.Standard, RefreshWolList);
+            FluentButton refresh = PanelUi.Button(I18n.T("Refresh list"), 130, ButtonKind.Standard, RefreshWolList);
             bar2.Controls.Add(send);
             bar2.Controls.Add(save);
             bar2.Controls.Add(remove);
@@ -393,12 +393,12 @@ namespace Optimizer {
             root.Controls.Add(bar2, 0, 1);
 
             _wolList = PanelUi.ListView(
-                new[] { "Name", "MAC address", "Broadcast", "Port", "Last sent" },
+                new[] { I18n.T("Name"), I18n.T("MAC address"), I18n.T("Broadcast"), I18n.T("Port"), I18n.T("Last sent") },
                 new[] { 220, 190, 170, 80, 220 });
             _wolList.SelectedIndexChanged += (s, e) => WolSelectionChanged();
             root.Controls.Add(_wolList, 0, 2);
             root.Controls.Add(NoteLabel("Beginner guide: Wake-on-LAN only works if the target supports it and it is switched on in BIOS/UEFI + adapter settings, the PC has standby power, and it is on the same wired LAN. Wi-Fi wake is rarely supported. If nothing happens, check those first, then the MAC/broadcast values."), 0, 3);
-            _wolLog = PanelUi.LogBox("Enter a MAC address (or select a saved device), then Send wake packet.");
+            _wolLog = PanelUi.LogBox(I18n.T("Enter a MAC address (or select a saved device), then Send wake packet."));
             root.Controls.Add(_wolLog, 0, 4);
             return root;
         }
@@ -444,7 +444,7 @@ namespace Optimizer {
             int port;
             if (!int.TryParse(_wolPort.Text.Trim(), out port))
             {
-                _wolLog.Text = "Port must be a number (normally 9).";
+                _wolLog.Text = I18n.T("Port must be a number (normally 9).");
                 return;
             }
             try
@@ -470,7 +470,7 @@ namespace Optimizer {
             string mac = _wolMac.Text.Trim();
             if (mac.Length == 0)
             {
-                _wolLog.Text = "Select a saved device (or enter its MAC) first.";
+                _wolLog.Text = I18n.T("Select a saved device (or enter its MAC) first.");
                 return;
             }
             if (MessageBox.Show(this, "Remove the saved device with MAC " + mac + " from this PC's list?",
@@ -495,7 +495,7 @@ namespace Optimizer {
             int port;
             if (!int.TryParse(_wolPort.Text.Trim(), out port))
             {
-                _wolLog.Text = "Port must be a number (normally 9).";
+                _wolLog.Text = I18n.T("Port must be a number (normally 9).");
                 return;
             }
             RunAsync(null, token =>
@@ -513,13 +513,13 @@ namespace Optimizer {
         {
             TableLayoutPanel root = PanelUi.Rows(40, 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton refresh = PanelUi.Button("Refresh history", 160, ButtonKind.Primary, RefreshHistory);
+            FluentButton refresh = PanelUi.Button(I18n.T("Refresh history"), 160, ButtonKind.Primary, RefreshHistory);
             Tip(refresh, "Reloads saved LAN scans from this PC (%APPDATA%\\AIO_Tools_ITHelpdesk\\scan-history.json, last 30 scans). Scans are recorded automatically when a Network Monitor > Scan finishes; cancelled scans are not recorded.");
-            FluentButton export = PanelUi.Button("Export CSV...", 140, ButtonKind.Standard, ExportHistoryCsv);
+            FluentButton export = PanelUi.Button(I18n.T("Export CSV..."), 140, ButtonKind.Standard, ExportHistoryCsv);
             Tip(export, "Exports every saved scan to one CSV file (time, subnet, IP, MAC, hostname, vendor, latency) for tickets or spreadsheets. The file stays where you save it; nothing is uploaded.");
-            FluentButton clear = PanelUi.Button("Clear history...", 150, ButtonKind.Standard, ClearHistory);
+            FluentButton clear = PanelUi.Button(I18n.T("Clear history..."), 150, ButtonKind.Standard, ClearHistory);
             Tip(clear, "Deletes all saved scan history on this PC. It does not affect the network or other tools.");
-            _historyStatus = PanelUi.Label("No scans loaded yet.", 10f, Typography.Weight.Regular, true);
+            _historyStatus = PanelUi.Label(I18n.T("No scans loaded yet."), 10f, Typography.Weight.Regular, true);
             bar.Controls.Add(refresh);
             bar.Controls.Add(export);
             bar.Controls.Add(clear);
@@ -527,13 +527,13 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 0);
 
             _historyList = PanelUi.ListView(
-                new[] { "Scan time (local)", "Subnet", "Hosts found" },
+                new[] { I18n.T("Scan time (local)"), I18n.T("Subnet"), I18n.T("Hosts found") },
                 new[] { 260, 220, 400 });
             _historyList.SelectedIndexChanged += (s, e) => HistorySelectionChanged();
             root.Controls.Add(_historyList, 0, 1);
 
             _historyDevices = PanelUi.ListView(
-                new[] { "IPv4 address", "MAC address", "Hostname", "Vendor", "Latency" },
+                new[] { I18n.T("IPv4 address"), I18n.T("MAC address"), I18n.T("Hostname"), I18n.T("Vendor"), I18n.T("Latency") },
                 new[] { 170, 190, 280, 220, 120 });
             root.Controls.Add(_historyDevices, 0, 2);
             return root;
@@ -599,7 +599,7 @@ namespace Optimizer {
         {
             if (_historyScans.Count == 0)
             {
-                _historyStatus.Text = "Nothing to export yet. Run a LAN scan first.";
+                _historyStatus.Text = I18n.T("Nothing to export yet. Run a LAN scan first.");
                 return;
             }
             using (SaveFileDialog dialog = new SaveFileDialog())
@@ -626,7 +626,7 @@ namespace Optimizer {
         {
             if (_historyScans.Count == 0)
             {
-                _historyStatus.Text = "History is already empty.";
+                _historyStatus.Text = I18n.T("History is already empty.");
                 return;
             }
             if (MessageBox.Show(this, "Delete all " + _historyScans.Count + " saved scan(s) on this PC?",
@@ -672,7 +672,7 @@ namespace Optimizer {
             int port;
             if (host.Length == 0 || !int.TryParse(_portNum.Text.Trim(), out port) || port < 1 || port > 65535)
             {
-                _portLog.Text = "Enter a host and a port number between 1 and 65535.";
+                _portLog.Text = I18n.T("Enter a host and a port number between 1 and 65535.");
                 return;
             }
             RunAsync(_portLog, token => NetworkToolsHelper.PortCheck(host, port, 4000, token));

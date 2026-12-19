@@ -62,35 +62,35 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 0, 38, 0, 84);
             root.Controls.Add(PanelUi.Header(
-                "HARDWARE / CORE DIAGNOSTICS",
-                "Core Hardware Diagnostics",
-                "Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals."), 0, 0);
+                I18n.T("HARDWARE / CORE DIAGNOSTICS"),
+                I18n.T("Core Hardware Diagnostics"),
+                I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
                 BuildGpuTab(), BuildPeripheralsTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _cancelBtn = PanelUi.Button("Cancel Running Test", 170, ButtonKind.Standard, CancelRunning);
+            _cancelBtn = PanelUi.Button(I18n.T("Cancel Running Test"), 170, ButtonKind.Standard, CancelRunning);
             _cancelBtn.Enabled = false;
             bar.Controls.AddRange(new Control[]
             {
                 _cancelBtn,
-                PanelUi.Button("Export Results CSV…", 175, ButtonKind.Standard, ExportCsv),
-                PanelUi.Button("Clear Results", 125, ButtonKind.Subtle, ClearResults)
+                PanelUi.Button(I18n.T("Export Results CSV…"), 175, ButtonKind.Standard, ExportCsv),
+                PanelUi.Button(I18n.T("Clear Results"), 125, ButtonKind.Subtle, ClearResults)
             });
             root.Controls.Add(bar, 0, 2);
 
             _lvResults = PanelUi.ListView(
-                new[] { "Category", "Test", "Status", "Metric", "Detail" },
+                new[] { I18n.T("Category"), I18n.T("Test"), I18n.T("Status"), I18n.T("Metric"), I18n.T("Detail") },
                 new[] { 110, 220, 90, 210, 560 });
             root.Controls.Add(_lvResults, 0, 3);
 
             TableLayoutPanel logArea = PanelUi.Rows(56, 28);
             _log = PanelUi.LogBox(
-                "Start with Quick Test for a 1-minute health sweep. Stress tests load the machine on purpose — " +
-                "run them only when the user is not working, and watch temperatures on laptops.");
-            _status = PanelUi.Label("Ready.", 9f, Typography.Weight.Regular, true);
+                I18n.T("Start with Quick Test for a 1-minute health sweep. Stress tests load the machine on purpose — " +
+                "run them only when the user is not working, and watch temperatures on laptops."));
+            _status = PanelUi.Label(I18n.T("Ready."), 9f, Typography.Weight.Regular, true);
             logArea.Controls.Add(_log, 0, 0);
             logArea.Controls.Add(_status, 0, 1);
             root.Controls.Add(logArea, 0, 4);
@@ -100,13 +100,13 @@ namespace Optimizer {
 
         TabPage BuildQuickTab()
         {
-            TabPage page = new TabPage("1 · Profiles: Quick / Full / Stress");
+            TabPage page = new TabPage(I18n.T("1 · Profiles: Quick / Full / Stress"));
             TableLayoutPanel root = PanelUi.Rows(52, 40, 0);
             Label profileGuide = PanelUi.Label(
-                "Quick (~1 min): CPU, RAM, disk SMART + speed, network, battery.  " +
+                I18n.T("Quick (~1 min): CPU, RAM, disk SMART + speed, network, battery.  " +
                 "Full (several min): everything in Quick, longer, plus GPU inventory + 2D render smoke and peripheral presence.  " +
                 "Stress: sustained CPU + larger RAM + disk load with a thermal warning - cancel any time with Cancel Running Test. " +
-                "Results are classified PASS/WARN/FAIL/INFO/SKIPPED below and each run is added to the scan-history timeline.",
+                "Results are classified PASS/WARN/FAIL/INFO/SKIPPED below and each run is added to the scan-history timeline."),
                 9.5f, Typography.Weight.Regular, true);
             profileGuide.AutoSize = false;
             profileGuide.Dock = DockStyle.Fill;
@@ -114,9 +114,9 @@ namespace Optimizer {
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Run Quick Profile", 175, ButtonKind.Primary, RunQuickTest),
-                PanelUi.Button("Run Full Profile", 175, ButtonKind.Primary, RunFullProfile),
-                PanelUi.Button("Run Stress Profile", 185, ButtonKind.Standard, RunStressProfile)
+                PanelUi.Button(I18n.T("Run Quick Profile"), 175, ButtonKind.Primary, RunQuickTest),
+                PanelUi.Button(I18n.T("Run Full Profile"), 175, ButtonKind.Primary, RunFullProfile),
+                PanelUi.Button(I18n.T("Run Stress Profile"), 185, ButtonKind.Standard, RunStressProfile)
             });
             root.Controls.Add(bar, 0, 1);
             page.Controls.Add(root);
@@ -125,21 +125,21 @@ namespace Optimizer {
 
         TabPage BuildStressTab()
         {
-            TabPage page = new TabPage("2 · CPU & RAM Stress");
+            TabPage page = new TabPage(I18n.T("2 · CPU & RAM Stress"));
             TableLayoutPanel root = PanelUi.Rows(28, 40, 0);
             root.Controls.Add(PanelUi.Label(
-                "Sustained load with result verification. A verified pass under stress is strong evidence the CPU/RAM path is stable.",
+                I18n.T("Sustained load with result verification. A verified pass under stress is strong evidence the CPU/RAM path is stable."),
                 9.5f, Typography.Weight.Regular, true), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _stressDurationCombo = PanelUi.Combo(new[] { "30 seconds", "60 seconds", "120 seconds" }, 1, 130);
+            _stressDurationCombo = PanelUi.Combo(new[] { I18n.T("30 seconds"), I18n.T("60 seconds"), I18n.T("120 seconds") }, 1, 130);
             _ramSizeNum = MakeNumeric(256, 8192, 1024);
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("CPU stress", 9.5f, Typography.Weight.Regular, true), _stressDurationCombo,
-                PanelUi.Button("Run CPU Stress", 145, ButtonKind.Primary, RunCpuStress),
-                PanelUi.Label("RAM test MB", 9.5f, Typography.Weight.Regular, true), _ramSizeNum,
-                PanelUi.Button("Run RAM Test", 135, ButtonKind.Primary, RunRamTest)
+                PanelUi.Label(I18n.T("CPU stress"), 9.5f, Typography.Weight.Regular, true), _stressDurationCombo,
+                PanelUi.Button(I18n.T("Run CPU Stress"), 145, ButtonKind.Primary, RunCpuStress),
+                PanelUi.Label(I18n.T("RAM test MB"), 9.5f, Typography.Weight.Regular, true), _ramSizeNum,
+                PanelUi.Button(I18n.T("Run RAM Test"), 135, ButtonKind.Primary, RunRamTest)
             });
             root.Controls.Add(bar, 0, 1);
             page.Controls.Add(root);
@@ -148,10 +148,10 @@ namespace Optimizer {
 
         TabPage BuildDiskTab()
         {
-            TabPage page = new TabPage("3 · Disk & SMART");
+            TabPage page = new TabPage(I18n.T("3 · Disk & SMART"));
             TableLayoutPanel root = PanelUi.Rows(28, 40, 0);
             root.Controls.Add(PanelUi.Label(
-                "SMART/health is read-only WMI. The speed test writes one temp file in the chosen folder, verifies it, then deletes it.",
+                I18n.T("SMART/health is read-only WMI. The speed test writes one temp file in the chosen folder, verifies it, then deletes it."),
                 9.5f, Typography.Weight.Regular, true), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -165,11 +165,11 @@ namespace Optimizer {
             _diskSizeNum = MakeNumeric(16, 2048, 256);
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Check SMART / Health", 185, ButtonKind.Primary, RunDiskSmart),
-                PanelUi.Label("Test folder", 9.5f, Typography.Weight.Regular, true), _diskFolderBox,
-                PanelUi.Button("Browse…", 90, ButtonKind.Standard, BrowseDiskFolder),
-                PanelUi.Label("Size MB", 9.5f, Typography.Weight.Regular, true), _diskSizeNum,
-                PanelUi.Button("Run Speed Test", 145, ButtonKind.Primary, RunDiskSpeed)
+                PanelUi.Button(I18n.T("Check SMART / Health"), 185, ButtonKind.Primary, RunDiskSmart),
+                PanelUi.Label(I18n.T("Test folder"), 9.5f, Typography.Weight.Regular, true), _diskFolderBox,
+                PanelUi.Button(I18n.T("Browse…"), 90, ButtonKind.Standard, BrowseDiskFolder),
+                PanelUi.Label(I18n.T("Size MB"), 9.5f, Typography.Weight.Regular, true), _diskSizeNum,
+                PanelUi.Button(I18n.T("Run Speed Test"), 145, ButtonKind.Primary, RunDiskSpeed)
             });
             root.Controls.Add(bar, 0, 1);
             page.Controls.Add(root);
@@ -178,16 +178,16 @@ namespace Optimizer {
 
         TabPage BuildNetworkBatteryTab()
         {
-            TabPage page = new TabPage("4 · Network & Battery");
+            TabPage page = new TabPage(I18n.T("4 · Network & Battery"));
             TableLayoutPanel root = PanelUi.Rows(28, 40, 0);
             root.Controls.Add(PanelUi.Label(
-                "Gateway + internet latency and DNS timing separate local NIC faults from WAN/DNS faults. Battery wear compares design vs full-charge capacity.",
+                I18n.T("Gateway + internet latency and DNS timing separate local NIC faults from WAN/DNS faults. Battery wear compares design vs full-charge capacity."),
                 9.5f, Typography.Weight.Regular, true), 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Run Network Latency Test", 225, ButtonKind.Primary, RunNetwork),
-                PanelUi.Button("Check Battery Wear", 175, ButtonKind.Primary, RunBattery)
+                PanelUi.Button(I18n.T("Run Network Latency Test"), 225, ButtonKind.Primary, RunNetwork),
+                PanelUi.Button(I18n.T("Check Battery Wear"), 175, ButtonKind.Primary, RunBattery)
             });
             root.Controls.Add(bar, 0, 1);
             page.Controls.Add(root);
@@ -196,12 +196,12 @@ namespace Optimizer {
 
         TabPage BuildGpuTab()
         {
-            TabPage page = new TabPage("5 · GPU & 2D Render");
+            TabPage page = new TabPage(I18n.T("5 · GPU & 2D Render"));
             TableLayoutPanel root = PanelUi.Rows(52, 40, 0);
             Label gpuGuide = PanelUi.Label(
-                "GPU inventory reads name/driver/reported AdapterRAM from Win32_VideoController " +
+                I18n.T("GPU inventory reads name/driver/reported AdapterRAM from Win32_VideoController " +
                 "(AdapterRAM is uint32 and can under-report above ~4 GiB - see result detail). " +
-                "The render check is a bounded offscreen GDI+ 2D drawing smoke test, explicitly NOT a GPU stress/compute test.",
+                "The render check is a bounded offscreen GDI+ 2D drawing smoke test, explicitly NOT a GPU stress/compute test."),
                 9.5f, Typography.Weight.Regular, true);
             gpuGuide.AutoSize = false;
             gpuGuide.Dock = DockStyle.Fill;
@@ -209,8 +209,8 @@ namespace Optimizer {
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Check GPU Inventory / Driver", 250, ButtonKind.Primary, RunGpuInventory),
-                PanelUi.Button("Run 2D Render Smoke (5 s)", 235, ButtonKind.Primary, RunRenderSmoke)
+                PanelUi.Button(I18n.T("Check GPU Inventory / Driver"), 250, ButtonKind.Primary, RunGpuInventory),
+                PanelUi.Button(I18n.T("Run 2D Render Smoke (5 s)"), 235, ButtonKind.Primary, RunRenderSmoke)
             });
             root.Controls.Add(bar, 0, 1);
             page.Controls.Add(root);
@@ -219,12 +219,12 @@ namespace Optimizer {
 
         TabPage BuildPeripheralsTab()
         {
-            TabPage page = new TabPage("6 · Peripherals");
+            TabPage page = new TabPage(I18n.T("6 · Peripherals"));
             TableLayoutPanel root = PanelUi.Rows(52, 40, 44, 64, 40, 28);
             Label peripheralGuide = PanelUi.Label(
-                "Presence checks read keyboard/mouse/audio/printer/camera status from WMI/PnP only - " +
+                I18n.T("Presence checks read keyboard/mouse/audio/printer/camera status from WMI/PnP only - " +
                 "camera and microphone media is never captured. Then confirm function yourself: type in the box, " +
-                "click the mouse area, play the tone, and record the guided result.",
+                "click the mouse area, play the tone, and record the guided result."),
                 9.5f, Typography.Weight.Regular, true);
             peripheralGuide.AutoSize = false;
             peripheralGuide.Dock = DockStyle.Fill;
@@ -232,11 +232,11 @@ namespace Optimizer {
             FlowLayoutPanel bar = PanelUi.Toolbar();
             bar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Check Peripheral Presence", 235, ButtonKind.Primary, RunPeripheralPresence),
-                PanelUi.Button("Play Audio Test Tone", 195, ButtonKind.Standard, PlayTone),
-                PanelUi.Button("Tone Heard (Pass)", 165, ButtonKind.Standard,
+                PanelUi.Button(I18n.T("Check Peripheral Presence"), 235, ButtonKind.Primary, RunPeripheralPresence),
+                PanelUi.Button(I18n.T("Play Audio Test Tone"), 195, ButtonKind.Standard, PlayTone),
+                PanelUi.Button(I18n.T("Tone Heard (Pass)"), 165, ButtonKind.Standard,
                     () => RecordGuided("Audio tone (guided)", true)),
-                PanelUi.Button("Tone Not Heard (Fail)", 185, ButtonKind.Standard,
+                PanelUi.Button(I18n.T("Tone Not Heard (Fail)"), 185, ButtonKind.Standard,
                     () => RecordGuided("Audio tone (guided)", false))
             });
             root.Controls.Add(bar, 0, 1);
@@ -256,7 +256,7 @@ namespace Optimizer {
             root.Controls.Add(_keyTestBox, 0, 2);
 
             _mouseTestLabel = PanelUi.Label(
-                "Mouse test area: click here (left/right/middle) - clicks are counted locally only.",
+                I18n.T("Mouse test area: click here (left/right/middle) - clicks are counted locally only."),
                 10f, Typography.Weight.Regular, true);
             _mouseTestLabel.AutoSize = false;
             _mouseTestLabel.Dock = DockStyle.Fill;
@@ -272,9 +272,9 @@ namespace Optimizer {
             FlowLayoutPanel recordBar = PanelUi.Toolbar();
             recordBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Button("Record Keyboard / Mouse Result", 270, ButtonKind.Primary,
+                PanelUi.Button(I18n.T("Record Keyboard / Mouse Result"), 270, ButtonKind.Primary,
                     RecordKeyboardMouse),
-                PanelUi.Button("Reset Interactive Counts", 220, ButtonKind.Subtle, () =>
+                PanelUi.Button(I18n.T("Reset Interactive Counts"), 220, ButtonKind.Subtle, () =>
                 {
                     _keyPressCount = 0;
                     _mouseClickCount = 0;
@@ -285,7 +285,7 @@ namespace Optimizer {
             });
             root.Controls.Add(recordBar, 0, 4);
             _peripheralStatus = PanelUi.Label(
-                "Keyboard: 0 key(s). Mouse: 0 click(s). Click the text box and type to start.",
+                I18n.T("Keyboard: 0 key(s). Mouse: 0 click(s). Click the text box and type to start."),
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_peripheralStatus, 0, 5);
             page.Controls.Add(root);
@@ -400,7 +400,7 @@ namespace Optimizer {
 
         void PlayTone()
         {
-            _peripheralStatus.Text = "Playing 880 Hz test tone on the default sound device...";
+            _peripheralStatus.Text = I18n.T("Playing 880 Hz test tone on the default sound device...");
             Task.Run(() =>
             {
                 string error = GpuPeripheralDiagnosticsHelper.PlayTestTone();
@@ -478,7 +478,7 @@ namespace Optimizer {
             ScanHistoryStore.Record("Diagnostic", "Keyboard / mouse (guided)",
                 _keyPressCount + " key(s), " + _mouseClickCount + " click(s)",
                 "Guided interactive peripheral confirmation.");
-            _status.Text = "Keyboard / mouse guided result recorded.";
+            _status.Text = I18n.T("Keyboard / mouse guided result recorded.");
         }
 
         void RunCpuStress()
@@ -609,7 +609,7 @@ namespace Optimizer {
         void CancelRunning()
         {
             if (_cancellation != null) _cancellation.Cancel();
-            _status.Text = "Cancelling…";
+            _status.Text = I18n.T("Cancelling…");
         }
 
         void AddResults(List<HardwareDiagnosticsHelper.DiagnosticResult> results)
@@ -637,7 +637,7 @@ namespace Optimizer {
         {
             _results.Clear();
             _lvResults.Items.Clear();
-            _status.Text = "Results cleared.";
+            _status.Text = I18n.T("Results cleared.");
         }
 
         void ExportCsv()

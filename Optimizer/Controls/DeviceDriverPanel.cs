@@ -99,7 +99,7 @@ namespace Optimizer {
 
         TabPage BuildDevicesTab()
         {
-            var page = new TabPage("Device Health (PnP)");
+            var page = new TabPage(I18n.T("Device Health (PnP)"));
             var layout = MakeTwoRowLayout(44);
 
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true }; // wrap to next row, never clip two-line buttons
@@ -108,7 +108,7 @@ namespace Optimizer {
             _openDevMgmtBtn = MakeBtn("Open Device Manager", 160, () => LaunchProcess("devmgmt.msc", ""));
             _errorsOnlyChk = new CheckBox
             {
-                Text = "Show Errors / Warnings Only",
+                Text = I18n.T("Show Errors / Warnings Only"),
                 AutoSize = true,
                 Checked = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
@@ -130,7 +130,7 @@ namespace Optimizer {
 
         TabPage BuildDriversTab()
         {
-            var page = new TabPage("Driver Backup & Install");
+            var page = new TabPage(I18n.T("Driver Backup & Install"));
             var root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -188,7 +188,7 @@ namespace Optimizer {
                 ScrollBars = ScrollBars.Vertical,
                 Font = Typography.GetMono(8.5f, FontStyle.Regular),
                 BorderStyle = BorderStyle.FixedSingle,
-                Text = "Ready. No drivers are bundled (size/licence unverified): use official vendor links or Microsoft Catalog search, verify the downloaded installer signature here, and only then run it. Backup first; a restore-point prompt appears before install/remove."
+                Text = I18n.T("Ready. No drivers are bundled (size/licence unverified): use official vendor links or Microsoft Catalog search, verify the downloaded installer signature here, and only then run it. Backup first; a restore-point prompt appears before install/remove.")
             };
 
             root.Controls.Add(bar, 0, 0);
@@ -201,7 +201,7 @@ namespace Optimizer {
 
         TabPage BuildWifiTab()
         {
-            var page = new TabPage("Wi-Fi Passwords & Backup");
+            var page = new TabPage(I18n.T("Wi-Fi Passwords & Backup"));
             var layout = MakeTwoRowLayout(82);
 
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
@@ -212,7 +212,7 @@ namespace Optimizer {
             _restoreWifiBtn = MakeBtn("Restore Wi-Fi XML", 150, () => RestoreWifiProfileAsync());
             _wifiIncludePassChk = new CheckBox
             {
-                Text = "Include passwords in encrypted export (opt-in)",
+                Text = I18n.T("Include passwords in encrypted export (opt-in)"),
                 AutoSize = true,
                 Checked = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
@@ -220,7 +220,7 @@ namespace Optimizer {
             };
             _wifiDpapiChk = new CheckBox
             {
-                Text = "DPAPI instead of passphrase (same PC/user only)",
+                Text = I18n.T("DPAPI instead of passphrase (same PC/user only)"),
                 AutoSize = true,
                 Checked = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
@@ -228,7 +228,7 @@ namespace Optimizer {
             };
             _showPassChk = new CheckBox
             {
-                Text = "Reveal Saved Wi-Fi Passwords",
+                Text = I18n.T("Reveal Saved Wi-Fi Passwords"),
                 AutoSize = true,
                 Checked = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
@@ -250,7 +250,7 @@ namespace Optimizer {
 
         TabPage BuildHealthTab()
         {
-            var page = new TabPage("System Health & Admin Tools");
+            var page = new TabPage(I18n.T("System Health & Admin Tools"));
             var root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -481,8 +481,8 @@ namespace Optimizer {
                 : null;
             if (url == null)
             {
-                _drvLogBox.Text = "No Intel/AMD/NVIDIA/Realtek match for the selected device. " +
-                    "Use Microsoft Catalog Search, Windows Update optional driver updates, or the PC maker's official support page for this exact model.";
+                _drvLogBox.Text = I18n.T("No Intel/AMD/NVIDIA/Realtek match for the selected device. " +
+                    "Use Microsoft Catalog Search, Windows Update optional driver updates, or the PC maker's official support page for this exact model.");
                 return;
             }
             LaunchProcess(url, "");
@@ -578,8 +578,8 @@ namespace Optimizer {
                 AuditChainHelper.Append("DriverInstallerRun",
                     "file=" + Path.GetFileName(fresh.FilePath) +
                     " sha256=" + fresh.Sha256Hex + " signer=" + fresh.SignerSubject);
-                _drvLogBox.Text = "Installer started after signature display, explicit confirmation, and restore-point prompt. " +
-                    "Restart if asked, then Refresh Drivers and verify version/date/status.";
+                _drvLogBox.Text = I18n.T("Installer started after signature display, explicit confirmation, and restore-point prompt. " +
+                    "Restart if asked, then Refresh Drivers and verify version/date/status.");
             }
             catch (Exception ex)
             {
@@ -618,7 +618,7 @@ namespace Optimizer {
                 string addArgs = DriverInstallHelper.AddDriverFolderArguments(fbd.SelectedPath);
                 if (addArgs == null)
                 {
-                    _drvLogBox.Text = "Folder path cannot be quoted safely; nothing was installed.";
+                    _drvLogBox.Text = I18n.T("Folder path cannot be quoted safely; nothing was installed.");
                     return;
                 }
                 _installDrvBtn.Enabled = false;
@@ -871,7 +871,7 @@ namespace Optimizer {
                 };
                 var cancel = new Button
                 {
-                    Text = "Cancel", DialogResult = DialogResult.Cancel,
+                    Text = I18n.T("Cancel"), DialogResult = DialogResult.Cancel,
                     Left = Draw.SI(330), Top = ok.Top,
                     Width = Draw.SI(84), Height = Draw.SI(30)
                 };

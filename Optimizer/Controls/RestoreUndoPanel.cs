@@ -104,7 +104,7 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         void Hover(Control control, string english, string vietnamese)
         {
@@ -215,7 +215,7 @@ namespace Optimizer {
             _refreshRestorePointsBtn = PanelUi.Button(L("Refresh + Preflight", "Làm mới + kiểm tra trước"), 170, ButtonKind.Standard, RefreshRestorePoints);
             _restorePointName = new TextBox
             {
-                Text = "AIO Tools IT Helpdesk - Before changes",
+                Text = I18n.T("AIO Tools IT Helpdesk - Before changes"),
                 Width = Draw.SI(320),
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Margin = new Padding(0, Draw.SI(4), Draw.SI(8), Draw.SI(4))

@@ -130,7 +130,7 @@ namespace Optimizer {
         string HardwareHostText()
         {
             return SoftwareText("indiciumTab",
-                IsVietnameseUi() ? "Phần cứng" : "Hardware");
+                IsVietnameseUi() ? "Phần cứng" : I18n.T("Hardware"));
         }
 
         string HardwareInventorySubTabText()

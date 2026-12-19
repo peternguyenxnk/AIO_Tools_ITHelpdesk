@@ -53,15 +53,15 @@ namespace Optimizer {
             TableLayoutPanel root = PanelUi.Rows(42, 42, 42, 0, 92, 30);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
-            FluentButton fullBtn = PanelUi.Button("Capture Full Screen", 210,
+            FluentButton fullBtn = PanelUi.Button(I18n.T("Capture Full Screen"), 210,
                 ButtonKind.Primary, () => CaptureAsync("full"));
-            FluentButton windowBtn = PanelUi.Button("Capture Active Window", 230,
+            FluentButton windowBtn = PanelUi.Button(I18n.T("Capture Active Window"), 230,
                 ButtonKind.Standard, () => CaptureAsync("window"));
-            FluentButton regionBtn = PanelUi.Button("Capture Region...", 200,
+            FluentButton regionBtn = PanelUi.Button(I18n.T("Capture Region..."), 200,
                 ButtonKind.Standard, () => CaptureAsync("region"));
-            bar1.Controls.Add(PanelUi.Label("Delay:", 9.5f, Typography.Weight.Regular, true));
+            bar1.Controls.Add(PanelUi.Label(I18n.T("Delay:"), 9.5f, Typography.Weight.Regular, true));
             _delayCombo = PanelUi.Combo(
-                new[] { "No delay", "2 seconds", "5 seconds", "10 seconds" }, 0, 140);
+                new[] { I18n.T("No delay"), I18n.T("2 seconds"), I18n.T("5 seconds"), I18n.T("10 seconds") }, 0, 140);
             Hover(fullBtn,
                 "What it does: photographs every monitor at once. This app window is hidden during the shot, then restored.\n" +
                 "Caution: everything visible is captured, including notifications - check before sharing.",
@@ -81,16 +81,16 @@ namespace Optimizer {
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            bar2.Controls.Add(PanelUi.Label("Tool:", 9.5f, Typography.Weight.Regular, true));
+            bar2.Controls.Add(PanelUi.Label(I18n.T("Tool:"), 9.5f, Typography.Weight.Regular, true));
             _toolCombo = PanelUi.Combo(new[]
             {
-                "Pen (freehand)", "Arrow", "Rectangle", "Text (click to place)",
-                "Highlighter", "Pixelate / blur (hide secrets)"
+                I18n.T("Pen (freehand)"), I18n.T("Arrow"), I18n.T("Rectangle"), I18n.T("Text (click to place)"),
+                I18n.T("Highlighter"), I18n.T("Pixelate / blur (hide secrets)")
             }, 0, 250);
             bar2.Controls.Add(_toolCombo);
-            bar2.Controls.Add(PanelUi.Label("Color:", 9.5f, Typography.Weight.Regular, true));
+            bar2.Controls.Add(PanelUi.Label(I18n.T("Color:"), 9.5f, Typography.Weight.Regular, true));
             _colorCombo = PanelUi.Combo(
-                new[] { "Red", "Blue", "Green", "Orange", "Black", "White" }, 0, 120);
+                new[] { I18n.T("Red"), I18n.T("Blue"), I18n.T("Green"), I18n.T("Orange"), I18n.T("Black"), I18n.T("White") }, 0, 120);
             bar2.Controls.Add(_colorCombo);
             _textBox = new TextBox
             {
@@ -100,7 +100,7 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4))
             };
             bar2.Controls.Add(_textBox);
-            FluentButton undoBtn = PanelUi.Button("Undo", 100, ButtonKind.Standard, Undo);
+            FluentButton undoBtn = PanelUi.Button(I18n.T("Undo"), 100, ButtonKind.Standard, Undo);
             bar2.Controls.Add(undoBtn);
             Hover(_toolCombo,
                 "What it does: chooses how dragging on the picture annotates it. Pixelate destroys the pixels under the mosaic - use it over passwords, keys and personal data before sharing.\n" +
@@ -115,13 +115,13 @@ namespace Optimizer {
             root.Controls.Add(bar2, 0, 1);
 
             FlowLayoutPanel bar3 = PanelUi.Toolbar();
-            FluentButton copyBtn = PanelUi.Button("Copy to Clipboard", 210,
+            FluentButton copyBtn = PanelUi.Button(I18n.T("Copy to Clipboard"), 210,
                 ButtonKind.Standard, CopyToClipboard);
-            FluentButton savePngBtn = PanelUi.Button("Save PNG...", 150,
+            FluentButton savePngBtn = PanelUi.Button(I18n.T("Save PNG..."), 150,
                 ButtonKind.Primary, () => SaveAs(".png"));
-            FluentButton saveJpgBtn = PanelUi.Button("Save JPG...", 150,
+            FluentButton saveJpgBtn = PanelUi.Button(I18n.T("Save JPG..."), 150,
                 ButtonKind.Standard, () => SaveAs(".jpg"));
-            _hotkeyCheck = PanelUi.Check("Global hotkey (opt-in)", false);
+            _hotkeyCheck = PanelUi.Check(I18n.T("Global hotkey (opt-in)"), false);
             _hotkeyCheck.CheckedChanged += (s, e) => UpdateHotkey();
             string[] hotkeyLabels = new string[ScreenshotHelper.HotkeyChoices().Length];
             for (int i = 0; i < hotkeyLabels.Length; i++)
@@ -144,8 +144,8 @@ namespace Optimizer {
                 "What it does: when ON, the chosen key combination starts a region capture from anywhere in Windows, even when this app is not focused.\n" +
                 "When OFF (default): no global key is reserved. Caution: if another app already owns the combination, Windows refuses and you will be told - pick a different one.",
                 "Khi BẬT, phím tắt đã chọn sẽ chụp vùng từ bất cứ đâu trong Windows. Mặc định TẮT. Nếu app khác đã dùng tổ hợp này, Windows sẽ từ chối và báo cho bạn.");
-            _historyOptIn = PanelUi.Check("Save captures to local history (opt-in)", false);
-            FluentButton clearHistoryBtn = PanelUi.Button("Clear History", 140,
+            _historyOptIn = PanelUi.Check(I18n.T("Save captures to local history (opt-in)"), false);
+            FluentButton clearHistoryBtn = PanelUi.Button(I18n.T("Clear History"), 140,
                 ButtonKind.Standard, () =>
                 {
                     int[] r = ScreenshotHelper.ClearHistory();
@@ -169,14 +169,14 @@ namespace Optimizer {
             _canvas.StrokeStarted += PushUndo;
             _canvas.StrokeFinished += () =>
             {
-                _status.Text = "Annotation applied. Undo is available; copy or save when ready.";
+                _status.Text = I18n.T("Annotation applied. Undo is available; copy or save when ready.");
             };
             _canvas.PlaceText += point =>
             {
                 string text = _textBox.Text.Trim();
                 if (text.Length == 0)
                 {
-                    _status.Text = "Type the label text first, then click on the picture.";
+                    _status.Text = I18n.T("Type the label text first, then click on the picture.");
                     return;
                 }
                 PushUndo();
@@ -195,7 +195,7 @@ namespace Optimizer {
             root.Controls.Add(_historyBar, 0, 4);
 
             _status = PanelUi.Label(
-                "Ready. History is opt-in (off by default): captures stay in memory until you copy/save, unless you tick Save to local history.",
+                I18n.T("Ready. History is opt-in (off by default): captures stay in memory until you copy/save, unless you tick Save to local history."),
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 5);
             Controls.Add(root);
@@ -208,7 +208,7 @@ namespace Optimizer {
         {
             bool vn = OptionsHelper.CurrentOptions != null &&
                 OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
-            _toolTip.SetToolTip(control, vn ? vietnamese : english);
+            _toolTip.SetToolTip(control, I18n.Pick(english, vietnamese));
         }
 
         Tool CurrentTool()
@@ -406,7 +406,7 @@ namespace Optimizer {
         {
             if (_undo.Count == 0)
             {
-                _status.Text = "Nothing to undo.";
+                _status.Text = I18n.T("Nothing to undo.");
                 return;
             }
             Bitmap previous = _undo.Pop();
@@ -421,13 +421,13 @@ namespace Optimizer {
         {
             if (_image == null)
             {
-                _status.Text = "Capture or open a screenshot first.";
+                _status.Text = I18n.T("Capture or open a screenshot first.");
                 return;
             }
             try
             {
                 Clipboard.SetImage(_image);
-                _status.Text = "Copied to clipboard - paste with Ctrl+V.";
+                _status.Text = I18n.T("Copied to clipboard - paste with Ctrl+V.");
             }
             catch (Exception ex)
             {
@@ -439,7 +439,7 @@ namespace Optimizer {
         {
             if (_image == null)
             {
-                _status.Text = "Capture or open a screenshot first.";
+                _status.Text = I18n.T("Capture or open a screenshot first.");
                 return;
             }
             using (SaveFileDialog sfd = new SaveFileDialog
@@ -481,7 +481,7 @@ namespace Optimizer {
             if (files.Count == 0)
             {
                 _historyBar.Controls.Add(PanelUi.Label(
-                    "History: no captures saved (opt-in; stored locally only).",
+                    I18n.T("History: no captures saved (opt-in; stored locally only)."),
                     9.5f, Typography.Weight.Regular, true));
                 return;
             }
@@ -529,7 +529,7 @@ namespace Optimizer {
             if (!_hotkeyCheck.Checked)
             {
                 ScreenshotHelper.UnregisterHotkey(Handle);
-                _status.Text = "Global hotkey OFF. No key combination is reserved.";
+                _status.Text = I18n.T("Global hotkey OFF. No key combination is reserved.");
                 return;
             }
             ScreenshotHelper.HotkeyChoice choice =

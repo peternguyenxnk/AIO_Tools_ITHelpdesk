@@ -246,7 +246,7 @@ namespace Optimizer {
             _refreshBtn = MakeButton("Refresh Now", 120, () => RefreshActiveTab(false));
             _autoRefreshChk = new CheckBox
             {
-                Text = "Live Auto-Refresh (2s)",
+                Text = I18n.T("Live Auto-Refresh (2s)"),
                 Checked = true,
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
@@ -254,7 +254,7 @@ namespace Optimizer {
             };
             _filterLbl = new Label
             {
-                Text = "Filter:",
+                Text = I18n.T("Filter:"),
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
                 Margin = new Padding(Draw.SI(6), Draw.SI(7), Draw.SI(4), 0)
@@ -269,7 +269,7 @@ namespace Optimizer {
 
             _statusLbl = new Label
             {
-                Text = "Ready",
+                Text = I18n.T("Ready"),
                 AutoSize = true,
                 Font = Typography.Get(9F, Typography.Weight.Regular),
                 Margin = new Padding(Draw.SI(8), Draw.SI(7), 0, 0)
@@ -307,7 +307,7 @@ namespace Optimizer {
 
         TabPage BuildAdaptersTab()
         {
-            var page = new TabPage("Adapters");
+            var page = new TabPage(I18n.T("Adapters"));
             var split = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -332,7 +332,7 @@ namespace Optimizer {
 
         TabPage BuildConnectionsTab()
         {
-            var page = new TabPage("Connections");
+            var page = new TabPage(I18n.T("Connections"));
             _lvConnections = CreateListView(
                 new[] { "Proto", "Local Endpoint", "Remote Endpoint", "State", "PID", "Process Name" },
                 new[] { 70, 190, 190, 120, 80, 210 });
@@ -342,7 +342,7 @@ namespace Optimizer {
 
         TabPage BuildPortsTab()
         {
-            var page = new TabPage("Ports");
+            var page = new TabPage(I18n.T("Ports"));
             _lvPorts = CreateListView(
                 new[] { "Port", "Protocol", "Bind Address", "State", "PID", "Process Name" },
                 new[] { 85, 85, 175, 110, 85, 240 });
@@ -352,7 +352,7 @@ namespace Optimizer {
 
         TabPage BuildProcessesTab()
         {
-            var page = new TabPage("Processes");
+            var page = new TabPage(I18n.T("Processes"));
             _lvProcesses = CreateListView(
                 new[] { "Process Name", "PID", "Established TCP", "Listening TCP", "UDP Endpoints", "Total Sockets", "RAM (MB)" },
                 new[] { 210, 80, 125, 120, 120, 115, 100 });
@@ -435,7 +435,7 @@ namespace Optimizer {
 
         TabPage BuildScanTab()
         {
-            var page = new TabPage("Scan");
+            var page = new TabPage(I18n.T("Scan"));
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -455,7 +455,7 @@ namespace Optimizer {
             };
             _subnetLbl = new Label
             {
-                Text = "Subnet Prefix (/24):",
+                Text = I18n.T("Subnet Prefix (/24):"),
                 AutoSize = true,
                 Font = Typography.Get(9.5f, Typography.Weight.Semibold),
                 Margin = new Padding(0, Draw.SI(7), Draw.SI(6), 0)
@@ -473,7 +473,7 @@ namespace Optimizer {
 
             _scanStatusLbl = new Label
             {
-                Text = "Click 'Scan Subnet' to discover active hosts on your LAN.",
+                Text = I18n.T("Click 'Scan Subnet' to discover active hosts on your LAN."),
                 AutoSize = true,
                 Font = Typography.Get(9F, Typography.Weight.Regular),
                 Margin = new Padding(Draw.SI(10), Draw.SI(7), 0, 0)
@@ -884,7 +884,7 @@ namespace Optimizer {
             if (_scanCts != null && !_scanCts.IsCancellationRequested)
             {
                 _scanCts.Cancel();
-                _scanStatusLbl.Text = "Cancelling scan...";
+                _scanStatusLbl.Text = I18n.T("Cancelling scan...");
             }
         }
 

@@ -50,12 +50,12 @@ namespace Optimizer {
             TableLayoutPanel root = PanelUi.Rows(42, 42, 34, 0, 92, 30);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
-            _addBtn = PanelUi.Button("Add Images...", 160, ButtonKind.Primary, AddImages);
-            _removeBtn = PanelUi.Button("Remove Selected", 180, ButtonKind.Standard, RemoveSelected);
-            _clearBtn = PanelUi.Button("Clear Queue", 150, ButtonKind.Standard, ClearQueue);
-            bar1.Controls.Add(PanelUi.Label("Level:", 9.5f, Typography.Weight.Regular, true));
+            _addBtn = PanelUi.Button(I18n.T("Add Images..."), 160, ButtonKind.Primary, AddImages);
+            _removeBtn = PanelUi.Button(I18n.T("Remove Selected"), 180, ButtonKind.Standard, RemoveSelected);
+            _clearBtn = PanelUi.Button(I18n.T("Clear Queue"), 150, ButtonKind.Standard, ClearQueue);
+            bar1.Controls.Add(PanelUi.Label(I18n.T("Level:"), 9.5f, Typography.Weight.Regular, true));
             _levelCombo = PanelUi.Combo(
-                new[] { "Light", "Balanced", "Strong" }, 1, 150);
+                new[] { I18n.T("Light"), I18n.T("Balanced"), I18n.T("Strong") }, 1, 150);
             _levelCombo.SelectedIndexChanged += (s, e) => RefreshLevelInfo();
             Hover(_addBtn,
                 "What it does: queues JPG/PNG/BMP/GIF/TIFF images for compression. Originals are never changed.\n" +
@@ -70,7 +70,7 @@ namespace Optimizer {
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            bar2.Controls.Add(PanelUi.Label("Output folder:", 9.5f,
+            bar2.Controls.Add(PanelUi.Label(I18n.T("Output folder:"), 9.5f,
                 Typography.Weight.Regular, true));
             _outputBox = new TextBox
             {
@@ -82,9 +82,9 @@ namespace Optimizer {
                     Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
                     "Compressed")
             };
-            _browseBtn = PanelUi.Button("Browse...", 130, ButtonKind.Standard, BrowseOutput);
-            _runBtn = PanelUi.Button("Compress Queue", 200, ButtonKind.Primary, RunCompression);
-            _cancelBtn = PanelUi.Button("Cancel", 110, ButtonKind.Standard, CancelWork);
+            _browseBtn = PanelUi.Button(I18n.T("Browse..."), 130, ButtonKind.Standard, BrowseOutput);
+            _runBtn = PanelUi.Button(I18n.T("Compress Queue"), 200, ButtonKind.Primary, RunCompression);
+            _cancelBtn = PanelUi.Button(I18n.T("Cancel"), 110, ButtonKind.Standard, CancelWork);
             _cancelBtn.Enabled = false;
             Hover(_outputBox,
                 "What it does: compressed copies are written here as name_compressed.jpg/png. Existing files are never overwritten - a numbered copy is created instead.",
@@ -102,7 +102,7 @@ namespace Optimizer {
             RefreshLevelInfo();
 
             _list = PanelUi.ListView(
-                new[] { "File", "Before", "After", "Saved", "Status / detail" },
+                new[] { I18n.T("File"), I18n.T("Before"), I18n.T("After"), I18n.T("Saved"), I18n.T("Status / detail") },
                 new[] { 380, 110, 110, 80, 420 });
             root.Controls.Add(_list, 0, 3);
 
@@ -117,9 +117,9 @@ namespace Optimizer {
             root.Controls.Add(_thumbBar, 0, 4);
 
             _status = PanelUi.Label(
-                "Ready. PDF compression: not available without a PDF library (images inside a PDF " +
+                I18n.T("Ready. PDF compression: not available without a PDF library (images inside a PDF " +
                 "cannot be recompressed yet) - workaround: PDF Tools > Extract JPEG Images, compress " +
-                "them here, then Images to PDF. See WAITING_LIST 1.11.",
+                "them here, then Images to PDF. See WAITING_LIST 1.11."),
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 5);
             Controls.Add(root);
@@ -130,7 +130,7 @@ namespace Optimizer {
         {
             bool vn = OptionsHelper.CurrentOptions != null &&
                 OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
-            _toolTip.SetToolTip(control, vn ? vietnamese : english);
+            _toolTip.SetToolTip(control, I18n.Pick(english, vietnamese));
         }
 
         ImageCompressionHelper.Level CurrentLevel()
@@ -221,7 +221,7 @@ namespace Optimizer {
             if (_queue.Count == 0)
             {
                 _thumbBar.Controls.Add(PanelUi.Label(
-                    "Preview thumbnails will appear here after you add images.",
+                    I18n.T("Preview thumbnails will appear here after you add images."),
                     9.5f, Typography.Weight.Regular, true));
                 return;
             }
@@ -264,13 +264,13 @@ namespace Optimizer {
             if (_busy) return;
             if (_queue.Count == 0)
             {
-                _status.Text = "Add at least one image first.";
+                _status.Text = I18n.T("Add at least one image first.");
                 return;
             }
             string outputFolder = _outputBox.Text.Trim();
             if (outputFolder.Length == 0)
             {
-                _status.Text = "Choose an output folder first.";
+                _status.Text = I18n.T("Choose an output folder first.");
                 return;
             }
             List<string> queue = new List<string>(_queue);
@@ -305,7 +305,7 @@ namespace Optimizer {
             }
             catch (OperationCanceledException)
             {
-                _status.Text = "Compression cancelled. Finished files stay in the output folder.";
+                _status.Text = I18n.T("Compression cancelled. Finished files stay in the output folder.");
             }
             catch (Exception ex)
             {

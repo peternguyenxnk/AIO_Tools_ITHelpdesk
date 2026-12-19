@@ -39,10 +39,12 @@ namespace Optimizer {
                 if (!Attached.TryGetValue(anchor, out entry)) return;
                 bool vn = OptionsHelper.CurrentOptions != null &&
                           OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                bool cn = OptionsHelper.CurrentOptions != null &&
+                          OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN;
                 string title = anchor.Text;
                 MetricGauge gauge = anchor as MetricGauge;
                 if (gauge != null && !string.IsNullOrEmpty(gauge.Title)) title = gauge.Title;
-                TipBubble.ShowHover(anchor, title, vn ? entry.Vietnamese : entry.English);
+                TipBubble.ShowHover(anchor, title, vn ? entry.Vietnamese : cn ? I18n.Chinese(entry.English) : entry.English);
             };
         }
 

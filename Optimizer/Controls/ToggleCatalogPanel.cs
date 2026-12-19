@@ -38,7 +38,7 @@ namespace Optimizer
         bool _sizing;
 
         static bool Vn { get { return OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         public ToggleCatalogSection(string tab)
         {
@@ -357,7 +357,7 @@ namespace Optimizer
         ToggleReading _reading;
 
         static bool Vn { get { return OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         public CatalogCard(ToggleDefinition def)
         {

@@ -46,8 +46,8 @@ namespace Optimizer {
             TableLayoutPanel root = PanelUi.Rows(42, 42, 0, 30);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
-            _infoBtn = PanelUi.Button("PDF Info...", 150, ButtonKind.Primary, PickPdfInfo);
-            _extractBtn = PanelUi.Button("Extract JPEG Images from PDF...", 300,
+            _infoBtn = PanelUi.Button(I18n.T("PDF Info..."), 150, ButtonKind.Primary, PickPdfInfo);
+            _extractBtn = PanelUi.Button(I18n.T("Extract JPEG Images from PDF..."), 300,
                 ButtonKind.Standard, PickExtract);
             Hover(_infoBtn,
                 "What it does: reads a PDF's version, page count estimate, encryption flag and metadata (title/author/dates) without changing the file.\n" +
@@ -61,12 +61,12 @@ namespace Optimizer {
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            _addImagesBtn = PanelUi.Button("Add Images...", 160, ButtonKind.Standard, AddImages);
-            _removeImageBtn = PanelUi.Button("Remove Selected", 180, ButtonKind.Standard, RemoveSelected);
-            _clearImagesBtn = PanelUi.Button("Clear List", 130, ButtonKind.Standard, ClearImages);
-            _makePdfBtn = PanelUi.Button("Create PDF from Images...", 260,
+            _addImagesBtn = PanelUi.Button(I18n.T("Add Images..."), 160, ButtonKind.Standard, AddImages);
+            _removeImageBtn = PanelUi.Button(I18n.T("Remove Selected"), 180, ButtonKind.Standard, RemoveSelected);
+            _clearImagesBtn = PanelUi.Button(I18n.T("Clear List"), 130, ButtonKind.Standard, ClearImages);
+            _makePdfBtn = PanelUi.Button(I18n.T("Create PDF from Images..."), 260,
                 ButtonKind.Primary, CreatePdf);
-            _cancelBtn = PanelUi.Button("Cancel", 110, ButtonKind.Standard, CancelWork);
+            _cancelBtn = PanelUi.Button(I18n.T("Cancel"), 110, ButtonKind.Standard, CancelWork);
             _cancelBtn.Enabled = false;
             Hover(_addImagesBtn,
                 "What it does: adds JPG/PNG/BMP/GIF/TIFF images to the list below, in order. Each image becomes one PDF page.\n" +
@@ -91,11 +91,11 @@ namespace Optimizer {
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
             split.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             _imageList = PanelUi.ListView(
-                new[] { "#", "Image (one per PDF page, in order)" },
+                new[] { "#", I18n.T("Image (one per PDF page, in order)") },
                 new[] { 44, 420 });
             split.Controls.Add(_imageList, 0, 0);
             _output = PanelUi.LogBox(
-                "PDF Tools - what works now (no PDF library, fully offline):\r\n" +
+                I18n.T("PDF Tools - what works now (no PDF library, fully offline):\r\n" +
                 "- PDF Info: version, page estimate, encryption flag, metadata.\r\n" +
                 "- Images to PDF: one image per A4 page; JPEG embedded losslessly.\r\n" +
                 "- Extract JPEG images embedded in a PDF, byte-for-byte.\r\n\r\n" +
@@ -103,11 +103,11 @@ namespace Optimizer {
                 "rotate/reorder pages, password protect/remove, edit metadata, compress PDF.\r\n" +
                 "Reason: PDFsharp up to 6.2.4 is MIT, but 6.5.0+ is AGPL/commercial; pinning\r\n" +
                 "the MIT build into this app + packaging must be verified in CI first\r\n" +
-                "(WAITING_LIST 1.11). Until then these are honestly not offered.");
+                "(WAITING_LIST 1.11). Until then these are honestly not offered."));
             split.Controls.Add(_output, 1, 0);
             root.Controls.Add(split, 0, 2);
 
-            _status = PanelUi.Label("Ready. Originals are never modified or overwritten.",
+            _status = PanelUi.Label(I18n.T("Ready. Originals are never modified or overwritten."),
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 3);
             Controls.Add(root);
@@ -117,7 +117,7 @@ namespace Optimizer {
         {
             bool vn = OptionsHelper.CurrentOptions != null &&
                 OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
-            _toolTip.SetToolTip(control, vn ? vietnamese : english);
+            _toolTip.SetToolTip(control, I18n.Pick(english, vietnamese));
         }
 
         void SetBusy(bool busy, string status)
@@ -164,7 +164,7 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 _output.Text = "ERROR: " + ex.Message;
-                _status.Text = "PDF info failed.";
+                _status.Text = I18n.T("PDF info failed.");
             }
             finally { SetBusy(false, null); }
         }
@@ -201,7 +201,7 @@ namespace Optimizer {
         {
             _imageQueue.Clear();
             RefreshImageList();
-            _status.Text = "Image list cleared.";
+            _status.Text = I18n.T("Image list cleared.");
         }
 
         void RefreshImageList()
@@ -226,7 +226,7 @@ namespace Optimizer {
             if (_busy) return;
             if (_imageQueue.Count == 0)
             {
-                _status.Text = "Add at least one image first.";
+                _status.Text = I18n.T("Add at least one image first.");
                 return;
             }
             string outputPath;
@@ -252,7 +252,7 @@ namespace Optimizer {
                 if (result.Error != null)
                 {
                     _output.Text = "ERROR: " + result.Error;
-                    _status.Text = "PDF creation did not complete.";
+                    _status.Text = I18n.T("PDF creation did not complete.");
                 }
                 else
                 {
@@ -261,13 +261,13 @@ namespace Optimizer {
                         (result.Skipped.Count > 0
                             ? "\r\nSkipped:\r\n- " + string.Join("\r\n- ", result.Skipped.ToArray())
                             : string.Empty);
-                    _status.Text = "PDF created. Open it once to verify before sending.";
+                    _status.Text = I18n.T("PDF created. Open it once to verify before sending.");
                 }
             }
             catch (Exception ex)
             {
                 _output.Text = "ERROR: " + ex.Message;
-                _status.Text = "PDF creation failed.";
+                _status.Text = I18n.T("PDF creation failed.");
             }
             finally
             {
@@ -303,7 +303,7 @@ namespace Optimizer {
                 if (result.Error != null)
                 {
                     _output.Text = "ERROR: " + result.Error;
-                    _status.Text = "Extraction did not complete.";
+                    _status.Text = I18n.T("Extraction did not complete.");
                 }
                 else
                 {
@@ -319,7 +319,7 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 _output.Text = "ERROR: " + ex.Message;
-                _status.Text = "Extraction failed.";
+                _status.Text = I18n.T("Extraction failed.");
             }
             finally
             {

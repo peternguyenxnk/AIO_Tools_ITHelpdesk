@@ -71,7 +71,7 @@ namespace Optimizer {
                   snapshot.CollectedUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) +
                   ". Collect again to compare.";
             _scheduleStatusBox.Text =
-                "Checking the weekly task status when this tab is first shown...";
+                I18n.T("Checking the weekly task status when this tab is first shown...");
             HandleCreated += (s, e) =>
             {
                 if (_statusQueried) return;
@@ -89,26 +89,26 @@ namespace Optimizer {
             root.Controls.Add(tabs, 0, 0);
 
             _statusLbl = PanelUi.Label(
-                "Ready. Start with Collect Inventory (takes a few seconds; the window stays responsive).",
+                I18n.T("Ready. Start with Collect Inventory (takes a few seconds; the window stays responsive)."),
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_statusLbl, 0, 1);
 
             _logBox = PanelUi.LogBox(
-                "Asset ID is a SHA-256 fingerprint of hostname + serial (short form shown). " +
+                I18n.T("Asset ID is a SHA-256 fingerprint of hostname + serial (short form shown). " +
                 "Exports respect Privacy & Secrets redaction. The weekly task stores no password " +
-                "and runs only while you are logged on.");
+                "and runs only while you are logged on."));
             root.Controls.Add(_logBox, 0, 2);
             Controls.Add(root);
         }
 
         TabPage BuildInventoryTab()
         {
-            TabPage page = new TabPage("1 · Asset Inventory");
+            TabPage page = new TabPage(I18n.T("1 · Asset Inventory"));
             TableLayoutPanel root = PanelUi.Rows(28, 84, 44, 0);
 
             root.Controls.Add(PanelUi.Label(
-                "Who uses this PC, and what is inside it? Fill in the owner fields once; " +
-                "they are saved locally (non-secret) and included in every export.",
+                I18n.T("Who uses this PC, and what is inside it? Fill in the owner fields once; " +
+                "they are saved locally (non-secret) and included in every export."),
                 9.5f, Typography.Weight.Regular, true), 0, 0);
 
             TableLayoutPanel form = new TableLayoutPanel
@@ -133,12 +133,12 @@ namespace Optimizer {
             SetTip(_departmentBox,
                 "Beginner tip: team/department that owns this PC (e.g. IT Helpdesk). " +
                 "Helps asset lists group machines by team.");
-            form.Controls.Add(PanelUi.Label("Assigned user", 9.5f, Typography.Weight.Regular, false), 0, 0);
+            form.Controls.Add(PanelUi.Label(I18n.T("Assigned user"), 9.5f, Typography.Weight.Regular, false), 0, 0);
             form.Controls.Add(_assignedUserBox, 1, 0);
-            form.Controls.Add(PanelUi.Label("Department", 9.5f, Typography.Weight.Regular, false), 2, 0);
+            form.Controls.Add(PanelUi.Label(I18n.T("Department"), 9.5f, Typography.Weight.Regular, false), 2, 0);
             form.Controls.Add(_departmentBox, 3, 0);
 
-            _assetIdLbl = PanelUi.Label("Asset ID: collect the inventory to compute it.",
+            _assetIdLbl = PanelUi.Label(I18n.T("Asset ID: collect the inventory to compute it."),
                 10f, Typography.Weight.Semibold, false);
             form.Controls.Add(_assetIdLbl, 0, 1);
             form.SetColumnSpan(_assetIdLbl, 4);
@@ -173,7 +173,7 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 2);
 
             _inventoryList = PanelUi.ListView(
-                new[] { "Section", "Item", "Value" }, new[] { 140, 220, 640 });
+                new[] { I18n.T("Section"), I18n.T("Item"), I18n.T("Value") }, new[] { 140, 220, 640 });
             root.Controls.Add(_inventoryList, 0, 3);
             page.Controls.Add(root);
             return page;
@@ -181,10 +181,10 @@ namespace Optimizer {
 
         TabPage BuildDiffTab()
         {
-            TabPage page = new TabPage("2 · Change Diff");
+            TabPage page = new TabPage(I18n.T("2 · Change Diff"));
             TableLayoutPanel root = PanelUi.Rows(44, 44, 0);
 
-            _diffSummaryLbl = PanelUi.Label("No comparison yet.", 9.5f,
+            _diffSummaryLbl = PanelUi.Label(I18n.T("No comparison yet."), 9.5f,
                 Typography.Weight.Regular, true);
             _diffSummaryLbl.AutoSize = false;
             _diffSummaryLbl.Dock = DockStyle.Fill;
@@ -207,7 +207,7 @@ namespace Optimizer {
             root.Controls.Add(bar, 0, 1);
 
             _diffList = PanelUi.ListView(
-                new[] { "Section", "Change", "Detail" }, new[] { 140, 110, 750 });
+                new[] { I18n.T("Section"), I18n.T("Change"), I18n.T("Detail") }, new[] { 140, 110, 750 });
             root.Controls.Add(_diffList, 0, 2);
             page.Controls.Add(root);
             return page;
@@ -215,12 +215,12 @@ namespace Optimizer {
 
         TabPage BuildScheduleTab()
         {
-            TabPage page = new TabPage("3 · Weekly Schedule");
+            TabPage page = new TabPage(I18n.T("3 · Weekly Schedule"));
             TableLayoutPanel root = PanelUi.Rows(64, 48, 44, 0);
 
             Label explain = PanelUi.Label(
-                "Send the audit report automatically once a week. Windows Task Scheduler starts " +
-                "this app silently (" + ScheduledReportHelper.SilentSwitch + ") on the day/time you pick; " +
+                I18n.T("Send the audit report automatically once a week. Windows Task Scheduler starts " +
+                "this app silently (") + ScheduledReportHelper.SilentSwitch + ") on the day/time you pick; " +
                 "it generates the report and sends it to every enabled + valid channel above, " +
                 "using the delivery log / retry queue. No password is stored, and it runs only " +
                 "while you are logged on - if the PC is off or logged out, that week is skipped.",
@@ -231,7 +231,7 @@ namespace Optimizer {
 
             FlowLayoutPanel picker = PanelUi.Toolbar();
             _dayCombo = PanelUi.Combo(
-                new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" },
+                new[] { I18n.T("Monday"), I18n.T("Tuesday"), I18n.T("Wednesday"), I18n.T("Thursday"), I18n.T("Friday"), I18n.T("Saturday"), I18n.T("Sunday") },
                 0, 150);
             _timePicker = new DateTimePicker
             {
@@ -245,8 +245,8 @@ namespace Optimizer {
             SetTip(_timePicker, "Time of day (your PC's local time) the weekly report is sent.");
             picker.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Every", 9.5f, Typography.Weight.Regular, false), _dayCombo,
-                PanelUi.Label("at", 9.5f, Typography.Weight.Regular, false), _timePicker
+                PanelUi.Label(I18n.T("Every"), 9.5f, Typography.Weight.Regular, false), _dayCombo,
+                PanelUi.Label(I18n.T("at"), 9.5f, Typography.Weight.Regular, false), _timePicker
             });
             root.Controls.Add(picker, 0, 1);
 
@@ -328,7 +328,7 @@ namespace Optimizer {
                     Department = _departmentBox.Text.Trim()
                 });
                 Log("[OK] Assigned user / department saved locally (non-secret).");
-                _statusLbl.Text = "Profile saved. Collect again to include it in the inventory.";
+                _statusLbl.Text = I18n.T("Profile saved. Collect again to include it in the inventory.");
             }
             catch (Exception ex)
             {
@@ -369,7 +369,7 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 Log("[FAIL] Inventory collection failed: " + ex.GetType().Name);
-                _statusLbl.Text = "Collection failed - see log. Nothing was sent anywhere.";
+                _statusLbl.Text = I18n.T("Collection failed - see log. Nothing was sent anywhere.");
             }
             finally
             {
@@ -406,14 +406,14 @@ namespace Optimizer {
                 AddRow("Meta", "Collected (local)", inv.CollectedLocal + " (" + inv.TimeZoneId + ")");
                 AddRow("Meta", "Collector version", inv.CollectorVersion);
                 AddRow("Meta", "Redaction on export", inv.RedactionSummary);
-                AddRow("Hardware", "CPU", inv.CpuSummary);
-                AddRow("Hardware", "RAM total",
+                AddRow(I18n.T("Hardware"), "CPU", inv.CpuSummary);
+                AddRow(I18n.T("Hardware"), "RAM total",
                     inv.RamTotalGiB.ToString("0.0", CultureInfo.InvariantCulture) + " GiB");
-                AddRows("Hardware", "RAM module", inv.RamModules);
-                AddRows("Hardware", "Disk", inv.Disks);
-                AddRows("Hardware", "Volume", inv.Volumes);
-                AddRows("Hardware", "GPU", inv.Gpus);
-                AddRows("Hardware", "Board/BIOS", inv.BoardAndBios);
+                AddRows(I18n.T("Hardware"), "RAM module", inv.RamModules);
+                AddRows(I18n.T("Hardware"), "Disk", inv.Disks);
+                AddRows(I18n.T("Hardware"), "Volume", inv.Volumes);
+                AddRows(I18n.T("Hardware"), "GPU", inv.Gpus);
+                AddRows(I18n.T("Hardware"), "Board/BIOS", inv.BoardAndBios);
                 AddRows("Network", "Adapter", inv.NetworkAdapters);
                 AddRows("Network", "Address", inv.NetworkAddresses);
                 AddRows("Software", "Summary", inv.SoftwareSummary);
@@ -549,7 +549,7 @@ namespace Optimizer {
                 AssetInventoryHelper.SaveSnapshot(_current);
                 Log("[OK] Baseline snapshot saved for " + _current.AssetIdShort +
                     " (raw serial not stored).");
-                _statusLbl.Text = "Baseline saved. The next collect will diff against it.";
+                _statusLbl.Text = I18n.T("Baseline saved. The next collect will diff against it.");
                 ShowDiff(AssetInventoryHelper.Diff(
                     AssetInventoryHelper.LoadSnapshot(), _current));
             }

@@ -42,14 +42,14 @@ namespace Optimizer {
             TableLayoutPanel root = PanelUi.Rows(74, 42, 42, 42, 0, 30);
             root.Controls.Add(PanelUi.Header(
                 L("CLOUD READINESS (NO SERVER YET)", "SẴN SÀNG CLOUD (CHƯA CÓ SERVER)"),
-                "Cloud Readiness (no server yet)",
-                "Disabled by default. Settings and previews stay on this PC; nothing is sent anywhere."),
+                I18n.T("Cloud Readiness (no server yet)"),
+                I18n.T("Disabled by default. Settings and previews stay on this PC; nothing is sent anywhere.")),
                 0, 0);
 
             FlowLayoutPanel settingsBar = PanelUi.Toolbar();
             _enabledChk = new CheckBox
             {
-                Text = "Enable future cloud endpoint (readiness flag only)",
+                Text = I18n.T("Enable future cloud endpoint (readiness flag only)"),
                 AutoSize = true,
                 Checked = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
@@ -57,9 +57,9 @@ namespace Optimizer {
             };
             _endpointBox = MakeTextBox(360, "https://fleet.example.com (your future server)");
             _groupBox = MakeTextBox(170, "Device group (optional)");
-            _saveBtn = PanelUi.Button("Save Settings Locally", 190,
+            _saveBtn = PanelUi.Button(I18n.T("Save Settings Locally"), 190,
                 ButtonKind.Primary, SaveSettings);
-            _validateBtn = PanelUi.Button("Validate Endpoint (no network)", 240,
+            _validateBtn = PanelUi.Button(I18n.T("Validate Endpoint (no network)"), 240,
                 ButtonKind.Standard, ValidateEndpoint);
             Hover(_saveBtn,
                 "What it does: saves the endpoint/group to a local JSON file.\nCaution: saving never contacts the server; this build has no sync code.",
@@ -74,13 +74,13 @@ namespace Optimizer {
             root.Controls.Add(settingsBar, 0, 1);
 
             FlowLayoutPanel previewBar = PanelUi.Toolbar();
-            _inventoryBtn = PanelUi.Button("Preview Fleet Inventory Payload", 260,
+            _inventoryBtn = PanelUi.Button(I18n.T("Preview Fleet Inventory Payload"), 260,
                 ButtonKind.Standard, () => ShowPreview(
                     CloudReadinessHelper.FleetInventoryPreview(CurrentSettings())));
-            _alertBtn = PanelUi.Button("Preview Alert Payload", 200,
+            _alertBtn = PanelUi.Button(I18n.T("Preview Alert Payload"), 200,
                 ButtonKind.Standard, () => ShowPreview(
                     CloudReadinessHelper.AlertPreview()));
-            _auditBtn = PanelUi.Button("Preview Audit Payload", 200,
+            _auditBtn = PanelUi.Button(I18n.T("Preview Audit Payload"), 200,
                 ButtonKind.Standard, () => ShowPreview(
                     CloudReadinessHelper.AuditPreview()));
             previewBar.Controls.AddRange(new Control[]
@@ -92,7 +92,7 @@ namespace Optimizer {
             FlowLayoutPanel scriptBar = PanelUi.Toolbar();
             _pinnedBox = MakeTextBox(340,
                 "Admin-pinned signer thumbprint (out-of-band)");
-            _verifyScriptBtn = PanelUi.Button("Verify Script Package (local, never runs it)",
+            _verifyScriptBtn = PanelUi.Button(I18n.T("Verify Script Package (local, never runs it)"),
                 340, ButtonKind.Standard, VerifyScriptPackage);
             Hover(_verifyScriptBtn,
                 "What it does: checks manifest SHA-256 + Authenticode trust + pinned signer.\nCaution: a manifest alone is not trust; the script is never executed here.",
@@ -101,17 +101,17 @@ namespace Optimizer {
             root.Controls.Add(scriptBar, 0, 3);
 
             _output = PanelUi.LogBox(
-                "Cloud readiness, honestly:\r\n" +
+                I18n.T("Cloud readiness, honestly:\r\n" +
                 "- No server exists in this build and no endpoint is contacted, ever, by default or otherwise.\r\n" +
                 "- Fleet sync, RBAC/device groups, signed script push, alert forwarding and central audit " +
                 "are design-only (CLOUD_ROADMAP.md, WAITING_LIST section 2) and need owner-approved " +
                 "architecture, threat model and privacy review before any code sends data.\r\n" +
                 "- Payload previews show the documented JSON shapes (docs/cloud/*.schema.json) generated " +
                 "locally so a future server can be built against a stable contract.\r\n" +
-                "- Script verification is local and read-only; even a PASS does not run the script.");
+                "- Script verification is local and read-only; even a PASS does not run the script."));
             root.Controls.Add(_output, 0, 4);
 
-            _status = PanelUi.Label("Ready. Cloud is disabled by default.",
+            _status = PanelUi.Label(I18n.T("Ready. Cloud is disabled by default."),
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 5);
             Controls.Add(root);
@@ -134,13 +134,13 @@ namespace Optimizer {
         // App-language only (owner rule, 2026-12-19): EN or VN, never both.
         static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
             OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         void Hover(Control control, string english, string vietnamese)
         {
             bool vn = OptionsHelper.CurrentOptions != null &&
                 OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
-            _toolTip.SetToolTip(control, vn ? vietnamese : english);
+            _toolTip.SetToolTip(control, I18n.Pick(english, vietnamese));
         }
 
         CloudReadinessHelper.CloudSettings CurrentSettings()
@@ -191,7 +191,7 @@ namespace Optimizer {
         {
             _output.Text = json +
                 "\r\n\r\n(Generated locally for preview only - not sent anywhere.)";
-            _status.Text = "Preview generated locally; nothing was sent.";
+            _status.Text = I18n.T("Preview generated locally; nothing was sent.");
         }
 
         void VerifyScriptPackage()
