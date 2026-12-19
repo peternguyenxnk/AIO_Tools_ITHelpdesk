@@ -665,9 +665,13 @@
   "yaraStatusLegend": "Chú thích trạng thái: ✓ Không khớp (xanh lá, chỉ khi quét hoàn tất) · ✕ Khớp — cần điều tra (đỏ) · ⚠ Chưa hoàn tất / lỗi (vàng, chưa kết luận được) · ○ Chưa quét (xám)",
   "yaraNoMatchHonest": "Không khớp không đảm bảo an toàn; hãy theo dõi và quét lại định kỳ.",
   "licenseCommandsTab": "Lệnh bản quyền",
-  "licenseCommandsHint": "Nhấp chuột trái vào dòng lệnh: lệnh chính xác được sao chép và chạy trong cửa sổ PowerShell nâng quyền hiện rõ (-NoExit). Lệnh cần nhập/nguy hiểm sẽ hỏi, kiểm tra và xác nhận (mặc định Không) trước.",
+  "licenseCommandsHint": "CHỈ SAO CHÉP: nhấp chuột trái vào dòng lệnh để sao chép lệnh chính xác. Ứng dụng không bao giờ chạy lệnh - bạn dán vào CMD/PowerShell nâng quyền của mình. Giá trị ô nhập được kiểm tra và thay vào; thiếu/sai sẽ chặn sao chép.",
   "licenseFullKeyExplain": "Khóa OA3 trong firmware hiện đầy đủ nếu có; khóa Windows/Office đang cài chỉ hiện 5 ký tự cuối; bản quyền số có thể không có khóa đầy đủ. Không bao giờ giải mã DigitalProductId.",
   "licenseKeyVault": "Kho khóa của tôi (tùy chọn, mã hóa DPAPI)",
   "licenseKmsOrgOnly": "Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập - không bao giờ dùng KMS công cộng.",
-  "licenseOsppNotFound": "Không tìm thấy ospp.vbs - không phát hiện Office volume; Office Microsoft 365/thuê bao không dùng ospp.vbs."
+  "licenseOsppNotFound": "Không tìm thấy ospp.vbs - không phát hiện Office volume; Office Microsoft 365/thuê bao không dùng ospp.vbs.",
+  "licenseCopied": "Đã sao chép - dán vào {0} nâng quyền rồi tự nhấn Enter. Chưa chạy gì cả.",
+  "licenseCopyBlocked": "Chưa sao chép: kiểm tra ô nhập ở trên (thiếu/sai giá trị).",
+  "desktopWatermarkHide": "Ẩn watermark phiên bản trên desktop",
+  "desktopWatermarkHideCaution": "Chỉ là hình thức: không kích hoạt Windows và có thể không xóa được thông báo 'Activate Windows'. Khởi động lại Explorer (hoặc đăng xuất/đăng nhập) để thấy thay đổi; ứng dụng không bao giờ ép."
 }

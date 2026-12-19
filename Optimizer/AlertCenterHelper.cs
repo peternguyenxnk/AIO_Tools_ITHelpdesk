@@ -129,6 +129,9 @@ namespace Optimizer {
     /// opt-in and only fires for newly raised alerts.
     /// </summary>
     internal static class AlertCenterHelper {
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+
         const int MaxEntries = 500;
         static readonly object Gate = new object();
 
@@ -456,7 +459,7 @@ namespace Optimizer {
                                     Detail = "MSFT_PhysicalDisk reports HealthStatus=" + health +
                                         ". What to do: back up important data now, then run " +
                                         "Hardware > Diagnostics > Disk SMART and plan replacement " +
-                                        "if it stays unhealthy. | Hãy sao lưu dữ liệu ngay."
+                                        (Vn ? "Hãy sao lưu dữ liệu ngay nếu ổ vẫn không khỏe." : "Back up data now if it stays unhealthy.")
                                 });
                             }
                         }
@@ -572,7 +575,7 @@ namespace Optimizer {
                         "% of design capacity, at/above your " +
                         settings.BatteryWearPercent + "% wear threshold. " +
                         "What to do: expect shorter runtime; plan battery replacement " +
-                        "if runtime no longer meets needs. | Pin đã chai, cân nhắc thay pin."
+                        (Vn ? "Pin đã chai; cân nhắc thay pin nếu thời gian dùng không còn đủ." : "Consider replacing the battery if runtime no longer meets needs.")
                 });
             }
         }
@@ -667,7 +670,7 @@ namespace Optimizer {
                         settings.UpdateFailureDays + " day(s)",
                     Detail = "Latest: " + latest + ". What to do: Settings > Windows " +
                         "Update > Update history for the error code, then Playbooks > " +
-                        "Update failed. | Cập nhật Windows thất bại, xem lịch sử cập nhật."
+                        (Vn ? "Cập nhật Windows thất bại; xem lịch sử cập nhật." : "Windows Update failed; check update history.")
                 });
             }
         }

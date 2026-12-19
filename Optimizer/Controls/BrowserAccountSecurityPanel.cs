@@ -86,21 +86,30 @@ namespace Optimizer {
             };
         }
 
+
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         void Hover(Control control, string english, string vietnamese)
         {
-            _toolTip.SetToolTip(control, english + "\r\n\r\n" + vietnamese);
+            _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
         TabPage BuildBrowsersTab()
         {
             TabPage page = new TabPage("1 · Browsers & Extensions");
             TableLayoutPanel root = PanelUi.Rows(64, 42, 110, 0, 96);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Chrome/Edge extensions are read from each profile's Extensions folder manifest.json; " +
                 "Firefox from extensions.json. Nothing is changed and cookies, passwords and history are " +
                 "never read. LOW = nothing broad observed, REVIEW = check it, HIGH-ATTENTION = broad access " +
-                "plus sensitive permissions. Many legitimate tools (ad blockers, password managers) score REVIEW.  |  " +
-                "Chỉ đọc manifest/registry extension, không sửa profile, không đọc cookie/mật khẩu/lịch sử."), 0, 0);
+                "plus sensitive permissions. Many legitimate tools (ad blockers, password managers) score REVIEW.",
+                "Extension Chrome/Edge được đọc từ manifest.json trong thư mục Extensions của từng profile; Firefox từ " +
+                "extensions.json. Không thay đổi gì và không bao giờ đọc cookie, mật khẩu, lịch sử. LOW = không thấy quyền " +
+                "rộng, REVIEW = cần kiểm tra, HIGH-ATTENTION = truy cập rộng kèm quyền nhạy cảm. Nhiều công cụ hợp lệ " +
+                "(chặn quảng cáo, quản lý mật khẩu) cũng bị REVIEW.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _refreshBtn = PanelUi.Button("Refresh (read-only)", 180, ButtonKind.Primary, RefreshAll);
@@ -134,13 +143,13 @@ namespace Optimizer {
             root.Controls.Add(_browserList, 0, 2);
 
             _extensionList = PanelUi.ListView(
-                new[] { "Badge", "Browser / Profile", "Extension", "Version", "State", "Source", "Why flagged (EN)" },
+                new[] { "Badge", "Browser / Profile", "Extension", "Version", "State", "Source", L("Why flagged", "Lý do gắn cờ") },
                 new[] { 130, 190, 240, 90, 110, 160, 420 });
             _extensionList.SelectedIndexChanged += (s, e) => ShowSelectedExtension();
             root.Controls.Add(_extensionList, 0, 3);
 
             _extensionDetail = PanelUi.LogBox(
-                "Select an extension to see permissions, host access and the EN/VN explanation.");
+                L("Select an extension to see permissions, host access and the explanation.", "Chọn một extension để xem quyền, truy cập host và giải thích."));
             root.Controls.Add(_extensionDetail, 0, 4);
             page.Controls.Add(root);
             return page;
@@ -150,14 +159,16 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("2 · Accounts & Sign-in");
             TableLayoutPanel root = PanelUi.Rows(64, 0, 150, 110);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Local users and Administrators members from WMI (Win32_UserAccount / Win32_GroupUser), plus " +
                 "password & lockout policy from NetUserModalsGet. Windows Hello/PIN/biometric enrolment and cloud " +
-                "MFA cannot be verified by this local app — see Guidance.  |  Tài khoản cục bộ và policy mật khẩu/khóa " +
-                "từ WMI/NetUserModalsGet; Windows Hello và MFA đám mây không xác minh được từ ứng dụng này."), 0, 0);
+                "MFA cannot be verified by this local app — see Guidance.",
+                "Người dùng cục bộ và thành viên Administrators từ WMI (Win32_UserAccount / Win32_GroupUser), kèm policy " +
+                "mật khẩu & khóa tài khoản từ NetUserModalsGet. Đăng ký Windows Hello/PIN/sinh trắc và MFA đám mây không " +
+                "xác minh được từ ứng dụng cục bộ này — xem tab Hướng dẫn.")), 0, 0);
 
             _accountList = PanelUi.ListView(
-                new[] { "Account", "Kind", "Admin?", "State", "Password", "Observation (EN)" },
+                new[] { "Account", "Kind", "Admin?", "State", "Password", L("Observation", "Quan sát") },
                 new[] { 200, 190, 90, 130, 170, 520 });
             _accountList.SelectedIndexChanged += (s, e) => ShowSelectedAccount();
             root.Controls.Add(_accountList, 0, 1);
@@ -185,7 +196,8 @@ namespace Optimizer {
 
         static string GuidanceText()
         {
-            return
+            // App-language only: full EN or full VN, never both.
+            string en =
 "MFA & ACCOUNT POSTURE GUIDANCE\r\n" +
 "==============================\r\n\r\n" +
 "What this app can and cannot verify\r\n" +
@@ -232,6 +244,13 @@ namespace Optimizer {
 "   ưu tiên cài từ store để được cập nhật.\r\n" +
 "5. Policy khóa tài khoản: đặt ngưỡng (ví dụ 10 lần sai) để làm chậm dò\r\n" +
 "   mật khẩu; 0 nghĩa là không bao giờ khóa.";
+            // The VN half starts at its heading inside the combined
+            // literal above; split it out so only one language shows.
+            int split = en.IndexOf("HƯỚNG DẪN MFA", StringComparison.Ordinal);
+            if (split < 0) return en;
+            string vn = en.Substring(split);
+            en = en.Substring(0, split).TrimEnd();
+            return Vn ? vn : en;
         }
 
         void RefreshAll()
@@ -323,7 +342,7 @@ namespace Optimizer {
                     item.SubItems.Add(ext.Version.Length > 0 ? ext.Version : "—");
                     item.SubItems.Add(ext.State);
                     item.SubItems.Add(ext.Source);
-                    item.SubItems.Add(ext.ExplanationEn);
+                    item.SubItems.Add(L(ext.ExplanationEn, ext.ExplanationVn));
                     item.Tag = ext;
                     _extensionList.Items.Add(item);
                 }
@@ -339,8 +358,7 @@ namespace Optimizer {
             _extensionDetail.Text =
                 ext.Badge + " · " + ext.Name + " " + ext.Version + " (" + ext.Browser +
                 " / " + ext.Profile + ")\r\n" +
-                "EN: " + ext.ExplanationEn + "\r\n" +
-                "VN: " + ext.ExplanationVn + "\r\n\r\n" + ext.Detail;
+                L(ext.ExplanationEn, ext.ExplanationVn) + "\r\n\r\n" + ext.Detail;
         }
 
         void RenderAccounts()
@@ -358,7 +376,7 @@ namespace Optimizer {
                     item.SubItems.Add(account.Disabled ? "Disabled"
                         : account.Lockout ? "Locked out" : "Enabled");
                     item.SubItems.Add(PasswordSummary(account));
-                    item.SubItems.Add(account.ObservationEn);
+                    item.SubItems.Add(L(account.ObservationEn, account.ObservationVn));
                     item.Tag = account;
                     _accountList.Items.Add(item);
                 }
@@ -406,8 +424,7 @@ namespace Optimizer {
                 "Password: " + PasswordSummary(account) +
                 ", changeable: " + (account.PasswordChangeable == true ? "yes"
                     : account.PasswordChangeable == false ? "no" : "unknown") + "\r\n" +
-                "EN: " + account.ObservationEn + "\r\n" +
-                "VN: " + account.ObservationVn;
+                L(account.ObservationEn, account.ObservationVn);
         }
 
         void ExportCsv()

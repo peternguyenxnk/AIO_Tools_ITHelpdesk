@@ -134,6 +134,12 @@ namespace Optimizer
               "Windows tracks recently opened documents.","Windows theo dõi tài liệu mở gần đây.",
               "Turning off is a privacy choice; Quick Access becomes emptier.","Tắt là lựa chọn riêng tư; Quick Access trống hơn."),
 
+            D("desktop_watermark_hide","Hide desktop version watermark","Ẩn watermark phiên bản trên desktop","Explorer","General",false,false,true,ToggleRiskLevel.Low,"Windows 10, Windows 11",null,false,
+              "ON hides the Windows edition/build text painted on the desktop (HKCU\\Control Panel\\Desktop PaintDesktopVersion = 0; absent also means hidden). OFF shows it (= 1). Cosmetic only: this does not activate Windows and may not remove the 'Activate Windows' notice on an unactivated PC, nor Insider/evaluation watermarks Windows forces.",
+              "BẬT ẩn chữ edition/build Windows vẽ trên desktop (HKCU\\Control Panel\\Desktop PaintDesktopVersion = 0; không có giá trị cũng là ẩn). TẮT hiện chữ (= 1). Chỉ là hình thức: không kích hoạt Windows và có thể không xóa được thông báo 'Activate Windows' trên máy chưa kích hoạt, cũng không xóa watermark Insider/evaluation mà Windows ép hiện.",
+              "Per-user setting; restart Explorer (or sign out/in) to see the change - the app prompts but never forces an Explorer restart. Fully reversible here or via Restore & Undo.",
+              "Cài đặt theo từng người dùng; khởi động lại Explorer (hoặc đăng xuất/đăng nhập) để thấy thay đổi - ứng dụng nhắc nhưng không bao giờ ép khởi động lại Explorer. Hoàn tác được tại đây hoặc qua Restore & Undo."),
+
             // ---- Security & Defender (Windows Features) ----
             D("defender_realtime","Defender real-time protection","Bảo vệ thời gian thực Defender","Security","WindowsFeatures",true,false,false,ToggleRiskLevel.High,"Windows 10, Windows 11",null,true,
               "Microsoft Defender scans files/processes in real time.","Microsoft Defender quét file/tiến trình theo thời gian thực.",

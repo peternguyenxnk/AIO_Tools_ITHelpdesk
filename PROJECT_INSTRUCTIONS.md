@@ -234,6 +234,31 @@ Based on MyLabs monitoring requirements, prioritize:
 agent repeats it. Read this section before writing code.**
 
 <details>
+<summary><strong>2026-12-19 - License Commands copy-only + watermark semantics + single-language UI rule</strong></summary>
+
+- **Rule change (owner):** License Commands rows are **copy-only, never
+  auto-run**. Do not re-add a PowerShell/CMD launch, `-EncodedCommand`, or
+  `-NoExit` window for license commands. Click copies the exact command
+  (top-field Product key/KMS host/Port/Office last-5 validated + substituted;
+  missing/invalid blocks the copy) with toast/status confirmation; the owner
+  pastes into their own elevated CMD/PowerShell. Catalog stays curated
+  Check/Manage/KMS (slmgr/winver/slui 3, PowerShell CIM checks, ospp detected
+  path with honest not-found). Risk badge + What/Click/Don't/Caution hover.
+- **Watermark semantics:** `HKCU\Control Panel\Desktop`
+  `PaintDesktopVersion` DWORD 1 = paint edition/build text, 0/absent = not
+  painted (Insider/evaluation may force its own). Toggle ON = hide (0),
+  OFF = show (1); read real registry every refresh, record undo, prompt
+  Explorer restart (never force). Cosmetic only — never claim it activates
+  Windows or removes the "Activate Windows" notice.
+- **Single-language UI rule:** labels/descriptions/hovers/status/detail show
+  the app language only (VN app -> VN, otherwise EN fallback), never EN+VN
+  side by side. Explanations belong in hover. Bilingual exceptions: project
+  docs and the HTML report language rules. Keep i18n EN/VN parity when adding
+  keys.
+
+</details>
+
+<details>
 <summary><strong>2026-12-19 - License admin buttons "seem not to work": hidden cscript + unlabeled inputs</strong></summary>
 
 - **Root cause:** License admin actions ran `cscript.exe` hidden (`CreateNoWindow`,

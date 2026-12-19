@@ -66,9 +66,10 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 0, 30);
             root.Controls.Add(PanelUi.Header(
-                "ALERTS & AUDIT / CẢNH BÁO & KIỂM TOÁN",
-                "Alerts & Audit",
-                "Opt-in local threshold alerts (default off) and the tamper-evident audit log."), 0, 0);
+                L("ALERTS & AUDIT", "CẢNH BÁO & KIỂM TOÁN"),
+                L("Alerts & Audit", "Cảnh báo & Kiểm toán"),
+                L("Opt-in local threshold alerts (default off) and the tamper-evident audit log.",
+                  "Cảnh báo ngưỡng cục bộ tự chọn bật (mặc định tắt) và nhật ký kiểm toán chống sửa đổi.")), 0, 0);
             _tabs = PanelUi.Tabs(BuildCenterTab(), BuildSettingsTab(), BuildAuditTab());
             _tabs.SelectedIndexChanged += (s, e) =>
             {
@@ -95,9 +96,15 @@ namespace Optimizer {
             };
         }
 
+
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         void Hover(Control control, string english, string vietnamese)
         {
-            _toolTip.SetToolTip(control, english + "\r\n\r\n" + vietnamese);
+            _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
         void SetStatus(string text)
@@ -111,12 +118,14 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("1 · Notification Center");
             TableLayoutPanel root = PanelUi.Rows(58, 42, 0, 84);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Local alerts only - nothing leaves this PC. Checks: disk free %, SMART/disk health, " +
                 "battery wear, temperature (only if the hardware exposes it), Windows Update install " +
                 "failures, and startup items not in your approved baseline. Alerts are OFF until you " +
-                "opt in on the Settings tab; Check Now runs one manual pass either way. " +
-                "| Cảnh báo cục bộ, mặc định tắt cho đến khi bạn bật ở tab Cài đặt."), 0, 0);
+                "opt in on the Settings tab; Check Now runs one manual pass either way.",
+                "Chỉ cảnh báo cục bộ - không gì rời khỏi máy này. Kiểm tra: % dung lượng trống, sức khỏe SMART/ổ đĩa, " +
+                "chai pin, nhiệt độ (chỉ khi phần cứng công khai), lỗi cài Windows Update, và mục khởi động không nằm " +
+                "trong baseline đã duyệt. Cảnh báo TẮT cho đến khi bạn bật ở tab Cài đặt; Kiểm tra ngay chạy một lượt thủ công.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton checkBtn = PanelUi.Button("Check Now", 130, ButtonKind.Primary,
@@ -249,11 +258,14 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("2 · Alert Settings (opt-in)");
             TableLayoutPanel root = PanelUi.Rows(58, 0, 42, 84);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Master switch defaults OFF - no checks, no balloons, no nagging until you opt in. " +
                 "When on: check at app start + every interval while the app runs (no background " +
                 "service, nothing while closed). Tray balloon is a separate opt-in and needs the " +
-                "tray icon enabled. | Mặc định tắt; chỉ kiểm tra khi ứng dụng đang chạy."), 0, 0);
+                "tray icon enabled.",
+                "Công tắc chính mặc định TẮT - không kiểm tra, không bong bóng, không làm phiền cho đến khi bạn bật. " +
+                "Khi bật: kiểm tra lúc mở ứng dụng + mỗi khoảng thời gian khi ứng dụng đang chạy (không dịch vụ nền, " +
+                "không gì khi đã đóng). Bong bóng khay là lựa chọn riêng và cần biểu tượng khay được bật.")), 0, 0);
 
             FlowLayoutPanel form = new FlowLayoutPanel
             {

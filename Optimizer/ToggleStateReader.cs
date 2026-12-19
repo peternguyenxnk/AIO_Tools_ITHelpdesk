@@ -145,6 +145,18 @@ namespace Optimizer
             { "clipboard_history", SP(false, @"Software\Microsoft\Clipboard", "EnableClipboardHistory", 1, 0, false,
                 true, @"SOFTWARE\Policies\Microsoft\Windows\System", "AllowClipboardHistory", 1) },
             { "notifications", S(false, @"Software\Microsoft\Windows\CurrentVersion\PushNotifications", "ToastEnabled", 1, 0, true) },
+            // Desktop version watermark hide (owner, 2026-12-19).
+            // Semantics verified against Microsoft Q&A + vendor guides:
+            // HKCU\Control Panel\Desktop PaintDesktopVersion (DWORD)
+            // 1 = paint edition/build text on desktop, 0 = do not paint;
+            // absent = Windows default (not painted, except Insider /
+            // evaluation builds where Windows forces its own watermark).
+            // This toggle is ON = hide (0), OFF = show (1), so absent
+            // reads ON (hidden). Cosmetic only: it does not activate
+            // Windows and may not remove the "Activate Windows" notice.
+            // State is read from the real registry on every refresh;
+            // the change is recorded for Restore & Undo by the panel.
+            { "desktop_watermark_hide", S(false, @"Control Panel\Desktop", "PaintDesktopVersion", 0, 1, true) },
         };
 
         public static ToggleReading Read(ToggleDefinition d)
@@ -708,6 +720,14 @@ namespace Optimizer
                     return "Registry values verified. Search may need an Explorer restart/sign-out before web results disappear/appear.";
                 case "pause_updates":
                     return "Pause expiry verified in the registry. Windows Update may still finish already-downloaded updates; check Settings > Windows Update.";
+                case "desktop_watermark_hide":
+                    // Explorer restart prompt (never forced): the shell
+                    // reads PaintDesktopVersion at start, so prompt the
+                    // owner to restart Explorer or sign out/in.
+                    return OptionsHelper.CurrentOptions != null &&
+                        OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN
+                        ? "Đã kiểm tra giá trị registry. Hãy khởi động lại Explorer (hoặc đăng xuất/đăng nhập) để thấy thay đổi - ứng dụng không tự ép khởi động lại. Chỉ là hình thức: không kích hoạt Windows và có thể không xóa được thông báo 'Activate Windows'."
+                        : "Registry value verified. Restart Explorer (or sign out/in) to see the change - the app does not force an Explorer restart. Cosmetic only: this does not activate Windows and may not remove the 'Activate Windows' notice.";
                 case "storage_sense":
                     return "Registry value verified. Storage Sense runs on its own schedule/cadence, not immediately.";
                 default:

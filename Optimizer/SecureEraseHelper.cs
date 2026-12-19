@@ -847,7 +847,8 @@ namespace Optimizer {
                 vn = "Khuyến nghị: CLEAR hợp lý cho HDD còn tốt, ở trong kiểm soát của bạn, dữ liệu ít nhạy cảm: " +
                      "ghi đè một lượt (panel này), kiểm chứng lấy mẫu và lập biên bản. Nâng lên Purge nếu ổ rời khỏi kiểm soát.";
             }
-            return en + "\r\n\r\n" + vn;
+            return OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN ? vn : en;
         }
 
         // ------------------------------------------------------------------

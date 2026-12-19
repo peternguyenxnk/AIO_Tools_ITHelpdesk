@@ -95,20 +95,30 @@ namespace Optimizer {
             };
         }
 
+
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         void Hover(Control control, string english, string vietnamese)
         {
-            _toolTip.SetToolTip(control, english + "\r\n\r\n" + vietnamese);
+            _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
         TabPage BuildHistoryTab()
         {
             TabPage page = new TabPage("1 · Undo History");
             TableLayoutPanel root = PanelUi.Rows(58, 42, 0, 72);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Every tweak switch you change from now on is recorded here (what, when, OFF -> ON or ON -> OFF). " +
                 "Undo switches it back using the same code as the original switch. Changes made before this " +
                 "feature, by silent templates, or outside this app are not in this list — use Global Restore " +
-                "Defaults or a System Restore Point for those.  |  Mọi thay đổi công tắc tweak từ nay sẽ được ghi lại để hoàn tác."), 0, 0);
+                "Defaults or a System Restore Point for those.",
+                "Mọi công tắc tweak bạn thay đổi từ nay sẽ được ghi lại tại đây (cái gì, khi nào, TẮT -> BẬT hoặc BẬT -> TẮT). " +
+                "Hoàn tác đưa công tắc về trạng thái trước bằng chính mã của công tắc gốc. Thay đổi trước tính năng này, " +
+                "bởi template silent, hoặc ngoài ứng dụng này không nằm trong danh sách — hãy dùng Global Restore " +
+                "Defaults hoặc System Restore Point cho các thay đổi đó.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _undoSelectedBtn = PanelUi.Button("Undo Selected Change", 190, ButtonKind.Primary, UndoSelected);
@@ -140,14 +150,20 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("2 · Global Restore Defaults");
             TableLayoutPanel root = PanelUi.Rows(72, 42, 0);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Global Restore Defaults turns disable-style legacy tweak switches that are currently ON back OFF. " +
                 "OFF is NOT the Windows default for enable-style switches (Game Mode, Long Paths, UTC time...), so those are kept and listed. " +
                 "Legacy switch state comes from saved settings, not live Windows probing (the Toggle Catalog is live). " +
                 "Catalog toggles are listed for manual review and never auto-flipped (re-enabling RDP/sharing silently would be unsafe). Each flip is recorded in Undo History as a bundle you can undo item by item. Nothing runs silently: first Preview lists exactly what " +
                 "will change, then two confirmations are required. This does not uninstall apps, delete files, " +
-                "or undo Execution Control blocks. Tip: create a System Restore Point (tab 3) before a big restore.  |  " +
-                "Đưa mọi tweak đang ON về OFF (mặc định Windows), có xem trước và xác nhận hai lần."), 0, 0);
+                "or undo Execution Control blocks. Tip: create a System Restore Point (tab 3) before a big restore.",
+                "Global Restore Defaults đưa các công tắc tweak kiểu tắt đang BẬT về TẮT. TẮT không phải mặc định Windows " +
+                "cho công tắc kiểu bật (Game Mode, Long Paths, giờ UTC...), nên các mục đó được giữ và liệt kê. " +
+                "Trạng thái công tắc cũ lấy từ cài đặt đã lưu, không dò Windows trực tiếp (Toggle Catalog mới là trực tiếp). " +
+                "Toggle trong catalog chỉ liệt kê để xem thủ công, không bao giờ tự lật (tự bật lại RDP/chia sẻ sẽ không an toàn). " +
+                "Mỗi lần lật được ghi vào Lịch sử hoàn tác. Không gì chạy lặng: Xem trước liệt kê đúng những gì sẽ đổi, " +
+                "rồi cần xác nhận hai lần. Không gỡ ứng dụng, không xóa file, không hoàn tác chặn của Execution Control. " +
+                "Mẹo: tạo System Restore Point (tab 3) trước khi khôi phục lớn.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton previewBtn = PanelUi.Button("Preview What Will Change", 225, ButtonKind.Standard, delegate { PreviewGlobal(); });
@@ -175,12 +191,15 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("3 · System Restore Points");
             TableLayoutPanel root = PanelUi.Rows(72, 42, 0);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "A System Restore Point is Windows' own snapshot of system files and settings — bigger than this " +
                 "app's undo, and the safety net to create before big changes. It does not back up your documents. " +
                 "Windows normally allows only one new point per 24 hours, and System Protection must be on for " +
-                "the system drive. To actually roll back, use Windows System Restore (search 'Create a restore point').  |  " +
-                "Điểm khôi phục của Windows: tạo trước khi thay đổi lớn; Windows thường chỉ cho tạo một điểm mỗi 24 giờ."), 0, 0);
+                "the system drive. To actually roll back, use Windows System Restore (search 'Create a restore point').",
+                "System Restore Point là bản chụp của chính Windows về file hệ thống và cài đặt — lớn hơn hoàn tác của " +
+                "ứng dụng này, là lưới an toàn nên tạo trước thay đổi lớn. Nó không sao lưu tài liệu của bạn. " +
+                "Windows thường chỉ cho tạo một điểm mới mỗi 24 giờ, và System Protection phải bật cho ổ hệ thống. " +
+                "Để quay lui thật, dùng Windows System Restore (tìm 'Create a restore point').")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _refreshRestorePointsBtn = PanelUi.Button("Refresh List", 130, ButtonKind.Standard, RefreshRestorePoints);

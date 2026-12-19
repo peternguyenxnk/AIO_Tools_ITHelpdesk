@@ -20,15 +20,16 @@ namespace Optimizer {
     /// owner could not see what to type, what ran, or what it printed.
     ///
     /// Now every command is a row showing its exact command line.
-    /// Left-click copies that exact command to the clipboard AND runs
-    /// it in a visible elevated PowerShell window (-NoExit) so the
-    /// output stays on screen. The script is passed with
-    /// -EncodedCommand (Base64 of UTF-16LE), never as an interpolated
-    /// shell string, and every substituted value (product key, KMS
-    /// host/port, Office last-5) is regex-validated first, so no
-    /// input can break out into another command. Destructive/input
-    /// commands confirm first (default No) before anything is copied
-    /// or run. KMS hosts are only what the owner types (their
+    /// COPY-ONLY (owner, 2026-12-19): left-click copies the exact
+    /// command to the clipboard and NEVER runs it - no PowerShell /
+    /// CMD window is launched by this app. The owner pastes the
+    /// command into their own elevated CMD/PowerShell and presses
+    /// Enter themselves. Values from the top fields (product key,
+    /// KMS host/port, Office last-5) are regex-validated first and
+    /// substituted into the copied text only; missing/invalid
+    /// values block the copy, so no placeholder or unvalidated
+    /// input can reach the clipboard as a runnable command.
+    /// KMS hosts are only what the owner types (their
     /// organization server); no public KMS endpoint is suggested,
     /// bundled, or defaulted. Command lines containing keys are
     /// never logged; the log records only the option name.
@@ -50,11 +51,14 @@ namespace Optimizer {
             public string Output = string.Empty;
         }
 
-        internal enum InputKind { None, ProductKey, KmsHostPort, KmsHost, OfficeLast5 }
+        internal enum InputKind { None, ProductKey, KmsHostPort, KmsHost, KmsPort, OfficeLast5 }
 
         internal sealed class CommandDef {
             public string Id = string.Empty;          // e.g. "win-dli"
-            public string Group = string.Empty;       // "Windows" | "Office"
+            public string Group = string.Empty;       // "Windows" | "Office" | "PowerShell"
+            public string Category = string.Empty;    // "Check" | "Manage" | "KMS"
+            public string Shell = "CMD";              // "CMD" | "PowerShell" (paste target)
+            public string Template = string.Empty;    // fixed command (winver, slui, CIM...)
             public string Option = string.Empty;      // "dli", "dstatus", ...
             public string NameEn = string.Empty;
             public string NameVn = string.Empty;
@@ -133,16 +137,6 @@ namespace Optimizer {
             }
         }
 
-        internal static string PowerShellPath
-        {
-            get
-            {
-                string path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.System),
-                    @"WindowsPowerShell\v1.0\powershell.exe");
-                return File.Exists(path) ? path : "powershell.exe";
-            }
-        }
 
         /// <summary>Documented ospp.vbs locations checked, in order.
         /// Office 2016/2019/LTSC/2021 volume installs put ospp.vbs in
@@ -189,133 +183,215 @@ namespace Optimizer {
 
         internal static string OsppNotFoundText()
         {
+            return OsppNotFoundText(false);
+        }
+
+        // App-language only (owner rule): never EN+VN side by side.
+        internal static string OsppNotFoundText(bool vn)
+        {
+            if (vn)
+                return "Không tìm thấy ospp.vbs. Đã kiểm tra: " +
+                    string.Join("; ", OsppCandidatePaths()) +
+                    ". Không phát hiện Office bản volume (LTSC/2016/2019/2021); " +
+                    "Office Microsoft 365/thuê bao không dùng ospp.vbs - kiểm tra " +
+                    "File > Account trong một ứng dụng Office. Không sao chép lệnh giả nào.";
             return "ospp.vbs not found. Checked: " +
                 string.Join("; ", OsppCandidatePaths()) +
                 ". Volume-license Office (LTSC/2016/2019/2021) was not " +
                 "detected; Microsoft 365/subscription Office does not use " +
-                "ospp.vbs - check File > Account in an Office app. / " +
-                "Không tìm thấy ospp.vbs; Office Microsoft 365/thuê bao " +
-                "không dùng ospp.vbs - kiểm tra File > Account trong Office.";
+                "ospp.vbs - check File > Account in an Office app. " +
+                "No fake command is copied.";
         }
 
         // ------------------------------------------------------ catalog
 
+        // Curated copy-only catalog, grouped Check / Manage / KMS
+        // (owner, 2026-12-19). Windows + Office rows are CMD commands
+        // (cscript //nologo "<full script path>" /option); the three
+        // PowerShell rows are CIM/Get-ComputerInfo checks. Clicking a
+        // row only copies - the owner pastes into their own elevated
+        // CMD/PowerShell. Nothing here ever auto-runs.
         internal static List<CommandDef> Catalog()
         {
             return new List<CommandDef>
             {
-                Win("dli", "View license info", "Xem thông tin bản quyền",
+                // ---- Windows · Check (CMD, slmgr.vbs) ----
+                Win("Check", "dli", "View license info", "Xem thông tin bản quyền",
                     "Edition, channel and partial key (last 5) of the installed Windows license. Read-only.",
                     "Phiên bản, kênh và 5 ký tự cuối khóa Windows đang cài. Chỉ đọc.",
                     "LOW", InputKind.None, false),
-                Win("dlv", "Detailed license info", "Thông tin bản quyền chi tiết",
+                Win("Check", "dlv", "Detailed license info", "Thông tin bản quyền chi tiết",
                     "Full licensing detail: activation ID, grace period, KMS client info. Read-only.",
                     "Chi tiết đầy đủ: Activation ID, thời gian gia hạn, thông tin KMS client. Chỉ đọc.",
                     "LOW", InputKind.None, false),
-                Win("xpr", "Activation expiry", "Hạn kích hoạt",
+                Win("Check", "xpr", "Activation expiry", "Hạn kích hoạt",
                     "Whether Windows is permanently activated or when activation expires. Read-only.",
                     "Windows đã kích hoạt vĩnh viễn hay hết hạn khi nào. Chỉ đọc.",
                     "LOW", InputKind.None, false),
-                Win("ipk", "Install product key", "Cài khóa sản phẩm",
-                    "Installs the 5x5 key you enter, replacing the current key. You will be prompted; the key is validated first.",
-                    "Cài khóa 5x5 bạn nhập, thay khóa hiện tại. Sẽ hỏi nhập và kiểm tra định dạng trước.",
+                Fixed("Windows", "Check", "CMD", "winver", "winver",
+                    "Windows version dialog", "Hộp thoại phiên bản Windows",
+                    "Opens the About Windows dialog (version and build). Read-only; no admin needed.",
+                    "Mở hộp thoại About Windows (phiên bản và build). Chỉ đọc; không cần admin.",
+                    "LOW"),
+                Fixed("Windows", "Check", "CMD", "slui3", "slui 3",
+                    "Change product key dialog", "Hộp thoại đổi khóa sản phẩm",
+                    "Opens the Windows change-product-key dialog (slui 3). Opening it changes nothing until you enter a key there.",
+                    "Mở hộp thoại đổi khóa sản phẩm của Windows (slui 3). Mở hộp thoại chưa thay đổi gì cho đến khi bạn nhập khóa tại đó.",
+                    "LOW"),
+
+                // ---- Windows · Manage (CMD, slmgr.vbs) ----
+                Win("Manage", "ipk", "Install product key", "Cài khóa sản phẩm",
+                    "Installs the 5x5 key from the Product key field above, replacing the current key. The field is validated before copying.",
+                    "Cài khóa 5x5 từ ô Khóa sản phẩm ở trên, thay khóa hiện tại. Ô nhập được kiểm tra trước khi sao chép.",
                     "REVIEW", InputKind.ProductKey, true),
-                Win("ato", "Activate Windows", "Kích hoạt Windows",
+                Win("Manage", "ato", "Activate Windows", "Kích hoạt Windows",
                     "Attempts activation now; contacts Microsoft or your organization KMS host.",
                     "Kích hoạt ngay; liên hệ Microsoft hoặc máy chủ KMS của tổ chức bạn.",
                     "REVIEW", InputKind.None, true),
-                Win("upk", "Uninstall product key", "Gỡ khóa sản phẩm",
+                Win("Manage", "upk", "Uninstall product key", "Gỡ khóa sản phẩm",
                     "Removes the installed key; after restart Windows is Unlicensed until a valid key is installed.",
                     "Gỡ khóa đang cài; sau khi khởi động lại Windows sẽ chưa có bản quyền cho đến khi cài khóa hợp lệ.",
                     "HIGH-ATTENTION", InputKind.None, true),
-                Win("cpky", "Clear key from registry", "Xóa khóa khỏi registry",
+                Win("Manage", "cpky", "Clear key from registry", "Xóa khóa khỏi registry",
                     "Clears the product key from the registry so it cannot be stolen by malware. Cannot be undone here.",
                     "Xóa khóa khỏi registry để mã độc không đánh cắp được. Không hoàn tác được tại đây.",
                     "HIGH-ATTENTION", InputKind.None, true),
-                Win("rearm", "Rearm activation timers", "Đặt lại bộ đếm kích hoạt (rearm)",
+                Win("Manage", "rearm", "Rearm activation timers", "Đặt lại bộ đếm kích hoạt (rearm)",
                     "Resets activation grace timers. Legitimate troubleshooting only; limited number of rearms.",
                     "Đặt lại thời gian gia hạn kích hoạt. Chỉ dùng khi xử lý sự cố hợp lệ; số lần rearm có giới hạn.",
                     "HIGH-ATTENTION", InputKind.None, true),
-                Win("skms", "Set KMS host", "Đặt máy chủ KMS",
-                    "Points Windows at your organization KMS host:port and disables auto-discovery. Only a host you type - no public KMS.",
-                    "Trỏ Windows tới máy chủ KMS của tổ chức bạn (host:port), tắt tự dò tìm. Chỉ máy chủ bạn tự nhập - không dùng KMS công cộng.",
+                Win("Manage", "rilc", "Reinstall license files", "Cài lại file bản quyền",
+                    "Reinstalls the system license files (.xrm-ms) from the SPP tokens folder. Troubleshooting for corrupted licensing store; needs admin and can take a while.",
+                    "Cài lại file bản quyền hệ thống (.xrm-ms) từ thư mục SPP tokens. Dùng khi kho bản quyền lỗi; cần admin và có thể mất một lúc.",
+                    "HIGH-ATTENTION", InputKind.None, true),
+
+                // ---- Windows · KMS (CMD, slmgr.vbs) ----
+                Win("KMS", "skms", "Set KMS host", "Đặt máy chủ KMS",
+                    "Points Windows at your organization KMS host:port (fields above) and disables auto-discovery. Only a host you type - no public KMS.",
+                    "Trỏ Windows tới máy chủ KMS của tổ chức bạn (host:port, ô nhập ở trên), tắt tự dò tìm. Chỉ máy chủ bạn tự nhập - không dùng KMS công cộng.",
                     "REVIEW", InputKind.KmsHostPort, true),
-                Win("ckms", "Clear KMS host", "Xóa máy chủ KMS",
+                Win("KMS", "ckms", "Clear KMS host", "Xóa máy chủ KMS",
                     "Removes the KMS host name and restores auto-discovery (DNS).",
                     "Xóa tên máy chủ KMS và khôi phục tự dò tìm qua DNS.",
                     "REVIEW", InputKind.None, true),
 
-                Office("dstatus", "Office license status", "Trạng thái bản quyền Office",
+                // ---- PowerShell · Check ----
+                Fixed("PowerShell", "Check", "PowerShell", "oa3",
+                    "(Get-CimInstance -ClassName SoftwareLicensingService).OA3xOriginalProductKey",
+                    "OA3 firmware key (CIM)", "Khóa OA3 trong firmware (CIM)",
+                    "Shows the OEM OA3 firmware key when the manufacturer embedded one; empty on machines without it. Read-only.",
+                    "Hiện khóa OA3 OEM trong firmware nếu nhà sản xuất có nhúng; trống nếu máy không có. Chỉ đọc.",
+                    "LOW"),
+                Fixed("PowerShell", "Check", "PowerShell", "partial",
+                    "Get-CimInstance -ClassName SoftwareLicensingProduct -Filter \"PartialProductKey IS NOT NULL\" | Select-Object Name, PartialProductKey, LicenseStatus",
+                    "Installed products, partial key (CIM)", "Sản phẩm đang cài, khóa một phần (CIM)",
+                    "Lists licensed products with partial key (last 5) and LicenseStatus (1 = Licensed). Read-only; full installed keys are not exposed.",
+                    "Liệt kê sản phẩm có bản quyền với 5 ký tự cuối khóa và LicenseStatus (1 = Licensed). Chỉ đọc; khóa đầy đủ đang cài không được công khai.",
+                    "LOW"),
+                Fixed("PowerShell", "Check", "PowerShell", "computerinfo",
+                    "Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, WindowsEditionId, OsArchitecture",
+                    "Windows edition/build (Get-ComputerInfo)", "Phiên bản/build Windows (Get-ComputerInfo)",
+                    "Edition, version and architecture from Get-ComputerInfo. Read-only.",
+                    "Edition, phiên bản và kiến trúc từ Get-ComputerInfo. Chỉ đọc.",
+                    "LOW"),
+
+                // ---- Office · Check (CMD, ospp.vbs) ----
+                Office("Check", "dstatus", "Office license status", "Trạng thái bản quyền Office",
                     "Installed Office licenses and partial key (last 5). Read-only.",
                     "Bản quyền Office đang cài và 5 ký tự cuối khóa. Chỉ đọc.",
                     "LOW", InputKind.None, false),
-                Office("inpkey", "Install Office key", "Cài khóa Office",
-                    "Installs the 5x5 Office key you enter, replacing the existing key. Prompted and validated first.",
-                    "Cài khóa Office 5x5 bạn nhập, thay khóa hiện tại. Sẽ hỏi nhập và kiểm tra trước.",
+
+                // ---- Office · Manage (CMD, ospp.vbs) ----
+                Office("Manage", "inpkey", "Install Office key", "Cài khóa Office",
+                    "Installs the 5x5 Office key from the Product key field above, replacing the existing key. The field is validated before copying.",
+                    "Cài khóa Office 5x5 từ ô Khóa sản phẩm ở trên, thay khóa hiện tại. Ô nhập được kiểm tra trước khi sao chép.",
                     "REVIEW", InputKind.ProductKey, true),
-                Office("unpkey", "Uninstall Office key (last 5)", "Gỡ khóa Office (5 ký tự cuối)",
-                    "Uninstalls the Office key identified by its last 5 characters (see Status first).",
-                    "Gỡ khóa Office theo 5 ký tự cuối (xem Status trước để biết).",
-                    "HIGH-ATTENTION", InputKind.OfficeLast5, true),
-                Office("act", "Activate Office", "Kích hoạt Office",
+                Office("Manage", "act", "Activate Office", "Kích hoạt Office",
                     "Attempts Office activation now; contacts Microsoft or your organization KMS host.",
                     "Kích hoạt Office ngay; liên hệ Microsoft hoặc máy chủ KMS của tổ chức bạn.",
                     "REVIEW", InputKind.None, true),
-                Office("sethst", "Set Office KMS host", "Đặt máy chủ KMS cho Office",
-                    "Points Office at your organization KMS host. Only a host you type - no public KMS.",
-                    "Trỏ Office tới máy chủ KMS của tổ chức bạn. Chỉ máy chủ bạn tự nhập - không dùng KMS công cộng.",
+                Office("Manage", "unpkey", "Uninstall Office key (last 5)", "Gỡ khóa Office (5 ký tự cuối)",
+                    "Uninstalls the Office key identified by the last 5 characters in the field above (see Office Status first).",
+                    "Gỡ khóa Office theo 5 ký tự cuối trong ô nhập ở trên (xem Office Status trước để biết).",
+                    "HIGH-ATTENTION", InputKind.OfficeLast5, true),
+                Office("Manage", "chngpid", "Change Office product key (legacy)", "Đổi khóa Office (cũ)",
+                    "Legacy ospp.vbs option to change the product key using the Product key field above. Newer Office may not support /chngpid - prefer Install Office key (/inpkey) there.",
+                    "Tùy chọn ospp.vbs cũ để đổi khóa bằng ô Khóa sản phẩm ở trên. Office mới có thể không hỗ trợ /chngpid - nên dùng Cài khóa Office (/inpkey).",
+                    "REVIEW", InputKind.ProductKey, true),
+
+                // ---- Office · KMS (CMD, ospp.vbs) ----
+                Office("KMS", "sethst", "Set Office KMS host", "Đặt máy chủ KMS cho Office",
+                    "Points Office at your organization KMS host (field above). Only a host you type - no public KMS.",
+                    "Trỏ Office tới máy chủ KMS của tổ chức bạn (ô nhập ở trên). Chỉ máy chủ bạn tự nhập - không dùng KMS công cộng.",
                     "REVIEW", InputKind.KmsHost, true),
-                Office("remhst", "Remove Office KMS host", "Xóa máy chủ KMS của Office",
+                Office("KMS", "setprt", "Set Office KMS port", "Đặt cổng KMS cho Office",
+                    "Sets the Office KMS port from the Port field above (default 1688).",
+                    "Đặt cổng KMS cho Office từ ô Cổng ở trên (mặc định 1688).",
+                    "REVIEW", InputKind.KmsPort, true),
+                Office("KMS", "remhst", "Remove Office KMS host", "Xóa máy chủ KMS của Office",
                     "Removes the Office KMS host name and resets the port to 1688.",
                     "Xóa tên máy chủ KMS của Office và đặt lại cổng 1688.",
                     "REVIEW", InputKind.None, true),
             };
         }
 
-        static CommandDef Win(string option, string nameEn, string nameVn,
+        static CommandDef Win(string category, string option, string nameEn, string nameVn,
             string descEn, string descVn, string risk, InputKind input, bool destructive)
         {
             return new CommandDef
             {
-                Id = "win-" + option, Group = "Windows", Option = option,
+                Id = "win-" + option, Group = "Windows", Category = category,
+                Shell = "CMD", Option = option,
                 NameEn = nameEn, NameVn = nameVn, DescEn = descEn, DescVn = descVn,
                 Risk = risk, Input = input, Destructive = destructive
             };
         }
 
-        static CommandDef Office(string option, string nameEn, string nameVn,
+        static CommandDef Office(string category, string option, string nameEn, string nameVn,
             string descEn, string descVn, string risk, InputKind input, bool destructive)
         {
             return new CommandDef
             {
-                Id = "office-" + option, Group = "Office", Option = option,
+                Id = "office-" + option, Group = "Office", Category = category,
+                Shell = "CMD", Option = option,
                 NameEn = nameEn, NameVn = nameVn, DescEn = descEn, DescVn = descVn,
                 Risk = risk, Input = input, Destructive = destructive
+            };
+        }
+
+        static CommandDef Fixed(string group, string category, string shell,
+            string id, string template, string nameEn, string nameVn,
+            string descEn, string descVn, string risk)
+        {
+            return new CommandDef
+            {
+                Id = group.ToLowerInvariant() + "-" + id, Group = group,
+                Category = category, Shell = shell, Option = id,
+                Template = template,
+                NameEn = nameEn, NameVn = nameVn, DescEn = descEn, DescVn = descVn,
+                Risk = risk, Input = InputKind.None, Destructive = false
             };
         }
 
         // ------------------------------------------------------ command text
 
-        static string QuotePs(string path)
-        {
-            // PowerShell single-quoted literal; embedded single quotes
-            // are doubled. No variable/subexpression expansion inside.
-            return "'" + (path ?? string.Empty).Replace("'", "''") + "'";
-        }
-
-        /// <summary>The exact command shown on the row, copied to the
-        /// clipboard, and run in PowerShell. With no argument value it
-        /// shows the placeholder that will be substituted only after
-        /// the prompted value validates. Returns empty for Office
-        /// commands when ospp.vbs was not found (caller shows the
-        /// honest not-found text instead of a fake command).</summary>
+        /// <summary>The exact command shown on the row and copied to
+        /// the clipboard (copy-only: this app never runs it). CMD form
+        /// with the full detected script path in double quotes, so it
+        /// pastes cleanly into an elevated Command Prompt (and also
+        /// works in PowerShell). With no argument value it shows the
+        /// placeholder; the caller substitutes a validated top-field
+        /// value before copying and blocks the copy when the field is
+        /// missing/invalid. Returns empty for Office commands when
+        /// ospp.vbs was not found (caller shows the honest not-found
+        /// text instead of a fake command).</summary>
         internal static string BuildCommand(CommandDef def, string argument)
         {
+            if (!string.IsNullOrEmpty(def.Template)) return def.Template;
             string script = def.Group == "Office" ? FindOspp() : SlmgrPath;
             if (script.Length == 0) return string.Empty;
             string arg = ArgumentText(def, argument);
-            return "& " + QuotePs(CscriptPath) + " //nologo " + QuotePs(script) +
-                " /" + def.Option + arg;
+            return "cscript //nologo \"" + script + "\" /" + def.Option + arg;
         }
 
         static string ArgumentText(CommandDef def, string argument)
@@ -332,6 +408,8 @@ namespace Optimizer {
                         return ":" + (placeholder ? "<LAST5>" : argument);
                     case InputKind.KmsHost:
                         return ":" + (placeholder ? "<KMS-HOST>" : argument);
+                    case InputKind.KmsPort:
+                        return ":" + (placeholder ? "<PORT>" : argument);
                     default:
                         return string.Empty;
                 }
@@ -348,49 +426,10 @@ namespace Optimizer {
             }
         }
 
-        /// <summary>Runs the exact command in a visible, elevated
-        /// PowerShell window that stays open (-NoExit) so output is
-        /// readable. The script travels as -EncodedCommand
-        /// (Base64 UTF-16LE): no shell-string interpolation of user
-        /// input ever happens, and every substituted value was
-        /// regex-validated by the caller before BuildCommand.
-        /// Throws Win32Exception 1223 when the owner declines UAC;
-        /// the caller reports that honestly (clipboard copy already
-        /// happened, so the command can still be pasted manually).</summary>
-        internal static void RunInElevatedPowerShell(string title, string command)
-        {
-            string script =
-                "$Host.UI.RawUI.WindowTitle = 'AIO Tools - License Command'\r\n" +
-                "Write-Host '" + title.Replace("'", "''") +
-                "' -ForegroundColor Cyan\r\n" +
-                "Write-Host 'Output below. This window stays open (-NoExit); " +
-                "close it when done. / Kết quả ở dưới; cửa sổ giữ nguyên, " +
-                "đóng khi xong.' -ForegroundColor DarkGray\r\n" +
-                command + "\r\n" +
-                "Write-Host ('[exit code: ' + $LASTEXITCODE + ']') " +
-                "-ForegroundColor DarkGray\r\n";
-            string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-            ProcessStartInfo psi = new ProcessStartInfo
-            {
-                FileName = PowerShellPath,
-                Arguments = "-NoExit -NoProfile -ExecutionPolicy Bypass " +
-                    "-EncodedCommand " + encoded,
-                Verb = "runas",
-                UseShellExecute = true,
-                WindowStyle = ProcessWindowStyle.Normal
-            };
-            using (Process process = Process.Start(psi))
-            {
-                // Elevated window owns itself from here; do not wait,
-                // do not redirect - output must stay visible there.
-            }
-            AppLog.Info("license", "command window opened: " + Redact(title));
-        }
-
         // ------------------------------------------------------ hidden read-only
         // Kept only for the License tab's automatic Office partial-key
-        // read (/dstatus). Interactive commands go through the visible
-        // PowerShell path above, never this hidden runner.
+        // read (/dstatus). License Commands rows are copy-only and
+        // never run through this (or any) runner.
 
         internal static Task<Result> RunOfficeAsync(string option, string argument)
         {

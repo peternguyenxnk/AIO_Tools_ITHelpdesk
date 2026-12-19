@@ -665,9 +665,13 @@
 	"yaraStatusLegend": "Status legend: ✓ No match (green, completed scan only) · ✕ Match — investigate (red) · ⚠ Incomplete / error (amber, not safe to conclude) · ○ Not scanned yet (grey)",
 	"yaraNoMatchHonest": "No match is not a guarantee of safety; monitor and rescan periodically.",
 	"licenseCommandsTab": "License Commands",
-	"licenseCommandsHint": "Left-click a command row: the exact command is copied and run in a visible elevated PowerShell window (-NoExit). Input/destructive commands prompt, validate and confirm (default No) first.",
+	"licenseCommandsHint": "COPY-ONLY: left-click a command row to copy the exact command. This app never runs it - paste into your own elevated CMD/PowerShell. Top-field values are validated and substituted; missing/invalid blocks the copy.",
 	"licenseFullKeyExplain": "OA3 firmware key is shown in full when present; installed Windows/Office keys are partial last-5 only; a digital license may have no full key. DigitalProductId is never decoded.",
 	"licenseKeyVault": "My key vault (optional, DPAPI-encrypted)",
 	"licenseKmsOrgOnly": "KMS host is only your organization server that you type - never a public KMS.",
-	"licenseOsppNotFound": "ospp.vbs not found - volume-license Office was not detected; Microsoft 365/subscription Office does not use ospp.vbs."
+	"licenseOsppNotFound": "ospp.vbs not found - volume-license Office was not detected; Microsoft 365/subscription Office does not use ospp.vbs.",
+	"licenseCopied": "Copied - paste into elevated {0} and press Enter yourself. Nothing was run.",
+	"licenseCopyBlocked": "Not copied: check the field above (missing/invalid value).",
+	"desktopWatermarkHide": "Hide desktop version watermark",
+	"desktopWatermarkHideCaution": "Cosmetic only: does not activate Windows and may not remove the 'Activate Windows' notice. Restart Explorer (or sign out/in) to see the change; the app never forces it."
 }

@@ -64,6 +64,39 @@
 
 <!-- toc:end -->
 
+## License copy commands + watermark toggle (2026-12-19)
+
+### License copy commands + watermark toggle + single-language UI (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-copy-watermark_2026-12-19/` local-only
+  (6 entries: Optimizer + `version.txt` 1.0.3 + 4 docs; sizes verified;
+  exclusions honored; never commit). Keep-5: nothing pruned.
+- **License copy-only:** removed elevated PowerShell auto-run entirely;
+  click = copy exact CMD/PowerShell command + toast/status. Check/Manage/KMS
+  groups, 24 rows (slmgr /dli /dlv /xpr /ipk /ato /upk /cpky /rearm /rilc
+  /skms /ckms, winver, slui 3; PS CIM OA3 + partial + Get-ComputerInfo;
+  ospp /dstatus /inpkey /act /unpkey /sethst /setprt /remhst /chngpid legacy,
+  detected path/honest missing). Top fields substitute after validation;
+  missing/invalid blocks copy. Risk badge; What/Click/Don't/Caution hover;
+  app language only.
+- **Watermark toggle:** `desktop_watermark_hide` in General/Explorer catalog;
+  ON hide PaintDesktopVersion=0, OFF show=1, absent=hidden; real-registry
+  read, undo record via catalog, Explorer restart prompt (not forced),
+  cosmetic/not-activation honesty in name hover + apply message.
+- **Single-language UI:** EN+VN side text removed from labels/descriptions/
+  hovers/status/detail across License/Overview/Restore/Browser-Account/
+  Alerts/Playbooks/SecureErase/Cloud/Utilities/alerts/obsolete note; docs/
+  report exceptions kept; i18n preserved + new keys EN/VN.
+- **Files:** `Optimizer/LicenseAdminHelper.cs`, `Optimizer/Controls/SoftwareLicensePanel.cs`, `Optimizer/ToggleCatalog.cs`, `Optimizer/ToggleStateReader.cs`, `Optimizer/Controls/OverviewPanel.cs`, `Optimizer/Controls/RestoreUndoPanel.cs`, `Optimizer/Controls/BrowserAccountSecurityPanel.cs`, `Optimizer/Controls/NotificationAuditPanel.cs`, `Optimizer/Controls/PlaybooksPanel.cs`, `Optimizer/Controls/SecureErasePanel.cs`, `Optimizer/Controls/CloudReadinessPanel.cs`, `Optimizer/Controls/UtilitiesPanel.cs`, `Optimizer/AlertCenterHelper.cs`, `Optimizer/SecureEraseHelper.cs`, `Optimizer/Forms/MainForm.cs`, `Optimizer/Resources/i18n/EN.json`, `Optimizer/Resources/i18n/VN.json`, README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS.
+- **Verification:** Roslyn net48 warnaserror 187 files exit 0; i18n 675/675;
+  nav 27; hover duplicates none. NOT Windows-proven — smoke: click /dli
+  (copied only, no window opens, paste in elevated CMD works), /ipk with
+  empty/bad key blocked, valid key substituted + field cleared, KMS host/port
+  + Office last-5/setprt substitution, ospp missing honesty, watermark
+  ON/OFF + Explorer restart prompt + undo, VN app shows VN only / EN app EN
+  only (labels, hovers, status), light+dark, 125/150% DPI no clipping.
+- **Commit:** `Preview_1.0.3_License copy commands watermark toggle`.
+
 ## License command subtab + PowerShell (2026-12-19)
 
 ### License command subtab + PowerShell (2026-12-19, pending CI + Windows smoke)
