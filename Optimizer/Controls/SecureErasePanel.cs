@@ -1202,7 +1202,7 @@ namespace Optimizer {
 "GUIDANCE - THIS APP NEVER ISSUES ATA/NVMe SANITIZE COMMANDS\r\n" +
 "===========================================================\r\n\r\n" +
 "Why: sanitize commands from a running Windows helpdesk app are high-risk\r\n" +
-(wrong target = irreversible loss; USB bridges/RAID/virtual disks can block\r\n" +
+"(wrong target = irreversible loss; USB bridges/RAID/virtual disks can block\r\n" +
 "or mistranslate commands; the system disk cannot sanitize itself while\r\n" +
 "Windows runs). This tab enumerates disks read-only, hard-blocks unsafe\r\n" +
 "targets with reasons, guides an operator-executed BitLocker crypto-erase\r\n" +

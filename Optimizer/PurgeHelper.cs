@@ -326,7 +326,7 @@ namespace Optimizer {
         // ------------------------------------------------------------------
         static void ApplyBlocks(PurgeDiskInfo disk, string iface, string mediaString,
             bool removable, int partitionCount, bool msftSystemOrBoot,
-            bool bootPartition, bool dynamic, bool clustered, bool offline,
+            bool bootPartition, bool isDynamic, bool clustered, bool offline,
             Dictionary<string, string> protectedLetters)
         {
             string model = disk.Model ?? string.Empty;
@@ -342,7 +342,7 @@ namespace Optimizer {
                     protectedLetters.TryGetValue(volume.Letter.Substring(0, 2), out reason))
                     disk.Blocks.Add(new PurgeBlock(reason, volume.Letter));
             }
-            if (dynamic)
+            if (isDynamic)
                 disk.Blocks.Add(new PurgeBlock(
                     "Dynamic disk (Logical Disk Manager). Sanitizing one member would corrupt the volume set - use the vendor/controller procedure."));
             if (clustered)
