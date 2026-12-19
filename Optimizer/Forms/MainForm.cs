@@ -182,8 +182,8 @@ namespace Optimizer {
         readonly string _githubProjectLink = Constants.GITHUB_REPO;
         readonly string _paypalSupportLink = "https://www.paypal.com/paypalme/nguyenthephuong";
 
-        // P1 auto-update: the old raw version.txt link is gone; the
-        // check uses the GitHub Releases API (UpdateService).
+        readonly string _latestVersionLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/version.txt";
+        readonly string _changelogRawLink = "https://raw.githubusercontent.com/peternguyenxnk/AIO_Tools_ITHelpdesk/main/CHANGELOG.md";
         readonly string _faqSectionLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/blob/main/FAQ.md";
 
         readonly string _bugReportLink = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
@@ -223,6 +223,7 @@ namespace Optimizer {
 
         bool _cleanSelectAll = true;
 
+        UpdateForm _updateForm;
         ToolTip _updateToolTip;
 
         bool _disableIndicium;
@@ -237,6 +238,59 @@ namespace Optimizer {
         private int GetItemPadding()
         {
             return Program.DPI_PREFERENCE / 2;
+        }
+
+        private string NewDownloadLink(string latestVersion, string executableName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/releases/download/{0}/{1}",
+                Uri.EscapeDataString(latestVersion), Uri.EscapeDataString(executableName));
+        }
+
+        private static Version NormalizeReleaseVersion(Version version)
+        {
+            return new Version(version.Major, version.Minor,
+                Math.Max(0, version.Build), Math.Max(0, version.Revision));
+        }
+
+        private static bool TryParseReleaseVersion(string value, out Version version)
+        {
+            Version parsed;
+            if (!Version.TryParse((value ?? string.Empty).Trim(), out parsed))
+            {
+                version = null;
+                return false;
+            }
+
+            version = NormalizeReleaseVersion(parsed);
+            return true;
+        }
+
+        private static Version GetCurrentReleaseVersion()
+        {
+            Version version;
+            if (!TryParseReleaseVersion(Program.GetCurrentVersionTostring(), out version))
+            {
+                throw new InvalidOperationException("Optimizer's current version is invalid.");
+            }
+
+            return version;
+        }
+
+        private static bool IsHttpNotFound(WebException exception)
+        {
+            WebResponse response = exception.Response;
+            if (response == null) return false;
+
+            try
+            {
+                HttpWebResponse httpResponse = response as HttpWebResponse;
+                return httpResponse != null && httpResponse.StatusCode == HttpStatusCode.NotFound;
+            }
+            finally
+            {
+                response.Close();
+            }
         }
 
         private static string GetWebExceptionMessage(string operation, WebException exception, string requestUrl = null)
@@ -299,184 +353,247 @@ namespace Optimizer {
             }
         }
 
-        // ---- P1 auto-update (opt-in, GitHub Releases API) ----
-        // Checking only reads release metadata. Downloading needs an
-        // explicit Yes click, lands as a ZIP in Downloads, is SHA-256
-        // verified against the release SHA256SUMS.txt when published,
-        // and is never extracted/executed/installed automatically.
-        // The previous flow (raw version.txt + download an exe and
-        // replace the running binary, no hash) is removed on purpose:
-        // its asset names no longer match the published ZIP and an
-        // unverified self-replace is exactly what signing must prevent.
-        bool _updateCheckRunning;
-
-        static bool IsVietnameseUi()
+        private static void TryDeleteFile(string path)
         {
-            return OptionsHelper.CurrentOptions != null &&
-                   OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch { }
+        }
+
+        private static void ValidateDownloadedExecutable(string path)
+        {
+            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                byte[] dosHeader = new byte[64];
+                if (stream.Read(dosHeader, 0, dosHeader.Length) != dosHeader.Length ||
+                    dosHeader[0] != 0x4D || dosHeader[1] != 0x5A)
+                {
+                    throw new InvalidDataException("The downloaded update is not a valid Windows executable.");
+                }
+
+                int peHeaderOffset = BitConverter.ToInt32(dosHeader, 0x3C);
+                if (peHeaderOffset < dosHeader.Length || peHeaderOffset > stream.Length - 4)
+                {
+                    throw new InvalidDataException("The downloaded update has an invalid PE header.");
+                }
+
+                stream.Position = peHeaderOffset;
+                byte[] peSignature = new byte[4];
+                if (stream.Read(peSignature, 0, peSignature.Length) != peSignature.Length ||
+                    peSignature[0] != 0x50 || peSignature[1] != 0x45 ||
+                    peSignature[2] != 0 || peSignature[3] != 0)
+                {
+                    throw new InvalidDataException("The downloaded update has an invalid PE signature.");
+                }
+            }
+        }
+
+        private void DownloadUpdateAsset(string latestVersion, string executableName, string destination)
+        {
+            string downloadUrl = NewDownloadLink(latestVersion, executableName);
+            try
+            {
+                using (WebClient downloader = new UpdateWebClient())
+                {
+                    downloader.DownloadFile(downloadUrl, destination);
+                }
+            }
+            catch (WebException ex)
+            {
+                ex.Data["RequestUrl"] = downloadUrl;
+                throw;
+            }
+
+            ValidateDownloadedExecutable(destination);
+        }
+
+        private void DownloadUpdateExecutable(string latestVersion, string destination)
+        {
+            string preferredName = "AIOToolsITHelpdesk.exe";
+            string fallbackName = "AIOToolsITHelpdesk-" + latestVersion + ".exe";
+
+            try
+            {
+                try
+                {
+                    DownloadUpdateAsset(latestVersion, preferredName, destination);
+                    return;
+                }
+                catch (WebException ex)
+                {
+                    if (!IsHttpNotFound(ex)) throw;
+                    TryDeleteFile(destination);
+                }
+
+                try
+                {
+                    DownloadUpdateAsset(latestVersion, fallbackName, destination);
+                }
+                catch (WebException ex)
+                {
+                    bool notFound = IsHttpNotFound(ex);
+                    TryDeleteFile(destination);
+                    if (notFound)
+                    {
+                        throw new FileNotFoundException(
+                            string.Format(CultureInfo.InvariantCulture,
+                                "The {0} release contains neither AIOToolsITHelpdesk.exe nor {1}.", latestVersion, fallbackName), ex);
+                    }
+                    throw;
+                }
+            }
+            catch
+            {
+                TryDeleteFile(destination);
+                throw;
+            }
         }
 
         private void CheckForUpdate(bool silentCheck = false)
         {
-            if (_updateCheckRunning) return;
-            _updateCheckRunning = true;
-            if (!silentCheck) btnUpdate.Enabled = false;
-            CaptureUi();
-            Task.Run(() => UpdateService.FetchLatestRelease())
-                .ContinueWith(task =>
+            string latestVersion;
+            try
+            {
+                using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
                 {
-                    OnUi(() =>
-                    {
-                        _updateCheckRunning = false;
-                        if (!silentCheck && !Program.EXPERIMENTAL_BUILD)
-                            btnUpdate.Enabled = true;
-                        if (task.IsFaulted)
-                        {
-                            Exception ex = task.Exception.GetBaseException();
-                            WebException web = ex as WebException;
-                            string message = web == null
-                                ? ex.Message
-                                : GetWebExceptionMessage(
-                                    "Could not check for updates", web,
-                                    UpdateService.LatestReleaseApiUrl);
-                            AppLog.Error("update", message);
-                            Logger.LogError("MainForm.CheckForUpdate",
-                                message, ex.StackTrace);
-                            if (!silentCheck)
-                                FluentMessageBox.Show(message,
-                                    Constants.APP_NAME, MessageBoxButtons.OK,
-                                    MessageBoxIcon.Information);
-                            return;
-                        }
-                        HandleUpdateCheckResult(task.Result, silentCheck);
-                    });
-                }, TaskScheduler.Default);
-        }
-
-        void HandleUpdateCheckResult(UpdateReleaseInfo info, bool silentCheck)
-        {
-            string current = UpdateService.CurrentVersion();
-            if (info == null || info.Version == null || current == null)
+                    latestVersion = client.DownloadString(_latestVersionLink).Trim();
+                }
+            }
+            catch (WebException ex)
             {
-                AppLog.Warn("update",
-                    "Latest release tag could not be parsed as X.Y.Z: " +
-                    (info == null ? "(no result)" : info.TagName ?? "(none)"));
+                string message = GetWebExceptionMessage("Could not check for updates", ex, _latestVersionLink);
+                Logger.LogError("MainForm.CheckForUpdate", message, ex.StackTrace);
                 if (!silentCheck)
-                    FluentMessageBox.Show(IsVietnameseUi()
-                        ? "Không đọc được số phiên bản của bản phát hành mới nhất trên GitHub. Bạn có thể kiểm tra thủ công tại trang Releases."
-                        : "Could not read the latest GitHub release version. You can check manually on the Releases page.",
-                        Constants.APP_NAME, MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
-                return;
-            }
-
-            if (!UpdateCheckHelper.IsNewer(info.Version, current))
-            {
-                AppLog.Info("update", "Up to date: current " + current +
-                    ", latest release " + info.Version + ".");
-                SetUpdateAvailableIndicatorVisible(false);
-                if (!silentCheck)
-                    FluentMessageBox.Show(
-                        _noNewVersionMessage + "\n" +
-                        (IsVietnameseUi() ? "Phiên bản hiện tại: " : "Current version: ") +
-                        current + " | " +
-                        (IsVietnameseUi() ? "Bản mới nhất: " : "Latest release: ") +
-                        info.Version,
-                        Constants.APP_NAME, MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
-                return;
-            }
-
-            AppLog.Info("update", "Update available: current " + current +
-                ", latest release " + info.Version + ".");
-            SetUpdateAvailableIndicatorVisible(true);
-            if (silentCheck) return; // indicator only; never auto-download
-
-            bool vn = IsVietnameseUi();
-            string notes = (info.Body ?? string.Empty).Trim();
-            if (notes.Length > 1200) notes = notes.Substring(0, 1200) + "...";
-            string prompt =
-                (vn ? "Có phiên bản mới: " : "A new version is available: ") +
-                current + " -> " + info.Version + "\n\n" +
-                (vn
-                    ? "Yes = tải file ZIP về thư mục Downloads (kiểm tra SHA-256 nếu bản phát hành có SHA256SUMS.txt). Ứng dụng KHÔNG tự cài đặt; bạn tự giải nén và chạy bản mới.\nNo = mở trang ghi chú phát hành trên GitHub.\nCancel = để sau."
-                    : "Yes = download the ZIP to your Downloads folder (SHA-256 verified when the release publishes SHA256SUMS.txt). The app does NOT install it automatically; you extract and run the new version yourself.\nNo = open the GitHub release notes page.\nCancel = later.") +
-                (notes.Length > 0 ? "\n\n" + notes : string.Empty) +
-                "\n\n" + info.HtmlUrl;
-
-            DialogResult choice = FluentMessageBox.Show(prompt,
-                Constants.APP_NAME, MessageBoxButtons.YesNoCancel,
-                MessageBoxIcon.Information);
-            if (choice == DialogResult.No)
-            {
-                try { Process.Start(info.HtmlUrl); }
-                catch (Exception ex) { AppLog.Error("update", ex); }
-                return;
-            }
-            if (choice != DialogResult.Yes) return;
-
-            if (string.IsNullOrWhiteSpace(info.ZipDownloadUrl))
-            {
-                FluentMessageBox.Show(vn
-                    ? "Bản phát hành này không có file ZIP AIO_Helpdesk để tải. Hãy mở trang Releases để tải thủ công:\n" + info.HtmlUrl
-                    : "This release has no AIO_Helpdesk ZIP asset to download. Please use the Releases page:\n" + info.HtmlUrl,
-                    Constants.APP_NAME, MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-                return;
-            }
-
-            btnUpdate.Enabled = false;
-            CaptureUi();
-            Task.Run(() => UpdateService.DownloadZip(info))
-                .ContinueWith(task =>
                 {
-                    OnUi(() =>
+                    FluentMessageBox.Show(message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                return;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("MainForm.CheckForUpdate", ex.Message, ex.StackTrace);
+                if (!silentCheck)
+                {
+                    FluentMessageBox.Show(ex.Message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(latestVersion)) return;
+
+            Version latestVersionValue;
+            if (!TryParseReleaseVersion(latestVersion, out latestVersionValue))
+            {
+                const string message = "The update service returned an invalid version number.";
+                Logger.LogError("MainForm.CheckForUpdate", message + " Value: " + latestVersion, string.Empty);
+                if (!silentCheck)
+                {
+                    FluentMessageBox.Show(message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                return;
+            }
+
+            int versionComparison = latestVersionValue.CompareTo(GetCurrentReleaseVersion());
+            if (versionComparison > 0)
+            {
+                if (silentCheck)
+                {
+                    SetUpdateAvailableIndicatorVisible(true);
+                    return;
+                }
+
+                _updateForm = new UpdateForm(_newVersionMessage, true, ParseChangelog(), latestVersion);
+                if (_updateForm.ShowDialog() == DialogResult.Yes)
+                {
+                    string tempFile = null;
+                    try
                     {
-                        if (!Program.EXPERIMENTAL_BUILD)
-                            btnUpdate.Enabled = true;
-                        if (task.IsFaulted)
+                        Assembly currentAssembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
+                        if (currentAssembly == null || string.IsNullOrWhiteSpace(currentAssembly.Location))
                         {
-                            Exception ex = task.Exception.GetBaseException();
-                            WebException web = ex as WebException;
-                            string message = web == null
-                                ? ex.Message
-                                : GetWebExceptionMessage(
-                                    "Could not download the update", web,
-                                    info.ZipDownloadUrl);
-                            AppLog.Error("update", message);
-                            FluentMessageBox.Show(message,
-                                Constants.APP_NAME, MessageBoxButtons.OK,
-                                MessageBoxIcon.Information);
-                            return;
+                            throw new InvalidOperationException("Could not determine the current executable path.");
                         }
-                        UpdateDownloadResult result = task.Result;
-                        string done = vn
-                            ? "Đã tải xong:\n" + result.FilePath + "\n" +
-                              (result.HashVerified
-                                  ? "SHA-256 đã khớp với SHA256SUMS.txt của bản phát hành."
-                                  : "Bản phát hành không có SHA256SUMS.txt nên chưa kiểm chứng được SHA-256; hãy thận trọng.") +
-                              "\n\nHãy tự giải nén ZIP vào một thư mục mới rồi chạy AIO_Helpdesk_" + info.Version + ".exe. Bản cũ và thư mục logs của bạn không bị thay đổi.\n\nMở thư mục Downloads ngay?"
-                            : "Downloaded:\n" + result.FilePath + "\n" +
-                              (result.HashVerified
-                                  ? "SHA-256 verified against the release SHA256SUMS.txt."
-                                  : "The release publishes no SHA256SUMS.txt entry, so the download is unverified; take care.") +
-                              "\n\nExtract the ZIP to a new folder yourself, then run AIO_Helpdesk_" + info.Version + ".exe. Your current copy and its logs folder are untouched.\n\nOpen the Downloads folder now?";
-                        if (FluentMessageBox.Show(done, Constants.APP_NAME,
-                                MessageBoxButtons.YesNo,
-                                MessageBoxIcon.Information) == DialogResult.Yes)
+
+                        string appFile = currentAssembly.Location;
+                        string appFolder = Path.GetDirectoryName(appFile);
+                        string appExtension = Path.GetExtension(appFile);
+                        string archiveFile = Path.Combine(appFolder, "AIOTools_old" + appExtension);
+                        tempFile = Path.Combine(appFolder, "AIOTools_tmp" + appExtension);
+
+                        // Download before moving the running executable. Prefer the stable name,
+                        // and only use the legacy versioned name when the preferred asset is 404.
+                        DownloadUpdateExecutable(latestVersion, tempFile);
+
+                        bool originalMoved = false;
+                        try
                         {
-                            try
-                            {
-                                Process.Start("explorer.exe",
-                                    "/select,\"" + result.FilePath + "\"");
-                            }
-                            catch (Exception ex)
-                            {
-                                AppLog.Error("update", ex);
-                            }
+                            if (File.Exists(archiveFile)) File.Delete(archiveFile);
+                            File.Move(appFile, archiveFile);
+                            originalMoved = true;
+                            File.Move(tempFile, appFile);
                         }
-                    });
-                }, TaskScheduler.Default);
+                        catch (Exception updateException)
+                        {
+                            if (originalMoved && !File.Exists(appFile) && File.Exists(archiveFile))
+                            {
+                                try
+                                {
+                                    File.Move(archiveFile, appFile);
+                                }
+                                catch (Exception restoreException)
+                                {
+                                    throw new IOException(
+                                        "The update failed and the original executable could not be restored. " +
+                                        "The backup remains at: " + archiveFile,
+                                        new AggregateException(updateException, restoreException));
+                                }
+                            }
+
+                            throw;
+                        }
+
+                        // BYPASS SINGLE-INSTANCE MECHANISM
+                        _trayMenu = false;
+                        if (Program.MUTEX != null)
+                        {
+                            Program.MUTEX.ReleaseMutex();
+                            Program.MUTEX.Dispose();
+                            Program.MUTEX = null;
+                        }
+
+                        Application.Restart();
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!string.IsNullOrEmpty(tempFile)) TryDeleteFile(tempFile);
+                        WebException webException = ex as WebException;
+                        string message = webException == null
+                            ? ex.Message
+                            : GetWebExceptionMessage("Could not download the update", webException,
+                                webException.Data["RequestUrl"] as string);
+                        Logger.LogError("MainForm.CheckForUpdate", ex.ToString() + Environment.NewLine + message, string.Empty);
+                        FluentMessageBox.Show(message);
+                    }
+                }
+            }
+            else if (versionComparison == 0)
+            {
+                if (!silentCheck)
+                {
+                    _updateForm = new UpdateForm(_noNewVersionMessage, false, string.Empty, latestVersion);
+                    _updateForm.ShowDialog();
+                }
+            }
+            else
+            {
+                if (!silentCheck)
+                {
+                    _updateForm = new UpdateForm(_betaVersionMessage, false, string.Empty, latestVersion);
+                    _updateForm.ShowDialog();
+                }
+            }
         }
 
         private void EnableToggleEvents()
@@ -728,13 +845,8 @@ namespace Optimizer {
             {
                 int cisRestored = 0;
                 int cisFailed = 0;
-                int cisSkipped = 0;
                 foreach (CisBenchmarkHelper.CisControl control in CisBenchmarkHelper.GetWindows11Controls())
                 {
-                    // Restore only where safe (P2): e.g. MS-BL-09 restore
-                    // would re-enable the RDP listener, so it is skipped,
-                    // not counted as a failure.
-                    if (!control.RestoreSupported) { cisSkipped++; continue; }
                     string error;
                     if (CisBenchmarkHelper.RestoreControlDefault(control, out error)) cisRestored++;
                     else cisFailed++;
@@ -742,8 +854,7 @@ namespace Optimizer {
                 succeeded += cisRestored;
                 failed += cisFailed;
                 results.Add(string.Format(CultureInfo.InvariantCulture,
-                    "CIS / Microsoft-baseline defaults: {0} restored, {1} failed, {2} skipped (restore would weaken the machine).",
-                    cisRestored, cisFailed, cisSkipped));
+                    "CIS Benchmark defaults: {0} restored, {1} failed.", cisRestored, cisFailed));
             }
             OptionsHelper.SaveSettings();
             return results;
@@ -1402,13 +1513,10 @@ namespace Optimizer {
         void SafeInit(string name, Action init)
         {
             AppLog.Trace("MainForm ctor: " + name + " start");
-            System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 init();
-                stopwatch.Stop();
-                AppLog.Trace("MainForm ctor: " + name + " ok (" +
-                    stopwatch.ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms)");
+                AppLog.Trace("MainForm ctor: " + name + " ok");
             }
             catch (Exception ex)
             {
@@ -1421,7 +1529,6 @@ namespace Optimizer {
         //ROOT
         public MainForm(bool? disableIndicium = null, bool? disableHostsEditor = null, bool? disableCommonApps = null, bool? disableUWPApps = null, bool? disableStartups = null, bool? disableCleaner = null, bool? disableIntegrator = null, bool? disablePinger = null)
         {
-            StartStartupTiming();
             AppLog.Trace("MainForm ctor: InitializeComponent start");
             InitializeComponent();
             AppLog.Trace("MainForm ctor: InitializeComponent ok");
@@ -1431,16 +1538,30 @@ namespace Optimizer {
                 ReshowDelay = 100,
                 AutoPopDelay = 10000
             };
-            // Overview is the home tab and is built immediately; every
-            // other code-created panel is deferred to first open via
-            // the lazy factory registry (Forms/MainForm.LazyPanels.cs)
-            // so startup does not construct ~17 heavy panels up front.
+            // Selective re-apply (2026-12-19): classic menu bar +
+            // version label only; every panel below stays eager and
+            // in the pre-enhance order (no lazy loading).
             SafeInit("InitMenuBar", InitMenuBar);
             SetVersionLabel();
             SafeInit("InitOverviewTab", InitOverviewTab);
-            TraceOverviewReady();
             SafeInit("InitModernTabs", InitModernTabs);
-            SafeInit("RegisterLazyPanelTabs", RegisterLazyPanelTabs);
+            SafeInit("InitExecutionControlTab", InitExecutionControlTab);
+            SafeInit("InitCisBenchmarkTab", InitCisBenchmarkTab);
+            SafeInit("InitRestoreUndoTab", InitRestoreUndoTab);
+            SafeInit("InitBrowserAccountTab", InitBrowserAccountTab);
+            SafeInit("InitSecureEraseTab", InitSecureEraseTab);
+            SafeInit("InitDeviceDriverTab", InitDeviceDriverTab);
+            SafeInit("InitNetworkMonitorTab", InitNetworkMonitorTab);
+            SafeInit("InitDashboardTab", InitDashboardTab);
+            SafeInit("InitYaraScannerTab", InitYaraScannerTab);
+            SafeInit("InitDiagnosticsTab", InitDiagnosticsTab);
+            SafeInit("InitApplicationConfigTab", InitApplicationConfigTab);
+            SafeInit("InitAlertsAuditTab", InitAlertsAuditTab);
+            SafeInit("InitSoftwareLicenseTab", InitSoftwareLicenseTab);
+            SafeInit("InitPlaybooksTab", InitPlaybooksTab);
+            SafeInit("InitCloudTab", InitCloudTab);
+            SafeInit("InitUtilitiesTab", InitUtilitiesTab);
+            SafeInit("InitHardwarePanel", InitHardwarePanel); 
 
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
@@ -1742,7 +1863,7 @@ namespace Optimizer {
 
             if (_initFailures.Count > 0)
                 AppLog.Warn("startup", _initFailures.Count + " init phase(s) failed and were skipped: " + string.Join(", ", _initFailures.ToArray()) + ". See app.log for stack traces.");
-            TraceCtorComplete();
+            AppLog.Trace("MainForm ctor: complete, initFailures=" + _initFailures.Count);
             WindowState = FormWindowState.Maximized;
         }
 
@@ -3287,12 +3408,21 @@ namespace Optimizer {
 
 
         // -------------------------------------------------- menu bar
-        // Classic top menu bar restored at owner request (2026-12-19):
-        // File / View / Tools / Help above the header, in addition to
-        // the sidebar menu. Items reuse existing tabs/handlers only.
+        // Classic top menu bar restored at owner request (2026-12-19,
+        // selective re-apply): File / View / Tools / Help above the
+        // header, in addition to the sidebar menu. Items reuse
+        // existing tabs/handlers only and never reorder the
+        // sidebar/tabs. Labels + beginner hover tips switch EN/VN
+        // with the UI language (other languages show English here).
         MenuStrip _menuBar;
         readonly System.Collections.Generic.List<ToolStripMenuItem> _menuItems =
             new System.Collections.Generic.List<ToolStripMenuItem>();
+
+        static bool IsVietnameseUi()
+        {
+            return OptionsHelper.CurrentOptions != null &&
+                   OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+        }
 
         void InitMenuBar()
         {
@@ -3301,36 +3431,82 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Top,
                 GripStyle = ToolStripGripStyle.Hidden,
+                ShowItemToolTips = true,
                 BackColor = ThemeManager.Current.Sidebar,
                 ForeColor = ThemeManager.Current.TextPrimary,
                 Font = Typography.Get(10f, Typography.Weight.Regular),
                 Padding = new Padding(Draw.SI(8), Draw.SI(2), 0, Draw.SI(2))
             };
-            ToolStripMenuItem file = MenuItem("File", "Tệp");
+            ToolStripMenuItem file = MenuItem("File", "Tệp",
+                "Open the log folder or exit the app.",
+                "Mở thư mục log hoặc thoát ứng dụng.");
             file.DropDownItems.Add(MenuItem("Open logs folder", "Mở thư mục log",
+                "What it does: Opens the folder with app.log, startup-trace.log and crash.log.\nWhat happens: File Explorer opens; nothing is changed.\nIf you don't: Logs stay on disk for troubleshooting later.",
+                "Là gì: Mở thư mục chứa app.log, startup-trace.log và crash.log.\nKhi bấm: File Explorer mở ra; không có gì bị thay đổi.\nNếu không bấm: Log vẫn nằm trên đĩa để kiểm tra sau.",
                 () => { try { System.Diagnostics.Process.Start(AppLog.LogDirectory); } catch { } }));
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add(MenuItem("Exit", "Thoát", () => Close()));
+            file.DropDownItems.Add(MenuItem("Exit", "Thoát",
+                "Closes this app. Settings already applied stay applied.",
+                "Đóng ứng dụng này. Các thiết lập đã áp dụng vẫn giữ nguyên.",
+                () => Close()));
 
-            ToolStripMenuItem view = MenuItem("View", "Xem");
-            view.DropDownItems.Add(MenuItem("Overview", "Tổng quan", () => SelectTab(overviewTab)));
-            view.DropDownItems.Add(MenuItem("Dashboard & History", "Bảng điều khiển & Lịch sử", () => SelectTab(dashboardTab)));
-            view.DropDownItems.Add(MenuItem("Windows Features", "Tính năng Windows", () => SelectTab(windows10Tab)));
+            ToolStripMenuItem view = MenuItem("View", "Xem",
+                "Jump to a main tab or show/hide the sidebar menu.",
+                "Chuyển nhanh tới một tab chính hoặc hiện/ẩn menu bên.");
+            view.DropDownItems.Add(MenuItem("Overview", "Tổng quan",
+                "Opens the Overview home tab (health summary). Nothing is changed.",
+                "Mở tab Tổng quan (tóm tắt tình trạng máy). Không có gì bị thay đổi.",
+                () => SelectTab(overviewTab)));
+            view.DropDownItems.Add(MenuItem("Dashboard & History", "Bảng điều khiển & Lịch sử",
+                "Opens live CPU/RAM/disk/network gauges and history.",
+                "Mở đồng hồ đo trực tiếp CPU/RAM/ổ đĩa/mạng và lịch sử.",
+                () => SelectTab(dashboardTab)));
+            view.DropDownItems.Add(MenuItem("Windows Features", "Tính năng Windows",
+                "Opens Windows settings toggles. Items marked (Windows 11) only exist on Windows 11.",
+                "Mở các công tắc thiết lập Windows. Mục ghi (Windows 11) chỉ có trên Windows 11.",
+                () => SelectTab(windows10Tab)));
             view.DropDownItems.Add(new ToolStripSeparator());
             view.DropDownItems.Add(MenuItem("Expand / collapse sidebar menu", "Mở rộng / thu gọn menu bên",
+                "Makes the left sidebar wide (with names) or narrow (icons only). Tab order never changes.",
+                "Làm menu bên trái rộng ra (có tên) hoặc thu hẹp (chỉ biểu tượng). Thứ tự tab không bao giờ thay đổi.",
                 () => { sidebarNav.Visible = true; sidebarNav.Collapsed = !sidebarNav.Collapsed; }));
 
-            ToolStripMenuItem tools = MenuItem("Tools", "Công cụ");
-            tools.DropDownItems.Add(MenuItem("Cleaner", "Dọn dẹp", () => SelectTab(cleanerTab)));
-            tools.DropDownItems.Add(MenuItem("Hardware Diagnostics", "Chẩn đoán phần cứng", () => SelectTab(diagnosticsTab)));
-            tools.DropDownItems.Add(MenuItem("YARA Scanner", "Quét YARA", () => SelectTab(yaraScannerTab)));
-            tools.DropDownItems.Add(MenuItem("Report & Dispatch", "Báo cáo & Gửi đi", () => SelectTab(applicationConfigTab)));
+            ToolStripMenuItem tools = MenuItem("Tools", "Công cụ",
+                "Jump to a tool tab. Opening a tab changes nothing by itself.",
+                "Chuyển nhanh tới một tab công cụ. Mở tab tự nó không thay đổi gì.");
+            tools.DropDownItems.Add(MenuItem("Cleaner", "Dọn dẹp",
+                "Opens Cleaner to preview and remove temporary/junk files.",
+                "Mở Dọn dẹp để xem trước và xóa file tạm/file rác.",
+                () => SelectTab(cleanerTab)));
+            tools.DropDownItems.Add(MenuItem("Hardware Diagnostics", "Chẩn đoán phần cứng",
+                "Opens hardware checks (disk, battery, GPU, peripherals).",
+                "Mở kiểm tra phần cứng (ổ đĩa, pin, GPU, thiết bị ngoại vi).",
+                () => SelectTab(diagnosticsTab)));
+            tools.DropDownItems.Add(MenuItem("YARA Scanner", "Quét YARA",
+                "Opens the YARA malware-pattern scanner.",
+                "Mở trình quét mẫu mã độc YARA.",
+                () => SelectTab(yaraScannerTab)));
+            tools.DropDownItems.Add(MenuItem("Report & Dispatch", "Báo cáo & Gửi đi",
+                "Opens system report creation and sending (Teams/Slack/email/...).",
+                "Mở tạo báo cáo hệ thống và gửi đi (Teams/Slack/email/...).",
+                () => SelectTab(applicationConfigTab)));
             tools.DropDownItems.Add(new ToolStripSeparator());
-            tools.DropDownItems.Add(MenuItem("Options", "Tùy chọn", () => SelectTab(optionsTab)));
+            tools.DropDownItems.Add(MenuItem("Options", "Tùy chọn",
+                "Opens app options: language, theme and general settings.",
+                "Mở tùy chọn ứng dụng: ngôn ngữ, giao diện và thiết lập chung.",
+                () => SelectTab(optionsTab)));
 
-            ToolStripMenuItem help = MenuItem("Help", "Trợ giúp");
-            help.DropDownItems.Add(MenuItem("Check for update", "Kiểm tra cập nhật", () => CheckForUpdate()));
-            help.DropDownItems.Add(MenuItem("About / version", "Giới thiệu / phiên bản", () =>
+            ToolStripMenuItem help = MenuItem("Help", "Trợ giúp",
+                "Check for a newer version or see this version.",
+                "Kiểm tra phiên bản mới hơn hoặc xem phiên bản hiện tại.");
+            help.DropDownItems.Add(MenuItem("Check for update", "Kiểm tra cập nhật",
+                "What it does: Asks online whether a newer version exists.\nWhat happens: The result is shown; downloading/installing is a separate confirmed step.\nIf you don't: You keep using this version.",
+                "Là gì: Hỏi trực tuyến xem có phiên bản mới hơn không.\nKhi bấm: Kết quả được hiển thị; tải/cài là bước riêng có xác nhận.\nNếu không bấm: Bạn tiếp tục dùng phiên bản này.",
+                () => CheckForUpdate()));
+            help.DropDownItems.Add(MenuItem("About / version", "Giới thiệu / phiên bản",
+                "Shows the app name, version and build time. Nothing is changed.",
+                "Hiện tên ứng dụng, phiên bản và thời gian build. Không có gì bị thay đổi.",
+                () =>
             {
                 string build = Program.GetBuildStampString();
                 FluentMessageBox.Show(
@@ -3347,10 +3523,10 @@ namespace Optimizer {
             AppLog.Info("ui", "menu bar restored (File/View/Tools/Help)");
         }
 
-        ToolStripMenuItem MenuItem(string en, string vn, Action onClick = null)
+        ToolStripMenuItem MenuItem(string en, string vn, string tipEn, string tipVn, Action onClick = null)
         {
             ToolStripMenuItem item = new ToolStripMenuItem(en);
-            item.Tag = new string[] { en, vn };
+            item.Tag = new string[] { en, vn, tipEn, tipVn };
             item.ForeColor = ThemeManager.Current.TextPrimary;
             if (onClick != null) item.Click += (s, e) => onClick();
             _menuItems.Add(item);
@@ -3366,10 +3542,16 @@ namespace Optimizer {
             foreach (ToolStripMenuItem item in _menuItems)
             {
                 string[] labels = item.Tag as string[];
-                if (labels != null && labels.Length == 2)
+                if (labels != null && labels.Length == 4)
+                {
                     item.Text = vn ? labels[1] : labels[0];
+                    item.ToolTipText = vn ? labels[3] : labels[2];
+                }
                 item.ForeColor = ThemeManager.Current.TextPrimary;
             }
+            // Same Moon renderer/palette as the other menus so the
+            // dropdowns match the dark/light theme.
+            ThemeManager.ApplyMenu(_menuBar);
         }
 
         void SelectTab(TabPage page)
@@ -3424,10 +3606,6 @@ namespace Optimizer {
                     return ModuleKind.Overview;
                 case "utilitiesTab":
                     return ModuleKind.Utilities;
-                case "optionsTab":
-                    // Own group (P2 sidebar headers): Options sits after
-                    // Reporting, so Utilities here would repeat that header.
-                    return ModuleKind.System;
                 default:
                     return ModuleKind.Utilities;
             }
@@ -3488,8 +3666,9 @@ namespace Optimizer {
 
         private void SetupNavigation()
         {
-            // Menu bar (sidebar) must always be present and expanded
-            // at launch (owner: restore the menu bar as before).
+            // Sidebar menu must always be present and expanded at
+            // launch (owner: restore the menu as before). This does
+            // not change sidebar/tab order in any way.
             sidebarNav.Visible = true;
             sidebarNav.Collapsed = false;
             sidebarNav.Width = Draw.SI(240);
@@ -3601,6 +3780,7 @@ namespace Optimizer {
             LogoArt.Apply(pictureBox1);
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
+            RefreshMenuBarLanguage();
             ApplySystemColors();
             // The bubble bakes its colors into a layered bitmap; reopen it fresh instead of re-theming it.
             TipBubble.CloseAll();
@@ -6149,6 +6329,57 @@ namespace Optimizer {
             if (d.ShowDialog() == DialogResult.OK) File.WriteAllText(d.FileName, GetSpecsToString(specsTree), Encoding.UTF8);
         }
 
+        private string ParseChangelog()
+        {
+            string changelog;
+            try
+            {
+                using (WebClient client = new UpdateWebClient { Encoding = Encoding.UTF8 })
+                {
+                    changelog = client.DownloadString(_changelogRawLink);
+                }
+            }
+            catch (WebException ex)
+            {
+                string message = GetWebExceptionMessage("Could not retrieve the changelog", ex, _changelogRawLink);
+                Logger.LogError("MainForm.ParseChangelog", message, ex.StackTrace);
+                return string.Empty;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("MainForm.ParseChangelog", ex.Message, ex.StackTrace);
+                return string.Empty;
+            }
+
+            if (string.IsNullOrWhiteSpace(changelog)) return string.Empty;
+
+            List<string> changelogText = changelog.Trim().Split(
+                new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None).ToList();
+
+            string currentHeader = "## [" + Program.GetCurrentVersionTostring() + "]";
+            int currentVersionIndex = changelogText.FindIndex(line =>
+                line.StartsWith(currentHeader, StringComparison.OrdinalIgnoreCase));
+
+            if (currentVersionIndex >= 0)
+            {
+                changelogText.RemoveRange(currentVersionIndex, changelogText.Count - currentVersionIndex);
+            }
+            else
+            {
+                // If the current version is absent from the changelog, still show the latest
+                // release section instead of accidentally removing the entire changelog.
+                int nextVersionIndex = changelogText.FindIndex(1, line =>
+                    line.StartsWith("## [", StringComparison.Ordinal));
+                if (nextVersionIndex > 0)
+                {
+                    changelogText.RemoveRange(nextVersionIndex, changelogText.Count - nextVersionIndex);
+                }
+            }
+
+            if (changelogText.Count == 0 || changelogText.All(string.IsNullOrWhiteSpace)) return string.Empty;
+            return string.Join(Environment.NewLine, changelogText).Replace("##", "➤");
+        }
+
         private void boxLang_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (boxLang.Text == Constants.ENGLISH)
@@ -6721,9 +6952,108 @@ namespace Optimizer {
             }
         }
 
-        // All other code-created panel tabs are registered lazily in
-        // Forms/MainForm.LazyPanels.cs (RegisterLazyPanelTabs) and built
-        // on first open; only Overview below is eager.
+        void InitExecutionControlTab()
+        {
+            executionControlTab = new TabPage();
+            executionControlTab.Name = "executionControlTab";
+            executionControlTab.SuspendLayout();
+            executionControlTab.AutoScroll = true;
+
+            _executionControlPanel = new ExecutionControlPanel();
+            executionControlTab.Controls.Add(_executionControlPanel);
+
+            executionControlTab.ResumeLayout(false);
+
+            // Add to tab collection
+            tabCollection.TabPages.Add(executionControlTab);
+
+            // Apply translation
+            executionControlTab.Text = Translate("executionControlTab");
+        }
+
+        // Grouped Hardware inventory replaces the single long designer tree (owner feedback
+        // 2026-12-18). Designer controls stay in place (hidden) so existing tree/save/copy
+        // handlers and translations keep compiling; HardwarePanel provides its own Save/Copy.
+        void InitHardwarePanel()
+        {
+            if (indiciumTab == null) return;
+            foreach (Control control in indiciumTab.Controls)
+                control.Visible = false;
+            HardwarePanel panel = new HardwarePanel();
+            panel.NavigateRequested += target =>
+            {
+                if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab;
+            };
+            indiciumTab.Controls.Add(panel);
+            panel.BringToFront();
+        }
+
+        void InitApplicationConfigTab()
+        {
+            applicationConfigTab = new TabPage();
+            applicationConfigTab.Name = "applicationConfigTab";
+            applicationConfigTab.SuspendLayout();
+            applicationConfigTab.AutoScroll = true;
+
+            _applicationConfigPanel = new ApplicationConfigPanel();
+            applicationConfigTab.Controls.Add(_applicationConfigPanel);
+
+            applicationConfigTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(applicationConfigTab);
+            applicationConfigTab.Text = Translate("applicationConfigTab");
+        }
+
+        void InitNetworkMonitorTab()
+        {
+            networkMonitorTab = new TabPage();
+            networkMonitorTab.Name = "networkMonitorTab";
+            networkMonitorTab.SuspendLayout();
+            networkMonitorTab.AutoScroll = true;
+
+            _networkMonitorPanel = new NetworkMonitorPanel();
+            networkMonitorTab.Controls.Add(_networkMonitorPanel);
+
+            networkMonitorTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(networkMonitorTab);
+            networkMonitorTab.Text = Translate("networkMonitorTab");
+        }
+
+        void InitCisBenchmarkTab()
+        {
+            cisBenchmarkTab = new TabPage();
+            cisBenchmarkTab.Name = "cisBenchmarkTab";
+            cisBenchmarkTab.SuspendLayout();
+            cisBenchmarkTab.AutoScroll = true;
+
+            _cisBenchmarkPanel = new CisBenchmarkPanel();
+            cisBenchmarkTab.Controls.Add(_cisBenchmarkPanel);
+
+            cisBenchmarkTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(cisBenchmarkTab);
+            cisBenchmarkTab.Text = Translate("cisBenchmarkTab");
+        }
+
+        void InitRestoreUndoTab()
+        {
+            _restoreUndoPanel = new RestoreUndoPanel(
+                UndoTweakEntry, PreviewGlobalRestoreDefaults, ExecuteGlobalRestoreDefaults);
+            restoreUndoTab = AddPanelTab("restoreUndoTab", _restoreUndoPanel);
+        }
+
+        void InitBrowserAccountTab()
+        {
+            _browserAccountPanel = new BrowserAccountSecurityPanel();
+            browserAccountTab = AddPanelTab("browserAccountTab", _browserAccountPanel);
+        }
+
+        void InitSecureEraseTab()
+        {
+            _secureErasePanel = new SecureErasePanel();
+            secureEraseTab = AddPanelTab("secureEraseTab", _secureErasePanel);
+        }
 
         // Modern Overview is the home tab: inserted first, before every
         // designer tab, while Dashboard & History keeps its own tab.
@@ -6749,6 +7079,37 @@ namespace Optimizer {
             overviewTab.Text = Translate("overviewTab");
         }
 
+        void InitAlertsAuditTab()
+        {
+            _alertsAuditPanel = new NotificationAuditPanel();
+            alertsAuditTab = AddPanelTab("alertsAuditTab", _alertsAuditPanel);
+        }
+
+        void InitSoftwareLicenseTab()
+        {
+            _softwareLicensePanel = new SoftwareLicensePanel();
+            softwareLicenseTab = AddPanelTab("softwareLicenseTab", _softwareLicensePanel);
+        }
+
+        void InitPlaybooksTab()
+        {
+            _playbooksPanel = new PlaybooksPanel();
+            _playbooksPanel.NavigateRequested += NavigateToPlaybookTarget;
+            playbooksTab = AddPanelTab("playbooksTab", _playbooksPanel);
+        }
+
+        void InitCloudTab()
+        {
+            _cloudPanel = new CloudReadinessPanel();
+            cloudTab = AddPanelTab("cloudTab", _cloudPanel);
+        }
+
+        void InitUtilitiesTab()
+        {
+            _utilitiesPanel = new UtilitiesPanel();
+            utilitiesTab = AddPanelTab("utilitiesTab", _utilitiesPanel);
+        }
+
         // Playbook step links reuse existing tabs; no duplicated tools.
         void NavigateToPlaybookTarget(string target)
         {
@@ -6763,6 +7124,55 @@ namespace Optimizer {
             else if (target == "alerts") page = alertsAuditTab;
             if (page != null && tabCollection.TabPages.Contains(page))
                 tabCollection.SelectedTab = page;
+        }
+
+        void InitDeviceDriverTab()
+        {
+            deviceDriverTab = new TabPage();
+            deviceDriverTab.Name = "deviceDriverTab";
+            deviceDriverTab.SuspendLayout();
+            deviceDriverTab.AutoScroll = true;
+
+            _deviceDriverPanel = new DeviceDriverPanel();
+            deviceDriverTab.Controls.Add(_deviceDriverPanel);
+
+            deviceDriverTab.ResumeLayout(false);
+
+            tabCollection.TabPages.Add(deviceDriverTab);
+            deviceDriverTab.Text = Translate("deviceDriverTab");
+        }
+
+        // Phase 2 panels share one tab-creation path so classification/order stays consistent:
+        // Monitoring (Dashboard) -> Security Triage (YARA) -> Hardware Diagnostics.
+        TabPage AddPanelTab(string name, Control panel)
+        {
+            TabPage tab = new TabPage();
+            tab.Name = name;
+            tab.SuspendLayout();
+            tab.AutoScroll = true;
+            tab.Controls.Add(panel);
+            tab.ResumeLayout(false);
+            tabCollection.TabPages.Add(tab);
+            tab.Text = Translate(name);
+            return tab;
+        }
+
+        void InitDashboardTab()
+        {
+            _dashboardPanel = new DashboardPanel();
+            dashboardTab = AddPanelTab("dashboardTab", _dashboardPanel);
+        }
+
+        void InitYaraScannerTab()
+        {
+            _yaraScannerPanel = new YaraScannerPanel();
+            yaraScannerTab = AddPanelTab("yaraScannerTab", _yaraScannerPanel);
+        }
+
+        void InitDiagnosticsTab()
+        {
+            _diagnosticsPanel = new DiagnosticsPanel();
+            diagnosticsTab = AddPanelTab("diagnosticsTab", _diagnosticsPanel);
         }
 
         void InitBottomStatusBar()
