@@ -6,7 +6,7 @@ namespace Optimizer {
     /// Semantic color tokens modelled after the Windows 11 (Fluent) design language.
     /// </summary>
     /// <summary>Sidebar/panel feature families, in navigation order (Overview first).</summary>
-    public enum ModuleKind { Overview, Hardening, Security, Monitoring, Utilities, Reporting }
+    public enum ModuleKind { Overview, Hardening, Security, Monitoring, Maintenance, Reporting, Utilities }
 
     public sealed class Palette {
         // Fluent Enterprise Studio default accent (Royal Blue #2563EB)
@@ -67,6 +67,7 @@ namespace Optimizer {
                 case ModuleKind.Security: raw = Color.FromArgb(167, 139, 250); break;   // violet
                 case ModuleKind.Monitoring: raw = Color.FromArgb(52, 211, 153); break;  // emerald
                 case ModuleKind.Utilities: raw = Color.FromArgb(251, 191, 36); break;   // amber
+                case ModuleKind.Maintenance: raw = Color.FromArgb(45, 212, 191); break; // teal
                 case ModuleKind.Reporting: raw = Color.FromArgb(244, 114, 182); break;  // pink
                 default: raw = Accent; break;                                            // Overview = user accent
             }

@@ -202,10 +202,10 @@ namespace Optimizer {
             // RefreshHardwareLanguage owns host + subtab titles
             // (guarded until the host is built).
             RefreshHardwareLanguage();
-            if (applicationConfigTab != null)
-                SafeSetTabText(applicationConfigTab, Translate("applicationConfigTab"));
-            if (alertsAuditTab != null)
-                SafeSetTabText(alertsAuditTab, Translate("alertsAuditTab"));
+            // Alerts is a subtab of the Reports, Alerts & Audit
+            // host now; RefreshReportsAlertsLanguage owns host +
+            // subtab titles (guarded until the host is built).
+            RefreshReportsAlertsLanguage();
             if (softwareLicenseTab != null)
                 SafeSetTabText(softwareLicenseTab, Translate("softwareLicenseTab"));
             if (playbooksTab != null)

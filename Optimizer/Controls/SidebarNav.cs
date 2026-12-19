@@ -113,7 +113,8 @@ namespace Optimizer {
                 case ModuleKind.Hardening: return vn ? "HỆ THỐNG & TỐI ƯU" : "SYSTEM & HARDENING";
                 case ModuleKind.Security: return vn ? "BẢO MẬT & KIỂM TRA" : "SECURITY & AUDIT";
                 case ModuleKind.Monitoring: return vn ? "MẠNG & PHẦN CỨNG" : "NETWORK & HARDWARE";
-                case ModuleKind.Utilities: return vn ? "TIỆN ÍCH & BẢO TRÌ" : "UTILITIES & TOOLS";
+                case ModuleKind.Maintenance: return vn ? "ỨNG DỤNG & BẢO TRÌ" : "APPS & MAINTENANCE";
+                case ModuleKind.Utilities: return vn ? "TIỆN ÍCH & CÔNG CỤ" : "UTILITIES & TOOLS";
                 case ModuleKind.Reporting: return vn ? "BÁO CÁO & CẤU HÌNH" : "REPORTING & CONFIG";
                 default: return "SYSTEM";
             }
@@ -156,7 +157,11 @@ namespace Optimizer {
         ModuleKind ModuleFor(TabPage page)
         {
             ModuleKind module;
-            return page != null && _modules.TryGetValue(page.Name, out module) ? module : ModuleKind.Overview;
+            // Orphan audit (2026-12-19): every known tab is classified
+            // explicitly in MainForm.ModuleForTab; an unknown page falls
+            // back to UTILITIES & TOOLS (last group), never Overview,
+            // so it cannot split the OVERVIEW group header.
+            return page != null && _modules.TryGetValue(page.Name, out module) ? module : ModuleKind.Utilities;
         }
 
         int ContentHeight
