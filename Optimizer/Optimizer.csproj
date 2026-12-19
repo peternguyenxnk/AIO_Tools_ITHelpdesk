@@ -190,6 +190,7 @@
     <Compile Include="SoftwareLicenseHelper.cs" />
     <Compile Include="LicenseAdminHelper.cs" />
     <Compile Include="PlaybookHelper.cs" />
+    <Compile Include="TroubleshooterHelper.cs" />
     <Compile Include="DriverInstallHelper.cs" />
     <Compile Include="WifiEncryptedExportHelper.cs" />
     <Compile Include="CloudReadinessHelper.cs" />
@@ -204,6 +205,7 @@
     <Compile Include="Controls\SoftwareLicensePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\TroubleshootersForm.cs" />
     <Compile Include="Controls\PlaybooksPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

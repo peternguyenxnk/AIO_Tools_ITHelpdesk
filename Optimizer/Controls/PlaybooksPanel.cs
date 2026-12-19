@@ -42,6 +42,9 @@ namespace Optimizer {
         FluentButton _rollbackBtn;
         FluentButton _finishBtn;
         FluentButton _evidenceBtn;
+        FluentButton _printerBtn;
+        FluentButton _updateBtn;
+        FluentButton _bsodBtn;
 
         List<Playbook> _catalog = new List<Playbook>();
         Playbook _active;
@@ -88,6 +91,21 @@ namespace Optimizer {
                 FinishPlaybook);
             _evidenceBtn = PanelUi.Button(I18n.T("Evidence / Report"), 170, ButtonKind.Standard,
                 OpenEvidenceReport);
+            _printerBtn = PanelUi.Button(I18n.T("Printer Troubleshooter"), 220,
+                ButtonKind.Standard, () => OpenTroubleshooters(0));
+            _updateBtn = PanelUi.Button(I18n.T("Windows Update Troubleshooter"), 280,
+                ButtonKind.Standard, () => OpenTroubleshooters(1));
+            _bsodBtn = PanelUi.Button(I18n.T("Crash Dumps (BSOD)"), 200,
+                ButtonKind.Standard, () => OpenTroubleshooters(2));
+            Hover(_printerBtn,
+                "What it does: read-only printer checks (spooler, default, offline, stuck queue), then confirmed fixes.",
+                "Kiểm tra máy in chỉ đọc (spooler, mặc định, offline, hàng đợi kẹt), rồi sửa có xác nhận.");
+            Hover(_updateBtn,
+                "What it does: read-only Windows Update checks, then confirmed cache reset / scan.",
+                "Kiểm tra Windows Update chỉ đọc, rồi đặt lại bộ nhớ đệm / quét có xác nhận.");
+            Hover(_bsodBtn,
+                "What it does: read-only crash-dump triage with bugcheck explanation. No certain root-cause claims.",
+                "Phân tích crash dump chỉ đọc kèm giải thích mã lỗi. Không khẳng định chắc nguyên nhân.");
             Hover(_startBtn,
                 "What it does: starts the playbook with read-only checks.\nCaution: before the first change step you must confirm, and a verified restore point is created then.",
                 "Bắt đầu playbook với kiểm tra chỉ đọc. Trước bước thay đổi đầu tiên bạn phải xác nhận và điểm khôi phục được tạo khi đó.");
@@ -100,7 +118,8 @@ namespace Optimizer {
             bar.Controls.AddRange(new Control[]
             {
                 _startBtn, _openToolBtn, _doneBtn, _skipBtn,
-                _verifyBtn, _rollbackBtn, _evidenceBtn, _finishBtn
+                _verifyBtn, _rollbackBtn, _evidenceBtn, _finishBtn,
+                _printerBtn, _updateBtn, _bsodBtn
             });
             root.Controls.Add(bar, 0, 1);
 
@@ -351,6 +370,12 @@ namespace Optimizer {
                     proceed();
                 });
             });
+        }
+
+        void OpenTroubleshooters(int tab)
+        {
+            using (TroubleshootersForm form = new TroubleshootersForm(tab))
+                form.ShowDialog(this);
         }
 
         void OpenEvidenceReport()
