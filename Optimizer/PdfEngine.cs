@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 
@@ -566,6 +567,959 @@ namespace Optimizer {
                     doc.Info.Author = meta.Author ?? string.Empty;
                     doc.Info.Subject = meta.Subject ?? string.Empty;
                     doc.Info.Keywords = meta.Keywords ?? string.Empty;
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        // ---- Phase B: protection, stamps, compression ----
+
+        internal sealed class ProtectOptions {
+            public string UserPassword;
+            public string OwnerPassword;
+            public bool PermitPrint = true;
+            public bool PermitCopy = true;
+            public bool PermitModify;
+            public bool PermitAnnotate;
+        }
+
+        internal sealed class CompressResult {
+            public string OutputPath;
+            public int Pages;
+            public long BeforeBytes;
+            public long AfterBytes;
+            public int ImagesRecompressed;
+            public int ImagesSkipped;
+            public string Note;
+            public string Error;
+        }
+
+        // SaveVerified variant that reopens with a password (protect).
+        static string SaveVerified(PdfDocument doc, string outputPath,
+            int expectedPages, string openPassword)
+        {
+            string folder = Path.GetDirectoryName(Path.GetFullPath(outputPath));
+            string tempPath = Path.Combine(folder,
+                ".pdf-" + Guid.NewGuid().ToString("N") + ".tmp.pdf");
+            try
+            {
+                doc.Save(tempPath);
+                using (PdfDocument check = string.IsNullOrEmpty(openPassword)
+                    ? PdfReader.Open(tempPath, PdfDocumentOpenMode.Import)
+                    : PdfReader.Open(tempPath, openPassword,
+                        PdfDocumentOpenMode.Import))
+                {
+                    if (check.PageCount != expectedPages)
+                        return "Verification failed: output has " +
+                               check.PageCount + " page(s), expected " +
+                               expectedPages + ".";
+                }
+                File.Move(tempPath, outputPath);
+                tempPath = null;
+                return null;
+            }
+            finally
+            {
+                if (tempPath != null)
+                {
+                    try { if (File.Exists(tempPath)) File.Delete(tempPath); }
+                    catch { /* best-effort temp cleanup */ }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves a copy protected with AES-256 (encryption V5): optional
+        /// open (user) password, optional owner password and permission
+        /// flags. Passwords are used in memory only, never logged.
+        /// </summary>
+        internal static PageResult ProtectPdf(string inputPath,
+            string outputPath, ProtectOptions options,
+            CancellationToken token, Action<string> progress)
+        {
+            PageResult result = new PageResult { OutputPath = outputPath };
+            try
+            {
+                string check = CheckInputOutput(inputPath, outputPath);
+                if (check != null) { result.Error = check; return result; }
+                if (options == null ||
+                    (string.IsNullOrEmpty(options.UserPassword) &&
+                     string.IsNullOrEmpty(options.OwnerPassword)))
+                {
+                    result.Error = "Set an open password and/or an owner password.";
+                    return result;
+                }
+                token.ThrowIfCancellationRequested();
+                if (progress != null) progress("Protecting PDF (AES-256)...");
+                using (PdfDocument doc = PdfReader.Open(
+                           inputPath, PdfDocumentOpenMode.Modify))
+                {
+                    doc.SecurityHandler.SetEncryptionToV5();
+                    if (!string.IsNullOrEmpty(options.UserPassword))
+                        doc.SecuritySettings.UserPassword = options.UserPassword;
+                    if (!string.IsNullOrEmpty(options.OwnerPassword))
+                        doc.SecuritySettings.OwnerPassword = options.OwnerPassword;
+                    doc.SecuritySettings.PermitPrint = options.PermitPrint;
+                    doc.SecuritySettings.PermitFullQualityPrint = options.PermitPrint;
+                    doc.SecuritySettings.PermitExtractContent = options.PermitCopy;
+                    doc.SecuritySettings.PermitModifyDocument = options.PermitModify;
+                    doc.SecuritySettings.PermitAssembleDocument = options.PermitModify;
+                    doc.SecuritySettings.PermitAnnotations = options.PermitAnnotate;
+                    doc.SecuritySettings.PermitFormsFill = options.PermitAnnotate;
+                    token.ThrowIfCancellationRequested();
+                    string openPassword = !string.IsNullOrEmpty(options.UserPassword)
+                        ? options.UserPassword : options.OwnerPassword;
+                    result.Error = SaveVerified(doc, outputPath,
+                        doc.PageCount, openPassword);
+                    if (result.Error == null)
+                    {
+                        result.Pages = doc.PageCount;
+                        result.OutputPaths.Add(outputPath);
+                    }
+                }
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                result.Error = "Protect cancelled. No output file was created.";
+                return result;
+            }
+            catch (Exception ex) { result.Error = ex.Message; return result; }
+        }
+
+        /// <summary>
+        /// Saves an unprotected copy of a PDF the user can open with the
+        /// password they supply. A wrong password is an honest error and
+        /// no output file is created.
+        /// </summary>
+        internal static PageResult UnlockPdf(string inputPath,
+            string outputPath, string password,
+            CancellationToken token, Action<string> progress)
+        {
+            PageResult result = new PageResult { OutputPath = outputPath };
+            try
+            {
+                string check = CheckInputOutput(inputPath, outputPath);
+                if (check != null) { result.Error = check; return result; }
+                if (string.IsNullOrEmpty(password))
+                {
+                    result.Error = "Enter the password that opens this PDF.";
+                    return result;
+                }
+                token.ThrowIfCancellationRequested();
+                if (progress != null) progress("Removing password protection...");
+                PdfDocument doc;
+                try
+                {
+                    doc = PdfReader.Open(inputPath, password,
+                        PdfDocumentOpenMode.Modify);
+                }
+                catch (Exception)
+                {
+                    result.Error = "That password does not open this PDF " +
+                        "(or it only grants limited rights). No file was created.";
+                    return result;
+                }
+                using (doc)
+                {
+                    doc.SecurityHandler.SetEncryptionToNoneAndResetPasswords();
+                    token.ThrowIfCancellationRequested();
+                    result.Error = SaveVerified(doc, outputPath, doc.PageCount);
+                    if (result.Error == null)
+                    {
+                        result.Pages = doc.PageCount;
+                        result.OutputPaths.Add(outputPath);
+                    }
+                }
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                result.Error = "Unlock cancelled. No output file was created.";
+                return result;
+            }
+            catch (Exception ex) { result.Error = ex.Message; return result; }
+        }
+
+        static List<int> SelectedPages(string expression, int pageCount,
+            out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(expression))
+            {
+                List<int> all = new List<int>();
+                for (int i = 0; i < pageCount; i++) all.Add(i);
+                return all;
+            }
+            List<int> pages;
+            error = ParsePages(expression, pageCount, out pages);
+            if (error != null) return null;
+            return new List<int>(new HashSet<int>(pages));
+        }
+
+        /// <summary>
+        /// Draws a diagonal semi-transparent text watermark on the
+        /// selected pages (empty expression = all pages).
+        /// </summary>
+        internal static PageResult AddWatermark(string inputPath,
+            string outputPath, string text, string expression,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Enter watermark text." };
+            return ModifyPdf(inputPath, outputPath, "Adding watermark",
+                delegate(PdfDocument doc)
+                {
+                    string error;
+                    List<int> pages = SelectedPages(expression,
+                        doc.PageCount, out error);
+                    if (error != null) return error;
+                    foreach (int index in pages)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        PdfPage page = doc.Pages[index];
+                        double w = page.Width.Point;
+                        double h = page.Height.Point;
+                        double fontSize = Math.Max(24, w / 9);
+                        using (PdfSharp.Drawing.XGraphics gfx =
+                            PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                                PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                        {
+                            PdfSharp.Drawing.XFont font =
+                                UnicodeFont(fontSize, true);
+                            PdfSharp.Drawing.XSolidBrush brush =
+                                new PdfSharp.Drawing.XSolidBrush(
+                                    PdfSharp.Drawing.XColor.FromArgb(80, 200, 30, 30));
+                            PdfSharp.Drawing.XStringFormat format =
+                                new PdfSharp.Drawing.XStringFormat();
+                            format.Alignment =
+                                PdfSharp.Drawing.XStringAlignment.Center;
+                            format.LineAlignment =
+                                PdfSharp.Drawing.XLineAlignment.Center;
+                            PdfSharp.Drawing.XGraphicsState state = gfx.Save();
+                            gfx.TranslateTransform(w / 2, h / 2);
+                            gfx.RotateTransform(-45);
+                            gfx.DrawString(text, font, brush, 0, 0, format);
+                            gfx.Restore(state);
+                        }
+                        if (progress != null)
+                            progress("Watermarking page " + (index + 1) +
+                                     "/" + doc.PageCount);
+                    }
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>
+        /// Draws header/footer text on every page. Placeholders {page}
+        /// and {pages} are replaced. Position: bottom-center (default),
+        /// bottom-left, bottom-right, top-center, top-left, top-right —
+        /// the footer uses the chosen position; a header, when given,
+        /// is centered at the top.
+        /// </summary>
+        internal static PageResult AddPageNumbers(string inputPath,
+            string outputPath, string footerTemplate, string headerTemplate,
+            string position,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(footerTemplate) &&
+                string.IsNullOrWhiteSpace(headerTemplate))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Enter footer and/or header text, e.g. Page {page} of {pages}." };
+            string pos = (position ?? "bottom-center").Trim().ToLowerInvariant();
+            return ModifyPdf(inputPath, outputPath, "Adding page numbers",
+                delegate(PdfDocument doc)
+                {
+                    for (int i = 0; i < doc.PageCount; i++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        PdfPage page = doc.Pages[i];
+                        double w = page.Width.Point;
+                        double h = page.Height.Point;
+                        using (PdfSharp.Drawing.XGraphics gfx =
+                            PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                                PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                        {
+                            PdfSharp.Drawing.XFont font =
+                                UnicodeFont(10, false);
+                            PdfSharp.Drawing.XSolidBrush brush =
+                                new PdfSharp.Drawing.XSolidBrush(
+                                    PdfSharp.Drawing.XColor.FromArgb(90, 90, 90));
+                            if (!string.IsNullOrWhiteSpace(headerTemplate))
+                            {
+                                DrawStamp(gfx, FillTemplate(headerTemplate,
+                                    i + 1, doc.PageCount), font, brush,
+                                    w, 24, "center");
+                            }
+                            if (!string.IsNullOrWhiteSpace(footerTemplate))
+                            {
+                                bool top = pos.StartsWith("top");
+                                string align = pos.EndsWith("left") ? "left"
+                                    : pos.EndsWith("right") ? "right" : "center";
+                                DrawStamp(gfx, FillTemplate(footerTemplate,
+                                    i + 1, doc.PageCount), font, brush,
+                                    w, top ? 24 : h - 24, align);
+                            }
+                        }
+                        if (progress != null)
+                            progress("Stamping page " + (i + 1) +
+                                     "/" + doc.PageCount);
+                    }
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        static string FillTemplate(string template, int page, int pages)
+        {
+            return template
+                .Replace("{page}", page.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture))
+                .Replace("{pages}", pages.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        static void DrawStamp(PdfSharp.Drawing.XGraphics gfx, string text,
+            PdfSharp.Drawing.XFont font, PdfSharp.Drawing.XBrush brush,
+            double pageWidth, double y, string align)
+        {
+            PdfSharp.Drawing.XStringFormat format =
+                new PdfSharp.Drawing.XStringFormat();
+            format.LineAlignment = PdfSharp.Drawing.XLineAlignment.Center;
+            double x;
+            if (align == "left")
+            {
+                format.Alignment = PdfSharp.Drawing.XStringAlignment.Near;
+                x = 36;
+            }
+            else if (align == "right")
+            {
+                format.Alignment = PdfSharp.Drawing.XStringAlignment.Far;
+                x = pageWidth - 36;
+            }
+            else
+            {
+                format.Alignment = PdfSharp.Drawing.XStringAlignment.Center;
+                x = pageWidth / 2;
+            }
+            gfx.DrawString(text, font, brush, x, y, format);
+        }
+
+        // ---- Compression with image recompression ----
+
+        sealed class CompressPreset {
+            public int MaxDimension;
+            public long JpegQuality;
+            public bool Grayscale;
+            public CompressPreset(int maxDimension, long quality, bool gray)
+            {
+                MaxDimension = maxDimension;
+                JpegQuality = quality;
+                Grayscale = gray;
+            }
+        }
+
+        static CompressPreset PresetFor(int intensity, int step)
+        {
+            // intensity: 1 Balanced, 2 Strong, 3 Maximum. Extra steps
+            // (target-size retries) go progressively stronger.
+            int level = intensity + step;
+            if (level <= 1) return new CompressPreset(2200, 72, false);
+            if (level == 2) return new CompressPreset(1600, 55, false);
+            if (level == 3) return new CompressPreset(1100, 42, true);
+            if (level == 4) return new CompressPreset(850, 34, true);
+            return new CompressPreset(650, 26, true);
+        }
+
+        /// <summary>
+        /// Re-saves a PDF with stream compression and recompresses
+        /// embedded JPEG images (downscale + JPEG re-encode; Maximum
+        /// also converts to grayscale). Images that cannot be safely
+        /// recompressed (alpha mask, non-JPEG filters, CMYK, masks)
+        /// are left untouched and counted as skipped. With a target
+        /// size, progressively stronger settings are retried and the
+        /// smallest result is kept; sizes are reported honestly.
+        /// </summary>
+        internal static CompressResult CompressPdf(string inputPath,
+            string outputPath, int intensity, long targetBytes,
+            CancellationToken token, Action<string> progress)
+        {
+            CompressResult result = new CompressResult
+                { OutputPath = outputPath };
+            string bestTemp = null;
+            try
+            {
+                string check = CheckInputOutput(inputPath, outputPath);
+                if (check != null) { result.Error = check; return result; }
+                if (intensity < 1) intensity = 1;
+                if (intensity > 3) intensity = 3;
+                result.BeforeBytes = new FileInfo(inputPath).Length;
+                string folder = Path.GetDirectoryName(
+                    Path.GetFullPath(outputPath));
+                long bestSize = long.MaxValue;
+                int maxSteps = targetBytes > 0 ? 4 : 1;
+                for (int step = 0; step < maxSteps; step++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    CompressPreset preset = PresetFor(intensity, step);
+                    if (progress != null)
+                        progress("Compressing (attempt " + (step + 1) +
+                            ", max " + preset.MaxDimension + " px, JPEG " +
+                            preset.JpegQuality + ")...");
+                    string tempPath = Path.Combine(folder,
+                        ".compress-" + Guid.NewGuid().ToString("N") + ".tmp.pdf");
+                    int recompressed, skipped, pages;
+                    string error = CompressOnce(inputPath, tempPath, preset,
+                        token, out recompressed, out skipped, out pages);
+                    if (error != null)
+                    {
+                        try { if (File.Exists(tempPath)) File.Delete(tempPath); }
+                        catch { }
+                        result.Error = error;
+                        return result;
+                    }
+                    long size = new FileInfo(tempPath).Length;
+                    if (size < bestSize)
+                    {
+                        if (bestTemp != null)
+                        {
+                            try { File.Delete(bestTemp); } catch { }
+                        }
+                        bestTemp = tempPath;
+                        bestSize = size;
+                        result.ImagesRecompressed = recompressed;
+                        result.ImagesSkipped = skipped;
+                        result.Pages = pages;
+                    }
+                    else
+                    {
+                        try { File.Delete(tempPath); } catch { }
+                    }
+                    if (targetBytes <= 0 || bestSize <= targetBytes) break;
+                }
+                // Verify the kept file by reopening it.
+                using (PdfDocument verify = PdfReader.Open(
+                           bestTemp, PdfDocumentOpenMode.Import))
+                {
+                    if (verify.PageCount != result.Pages)
+                    {
+                        result.Error = "Verification failed: compressed file has " +
+                            verify.PageCount + " page(s), expected " +
+                            result.Pages + ".";
+                        return result;
+                    }
+                }
+                File.Move(bestTemp, outputPath);
+                bestTemp = null;
+                result.AfterBytes = bestSize;
+                if (targetBytes > 0 && bestSize > targetBytes)
+                    result.Note = "Target size was not reached; this is the " +
+                        "smallest size achieved with the strongest settings.";
+                else if (bestSize >= result.BeforeBytes)
+                    result.Note = "The compressed copy is not smaller than " +
+                        "the original (its images may already be optimized).";
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                result.Error = "Compression cancelled. No output file was created.";
+                return result;
+            }
+            catch (Exception ex) { result.Error = ex.Message; return result; }
+            finally
+            {
+                if (bestTemp != null)
+                {
+                    try { if (File.Exists(bestTemp)) File.Delete(bestTemp); }
+                    catch { /* best-effort temp cleanup */ }
+                }
+            }
+        }
+
+        static string CompressOnce(string inputPath, string tempPath,
+            CompressPreset preset, CancellationToken token,
+            out int recompressed, out int skipped, out int pages)
+        {
+            recompressed = 0;
+            skipped = 0;
+            pages = 0;
+            try
+            {
+                using (PdfDocument doc = PdfReader.Open(
+                           inputPath, PdfDocumentOpenMode.Modify))
+                {
+                    pages = doc.PageCount;
+                    HashSet<string> seen = new HashSet<string>();
+                    foreach (PdfPage page in doc.Pages)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        PdfDictionary resources =
+                            page.Elements.GetDictionary("/Resources");
+                        if (resources == null) continue;
+                        PdfDictionary xobjects =
+                            resources.Elements.GetDictionary("/XObject");
+                        if (xobjects == null) continue;
+                        foreach (string key in xobjects.Elements.Keys)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            PdfDictionary image =
+                                xobjects.Elements.GetDictionary(key);
+                            if (image == null || image.Stream == null) continue;
+                            string subtype = image.Elements.GetName("/Subtype");
+                            if (subtype != "/Image") continue;
+                            PdfSharp.Pdf.Advanced.PdfReference reference =
+                                xobjects.Elements[key] as
+                                    PdfSharp.Pdf.Advanced.PdfReference;
+                            string id = reference != null
+                                ? reference.ToString()
+                                : key + "@" + page.GetHashCode();
+                            if (!seen.Add(id)) continue;
+                            if (TryRecompressImage(image, preset))
+                                recompressed++;
+                            else
+                                skipped++;
+                        }
+                    }
+                    doc.Options.CompressContentStreams = true;
+                    doc.Options.FlateEncodeMode =
+                        PdfSharp.Pdf.PdfFlateEncodeMode.BestCompression;
+                    doc.Save(tempPath);
+                }
+                return null;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        // Recompresses one JPEG image XObject in place. Returns false
+        // (image untouched) for anything unsafe: alpha/soft masks,
+        // image masks, non-JPEG filters, CMYK or unusual color spaces,
+        // or images already small enough that re-encoding would grow
+        // them.
+        static bool TryRecompressImage(
+            PdfDictionary image, CompressPreset preset)
+        {
+            try
+            {
+                if (image.Elements.ContainsKey("/SMask") ||
+                    image.Elements.ContainsKey("/Mask"))
+                    return false;
+                if (image.Elements.GetBoolean("/ImageMask")) return false;
+                string filter = image.Elements.GetName("/Filter");
+                if (filter != "/DCTDecode") return false;
+                string colorSpace = image.Elements.GetName("/ColorSpace");
+                if (colorSpace != "/DeviceRGB" &&
+                    colorSpace != "/DeviceGray")
+                    return false;
+                int bits = image.Elements.GetInteger("/BitsPerComponent");
+                if (bits != 8) return false;
+                byte[] original = image.Stream.Value;
+                if (original == null || original.Length < 8192) return false;
+
+                using (System.IO.MemoryStream input =
+                           new System.IO.MemoryStream(original))
+                using (System.Drawing.Image decoded =
+                           System.Drawing.Image.FromStream(input))
+                {
+                    int width = decoded.Width;
+                    int height = decoded.Height;
+                    double scale = Math.Min(1.0,
+                        (double)preset.MaxDimension / Math.Max(width, height));
+                    int newWidth = Math.Max(1, (int)Math.Round(width * scale));
+                    int newHeight = Math.Max(1, (int)Math.Round(height * scale));
+                    using (System.Drawing.Bitmap bitmap =
+                               new System.Drawing.Bitmap(newWidth, newHeight,
+                                   System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+                    {
+                        using (System.Drawing.Graphics graphics =
+                                   System.Drawing.Graphics.FromImage(bitmap))
+                        {
+                            graphics.InterpolationMode =
+                                System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            graphics.Clear(System.Drawing.Color.White);
+                            if (preset.Grayscale)
+                            {
+                                System.Drawing.Imaging.ColorMatrix matrix =
+                                    new System.Drawing.Imaging.ColorMatrix(
+                                        new float[][]
+                                        {
+                                            new float[] { 0.299f, 0.299f, 0.299f, 0, 0 },
+                                            new float[] { 0.587f, 0.587f, 0.587f, 0, 0 },
+                                            new float[] { 0.114f, 0.114f, 0.114f, 0, 0 },
+                                            new float[] { 0, 0, 0, 1, 0 },
+                                            new float[] { 0, 0, 0, 0, 1 }
+                                        });
+                                using (System.Drawing.Imaging.ImageAttributes attrs =
+                                           new System.Drawing.Imaging.ImageAttributes())
+                                {
+                                    attrs.SetColorMatrix(matrix);
+                                    graphics.DrawImage(decoded,
+                                        new System.Drawing.Rectangle(
+                                            0, 0, newWidth, newHeight),
+                                        0, 0, width, height,
+                                        System.Drawing.GraphicsUnit.Pixel, attrs);
+                                }
+                            }
+                            else
+                            {
+                                graphics.DrawImage(decoded, 0, 0,
+                                    newWidth, newHeight);
+                            }
+                        }
+                        byte[] encoded = EncodeJpeg(bitmap, preset.JpegQuality);
+                        if (encoded == null || encoded.Length >= original.Length)
+                            return false;
+                        image.Elements.SetInteger("/Width", newWidth);
+                        image.Elements.SetInteger("/Height", newHeight);
+                        // Grayscale pixels are still stored as an RGB
+                        // JPEG (GDI+ encodes 24bpp), so the color space
+                        // stays DeviceRGB; gray content compresses well.
+                        image.Elements.SetName("/ColorSpace", "/DeviceRGB");
+                        image.Elements.SetName("/Filter", "/DCTDecode");
+                        image.Elements.Remove("/DecodeParms");
+                        image.Elements.Remove("/Decode");
+                        image.Stream.Value = encoded;
+                        image.Elements.SetInteger("/Length", encoded.Length);
+                        return true;
+                    }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        static byte[] EncodeJpeg(System.Drawing.Bitmap bitmap, long quality)
+        {
+            System.Drawing.Imaging.ImageCodecInfo codec = null;
+            foreach (System.Drawing.Imaging.ImageCodecInfo candidate in
+                     System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders())
+            {
+                if (candidate.MimeType == "image/jpeg") { codec = candidate; break; }
+            }
+            if (codec == null) return null;
+            using (System.Drawing.Imaging.EncoderParameters parameters =
+                       new System.Drawing.Imaging.EncoderParameters(1))
+            {
+                parameters.Param[0] = new System.Drawing.Imaging.EncoderParameter(
+                    System.Drawing.Imaging.Encoder.Quality, quality);
+                using (System.IO.MemoryStream output =
+                           new System.IO.MemoryStream())
+                {
+                    bitmap.Save(output, codec, parameters);
+                    return output.ToArray();
+                }
+            }
+        }
+
+        // ---- Writing / annotation tools ----
+
+        // Preset anchor point (top-left origin, points) for stamps.
+        static void AnchorPoint(string position, double pageWidth,
+            double pageHeight, double itemWidth, double itemHeight,
+            out double x, out double y)
+        {
+            string pos = (position ?? "bottom-right").Trim().ToLowerInvariant();
+            double margin = 36;
+            if (pos.Contains("left")) x = margin;
+            else if (pos.Contains("center")) x = (pageWidth - itemWidth) / 2;
+            else x = pageWidth - margin - itemWidth;
+            if (pos.Contains("top")) y = margin;
+            else if (pos.Contains("middle")) y = (pageHeight - itemHeight) / 2;
+            else y = pageHeight - margin - itemHeight;
+            if (x < 0) x = 0;
+            if (y < 0) y = 0;
+        }
+
+        static PdfSharp.Drawing.XFont UnicodeFont(double size, bool bold)
+        {
+            // Unicode encoding so Vietnamese diacritics render; Arial on
+            // Windows covers Vietnamese and PDFsharp embeds a subset.
+            return new PdfSharp.Drawing.XFont("Arial", size,
+                bold ? PdfSharp.Drawing.XFontStyleEx.Bold
+                     : PdfSharp.Drawing.XFontStyleEx.Regular,
+                new PdfSharp.Drawing.XPdfFontOptions(
+                    PdfFontEncoding.Unicode));
+        }
+
+        static PdfSharp.Drawing.XColor ParseColor(string name, int alpha)
+        {
+            switch ((name ?? "black").Trim().ToLowerInvariant())
+            {
+                case "red": return PdfSharp.Drawing.XColor.FromArgb(alpha, 200, 30, 30);
+                case "blue": return PdfSharp.Drawing.XColor.FromArgb(alpha, 30, 80, 200);
+                case "green": return PdfSharp.Drawing.XColor.FromArgb(alpha, 20, 140, 60);
+                case "yellow": return PdfSharp.Drawing.XColor.FromArgb(alpha, 250, 220, 40);
+                case "orange": return PdfSharp.Drawing.XColor.FromArgb(alpha, 240, 140, 20);
+                case "white": return PdfSharp.Drawing.XColor.FromArgb(alpha, 255, 255, 255);
+                default: return PdfSharp.Drawing.XColor.FromArgb(alpha, 0, 0, 0);
+            }
+        }
+
+        /// <summary>
+        /// Burns a text box onto one page (1-based) at a preset position
+        /// (top-left, top-center, top-right, middle-center, bottom-left,
+        /// bottom-center, bottom-right). Supports Vietnamese text.
+        /// </summary>
+        internal static PageResult AddTextBox(string inputPath,
+            string outputPath, int pageNumber, string text,
+            string position, double fontSize, string color,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Enter the text to write." };
+            if (fontSize < 6) fontSize = 6;
+            if (fontSize > 72) fontSize = 72;
+            return ModifyPdf(inputPath, outputPath, "Writing text",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    using (PdfSharp.Drawing.XGraphics gfx =
+                        PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                            PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                    {
+                        PdfSharp.Drawing.XFont font =
+                            UnicodeFont(fontSize, false);
+                        PdfSharp.Drawing.XSize size =
+                            gfx.MeasureString(text, font);
+                        double x, y;
+                        AnchorPoint(position, page.Width.Point,
+                            page.Height.Point, size.Width, size.Height,
+                            out x, out y);
+                        gfx.DrawString(text, font,
+                            new PdfSharp.Drawing.XSolidBrush(
+                                ParseColor(color, 255)), x, y + size.Height);
+                    }
+                    if (progress != null)
+                        progress("Wrote text on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>
+        /// Highlights an area of one page with a translucent rectangle
+        /// (mode "highlight"), or draws an underline / strikethrough
+        /// line across the area. This marks a region; it does not
+        /// select underlying text (that needs a text-extraction engine).
+        /// Area is given as fractions of page width/height (0-1):
+        /// x, y from the top-left, plus width and height.
+        /// </summary>
+        internal static PageResult HighlightArea(string inputPath,
+            string outputPath, int pageNumber, string mode,
+            double xFraction, double yFraction,
+            double widthFraction, double heightFraction, string color,
+            CancellationToken token, Action<string> progress)
+        {
+            return ModifyPdf(inputPath, outputPath, "Marking area",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    double w = page.Width.Point;
+                    double h = page.Height.Point;
+                    double x = Clamp01(xFraction) * w;
+                    double y = Clamp01(yFraction) * h;
+                    double width = Math.Max(4, Clamp01(widthFraction) * w);
+                    double height = Math.Max(3, Clamp01(heightFraction) * h);
+                    string m = (mode ?? "highlight").Trim().ToLowerInvariant();
+                    using (PdfSharp.Drawing.XGraphics gfx =
+                        PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                            PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                    {
+                        if (m == "underline" || m == "strikethrough")
+                        {
+                            double lineY = m == "underline"
+                                ? y + height : y + height / 2;
+                            PdfSharp.Drawing.XPen pen =
+                                new PdfSharp.Drawing.XPen(
+                                    ParseColor(color, 255), 1.6);
+                            gfx.DrawLine(pen, x, lineY, x + width, lineY);
+                        }
+                        else
+                        {
+                            PdfSharp.Drawing.XSolidBrush brush =
+                                new PdfSharp.Drawing.XSolidBrush(
+                                    ParseColor(
+                                        string.IsNullOrEmpty(color)
+                                            ? "yellow" : color, 90));
+                            gfx.DrawRectangle(brush, x, y, width, height);
+                        }
+                    }
+                    if (progress != null)
+                        progress("Marked area on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        static double Clamp01(double value)
+        {
+            if (double.IsNaN(value) || value < 0) return 0;
+            if (value > 1) return 1;
+            return value;
+        }
+
+        /// <summary>
+        /// Draws a simple shape on one page at a preset position:
+        /// rectangle, ellipse, line, arrow, check or cross.
+        /// Size is the shape width in points.
+        /// </summary>
+        internal static PageResult DrawShape(string inputPath,
+            string outputPath, int pageNumber, string shape,
+            string position, double size, string color,
+            CancellationToken token, Action<string> progress)
+        {
+            if (size < 10) size = 10;
+            if (size > 400) size = 400;
+            return ModifyPdf(inputPath, outputPath, "Drawing shape",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    double x, y;
+                    AnchorPoint(position, page.Width.Point,
+                        page.Height.Point, size, size * 0.7, out x, out y);
+                    string s = (shape ?? "rectangle").Trim().ToLowerInvariant();
+                    using (PdfSharp.Drawing.XGraphics gfx =
+                        PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                            PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                    {
+                        PdfSharp.Drawing.XPen pen =
+                            new PdfSharp.Drawing.XPen(ParseColor(color, 255), 2);
+                        if (s == "ellipse")
+                            gfx.DrawEllipse(pen, x, y, size, size * 0.7);
+                        else if (s == "line")
+                            gfx.DrawLine(pen, x, y + size * 0.35,
+                                x + size, y + size * 0.35);
+                        else if (s == "arrow")
+                        {
+                            double midY = y + size * 0.35;
+                            gfx.DrawLine(pen, x, midY, x + size, midY);
+                            gfx.DrawLine(pen, x + size, midY,
+                                x + size - 12, midY - 7);
+                            gfx.DrawLine(pen, x + size, midY,
+                                x + size - 12, midY + 7);
+                        }
+                        else if (s == "check")
+                        {
+                            gfx.DrawLine(pen, x, y + size * 0.4,
+                                x + size * 0.35, y + size * 0.7);
+                            gfx.DrawLine(pen, x + size * 0.35, y + size * 0.7,
+                                x + size, y);
+                        }
+                        else if (s == "cross")
+                        {
+                            gfx.DrawLine(pen, x, y, x + size, y + size * 0.7);
+                            gfx.DrawLine(pen, x + size, y, x, y + size * 0.7);
+                        }
+                        else
+                            gfx.DrawRectangle(pen, x, y, size, size * 0.7);
+                    }
+                    if (progress != null)
+                        progress("Drew " + s + " on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>Adds a sticky-note (text) annotation to one page.</summary>
+        internal static PageResult AddStickyNote(string inputPath,
+            string outputPath, int pageNumber, string title, string contents,
+            string position,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(contents))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Enter the note text." };
+            return ModifyPdf(inputPath, outputPath, "Adding note",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    double x, y;
+                    AnchorPoint(position, page.Width.Point,
+                        page.Height.Point, 24, 24, out x, out y);
+                    PdfSharp.Pdf.Annotations.PdfTextAnnotation note =
+                        new PdfSharp.Pdf.Annotations.PdfTextAnnotation();
+                    note.Title = string.IsNullOrWhiteSpace(title)
+                        ? "Note" : title;
+                    note.Contents = contents;
+                    note.Icon = PdfSharp.Pdf.Annotations
+                        .PdfTextAnnotationIcon.Comment;
+                    // Annotation rectangles use PDF coordinates
+                    // (origin bottom-left).
+                    note.Rectangle = new PdfRectangle(
+                        new PdfSharp.Drawing.XPoint(x,
+                            page.Height.Point - y - 24),
+                        new PdfSharp.Drawing.XSize(24, 24));
+                    page.Annotations.Add(note);
+                    if (progress != null)
+                        progress("Added note on page " + pageNumber);
+                    return null;
+                },
+                delegate(PdfDocument doc) { return doc.PageCount; },
+                token, progress);
+        }
+
+        /// <summary>
+        /// Stamps a PNG/JPG signature image onto one page at a preset
+        /// position, scaled to the given width in points.
+        /// </summary>
+        internal static PageResult StampImage(string inputPath,
+            string outputPath, int pageNumber, string imagePath,
+            string position, double widthPoints,
+            CancellationToken token, Action<string> progress)
+        {
+            if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath))
+                return new PageResult { OutputPath = outputPath,
+                    Error = "Signature image not found: " + imagePath };
+            if (widthPoints < 30) widthPoints = 30;
+            if (widthPoints > 500) widthPoints = 500;
+            return ModifyPdf(inputPath, outputPath, "Stamping image",
+                delegate(PdfDocument doc)
+                {
+                    if (pageNumber < 1 || pageNumber > doc.PageCount)
+                        return "Page " + pageNumber + " is outside 1-" +
+                               doc.PageCount + ".";
+                    PdfPage page = doc.Pages[pageNumber - 1];
+                    using (PdfSharp.Drawing.XImage image =
+                        PdfSharp.Drawing.XImage.FromFile(imagePath))
+                    {
+                        double height = widthPoints * image.PixelHeight /
+                            Math.Max(1, image.PixelWidth);
+                        double x, y;
+                        AnchorPoint(position, page.Width.Point,
+                            page.Height.Point, widthPoints, height,
+                            out x, out y);
+                        using (PdfSharp.Drawing.XGraphics gfx =
+                            PdfSharp.Drawing.XGraphics.FromPdfPage(page,
+                                PdfSharp.Drawing.XGraphicsPdfPageOptions.Append))
+                        {
+                            gfx.DrawImage(image, x, y, widthPoints, height);
+                        }
+                    }
+                    if (progress != null)
+                        progress("Stamped image on page " + pageNumber);
                     return null;
                 },
                 delegate(PdfDocument doc) { return doc.PageCount; },

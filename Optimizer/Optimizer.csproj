@@ -154,10 +154,12 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="BrowserAccountPostureHelper.cs" />
+    <Compile Include="BitLockerStatusHelper.cs" />
     <Compile Include="Controls\SecureErasePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="SecureEraseHelper.cs" />
+    <Compile Include="PurgeHelper.cs" />
     <Compile Include="Controls\OverviewPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -190,20 +192,28 @@
     <Compile Include="SoftwareLicenseHelper.cs" />
     <Compile Include="LicenseAdminHelper.cs" />
     <Compile Include="PlaybookHelper.cs" />
+    <Compile Include="TroubleshooterHelper.cs" />
     <Compile Include="DriverInstallHelper.cs" />
     <Compile Include="WifiEncryptedExportHelper.cs" />
     <Compile Include="CloudReadinessHelper.cs" />
     <Compile Include="PdfExportHelper.cs" />
     <Compile Include="PdfToolsHelper.cs" />
     <Compile Include="PdfEngine.cs" />
+    <Compile Include="WingetHelper.cs" />
     <Compile Include="ScreenshotHelper.cs" />
     <Compile Include="ImageCompressionHelper.cs" />
     <Compile Include="Controls\NotificationAuditPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="DiagnosticBundleHelper.cs" />
+    <Compile Include="SnapshotDiffHelper.cs" />
+    <Compile Include="Controls\DiagnosticSnapshotPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\SoftwareLicensePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\TroubleshootersForm.cs" />
     <Compile Include="Controls\PlaybooksPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -216,13 +226,24 @@
     <Compile Include="Controls\PdfToolsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\WingetPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\ScreenshotPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\ImageCompressionPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\FileHashPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\CommandPalette.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FileHashHelper.cs" />
     <Compile Include="AuditReportGenerator.cs" />
+    <Compile Include="QuickReportHelper.cs" />
     <Compile Include="SystemReportCollectors.cs" />
     <Compile Include="SystemReportAssessment.cs" />
     <Compile Include="SystemReportHtmlRenderer.cs" />

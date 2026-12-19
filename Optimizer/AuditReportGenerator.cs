@@ -518,7 +518,7 @@ namespace Optimizer {
             return c.ToString();
         }
 
-        static List<ReportPolicyRow> BuildPolicyRows(Options o)
+        internal static List<ReportPolicyRow> BuildPolicyRows(Options o)
         {
             return new List<ReportPolicyRow>
             {
