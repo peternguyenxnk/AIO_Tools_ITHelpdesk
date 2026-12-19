@@ -40,6 +40,7 @@ namespace Optimizer {
         TextBox _targetPathBox;
         ComboBox _passesCombo;
         ComboBox _patternCombo;
+        ComboBox _verifyCombo;
         TextBox _previewBox;
         CheckBox _ackCheck;
         TextBox _typedBox;
@@ -141,12 +142,12 @@ namespace Optimizer {
             root.Controls.Add(Explain(L(
                 "BEGINNER WARNINGS: back up first and verify the backup; erased data cannot be recovered; " +
                 "do NOT erase anything under legal hold / investigation / retention policy; overwriting flash " +
-                "(SSD/NVMe/USB) adds wear and may miss hidden cells. NIST SP 800-88 Rev. 1 was withdrawn " +
-                "2025-09-26 and superseded by Rev. 2 - the Clear/Purge/Destroy categories carry over.",
+                "(SSD/NVMe/USB) adds wear and may miss hidden cells. This panel follows NIST SP 800-88 Rev. 2 " +
+                "(Rev. 1 was withdrawn 2025-09-26) - the Clear/Purge/Destroy categories carry over.",
                 "CẢNH BÁO CHO NGƯỜI MỚI: sao lưu trước và kiểm tra bản sao lưu; dữ liệu đã xóa không khôi phục được; " +
                 "không xóa bất cứ thứ gì đang bị giữ pháp lý/điều tra/chính sách lưu trữ; ghi đè flash (SSD/NVMe/USB) " +
-                "gây mòn và có thể sót ô ẩn. NIST SP 800-88 Rev. 1 đã bị rút ngày 2025-09-26, thay bằng Rev. 2 - " +
-                "các nhóm Clear/Purge/Destroy vẫn giữ nguyên.")), 0, 0);
+                "gây mòn và có thể sót ô ẩn. Panel này theo NIST SP 800-88 Rev. 2 (Rev. 1 đã bị rút ngày " +
+                "2025-09-26) - các nhóm Clear/Purge/Destroy vẫn giữ nguyên.")), 0, 0);
 
             PanelUi.BufferedListView list = PanelUi.ListView(
                 new[] { I18n.T("Class"), L("Meaning", "Ý nghĩa"), L("In this app", "Trong ứng dụng này") },
@@ -221,15 +222,19 @@ namespace Optimizer {
             TabPage page = new TabPage(I18n.T("2 · File/Folder Clear"));
             TableLayoutPanel root = PanelUi.Rows(84, 46, 46, 92, 84, 26, 46, 0);
             root.Controls.Add(Explain(L(
-                "IMPLEMENTED (Clear): overwrite file content (1 pass is the NIST-documented Clear technique for " +
-                "modern HDDs; 3 passes adds time/wear, not NIST assurance), flush to disk, sampled read-back " +
-                "verification, then rename + truncate + delete. Windows/Program Files/this app/drive roots/links " +
-                "are refused; locked files are reported, never force-closed. Does NOT clean free space, metadata, " +
-                "shadow copies, or SSD hidden cells.",
-                "ĐÃ TRIỂN KHAI (Clear): ghi đè nội dung file (1 lượt là kỹ thuật Clear NIST ghi nhận cho HDD hiện đại; " +
-                "3 lượt chỉ thêm thời gian/mòn, không thêm bảo đảm NIST), flush xuống đĩa, kiểm chứng đọc lại lấy mẫu, " +
-                "rồi đổi tên + cắt + xóa. Từ chối Windows/Program Files/ứng dụng này/gốc ổ/link; file đang khóa sẽ báo, " +
-                "không ép đóng. Không làm sạch dung lượng trống, metadata, shadow copy hay ô ẩn SSD.")), 0, 0);
+                "IMPLEMENTED (Clear, SP 800-88 Rev. 2): overwrite file content and alternate data streams " +
+                "(1 pass is the NIST-documented Clear technique for modern HDDs; 3 passes adds time/wear, not " +
+                "NIST assurance), flush to disk, sampled or full read-back verification, then rename + truncate + " +
+                "delete. Windows/Program Files/this app/drive roots/links are refused; locked files are reported " +
+                "with the holding app when Windows can identify it, never force-closed. Preview warns about " +
+                "shadow copies, cloud sync and SSD limits. Does NOT clean free space, metadata, shadow copies, " +
+                "cloud copies, or SSD hidden cells.",
+                "ĐÃ TRIỂN KHAI (Clear, SP 800-88 Rev. 2): ghi đè nội dung file và alternate data stream (1 lượt là " +
+                "kỹ thuật Clear NIST ghi nhận cho HDD hiện đại; 3 lượt chỉ thêm thời gian/mòn, không thêm bảo đảm " +
+                "NIST), flush xuống đĩa, kiểm chứng đọc lại lấy mẫu hoặc toàn bộ, rồi đổi tên + cắt + xóa. Từ chối " +
+                "Windows/Program Files/ứng dụng này/gốc ổ/link; file đang khóa sẽ báo kèm ứng dụng đang giữ nếu " +
+                "Windows xác định được, không ép đóng. Preview cảnh báo shadow copy, đồng bộ cloud và giới hạn SSD. " +
+                "Không làm sạch dung lượng trống, metadata, shadow copy, bản cloud hay ô ẩn SSD.")), 0, 0);
 
             FlowLayoutPanel pathBar = PanelUi.Toolbar();
             _targetPathBox = PathBox(520);
@@ -252,6 +257,16 @@ namespace Optimizer {
             optBar.Controls.Add(PanelUi.Label(I18n.T("Pattern:"), 9.5f, Typography.Weight.Regular, true));
             _patternCombo = PanelUi.Combo(new[] { I18n.T("Fixed zeros"), I18n.T("Random") }, 0, 160);
             optBar.Controls.Add(_patternCombo);
+            optBar.Controls.Add(PanelUi.Label(I18n.T("Verification:"), 9.5f, Typography.Weight.Regular, true));
+            _verifyCombo = PanelUi.Combo(new[]
+            {
+                I18n.T("Sampled read-back (faster)"),
+                I18n.T("Full read-back (every byte)")
+            }, 0, 280);
+            Hover(_verifyCombo,
+                "Sampled checks representative blocks incl. start/middle/end. Full reads back and compares every byte - slower on large files, strongest Clear verification.",
+                "Lấy mẫu kiểm tra các khối đại diện gồm đầu/giữa/cuối. Toàn bộ đọc lại và so từng byte - chậm hơn với file lớn, kiểm chứng Clear mạnh nhất.");
+            optBar.Controls.Add(_verifyCombo);
             root.Controls.Add(optBar, 0, 2);
 
             _previewBox = PanelUi.LogBox(I18n.T("Preview will show exact file count and total size before anything can be erased."));
@@ -364,9 +379,16 @@ namespace Optimizer {
                             "Target: " + preview.TargetPath + "\r\n" +
                             "Files: " + preview.Files.Count.ToString("N0", CultureInfo.InvariantCulture) +
                             "  Total: " + SecureEraseHelper.FormatBytes(preview.TotalBytes) +
-                            " (" + preview.TotalBytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes)\r\n" +
+                            " (" + preview.TotalBytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes)" +
+                            (preview.AlternateStreams > 0
+                                ? "  Alternate streams: " + preview.AlternateStreams.ToString("N0", CultureInfo.InvariantCulture)
+                                : string.Empty) + "\r\n" +
                             "Complete preview: " + (preview.IsComplete ? "yes" : "NO - erase blocked") + "\r\n" +
-                            string.Join("\r\n", preview.Notes.ToArray());
+                            (preview.Notes.Count > 0
+                                ? string.Join("\r\n", preview.Notes.ToArray()) + "\r\n" : string.Empty) +
+                            (preview.Warnings.Count > 0
+                                ? "WARNINGS:\r\n" + string.Join("\r\n", preview.Warnings.ToArray())
+                                : string.Empty);
                         SetStatus("Preview ready: " + preview.Files.Count + " file(s), " +
                                   SecureEraseHelper.FormatBytes(preview.TotalBytes) + ".");
                     }
@@ -383,7 +405,7 @@ namespace Optimizer {
                              SecureEraseHelper.FormatBytes(_preview.TotalBytes) +
                              " in " + _preview.TargetPath;
             if (FluentMessageBox.Show(
-                    "Clear-erase " + summary + "?\r\n\r\nFiles will be overwritten, sample-verified, " +
+                    "Clear-erase " + summary + "?\r\n\r\nFiles (and alternate data streams) will be overwritten, verified, " +
                     "renamed and deleted. Recovery will be impossible. Locked files will be reported, not forced.",
                     "Secure Erase - confirm 1 of 2", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
                 != DialogResult.Yes)
@@ -396,6 +418,7 @@ namespace Optimizer {
                 return;
             int passes = _passesCombo.SelectedIndex == 1 ? 3 : 1;
             bool random = _patternCombo.SelectedIndex == 1;
+            bool fullVerification = _verifyCombo.SelectedIndex == 1;
             SecureErasePreview preview = _preview;
             _cts = new CancellationTokenSource();
             CancellationToken token = _cts.Token;
@@ -405,6 +428,7 @@ namespace Optimizer {
             Task.Run(() =>
             {
                 SecureEraseResult result = SecureEraseHelper.EraseFiles(preview, passes, random,
+                    fullVerification,
                     (percent, message) => ReportProgress(_progress, percent, message), token);
                 PanelUi.Ui(this, () =>
                 {
@@ -720,11 +744,14 @@ namespace Optimizer {
             TableLayoutPanel root = PanelUi.Rows(64, 46, 0, 0);
             root.Controls.Add(Explain(L(
                 "Every executed Clear/free-space wipe and every attested Purge/Destroy saves a sanitization " +
-                "record (JSON + TXT + HTML, with SHA-256 of the record) in %APPDATA%\\AIO_Tools_ITHelpdesk\\" +
-                "secure-erase, plus an audit entry in Restore & Undo history. Export copies for the ticket.",
+                "record (JSON + TXT + HTML) in %APPDATA%\\AIO_Tools_ITHelpdesk\\secure-erase, plus an audit " +
+                "entry in Restore & Undo history. Records are hash-chained: each record hash covers the previous " +
+                "record hash, so editing/deleting an earlier record is detectable with Verify record chain. " +
+                "Export copies for the ticket.",
                 "Mỗi lần Clear/wipe dung lượng trống đã thực thi và mỗi biên bản Purge/Destroy attested đều lưu hồ sơ " +
-                "sanitization (JSON + TXT + HTML, kèm SHA-256 của hồ sơ) trong %APPDATA%\\AIO_Tools_ITHelpdesk\\" +
-                "secure-erase, cộng một dòng audit trong lịch sử Restore & Undo. Xuất bản sao cho ticket.")), 0, 0);
+                "sanitization (JSON + TXT + HTML) trong %APPDATA%\\AIO_Tools_ITHelpdesk\\secure-erase, cộng một " +
+                "dòng audit trong lịch sử Restore & Undo. Hồ sơ được nối chuỗi hash: hash mỗi hồ sơ bao gồm hash hồ " +
+                "sơ trước, nên sửa/xóa hồ sơ cũ sẽ bị phát hiện bằng Xác minh chuỗi hồ sơ. Xuất bản sao cho ticket.")), 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton refreshBtn = PanelUi.Button(I18n.T("Refresh"), 130, ButtonKind.Primary, RefreshRecords);
             FluentButton openBtn = PanelUi.Button(I18n.T("Open folder"), 150, ButtonKind.Standard, OpenRecordFolder);
@@ -739,6 +766,12 @@ namespace Optimizer {
             bar.Controls.Add(exportHtml);
             bar.Controls.Add(exportTxt);
             bar.Controls.Add(exportJson);
+            FluentButton verifyChainBtn = PanelUi.Button(I18n.T("Verify record chain"), 200,
+                ButtonKind.Standard, VerifyRecordChain);
+            Hover(verifyChainBtn,
+                "Recomputes every record hash and checks the chain links. Read-only; modifies nothing.",
+                "Tính lại hash mọi hồ sơ và kiểm tra liên kết chuỗi. Chỉ đọc; không sửa gì.");
+            bar.Controls.Add(verifyChainBtn);
             root.Controls.Add(bar, 0, 1);
             _recordList = PanelUi.ListView(new[] { I18n.T("Record file"), I18n.T("Full path") }, new[] { 420, 760 });
             _recordList.SelectedIndexChanged += (s, e) => ShowSelectedRecord();
@@ -747,6 +780,24 @@ namespace Optimizer {
             root.Controls.Add(_recordPreview, 0, 3);
             page.Controls.Add(root);
             return page;
+        }
+
+        void VerifyRecordChain()
+        {
+            if (_busy) return;
+            SetBusy(true);
+            SetStatus("Verifying record chain (read-only)…");
+            Task.Run(() =>
+            {
+                string report = SecureEraseHelper.VerifyRecordChain();
+                PanelUi.Ui(this, () =>
+                {
+                    SetBusy(false);
+                    if (IsDisposed) return;
+                    _recordPreview.Text = report;
+                    SetStatus("Record chain verification finished.");
+                });
+            });
         }
 
         void RefreshRecords()
