@@ -715,21 +715,19 @@ namespace Optimizer {
                 "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng.");
         }
 
-        // General redesign (owner screenshot 2026-12-19: dense light
-        // rows, toggles clipped at the right edge, purple/black
-        // switches). Roomier rows/cards, safe viewport margins,
-        // clear section spacing and one toggle colour language
-        // (Palette.ToggleOn / neutral OFF, ON/OFF pill on every row).
-        // Layout and handlers are unchanged: same sections, same
-        // switches, same real-state catalog, same 31-tab order.
+        // General standard sizing (owner 2026-12-19: previous pass
+        // overdone - huge rows, duplicate OFF pill, switch clipped).
+        // Logical specs: page padding 20, column/section gap 20,
+        // row 52, row gap 8, header 12pt. Values set in the ctor are
+        // LOGICAL px: form AutoScale (Dpi) scales them once, so
+        // Draw.SI here double-scaled rows/padding at 150/200%.
         void InitGeneralDesign()
         {
-            universalTabLayout.Padding = new Padding(
-                Draw.SI(28), Draw.SI(16), Draw.SI(28), Draw.SI(32));
-            universalTabLayout.Gap = 28;
-            universalTabLayout.MinColumnWidth = 430;
+            universalTabLayout.Padding = new Padding(20);
+            universalTabLayout.Gap = 20;
+            universalTabLayout.MinColumnWidth = 400;
             StyleGeneralControl(universalTabLayout);
-            AppLog.Info("ui", "General design applied: roomy rows, safe margins, ON/OFF pills");
+            AppLog.Info("ui", "General standard sizing: pad20 gap20 row52 gap8 integrated switch");
         }
 
         void StyleGeneralControl(Control parent)
@@ -739,16 +737,16 @@ namespace Optimizer {
                 ToggleCard card = child as ToggleCard;
                 if (card != null)
                 {
-                    card.Height = Draw.SI(60);
-                    card.Margin = new Padding(0, 0, 0, Draw.SI(10));
+                    card.Height = 52;
+                    card.Margin = new Padding(0, 0, 0, 8);
                     card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                     continue;
                 }
                 Label header = child as Label;
                 if (header != null && parent is StackPanel)
                 {
-                    header.Font = Typography.Get(13f, Typography.Weight.Semibold);
-                    header.Margin = new Padding(Draw.SI(2), Draw.SI(6), Draw.SI(2), Draw.SI(12));
+                    header.Font = Typography.Get(12f, Typography.Weight.Semibold);
+                    header.Margin = new Padding(0, 0, 0, 8);
                     header.ForeColor = ThemeManager.Current.TextPrimary;
                     header.BackColor = ThemeManager.Current.WindowBg;
                     ThemeManager.SetRole(header, TextRole.Primary);
@@ -757,7 +755,7 @@ namespace Optimizer {
                 FluentButton button = child as FluentButton;
                 if (button != null)
                 {
-                    if (button.Height < Draw.SI(42)) button.Height = Draw.SI(42);
+                    if (button.Height < 36) button.Height = 36;
                     button.Font = Typography.Get(10.5f, Typography.Weight.Semibold);
                     continue;
                 }
@@ -1772,6 +1770,10 @@ namespace Optimizer {
             SafeInit("InitOverviewTab", InitOverviewTab);
             SafeInit("InitModernTabs", InitModernTabs);
             SafeInit("InitUninstallSoftwareTab", InitUninstallSoftwareTab);
+            // Merge Startup into the Apps & Startup host before
+            // navigation setup, so the sidebar/menu only ever see
+            // the single host entry (nav 31 -> 30).
+            SafeInit("InitAppsStartupHost", InitAppsStartupHost);
             SafeInit("InitExecutionControlTab", InitExecutionControlTab);
             SafeInit("InitCisBenchmarkTab", InitCisBenchmarkTab);
             SafeInit("InitRestoreUndoTab", InitRestoreUndoTab);
@@ -1887,7 +1889,7 @@ namespace Optimizer {
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Unsupported)
             {
                 tabCollection.TabPages.Remove(universalTab);
-                tabCollection.TabPages.Remove(modernAppsTab);
+                RemoveInstalledAppsSubTab();
             }
 
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Windows7)
@@ -1897,7 +1899,7 @@ namespace Optimizer {
                 // Uninstall Software stays: desktop programs come from
                 // the registry on Windows 7 too (no UWP packages there).
                 if (!_disableUWPApps) chkOnlyRemovable.Checked = true;
-                else tabCollection.TabPages.Remove(modernAppsTab);
+                else RemoveInstalledAppsSubTab();
             }
 
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Windows8)
@@ -1913,7 +1915,7 @@ namespace Optimizer {
                 }
                 else
                 {
-                    tabCollection.TabPages.Remove(modernAppsTab);
+                    RemoveInstalledAppsSubTab();
                 }
             }
 
@@ -1934,7 +1936,7 @@ namespace Optimizer {
                 }
                 else
                 {
-                    tabCollection.TabPages.Remove(modernAppsTab);
+                    RemoveInstalledAppsSubTab();
                 }
 
                 txtOS.Text += string.Format(" ({0})", Utilities.GetWindows10Build());
@@ -1956,7 +1958,7 @@ namespace Optimizer {
                 }
                 else
                 {
-                    tabCollection.TabPages.Remove(modernAppsTab);
+                    RemoveInstalledAppsSubTab();
                 }
 
                 txtOS.Text += string.Format(" ({0})", Utilities.GetWindows10Build());
@@ -1973,7 +1975,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(startupTab);
+                RemoveStartupAppsSubTab();
                 launcherMenu.Items.RemoveByKey("trayStartup");
             }
 
@@ -3166,6 +3168,11 @@ namespace Optimizer {
                 foreach (var x in translationList)
                 {
                     if (x.Key == null || x.Key == string.Empty) continue;
+                    // Apps & Startup host owns these titles (the
+                    // translation values are the old standalone
+                    // "Uninstall Software" / "Startup" names);
+                    // RefreshAppsStartupLanguage sets them below.
+                    if (x.Key == "modernAppsTab" || x.Key == "startupTab") continue;
                     element = this.Controls.Find(x.Key, true).FirstOrDefault();
 
                     if (element == null) continue;
@@ -3201,6 +3208,7 @@ namespace Optimizer {
             SetVersionLabel();
             RefreshMenuBarLanguage();
             RefreshUninstallSoftwareLanguage();
+            RefreshAppsStartupLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
@@ -3521,6 +3529,8 @@ namespace Optimizer {
             FixTabHeaderWidth(tabCollection);
             FixTabHeaderWidth(synapse);
             FixTabHeaderWidth(netTools);
+            if (_appsStartupTabs != null && _appsStartupTabs.TabPages.Count > 0)
+                FixTabHeaderWidth(_appsStartupTabs);
 
             if (OptionsHelper.CurrentOptions.AutoStart && OptionsHelper.CurrentOptions.EnableTray)
             {
@@ -3988,7 +3998,7 @@ namespace Optimizer {
                 "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
                 "networkMonitorTab", "pingerTab", "diskActivityTab", "diagnosticsTab",
                 "indiciumTab", "deviceDriverTab",
-                "startupTab", "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
+                "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
                 "hostsEditorTab", "registryFixerTab", "integratorTab",
                 "softwareLicenseTab", "playbooksTab", "utilitiesTab",
                 "applicationConfigTab", "cloudTab",
@@ -4040,7 +4050,6 @@ namespace Optimizer {
             sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Shield);
             sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Gear);
             sidebarNav.SetGlyph(modernAppsTab, SidebarNav.Glyph.Apps);
-            sidebarNav.SetGlyph(startupTab, SidebarNav.Glyph.Rocket);
             sidebarNav.SetGlyph(appsTab, SidebarNav.Glyph.Download);
             sidebarNav.SetGlyph(cleanerTab, SidebarNav.Glyph.Broom);
             sidebarNav.SetGlyph(fileHandlesTab, SidebarNav.Glyph.Lock);
@@ -6327,7 +6336,7 @@ namespace Optimizer {
 
         private void startupItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = startupTab;
+            ShowStartupAppsSubTab();
             RestoreWindow();
         }
 
@@ -7464,7 +7473,7 @@ namespace Optimizer {
             TabPage page = null;
             if (target == "overview") page = overviewTab;
             else if (target == "cleaner") page = cleanerTab;
-            else if (target == "startup") page = startupTab;
+            else if (target == "startup") return ShowStartupAppsSubTab();
             else if (target == "network") page = networkMonitorTab;
             else if (target == "diagnostics") page = diagnosticsTab;
             else if (target == "drivers") page = deviceDriverTab;

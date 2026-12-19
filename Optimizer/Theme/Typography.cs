@@ -12,6 +12,37 @@ namespace Optimizer {
     internal static class Typography {
         internal enum Weight { Regular, Semibold, Display }
 
+        // Standard type ramp (owner, 2026-12-19). Point sizes are
+        // NEVER multiplied by Draw.SI/DpiScale: a pt size already
+        // renders at the window DPI. WinForms AutoScale, however,
+        // multiplies explicit control fonts by its scale factor on
+        // every pass, and Modernize/WithStyle below preserve
+        // SizeInPoints - so an inflated font (the huge VN General
+        // labels / Options text) survived every theme/language
+        // refresh. Hosts therefore re-pin these exact sizes in
+        // ScaleControl, ApplyTheme and OnHandleCreated via Pin().
+        internal const float TitlePt = 18f;
+        internal const float SectionPt = 13f;
+        internal const float LabelPt = 10f;
+        internal const float DescPt = 9f;
+        internal const float ButtonPt = 10f;
+        internal const float SwitchPt = 9f;
+
+        /// <summary>
+        /// Forces a control back to an exact standard point size,
+        /// preserving underline/italic. Idempotent; a no-op when
+        /// the font already matches, so it cannot thrash layout.
+        /// </summary>
+        internal static void Pin(Control c, float pt, Weight weight)
+        {
+            if (c == null) return;
+            FontStyle extra = c.Font != null
+                ? c.Font.Style & (FontStyle.Italic | FontStyle.Underline | FontStyle.Strikeout)
+                : FontStyle.Regular;
+            Font target = Get(pt, weight, extra);
+            if (!ReferenceEquals(c.Font, target)) c.Font = target;
+        }
+
         static readonly Dictionary<string, Font> _cache = new Dictionary<string, Font>(StringComparer.Ordinal);
         static readonly bool _variable = IsInstalled("Segoe UI Variable Text");
         static readonly bool _inter = IsInstalled("Inter");

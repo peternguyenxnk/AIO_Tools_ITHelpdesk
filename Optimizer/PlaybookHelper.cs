@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Optimizer {
@@ -156,14 +156,14 @@ namespace Optimizer {
                 SymptomVn = "Máy mất vài phút sau đăng nhập mới dùng được."
             };
             p.Steps.Add(Step("Measure and list startup items", "Đo và liệt kê mục khởi động",
-                "Startup tab: list every Run-key/folder item. Note unknown names - compare with Alerts baseline if enabled.",
+                "Apps & Startup > Startup Apps: list every Run-key/folder item. Note unknown names - compare with Alerts baseline if enabled.",
                 "Tab Startup: liệt kê mọi mục khởi động. Ghi lại tên lạ, đối chiếu baseline cảnh báo nếu đã bật.",
                 "startup", "Open Startup", string.Empty));
             p.Steps.Add(Step("Disable, do not delete", "Tắt, đừng xóa",
                 "Disable one or two heavy non-essential items at a time (chat updaters, launchers). Keep security/AV enabled.",
                 "Tắt từng một-hai mục nặng không thiết yếu. Giữ nguyên bảo mật/antivirus.",
                 "startup", "Open Startup",
-                "Re-enable the same item in the Startup tab - disable is fully reversible."));
+                "Re-enable the same item in Apps & Startup > Startup Apps - disable is fully reversible."));
             p.Steps.Add(Step("Check disk and health", "Kiểm tra đĩa và sức khỏe máy",
                 "Overview health score + Hardware Diagnostics quick test. A failing/slow disk mimics slow startup.",
                 "Điểm sức khỏe Tổng quan + kiểm tra nhanh phần cứng. Đĩa hỏng/chậm cũng gây khởi động chậm.",

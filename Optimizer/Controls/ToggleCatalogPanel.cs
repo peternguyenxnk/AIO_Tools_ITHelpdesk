@@ -11,21 +11,25 @@ namespace Optimizer
     // classified sections). State is read from Windows (ToggleStateReader),
     // never from app cache.
     //
-    // UI direction (owner, 2026-12-19; General redesign same day):
-    // deliberately simple and robust. Standard TableLayoutPanel rows
-    // that size themselves from the actual font/DPI - no fixed card
-    // heights, no absolute label positions (those clipped/overlapped
-    // vertically at 200% DPI). Each feature is one bordered rounded
-    // card with safe padding: wrapping name, a visible ON/OFF pill
-    // and exactly one large toggle switch, laid out so the switch
-    // stays fully inside the viewport. Policy/edition/probe detail
+    // UI direction (owner, 2026-12-19 font fix): standard ramp
+    // section 13pt semibold / label 10pt / desc 9pt / button 10pt /
+    // switch 9pt, row min 52 logical, gap 8, card padding left 20
+    // right 16, ONE integrated switch (ON/OFF text + 52x28 track,
+    // no separate pill) fully inside the viewport. Font root
+    // cause of the huge VN rows: AutoScale multiplies explicit
+    // fonts per pass and nothing restored standard pt, so the
+    // AutoSize name label wrapped at inflated pt and grew every
+    // row; PinStandardFonts() re-pins exact pt in ScaleControl /
+    // ApplyTheme / OnHandleCreated / RefreshLanguage. Point sizes
+    // are never Draw.SI-multiplied. Policy/edition/probe detail
     // stays in the hover explanation only; a switch that cannot be
     // changed is disabled and muted, and its hover says why.
     // Status-only items get one Guide button instead of a switch.
-    internal sealed class ToggleCatalogSection : TableLayoutPanel
+    internal sealed class ToggleCatalogSection : TableLayoutPanel, IThemeable
     {
         readonly string _tab;
         readonly List<CatalogCard> _cards = new List<CatalogCard>();
+        readonly List<Label> _categoryLabels = new List<Label>();
         readonly Label _header;
         readonly Label _subtitle;
         readonly FluentButton _refresh;
@@ -39,8 +43,8 @@ namespace Optimizer
         {
             _tab = tab;
             Name = "toggleCatalog" + tab;
-            Margin = new Padding(0, 0, 0, Draw.SI(24));
-            Padding = new Padding(0, 0, Draw.SI(2), 0);
+            Margin = new Padding(0);
+            Padding = new Padding(0);
             ColumnCount = 1;
             GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
             ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
@@ -52,8 +56,8 @@ namespace Optimizer
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Font = Typography.Get(13f, Typography.Weight.Semibold),
-                Margin = new Padding(Draw.SI(2), Draw.SI(10), Draw.SI(2), Draw.SI(2))
+                Font = Typography.Get(Typography.SectionPt, Typography.Weight.Semibold),
+                Margin = new Padding(0, 0, 0, 8)
             };
             ThemeManager.SetRole(_header, TextRole.Primary);
             AddRow(_header);
@@ -62,20 +66,20 @@ namespace Optimizer
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Font = Typography.Get(10f, Typography.Weight.Regular),
-                Margin = new Padding(Draw.SI(2), 0, Draw.SI(2), Draw.SI(8))
+                Font = Typography.Get(Typography.DescPt, Typography.Weight.Regular),
+                Margin = new Padding(0, 0, 0, 8)
             };
             ThemeManager.SetRole(_subtitle, TextRole.Secondary);
             AddRow(_subtitle);
 
             _refresh = new FluentButton
             {
-                Height = Draw.SI(42),
-                Width = Draw.SI(240),
+                Height = 36,
+                Width = 220,
                 Kind = ButtonKind.Standard,
-                Font = Typography.Get(10.5f, Typography.Weight.Semibold),
+                Font = Typography.Get(Typography.ButtonPt, Typography.Weight.Semibold),
                 Anchor = AnchorStyles.Left,
-                Margin = new Padding(Draw.SI(2), Draw.SI(2), Draw.SI(2), Draw.SI(14))
+                Margin = new Padding(0, 0, 0, 12)
             };
             _refresh.Click += (s, e) => RefreshStates();
             AddRow(_refresh);
@@ -91,21 +95,63 @@ namespace Optimizer
                         Text = CategoryName(lastCategory),
                         AutoSize = true,
                         Dock = DockStyle.Fill,
-                        Font = Typography.Get(12f, Typography.Weight.Semibold),
+                        Font = Typography.Get(Typography.SectionPt, Typography.Weight.Semibold),
                         ForeColor = ThemeManager.Current.TextPrimary,
-                        Margin = new Padding(Draw.SI(2), Draw.SI(18), Draw.SI(2), Draw.SI(8)),
+                        Margin = new Padding(0, 16, 0, 8),
                         Tag = "catalogCategory:" + lastCategory
                     };
                     ThemeManager.SetRole(categoryLabel, TextRole.Primary);
+                    _categoryLabels.Add(categoryLabel);
                     AddRow(categoryLabel);
                 }
                 CatalogCard card = new CatalogCard(def);
                 _cards.Add(card);
                 AddRow(card);
             }
-            Width = Draw.SI(475);
+            Width = 440; // logical; ColumnsPanel stretches to column
             RefreshLanguage();
             FitHeight();
+        }
+
+        internal void PinStandardFonts()
+        {
+            Typography.Pin(_header, Typography.SectionPt, Typography.Weight.Semibold);
+            Typography.Pin(_subtitle, Typography.DescPt, Typography.Weight.Regular);
+            Typography.Pin(_refresh, Typography.ButtonPt, Typography.Weight.Semibold);
+            foreach (Label label in _categoryLabels)
+                Typography.Pin(label, Typography.SectionPt, Typography.Weight.Semibold);
+            foreach (CatalogCard card in _cards) card.PinStandardFonts();
+        }
+
+        public void ApplyTheme(Palette palette)
+        {
+            PinStandardFonts();
+            if (_header != null)
+            {
+                _header.ForeColor = palette.TextPrimary;
+                _header.BackColor = palette.WindowBg;
+            }
+            if (_subtitle != null)
+            {
+                _subtitle.ForeColor = palette.TextSecondary;
+                _subtitle.BackColor = palette.WindowBg;
+            }
+            foreach (Label label in _categoryLabels) label.ForeColor = palette.TextPrimary;
+            Invalidate();
+        }
+
+        // Bounds may AutoScale; fonts must not multiply.
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+        {
+            base.ScaleControl(factor, specified);
+            PinStandardFonts();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Draw.UpdateDpiScale(this);
+            PinStandardFonts();
         }
 
         void AddRow(Control control)
@@ -136,7 +182,8 @@ namespace Optimizer
             if (_header == null) return; // resize during ctor, before header built
             if (Width > 0)
             {
-                int textWidth = Math.Max(Draw.SI(160), Width - Draw.SI(12));
+                // Never wider than the section itself (no overflow).
+                int textWidth = Math.Max(1, Width - Draw.SI(12));
                 if (_header.MaximumSize.Width != textWidth)
                     _header.MaximumSize = new Size(textWidth, 0);
                 if (_subtitle != null && _subtitle.MaximumSize.Width != textWidth)
@@ -162,6 +209,7 @@ namespace Optimizer
         public void RefreshLanguage()
         {
             if (_header == null || _refresh == null) return;
+            PinStandardFonts();
             _header.Text = _tab == "General"
                     ? L("Toggle Catalog (General) — live Windows state",
                         "Danh mục Toggle (Chung) — trạng thái Windows thực tế")
@@ -177,6 +225,10 @@ namespace Optimizer
                 _subtitle.BackColor = ThemeManager.Current.WindowBg;
             }
             _refresh.Text = L("Refresh live state", "Làm mới trạng thái");
+            // Measured at the pinned 10pt so EN/VN text never clips,
+            // whatever DPI the section was created at.
+            _refresh.Size = PanelUi.MeasuredButtonSize(
+                _refresh.Text, _refresh.Font, 220, 36);
             foreach (Control c in Controls)
             {
                 Label label = c as Label;
@@ -222,16 +274,19 @@ namespace Optimizer
         }
     }
 
-    // One feature = one auto-height bordered card: wrapping name on
-    // the left, a visible ON/OFF pill and a single large toggle
-    // switch on the right (or one Guide button for status-only
-    // items), with safe padding so nothing touches the card edge.
-    // No other text lines.
+    // One feature = one bordered card, standard specs: min row 52,
+    // gap 8, padding left 20 / right 16, name label 10pt wrapping
+    // left, ONE integrated switch (state text 9pt + 52x28) right;
+    // status-only items get plain state text + Guide button.
+    // No pill, no extra text lines. Fonts pinned exact pt (see
+    // section comment); padding/minimum re-pinned in device px in
+    // ScaleControl/OnHandleCreated so creation timing vs form
+    // AutoScale cannot double-scale or under-scale them.
     internal sealed class CatalogCard : TableLayoutPanel, IThemeable
     {
         public readonly ToggleDefinition Definition;
         readonly Label _name;
-        readonly StatePill _state;
+        readonly Label _state; // plain text, guidance-only cards only
         readonly MoonToggle _toggle;
         readonly FluentButton _guidance;
         readonly Timer _tipTimer = new Timer { Interval = 450 };
@@ -247,8 +302,9 @@ namespace Optimizer
             Definition = def;
             Name = "catalog_" + def.Id;
             Dock = DockStyle.Fill;
-            Margin = new Padding(0, 0, 0, Draw.SI(10));
-            Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(12));
+            Margin = new Padding(0, 0, 0, 8);
+            Padding = new Padding(20, 10, 16, 10);
+            MinimumSize = new Size(280, 52);
             ColumnCount = 3;
             RowCount = 1;
             GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
@@ -264,35 +320,37 @@ namespace Optimizer
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Font = Typography.Get(10.5f, Typography.Weight.Semibold),
+                Font = Typography.Get(Typography.LabelPt, Typography.Weight.Semibold),
                 TextAlign = ContentAlignment.MiddleLeft,
                 Margin = new Padding(0)
             };
-            _state = new StatePill
+            _state = new Label
             {
-                Size = new Size(Draw.SI(72), Draw.SI(30)),
-                Font = Typography.Get(9f, Typography.Weight.Semibold),
+                AutoSize = true,
+                Font = Typography.Get(Typography.SwitchPt, Typography.Weight.Semibold),
+                TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.None,
-                Margin = new Padding(Draw.SI(10), 0, 0, 0)
+                Margin = new Padding(8, 0, 0, 0),
+                Visible = def.GuidanceOnly
             };
-            _state.MinimumSize = _state.Size;
             ThemeManager.SetRole(_name, TextRole.Primary);
-            ThemeManager.SetRole(_state, TextRole.Primary);
+            ThemeManager.SetRole(_state, TextRole.Secondary);
             _toggle = new MoonToggle
             {
-                Size = new Size(Draw.SI(60), Draw.SI(34)),
+                AutoSize = false,
+                Font = Typography.Get(Typography.SwitchPt, Typography.Weight.Semibold),
                 Anchor = AnchorStyles.None,
-                Margin = new Padding(Draw.SI(10), 0, 0, 0),
+                Margin = new Padding(8, 0, 0, 0),
                 Visible = !def.GuidanceOnly
             };
             _toggle.CheckedChanged += Toggle_CheckedChanged;
             _guidance = new FluentButton
             {
-                Size = new Size(Draw.SI(118), Draw.SI(42)),
+                Size = new Size(96, 36),
                 Kind = ButtonKind.Standard,
-                Font = Typography.Get(10.5f, Typography.Weight.Semibold),
+                Font = Typography.Get(Typography.ButtonPt, Typography.Weight.Semibold),
                 Anchor = AnchorStyles.None,
-                Margin = new Padding(Draw.SI(10), 0, 0, 0),
+                Margin = new Padding(8, 0, 0, 0),
                 Visible = def.GuidanceOnly
             };
             _guidance.Click += Guidance_Click;
@@ -328,17 +386,90 @@ namespace Optimizer
             });
         }
 
+        internal void PinStandardFonts()
+        {
+            Typography.Pin(_name, Typography.LabelPt, Typography.Weight.Semibold);
+            Typography.Pin(_state, Typography.SwitchPt, Typography.Weight.Semibold);
+            Typography.Pin(_toggle, Typography.SwitchPt, Typography.Weight.Semibold);
+            Typography.Pin(_guidance, Typography.ButtonPt, Typography.Weight.Semibold);
+        }
+
+        // Device-px geometry, re-pinned after any AutoScale pass so
+        // padding right is exactly the standard 16 logical inset
+        // and the row minimum is exactly 52 logical at this DPI.
+        void PinGeometry()
+        {
+            Padding = new Padding(Draw.SI(20), Draw.SI(10), Draw.SI(16), Draw.SI(10));
+            Margin = new Padding(0, 0, 0, Draw.SI(8));
+            MinimumSize = new Size(Draw.SI(280), Draw.SI(52));
+            _toggle.Margin = new Padding(Draw.SI(8), 0, 0, 0);
+            _state.Margin = new Padding(Draw.SI(8), 0, 0, 0);
+            _guidance.Margin = new Padding(Draw.SI(8), 0, 0, 0);
+            _guidance.Size = PanelUi.MeasuredButtonSize(
+                _guidance.Text, _guidance.Font, 96, 36);
+        }
+
+        protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+        {
+            base.ScaleControl(factor, specified);
+            PinStandardFonts();
+            PinGeometry();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Draw.UpdateDpiScale(this);
+            PinStandardFonts();
+            PinGeometry();
+        }
+
+        static readonly System.Collections.Generic.HashSet<string> _geometryLogged =
+            new System.Collections.Generic.HashSet<string>();
+
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
             // Constrain the wrapping name label to the space left of
-            // the switch so the auto-size row grows instead of clipping.
+            // the actual switch/button so the auto-size row grows
+            // instead of clipping or overlapping.
             if (Width > 0)
             {
-                int textWidth = Math.Max(Draw.SI(140),
-                    Width - Padding.Horizontal - Draw.SI(175));
+                int reserve = _toggle.Visible
+                    ? _toggle.GetPreferredSize(Size.Empty).Width + _toggle.Margin.Left
+                    : _state.GetPreferredSize(Size.Empty).Width + _state.Margin.Left
+                        + _guidance.Width + _guidance.Margin.Left;
+                int textWidth = Math.Max(Draw.SI(80),
+                    Width - Padding.Horizontal - reserve);
                 if (_name.MaximumSize.Width != textWidth)
                     _name.MaximumSize = new Size(textWidth, 0);
+            }
+            if (IsHandleCreated && Width > 0 && Height > 0)
+            {
+                Control right = _toggle.Visible ? (Control)_toggle : _guidance;
+                int rightInset = Width - right.Right;
+                float namePt = _name.Font != null ? _name.Font.SizeInPoints : 0f;
+                float switchPt = _toggle.Font != null ? _toggle.Font.SizeInPoints : 0f;
+                bool ok = Math.Abs(rightInset - Draw.SI(16)) <= 1
+                    && right.Bottom <= Height && _name.Right <= right.Left
+                    && Math.Abs(namePt - Typography.LabelPt) < 0.01f
+                    && Math.Abs(switchPt - Typography.SwitchPt) < 0.01f;
+                string key = Name + ":" + ok + ":" + Width + "x" + Height
+                    + ":" + namePt + "/" + switchPt;
+                bool fresh;
+                lock (_geometryLogged) { fresh = _geometryLogged.Add(key); }
+                if (fresh)
+                {
+                    string message = "CatalogCard geometry " + (ok ? "ok " : "BAD ")
+                        + Name + " card=" + Bounds + " name=" + _name.Bounds
+                        + " namePt=" + namePt.ToString("0.0")
+                        + " toggle=" + _toggle.Bounds
+                        + " switchPt=" + switchPt.ToString("0.0")
+                        + " rightInset=" + rightInset
+                        + " dpiScale=" + Draw.DpiScale.ToString("0.00");
+                    if (ok) AppLog.Info("ui", message);
+                    else AppLog.Error("ui", message);
+                }
             }
         }
 
@@ -378,8 +509,11 @@ namespace Optimizer
 
         public void RefreshLanguage()
         {
+            PinStandardFonts();
             _name.Text = Definition.Name(Vn);
             _guidance.Text = L("Guide", "Hướng dẫn");
+            _guidance.Size = PanelUi.MeasuredButtonSize(
+                _guidance.Text, _guidance.Font, 96, 36);
             ApplyTheme(ThemeManager.Current);
             if (_reading != null) SetReading(_reading);
         }
@@ -404,19 +538,12 @@ namespace Optimizer
             _toggle.Enabled = changeable;
 
             Palette p = ThemeManager.Current;
-            Color fill = CardFill;
             string text = !known ? "—" : on ? L("ON", "BẬT") : L("OFF", "TẮT");
-            if (!known)
-                _state.SetState(text, p.Layer2, p.StrokeStrong, p.TextSecondary, fill);
-            else if (on)
-                _state.SetState(text,
-                    ColorMath.Blend(p.ToggleOn, fill, p.IsDark ? 0.78 : 0.88),
-                    changeable ? p.ToggleOn : p.TextDisabled,
-                    changeable ? p.ToggleOnText : p.TextDisabled, fill);
-            else
-                _state.SetState(text, p.Layer2,
-                    changeable ? p.StrokeStrong : p.TextDisabled,
-                    changeable ? p.TextSecondary : p.TextDisabled, fill);
+            _toggle.StateText = text;
+            _state.Text = text;
+            _state.ForeColor = !known || !changeable ? p.TextDisabled
+                : on ? p.ToggleOnText : p.TextSecondary;
+            _state.BackColor = CardFill;
             // A switch that cannot be changed here is muted as a
             // whole row, not only greyed at the knob.
             bool muted = !changeable && !Definition.GuidanceOnly;
@@ -519,6 +646,7 @@ namespace Optimizer
 
         public void ApplyTheme(Palette palette)
         {
+            PinStandardFonts();
             Color fill = CardFill;
             BackColor = fill;
             _name.BackColor = fill;
@@ -536,7 +664,7 @@ namespace Optimizer
             g.Clear(Parent != null ? Parent.BackColor : p.WindowBg);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (System.Drawing.Drawing2D.GraphicsPath path = Draw.RoundedRect(r, Draw.S(10)))
+            using (System.Drawing.Drawing2D.GraphicsPath path = Draw.RoundedRect(r, Draw.S(8)))
             {
                 using (SolidBrush b = new SolidBrush(CardFill)) g.FillPath(b, path);
                 using (Pen pen = new Pen(_hover ? p.StrokeStrong : p.Stroke,

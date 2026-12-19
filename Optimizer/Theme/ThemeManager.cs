@@ -453,7 +453,14 @@ namespace Optimizer {
         static float _dpiScale = -1f;
 
         /// <summary>
-        /// The process is system-DPI aware, so a single scale factor applies to every window.
+        /// Scale factor for device-px geometry ONLY (never for font
+        /// point sizes). Seeded from the desktop DC, then corrected
+        /// to the actual window DPI by UpdateDpiScale: with the
+        /// PerMonitorV2 config the Options toggle can enable, the
+        /// system DPI and the window DPI differ on a secondary
+        /// monitor, and a stale system factor made Draw.SI geometry
+        /// disagree with AutoScale/font rendering (huge rows,
+        /// clipped switches).
         /// </summary>
         internal static float DpiScale
         {
@@ -472,6 +479,23 @@ namespace Optimizer {
                 }
                 return _dpiScale;
             }
+        }
+
+        internal static void UpdateDpiScale(Control c)
+        {
+            if (c == null || !c.IsHandleCreated) return;
+            try
+            {
+                float scale;
+                using (Graphics g = Graphics.FromHwnd(c.Handle)) scale = g.DpiX / 96f;
+                if (scale > 0 && Math.Abs(scale - DpiScale) > 0.01f)
+                {
+                    AppLog.Info("ui", "Draw dpiScale " + _dpiScale.ToString("0.00")
+                        + " -> " + scale.ToString("0.00") + " from " + c.Name);
+                    _dpiScale = scale;
+                }
+            }
+            catch { }
         }
 
         internal static float S(float value)

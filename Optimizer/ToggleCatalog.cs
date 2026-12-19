@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace Optimizer
 {
@@ -87,7 +87,7 @@ namespace Optimizer
 
             // ---- Performance & Gaming (General) ----
             D("startup_apps","Startup apps","Ứng dụng khởi động","Performance","General",false,false,false,ToggleRiskLevel.Low,"Windows 10, Windows 11",null,true,
-              "Apps that start automatically at sign-in. Managed per-app in the Startup tab.","Ứng dụng tự chạy khi đăng nhập. Quản lý từng ứng dụng ở tab Startup.",
+              "Apps that start automatically at sign-in. Managed per-app in Apps & Startup > Startup Apps.","Ứng dụng tự chạy khi đăng nhập. Quản lý từng ứng dụng ở Ứng dụng & Khởi động > Ứng dụng khởi động.",
               "Status only here; disabling the wrong item can break updates/security agents.","Chỉ hiển thị trạng thái; tắt nhầm có thể hỏng cập nhật/agent bảo mật."),
             D("transparency","Transparency effects","Hiệu ứng trong suốt","Performance","General",false,false,false,ToggleRiskLevel.Low,"Windows 10, Windows 11",null,false,
               "Acrylic/mica transparency in taskbar, Start and windows.","Trong suốt acrylic/mica ở taskbar, Start và cửa sổ.",

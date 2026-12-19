@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -274,7 +274,7 @@ namespace Optimizer
                 {
                     int count = CountRunEntries();
                     return R(ToggleLiveState.Unknown,
-                        count + " Run-key startup entries (see Startup tab).",
+                        count + " Run-key startup entries (see Apps & Startup > Startup Apps).",
                         count + " mục khởi động Run-key (xem tab Startup).");
                 }
                 case "power_high_performance":

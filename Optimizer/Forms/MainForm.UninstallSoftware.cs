@@ -14,8 +14,10 @@ namespace Optimizer {
     /// publisher, installed date, size, version, purpose/type and
     /// source. Layout is a docked TableLayoutPanel with auto-height
     /// toolbar/footer rows so buttons are never clipped or overlapped
-    /// at any DPI. The tab page keeps its internal name modernAppsTab
-    /// so navigation order and saved state do not change.
+    /// at any DPI. The host page keeps its internal name modernAppsTab
+    /// (displayed as "Apps & Startup") so navigation order and saved
+    /// state do not change; this root panel becomes its "Installed
+    /// Apps" subtab (see MainForm.AppsStartup.cs).
     /// </summary>
     public partial class MainForm {
         PanelUi.BufferedListView _softwareList;
@@ -26,6 +28,7 @@ namespace Optimizer {
         int _softwareSortColumn;
         bool _softwareSortAscending = true;
         bool _uninstallSoftwareUiReady;
+        TableLayoutPanel _uninstallSoftwareRoot;
 
         void InitUninstallSoftwareTab()
         {
@@ -135,6 +138,7 @@ namespace Optimizer {
             root.Controls.Add(cardUwp, 0, 2);
             root.Controls.Add(_softwareFooter, 0, 3);
 
+            _uninstallSoftwareRoot = root;
             modernAppsTab.Controls.Clear();
             modernAppsTab.AutoScroll = false;
             modernAppsTab.Controls.Add(root);
