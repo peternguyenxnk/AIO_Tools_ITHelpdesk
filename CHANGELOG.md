@@ -19,6 +19,28 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### YARA best-practice sidecar + License Commands clean layout (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_yara-bestpractice-license-clean_2026-12-19/` local-only, verified (11 top entries, `version.txt` 1.0.3, exclusions checked), never commit; nothing pruned (keep-5, no owner prune list).
+- **YARA comparison/combine (`docs/YARA_BEST_PRACTICE.md`):** async service models `YaraMatch`/`YaraScanResult`/`YaraScanOptions` + `ScanPathAsync`/`ScanTargetsAsync` (CancellationToken, hard timeout, bounded clean kill); flags `-w -N -p 2 -z`, `-r` recursive directory, `-a 20` single-path default (multi-target keeps operator timeout, min 20, because `-a` aborts the whole directory scan); UTF-8 stdout/stderr; paths-with-spaces parsing kept; engine/rules/target validated before spawn; match never auto-deletes/quarantines. Forge packs, manual quarantine, grey/amber/green/red verdict, scheduled scan and Scan Targets layout preserved.
+- **Baseline rules:** `rules/windows_baseline.yar` — 5 low-false-positive rules (PE injection imports, PE RWX section, PE/script encoded PowerShell, LOLBin download combos), `uint16(0) == 0x5A4D` + filesize caps + meta; csproj copies baseline + template to output `rules\` (`PreserveNewest`). Smoke checklist: missing engine / clean folder / harmless match / cancel / timeout.
+- **License Commands clean layout:** short intro (detail in hover), grouped "Command values" inputs, section headers with counts, compact cards — title + [Copy] + [Details] + Verified/Conditional + risk badges, one-line muted purpose, selectable read-only command, full Purpose/When/Result/Admin/Risk/Undo collapsible (hidden by default) and on hover. No all-red body text. 24 commands, ProductKey/KMSHost/Port/Last5 substitution, copy-only and invalid-disables-Copy preserved; `PanelUi.AuditGeometry` `License.Commands` logged.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 189 files exit 0; i18n EN/VN 678/678 exact keys; nav 26 unchanged; Overview untouched. Windows/CI not yet proven.
+
+### YARA Scan Targets layout (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_yara-scan-targets_2026-12-19/` local-only, verified exclusions (no `01_OriginalSourceCode`, no `config.js`), never commit; nothing pruned.
+- **Root cause:** Scan Targets root allocated fixed 80px to the target area and fixed 104px to log/status while wrapping toolbars/verdict text needed more height at DPI, so buttons wrapped under the next row and status clipped; options, Scan and Cancel were crammed in one bar and quick targets were unequal subtle buttons.
+- **Fix (layout/highlight only; scan logic/handlers unchanged, Overview untouched):** measured AutoSize section cards — 1 Target path (path + Browse Folder/File, segmented equal-width Downloads/Temp/Startup folders/Refresh Processes), 2 Scan options (recursive/timeout/skip grouped label+input, primary Scan Selected Target + Cancel, Status & verdict row + log), 3 Running processes filling remaining height. Padding 20, title 18 / section 13 / label+button 10 / description 9 muted, accent only on primary Scan, responsive wrap, single-language EN/VN labels with hover explanations, `PanelUi.AuditGeometry` log (`Yara.ScanTargets`, issues count) on resize. Downloads/Temp hover catalog corrected: they scan immediately.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 189 files exit 0; i18n EN/VN 675/675 exact keys (recounted; no i18n files changed); nav 26. Windows/CI not yet proven — screenshot-gate EN/VN × light/dark × DPI 100/150/200, check `[Geometry]`/yara geometry log issues=0.
+
+### Restore point creation diagnostics (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_restore-point-diagnostics_2026-12-19/` local-only, verified exclusions, never commit; nothing pruned.
+- **Root cause:** creation used WMI `SystemRestore.CreateRestorePoint` but swallowed the real state/result behind a generic System Protection message; no preflight for admin, protection/shadow storage, Group Policy `DisableSR`/`DisableConfig`, VSS/swprv services, free space, or `SystemRestorePointCreationFrequency`.
+- **Fix:** new `RestorePointHelper` preflight reads real admin/protection/policy/service/disk/shadow-storage/latest-point state; detailed Win32 return-code/HRESULT reason + next step; creation verified only by a sequence number absent before the call (24-hour skip reported honestly). Restore & Undo tab gains diagnostics, Enable System Protection with confirmation + 5/10/15/20% allocation (increase only, never disable/shrink), retry after enable, and Open System Protection Settings. CIS/Playbook paths reuse the same helper.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 189 files exit 0; i18n 678/678; nav 26; Overview untouched. Windows/CI not yet proven.
+
 ### License copy button + Fonts preview + layout guard (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_license-copybtn-fonts-layout_2026-12-19/` local-only, verified exclusions, never commit.

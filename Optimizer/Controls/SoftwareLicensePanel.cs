@@ -77,6 +77,8 @@ namespace Optimizer {
             public LicenseAdminHelper.CommandDef Def;
             public Panel Card;
             public FluentButton CopyButton;
+            public FluentButton DetailsButton;
+            public Label Detail;
             public TextBox CommandBox;
             public Label Reason;
         }
@@ -732,11 +734,12 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 5,
                 Margin = new Padding(0),
                 Padding = new Padding(Draw.SI(20), Draw.SI(12), Draw.SI(20), Draw.SI(12))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -746,24 +749,15 @@ namespace Optimizer {
             // available width on resize, so EN/VN text is measured,
             // never squeezed into a fixed-height row.
             _commandIntro = Explain(L(
-                "COPY-ONLY: press the [Copy] button beside a command title to copy the " +
-                "exact command shown in its box. This app never runs it and never opens " +
-                "CMD/PowerShell for you - paste it into your own elevated CMD " +
-                "(Windows/Office rows) or PowerShell (PowerShell rows) and press Enter " +
-                "yourself. Values in the fields below are validated and substituted live " +
-                "into the command box; a missing/invalid value disables Copy and shows " +
-                "why. A command box containing your product key shows it on screen - " +
-                "the key field is cleared after copying; clear the clipboard after use. " +
-                "KMS host is only your organization server that you type - never a public KMS.",
-                "CHỈ SAO CHÉP: bấm nút [Sao chép] cạnh tiêu đề lệnh để sao chép đúng lệnh " +
-                "hiển thị trong ô của nó. Ứng dụng này không bao giờ chạy lệnh và không tự " +
-                "mở CMD/PowerShell - bạn dán vào CMD nâng quyền (dòng Windows/Office) hoặc " +
-                "PowerShell (dòng PowerShell) của mình rồi tự nhấn Enter. Giá trị trong các " +
-                "ô bên dưới được kiểm tra và thay trực tiếp vào ô lệnh; giá trị thiếu/sai sẽ " +
-                "vô hiệu hóa nút Sao chép và hiển thị lý do. Ô lệnh chứa khóa sản phẩm sẽ " +
-                "hiển thị khóa trên màn hình - ô khóa được xóa sau khi sao chép; hãy xóa " +
-                "clipboard sau khi dùng. Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập " +
-                "- không bao giờ dùng KMS công cộng."));
+                "COPY-ONLY: [Copy] copies the exact command in its box - this app never runs it. " +
+                "Paste it into your own CMD/PowerShell (elevated when the card says Admin) and press Enter yourself. " +
+                "Hover any card, or press Details, for purpose / when / result / risk / undo.",
+                "CHỈ SAO CHÉP: [Sao chép] sao chép đúng lệnh trong ô - ứng dụng không bao giờ chạy lệnh. " +
+                "Bạn dán vào CMD/PowerShell của mình (nâng quyền khi thẻ ghi Admin) rồi tự nhấn Enter. " +
+                "Di chuột lên thẻ hoặc bấm Chi tiết để xem mục đích / khi dùng / kết quả / rủi ro / hoàn tác."));
+            Hover(_commandIntro,
+                "Values below are validated and substituted live; a missing/invalid value disables Copy and shows why. A command containing your product key shows it on screen - the key field is cleared after copying; clear the clipboard after use. KMS host is only your organization server that you type - never a public KMS.",
+                "Giá trị bên dưới được kiểm tra và thay trực tiếp; thiếu/sai sẽ vô hiệu hóa Sao chép và hiển thị lý do. Lệnh chứa khóa sẽ hiển thị khóa trên màn hình - ô khóa được xóa sau khi sao chép; hãy xóa clipboard sau khi dùng. Máy chủ KMS chỉ là máy chủ tổ chức bạn tự nhập - không bao giờ dùng KMS công cộng.");
             _commandIntro.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             _commandIntro.AutoSize = true;
             root.Controls.Add(_commandIntro, 0, 0);
@@ -811,7 +805,16 @@ namespace Optimizer {
             foreach (TextBox field in new[]
                 { _keyInput, _kmsHostInput, _kmsPortInput, _officeLast5Input })
                 field.TextChanged += (s, e) => RefreshCommandRows();
-            root.Controls.Add(inputs, 0, 1);
+            Label inputsHeading = PanelUi.Label(
+                L("Command values (validated, substituted live)",
+                  "Giá trị lệnh (kiểm tra, thay trực tiếp)"),
+                Typography.SectionPt, Typography.Weight.Semibold, false);
+            inputsHeading.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            inputsHeading.AutoSize = true;
+            inputsHeading.Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(2));
+            _commandHeaders.Add(inputsHeading);
+            root.Controls.Add(inputsHeading, 0, 1);
+            root.Controls.Add(inputs, 0, 2);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton refreshBtn = PanelUi.Button(
@@ -823,7 +826,7 @@ namespace Optimizer {
             _osppStatus = PanelUi.Label(OsppStatusText(), Typography.DescPt,
                 Typography.Weight.Regular, true);
             bar.Controls.AddRange(new Control[] { refreshBtn, _osppStatus });
-            root.Controls.Add(bar, 0, 2);
+            root.Controls.Add(bar, 0, 3);
 
             // Vertical scroll only; right inset keeps cards clear
             // of the scrollbar so nothing is covered/clipped.
@@ -855,7 +858,7 @@ namespace Optimizer {
                     w - _commandRowsHost.Padding.Horizontal - Draw.SI(24)));
                 LogCommandGeometry("resize");
             };
-            root.Controls.Add(scroll, 0, 3);
+            root.Controls.Add(scroll, 0, 4);
 
             BuildCommandRows();
             page.Controls.Add(root);
@@ -921,12 +924,17 @@ namespace Optimizer {
                 if (groupKey != currentGroup)
                 {
                     currentGroup = groupKey;
+                    int groupCount = 0;
+                    foreach (LicenseAdminHelper.CommandDef item2 in catalog)
+                        if (item2.Group == def.Group &&
+                            item2.Category == def.Category) groupCount++;
                     Label header = PanelUi.Label(
-                        GroupHeaderText(def.Group, def.Category),
+                        GroupHeaderText(def.Group, def.Category) +
+                        "  ·  " + groupCount,
                         Typography.SectionPt, Typography.Weight.Semibold, false);
                     header.Anchor = AnchorStyles.Top | AnchorStyles.Left;
                     header.AutoSize = true;
-                    header.Margin = new Padding(0, Draw.SI(10), 0, Draw.SI(4));
+                    header.Margin = new Padding(0, Draw.SI(14), 0, Draw.SI(6));
                     _commandHeaders.Add(header);
                     AddCommandRow(header, row++);
                     if (def.Group == "Office" && def.Category == "Check" &&
@@ -981,7 +989,12 @@ namespace Optimizer {
                 foreach (CommandRowUi ui in _commandRows)
                     if (ui.CopyButton != null && ui.CopyButton.Enabled)
                         copyEnabled++;
+                int geometryIssues = _commandRowsHost != null &&
+                    _commandRowsHost.Width > 0
+                    ? PanelUi.AuditGeometry(_commandRowsHost,
+                        "License.Commands") : -1;
                 AppLog.Info("license", "command geometry " + stage +
+                    " geometryIssues=" + geometryIssues +
                     " rows=" + _commandRowCount +
                     " host=" + (_commandRowsHost == null ? "null"
                         : _commandRowsHost.Width + "x" + _commandRowsHost.Height) +
@@ -1026,6 +1039,33 @@ namespace Optimizer {
             return text;
         }
 
+        static string OneLinePurpose(LicenseAdminHelper.CommandDef def)
+        {
+            string text = (L(def.DescEn, def.DescVn) ?? string.Empty)
+                .Replace("\r", " ").Replace("\n", " ").Trim();
+            int dot = text.IndexOf(". ", StringComparison.Ordinal);
+            if (dot > 40) text = text.Substring(0, dot + 1);
+            if (text.Length > 160)
+                text = text.Substring(0, 157).TrimEnd() + "…";
+            return text;
+        }
+
+        void ToggleCommandDetail(CommandRowUi ui)
+        {
+            if (ui == null || ui.Detail == null) return;
+            ui.Detail.Visible = !ui.Detail.Visible;
+            if (ui.DetailsButton != null)
+                ui.DetailsButton.Text = ui.Detail.Visible
+                    ? L("Hide", "Ẩn") : L("Details", "Chi tiết");
+            if (ui.Card != null) ui.Card.PerformLayout();
+            if (_commandRowsHost != null)
+            {
+                _commandRowsHost.PerformLayout();
+                LogCommandGeometry(ui.Detail.Visible
+                    ? "detail-open" : "detail-close");
+            }
+        }
+
         Control BuildCommandRow(LicenseAdminHelper.CommandDef def)
         {
             string nameText = L(def.NameEn, def.NameVn);
@@ -1034,8 +1074,8 @@ namespace Optimizer {
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(0, 0, 0, Draw.SI(8)),
-                Padding = new Padding(Draw.SI(12), Draw.SI(10), Draw.SI(12), Draw.SI(10)),
+                Margin = new Padding(0, 0, 0, Draw.SI(6)),
+                Padding = new Padding(Draw.SI(12), Draw.SI(8), Draw.SI(12), Draw.SI(8)),
                 AccessibleName = nameText
             };
             TableLayoutPanel grid = new TableLayoutPanel
@@ -1043,8 +1083,8 @@ namespace Optimizer {
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 4,
-                RowCount = 4,
+                ColumnCount = 5,
+                RowCount = 5,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
             };
@@ -1052,7 +1092,8 @@ namespace Optimizer {
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            for (int i = 0; i < 4; i++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int i = 0; i < 5; i++)
                 grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             // Title + [Copy] beside it + status/risk badges.
@@ -1066,13 +1107,27 @@ namespace Optimizer {
 
             CommandRowUi ui = new CommandRowUi { Def = def, Card = panel };
             FluentButton copyBtn = PanelUi.Button(
-                L("Copy", "Sao chép"), 92, ButtonKind.Primary,
+                L("Copy", "Sao chép"), 92, ButtonKind.Standard,
                 () => OnCopyCommand(ui));
             copyBtn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             copyBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
             copyBtn.AccessibleName = L("Copy command: ", "Sao chép lệnh: ") + nameText;
             ui.CopyButton = copyBtn;
             grid.Controls.Add(copyBtn, 1, 0);
+
+            // Collapsible detail: hidden by default so 24 cards stay
+            // compact; the full Purpose/When/Result/Admin/Risk/Undo
+            // text is one click (or one hover) away, never all-red
+            // body text filling the screen.
+            FluentButton detailsBtn = PanelUi.Button(
+                L("Details", "Chi tiết"), 92, ButtonKind.Subtle,
+                () => ToggleCommandDetail(ui));
+            detailsBtn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            detailsBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
+            detailsBtn.AccessibleName =
+                L("Details: ", "Chi tiết: ") + nameText;
+            ui.DetailsButton = detailsBtn;
+            grid.Controls.Add(detailsBtn, 2, 0);
 
             Label statusBadge = new Label
             {
@@ -1084,7 +1139,7 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(4), Draw.SI(6), Draw.SI(4)),
                 Tag = "status:" + def.Status
             };
-            grid.Controls.Add(statusBadge, 2, 0);
+            grid.Controls.Add(statusBadge, 3, 0);
 
             Label badge = new Label
             {
@@ -1096,17 +1151,27 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4)),
                 Tag = "risk:" + def.Risk
             };
-            grid.Controls.Add(badge, 3, 0);
+            grid.Controls.Add(badge, 4, 0);
 
-            // Detailed description: body text is dark/muted
-            // (TextSecondary via Tag), never red; only the risk
+            // One-line purpose visible; body text is dark/muted
+            // (TextSecondary via Tag), never red - only the risk
             // badge carries the risk color.
-            Label desc = Explain(DetailText(def));
+            Label desc = Explain(OneLinePurpose(def));
             desc.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             desc.AutoSize = true;
+            desc.AutoEllipsis = true;
             desc.Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(6));
             grid.Controls.Add(desc, 0, 1);
-            grid.SetColumnSpan(desc, 4);
+            grid.SetColumnSpan(desc, 5);
+
+            Label detail = Explain(DetailText(def));
+            detail.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            detail.AutoSize = true;
+            detail.Visible = false;
+            detail.Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(6));
+            ui.Detail = detail;
+            grid.Controls.Add(detail, 0, 3);
+            grid.SetColumnSpan(detail, 5);
 
             // Selectable read-only command box with live
             // substitution; the owner can also select + Ctrl+C.
@@ -1123,7 +1188,7 @@ namespace Optimizer {
             };
             ui.CommandBox = commandBox;
             grid.Controls.Add(commandBox, 0, 2);
-            grid.SetColumnSpan(commandBox, 4);
+            grid.SetColumnSpan(commandBox, 5);
 
             // Why Copy is disabled (visible + hover), muted text.
             Label reason = PanelUi.Label(string.Empty, Typography.DescPt,
@@ -1133,15 +1198,17 @@ namespace Optimizer {
             reason.Margin = new Padding(0, 0, 0, Draw.SI(2));
             reason.Visible = false;
             ui.Reason = reason;
-            grid.Controls.Add(reason, 0, 3);
-            grid.SetColumnSpan(reason, 4);
+            grid.Controls.Add(reason, 0, 4);
+            grid.SetColumnSpan(reason, 5);
 
             _riskBadges.Add(badge);
             _statusBadges.Add(statusBadge);
             _commandBodyLabels.Add(desc);
+            _commandBodyLabels.Add(detail);
             _commandBodyLabels.Add(reason);
             _wrapLabels.Add(name);
             _wrapLabels.Add(desc);
+            _wrapLabels.Add(detail);
             _wrapLabels.Add(reason);
             _commandRowPanels.Add(panel);
             _commandRows.Add(ui);

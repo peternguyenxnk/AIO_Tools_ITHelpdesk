@@ -33,6 +33,16 @@ namespace Optimizer {
         PanelUi.BufferedListView _lvProcesses;
         TextBox _scanLog;
         Label _scanStatus;
+        // Scan Targets layout (redesigned 2026-12-19): section cards
+        // recolored after PanelUi.ApplyTheme (which resets every
+        // container to WindowBg), wrapped muted labels whose
+        // MaximumSize follows the card width, and a geometry-audit
+        // size guard so the audit runs once per distinct size.
+        TableLayoutPanel _scanRoot;
+        readonly List<TableLayoutPanel> _scanSections =
+            new List<TableLayoutPanel>();
+        readonly List<Label> _scanWrapLabels = new List<Label>();
+        Size _scanGeometrySize = Size.Empty;
 
         // Rules & engine tab
         TextBox _enginePathBox;
@@ -183,7 +193,9 @@ namespace Optimizer {
         void WrapStatusLabels()
         {
             int width = Math.Max(Draw.SI(200), ClientSize.Width - Padding.Horizontal - Draw.SI(16));
-            foreach (Label label in new[] { _scanStatus, _findingsStatus, _scheduleStatus })
+            // _scanStatus lives in a section card: WrapScanLabels caps
+            // it to the card content width, not the whole panel width.
+            foreach (Label label in new[] { _findingsStatus, _scheduleStatus })
             {
                 if (label != null && label.MaximumSize.Width != width)
                     label.MaximumSize = new Size(width, 0);
@@ -206,84 +218,419 @@ namespace Optimizer {
 
         TabPage BuildScanTab()
         {
-            TabPage page = new TabPage("1 · Scan Targets");
-            TableLayoutPanel root = PanelUi.Rows(74, 80, 38, 0, 104);
+            TabPage page = new TabPage(L("1 · Scan Targets", "1 · Mục tiêu quét"));
+            // Root cause of the messy screenshot: the old root gave the
+            // target area a fixed 80px row and the log/status a fixed
+            // 104px row, while the wrapping toolbars inside them needed
+            // more height at DPI / with long text, so buttons wrapped
+            // under the next row and the verdict text clipped. Every
+            // row below is AutoSize (measured) except the process list,
+            // which takes the remaining height; nothing is allocated a
+            // fixed text/button height. Standard padding 20, section
+            // 13pt, label/button 10pt, description 9pt muted; only the
+            // primary Scan button carries the accent colour.
+            TableLayoutPanel root = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4,
+                Margin = new Padding(0),
+                Padding = new Padding(Draw.SI(20), Draw.SI(12), Draw.SI(20), Draw.SI(12)),
+                AccessibleName = L("YARA scan targets", "Mục tiêu quét YARA")
+            };
+            _scanRoot = root;
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // header
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // target + quick
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // options + scan + status
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // processes
             root.Controls.Add(PanelUi.Header(
-                "SECURITY / THREAT TRIAGE",
-                "YARA Malware & IOC Scanner",
-                "Scan a suspicious folder, Downloads/Temp, Startup items or a running process with your rules\\*.yar rule pack."), 0, 0);
+                L("SECURITY / THREAT TRIAGE", "BẢO MẬT / PHÂN LOẠI MỐI ĐE DỌA"),
+                L("YARA Malware & IOC Scanner", "Quét mã độc & IOC bằng YARA"),
+                L("Scan a suspicious folder, Downloads/Temp, Startup items or a running process with your rules\\*.yar rule pack.",
+                  "Quét thư mục đáng ngờ, Downloads/Temp, mục Startup hoặc tiến trình đang chạy bằng gói quy tắc rules\\*.yar của bạn."),
+                ModuleKind.Security), 0, 0);
 
-            TableLayoutPanel targetArea = PanelUi.Rows(38, 38);
-            FlowLayoutPanel pathBar = PanelUi.Toolbar();
+            // ---- Section 1: target path + quick targets ----
+            TableLayoutPanel targetSection = ScanSection("YaraTargetSection",
+                L("1 · Target path", "1 · Đường dẫn mục tiêu"),
+                L("Type or browse to one folder/file, then press Scan Selected Target below. Quick targets start scanning immediately.",
+                  "Gõ hoặc duyệt tới một thư mục/tệp, rồi bấm Quét mục tiêu đã chọn ở dưới. Mục tiêu nhanh bắt đầu quét ngay."),
+                2);
+            TableLayoutPanel pathGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, Draw.SI(8)),
+                Padding = new Padding(0)
+            };
+            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            pathGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            pathGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Label pathLabel = PanelUi.Label(
+                L("Folder / file", "Thư mục / tệp"),
+                Typography.LabelPt, Typography.Weight.Semibold, false);
+            pathLabel.Margin = new Padding(0, Draw.SI(8), Draw.SI(10), 0);
             _targetPathBox = new TextBox
             {
-                Width = Draw.SI(430),
-                Font = Typography.GetMono(9f, FontStyle.Regular),
-                Margin = new Padding(0, Draw.SI(3), Draw.SI(8), Draw.SI(4))
+                Name = "YaraTargetPath",
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                MinimumSize = new Size(Draw.SI(160), 0),
+                Font = Typography.GetMono(Typography.LabelPt, FontStyle.Regular),
+                Margin = new Padding(0, Draw.SI(3), Draw.SI(8), 0),
+                AccessibleName = L("Target folder or file path",
+                                   "Đường dẫn thư mục hoặc tệp mục tiêu")
             };
-            pathBar.Controls.AddRange(new Control[]
-            {
-                PanelUi.Label("Folder / file", 9.5f, Typography.Weight.Regular, true),
-                _targetPathBox,
-                PanelUi.Button("Browse Folder…", 130, ButtonKind.Standard, BrowseTargetFolder),
-                PanelUi.Button("Browse File…", 115, ButtonKind.Standard, BrowseTargetFile)
-            });
-            targetArea.Controls.Add(pathBar, 0, 0);
+            TipL(_targetPathBox,
+                "What it is: the folder or file Scan Selected Target will scan.\nCaution: a match is an indicator to investigate, not proof of malware.",
+                "Là gì: thư mục hoặc tệp mà Quét mục tiêu đã chọn sẽ quét.\nLưu ý: khớp là dấu hiệu cần điều tra, không phải bằng chứng mã độc.");
+            FluentButton browseFolderBtn = PanelUi.Button(
+                L("Browse Folder…", "Chọn thư mục…"), 140,
+                ButtonKind.Standard, BrowseTargetFolder);
+            browseFolderBtn.Name = "YaraBrowseFolder";
+            browseFolderBtn.Margin = new Padding(0, 0, Draw.SI(8), 0);
+            TipL(browseFolderBtn,
+                "What it does: opens a folder picker and fills the target path.\nClick: nothing is scanned until you press Scan Selected Target.",
+                "Là gì: mở hộp chọn thư mục và điền đường dẫn mục tiêu.\nKhi bấm: chưa quét gì đến khi bạn bấm Quét mục tiêu đã chọn.");
+            FluentButton browseFileBtn = PanelUi.Button(
+                L("Browse File…", "Chọn tệp…"), 125,
+                ButtonKind.Standard, BrowseTargetFile);
+            browseFileBtn.Name = "YaraBrowseFile";
+            browseFileBtn.Margin = new Padding(0);
+            TipL(browseFileBtn,
+                "What it does: opens a file picker and fills the target path.\nClick: nothing is scanned until you press Scan Selected Target.",
+                "Là gì: mở hộp chọn tệp và điền đường dẫn mục tiêu.\nKhi bấm: chưa quét gì đến khi bạn bấm Quét mục tiêu đã chọn.");
+            pathGrid.Controls.Add(pathLabel, 0, 0);
+            pathGrid.Controls.Add(_targetPathBox, 1, 0);
+            pathGrid.Controls.Add(browseFolderBtn, 2, 0);
+            pathGrid.Controls.Add(browseFileBtn, 3, 0);
+            targetSection.Controls.Add(pathGrid, 0, 2);
 
-            FlowLayoutPanel presetBar = PanelUi.Toolbar();
-            presetBar.Controls.AddRange(new Control[]
+            // Segmented quick targets: equal-width neutral buttons in a
+            // wrapping row (never accent/red; only Scan is primary).
+            FlowLayoutPanel quickBar = PanelUi.Toolbar();
+            quickBar.Name = "YaraQuickTargets";
+            quickBar.Margin = new Padding(0);
+            quickBar.Padding = new Padding(0);
+            Label quickLabel = PanelUi.Label(
+                L("Quick targets", "Mục tiêu nhanh"),
+                Typography.LabelPt, Typography.Weight.Semibold, false);
+            quickLabel.Margin = new Padding(0, Draw.SI(8), Draw.SI(12), Draw.SI(4));
+            // Quick targets scan immediately (like Startup folders
+            // already did). Only filling the path box left the
+            // status grey and looked like the button did nothing.
+            FluentButton downloadsBtn = SegmentButton("YaraQuickDownloads",
+                "Downloads",
+                () => { SetTarget(YaraScannerHelper.DownloadsFolder); ScanSelectedTarget(); });
+            TipL(downloadsBtn,
+                "What it does: fills the target path with your Downloads folder and scans it immediately.\nCaution: a match is an indicator to investigate, not proof of malware.",
+                "Là gì: điền thư mục Downloads vào đường dẫn mục tiêu và quét ngay.\nLưu ý: khớp là dấu hiệu cần điều tra, không phải bằng chứng mã độc.");
+            FluentButton tempBtn = SegmentButton("YaraQuickTemp", "Temp",
+                () => { SetTarget(Path.GetTempPath()); ScanSelectedTarget(); });
+            TipL(tempBtn,
+                "What it does: fills the target path with the Windows Temp folder and scans it immediately.\nCaution: a match is an indicator to investigate, not proof of malware.",
+                "Là gì: điền thư mục Temp của Windows vào đường dẫn mục tiêu và quét ngay.\nLưu ý: khớp là dấu hiệu cần điều tra, không phải bằng chứng mã độc.");
+            FluentButton startupBtn = SegmentButton("YaraQuickStartup",
+                L("Startup folders", "Thư mục Startup"), ScanStartup);
+            TipL(startupBtn,
+                "What it does: immediately scans the folders whose programs auto-run at logon.\nCaution: a match is an indicator to investigate, not proof of malware.",
+                "Là gì: quét ngay các thư mục chương trình tự chạy khi đăng nhập.\nLưu ý: khớp là dấu hiệu cần điều tra, không phải bằng chứng mã độc.");
+            FluentButton refreshBtn = SegmentButton("YaraRefreshProcesses",
+                L("Refresh Processes", "Làm mới tiến trình"), RefreshProcesses);
+            TipL(refreshBtn,
+                "What it does: reloads the running-process list below.\nClick: nothing is scanned; double-click a process row to scan it.",
+                "Là gì: tải lại danh sách tiến trình đang chạy ở dưới.\nKhi bấm: không quét gì; bấm đúp một dòng tiến trình để quét.");
+            quickBar.Controls.AddRange(new Control[]
             {
-                PanelUi.Label("Quick targets", 9.5f, Typography.Weight.Regular, true),
-                // Quick targets scan immediately (like Startup folders
-                // already did). Only filling the path box left the
-                // status grey and looked like the button did nothing.
-                PanelUi.Button("Downloads", 105, ButtonKind.Subtle,
-                    () => { SetTarget(YaraScannerHelper.DownloadsFolder); ScanSelectedTarget(); }),
-                PanelUi.Button("Temp", 80, ButtonKind.Subtle,
-                    () => { SetTarget(Path.GetTempPath()); ScanSelectedTarget(); }),
-                PanelUi.Button("Startup folders", 135, ButtonKind.Subtle, ScanStartup),
-                PanelUi.Button("Refresh Processes", 150, ButtonKind.Subtle, RefreshProcesses)
+                quickLabel, downloadsBtn, tempBtn, startupBtn, refreshBtn
             });
-            targetArea.Controls.Add(presetBar, 0, 1);
-            root.Controls.Add(targetArea, 0, 1);
+            targetSection.Controls.Add(quickBar, 0, 3);
+            root.Controls.Add(targetSection, 0, 1);
 
+            // ---- Section 2: options + primary action + status/verdict ----
+            TableLayoutPanel scanSection = ScanSection("YaraScanSection",
+                L("2 · Scan options", "2 · Tùy chọn quét"),
+                L("Options apply to folder/file, quick-target and Startup scans. A process scan checks that process memory.",
+                  "Tùy chọn áp dụng cho quét thư mục/tệp, mục tiêu nhanh và Startup. Quét tiến trình kiểm tra bộ nhớ của tiến trình đó."),
+                4);
             FlowLayoutPanel optionsBar = PanelUi.Toolbar();
-            _recursiveChk = PanelUi.Check("Recursive (include subfolders)", true);
-            _timeoutNum = MakeNumeric(10, 3600, 300);
+            optionsBar.Name = "YaraScanOptions";
+            optionsBar.Margin = new Padding(0, 0, 0, Draw.SI(6));
+            optionsBar.Padding = new Padding(0);
+            _recursiveChk = PanelUi.Check(
+                L("Recursive (include subfolders)", "Quét thư mục con (đệ quy)"), true);
+            _recursiveChk.Name = "YaraRecursive";
+            _recursiveChk.Margin = new Padding(0, Draw.SI(7), Draw.SI(18), Draw.SI(4));
+            TipL(_recursiveChk,
+                "What it does: when ticked (default), a folder scan also checks every subfolder.\nCaution: unticking is faster but can miss files in subfolders.",
+                "Là gì: khi được tick (mặc định), quét thư mục kiểm tra cả mọi thư mục con.\nLưu ý: bỏ tick nhanh hơn nhưng có thể sót tệp trong thư mục con.");
+            _timeoutNum = MakeNumeric(20, 3600, 300);
+            _timeoutNum.Name = "YaraTimeoutSeconds";
+            _timeoutNum.AccessibleName = L("Timeout in seconds", "Thời gian chờ tính bằng giây");
+            TipL(_timeoutNum,
+                "What it is: engine timeout (-a) in seconds for each target, minimum 20. A single-path scan defaults to -a 20; folder scans default to 300 because -a aborts the whole directory scan. After it, the engine is killed cleanly and the verdict is Incomplete.",
+                "Là gì: thời gian chờ engine (-a) theo giây cho mỗi mục tiêu, tối thiểu 20. Quét một đường dẫn mặc định -a 20; quét thư mục mặc định 300 vì -a hủy toàn bộ lần quét thư mục. Sau đó engine bị dừng sạch và kết luận là Chưa hoàn tất.");
             _maxSizeNum = MakeNumeric(1, 2048, 256);
-            _scanBtn = PanelUi.Button("Scan Selected Target", 175, ButtonKind.Primary, ScanSelectedTarget);
-            _cancelBtn = PanelUi.Button("Cancel", 85, ButtonKind.Standard, CancelScan);
-            _cancelBtn.Enabled = false;
+            _maxSizeNum.Name = "YaraSkipFilesMb";
+            _maxSizeNum.AccessibleName = L("Skip files larger than megabytes",
+                                           "Bỏ qua tệp lớn hơn số megabyte");
+            TipL(_maxSizeNum,
+                "What it is: files larger than this size are skipped and reported as notes, never silently treated as clean.",
+                "Là gì: tệp lớn hơn kích thước này bị bỏ qua và được báo thành ghi chú, không bao giờ âm thầm coi là sạch.");
             optionsBar.Controls.AddRange(new Control[]
             {
                 _recursiveChk,
-                PanelUi.Label("Timeout (s)", 9.5f, Typography.Weight.Regular, true), _timeoutNum,
-                PanelUi.Label("Skip files > MB", 9.5f, Typography.Weight.Regular, true), _maxSizeNum,
-                _scanBtn, _cancelBtn
+                OptionGroup(L("Timeout (seconds)", "Thời gian chờ (giây)"), _timeoutNum),
+                OptionGroup(L("Skip files larger than (MB)", "Bỏ qua tệp lớn hơn (MB)"), _maxSizeNum)
             });
-            root.Controls.Add(optionsBar, 0, 2);
+            scanSection.Controls.Add(optionsBar, 0, 2);
 
-            _lvProcesses = PanelUi.ListView(
-                new[] { "PID", "Process", L("Status", "Trạng thái"), "Working Set",
-                        "Executable Path", L("Recommended Action", "Hành động đề xuất") },
-                new[] { 70, 170, 190, 110, 380, 340 });
-            _lvProcesses.DoubleClick += (s, e) => ScanSelectedProcess();
-            root.Controls.Add(_lvProcesses, 0, 3);
+            FlowLayoutPanel actionBar = PanelUi.Toolbar();
+            actionBar.Name = "YaraScanActions";
+            actionBar.Margin = new Padding(0, 0, 0, Draw.SI(6));
+            actionBar.Padding = new Padding(0);
+            _scanBtn = PanelUi.Button(
+                L("Scan Selected Target", "Quét mục tiêu đã chọn"), 220,
+                ButtonKind.Primary, ScanSelectedTarget);
+            _scanBtn.Name = "YaraScanSelectedTarget";
+            _scanBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
+            TipL(_scanBtn,
+                "What it does: scans the target path above with every ticked rule.\nCaution: no match means no rule matched, not a guarantee of safety.",
+                "Là gì: quét đường dẫn mục tiêu ở trên bằng mọi quy tắc được tick.\nLưu ý: không khớp nghĩa là không quy tắc nào khớp, không đảm bảo an toàn tuyệt đối.");
+            _cancelBtn = PanelUi.Button(
+                L("Cancel", "Hủy"), 110, ButtonKind.Standard, CancelScan);
+            _cancelBtn.Name = "YaraCancelScan";
+            _cancelBtn.Margin = new Padding(0, 0, Draw.SI(12), Draw.SI(4));
+            _cancelBtn.Enabled = false;
+            TipL(_cancelBtn,
+                "What it does: stops the running scan.\nCaution: a cancelled scan verdict is Incomplete, never clean.",
+                "Là gì: dừng lần quét đang chạy.\nLưu ý: kết luận của lần quét bị hủy là Chưa hoàn tất, không bao giờ là sạch.");
+            Label actionHint = PanelUi.Label(
+                L("Quick targets and double-clicking a process also start a scan.",
+                  "Mục tiêu nhanh và bấm đúp một tiến trình cũng bắt đầu quét."),
+                Typography.DescPt, Typography.Weight.Regular, true);
+            actionHint.Margin = new Padding(0, Draw.SI(9), 0, Draw.SI(4));
+            _scanWrapLabels.Add(actionHint);
+            actionBar.Controls.AddRange(new Control[]
+            {
+                _scanBtn, _cancelBtn, actionHint
+            });
+            scanSection.Controls.Add(actionBar, 0, 3);
 
-            TableLayoutPanel logArea = PanelUi.Rows(76, 28);
-            _scanLog = PanelUi.LogBox(
-                "Select a folder/file above, or double-click a running process to scan its memory. " +
-                "A YARA match is an indicator for investigation, not proof of compromise.");
+            // Status / verdict: its own measured row, coloured by the
+            // honest verdict model (grey/amber/green/red), then the log.
+            TableLayoutPanel statusGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, Draw.SI(4)),
+                Padding = new Padding(0)
+            };
+            statusGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            statusGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            statusGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Label statusTitle = PanelUi.Label(
+                L("Status & verdict", "Trạng thái & kết luận"),
+                Typography.LabelPt, Typography.Weight.Semibold, false);
+            statusTitle.Margin = new Padding(0, Draw.SI(2), Draw.SI(10), 0);
             _scanStatus = PanelUi.Label(
                 StatusNotScanned + L(" \u2014 ready. Choose a target and press Scan Selected Target, a quick target, or double-click a process.",
-                                     " \u2014 sẵn sàng. Chọn mục tiêu và bấm Scan Selected Target, mục tiêu nhanh, hoặc bấm đúp một tiến trình."),
-                9.5f, Typography.Weight.Semibold, false);
-            logArea.Controls.Add(_scanLog, 0, 0);
-            logArea.Controls.Add(_scanStatus, 0, 1);
-            root.Controls.Add(logArea, 0, 4);
+                                     " \u2014 sẵn sàng. Chọn mục tiêu và bấm Quét mục tiêu đã chọn, mục tiêu nhanh, hoặc bấm đúp một tiến trình."),
+                Typography.LabelPt, Typography.Weight.Semibold, false);
+            _scanStatus.Name = "YaraScanStatus";
+            _scanStatus.Margin = new Padding(0, Draw.SI(2), 0, 0);
+            _scanWrapLabels.Add(_scanStatus);
+            statusGrid.Controls.Add(statusTitle, 0, 0);
+            statusGrid.Controls.Add(_scanStatus, 1, 0);
+            scanSection.Controls.Add(statusGrid, 0, 4);
 
+            _scanLog = PanelUi.LogBox(L(
+                "Select a folder/file above, or double-click a running process to scan its memory. " +
+                "Green means a completed scan with no match; amber means incomplete; red means a match to investigate. " +
+                "A YARA match is an indicator for investigation, not proof of compromise.",
+                "Chọn thư mục/tệp ở trên, hoặc bấm đúp một tiến trình đang chạy để quét bộ nhớ của nó. " +
+                "Xanh lá nghĩa là quét hoàn tất và không khớp; vàng nghĩa là chưa hoàn tất; đỏ nghĩa là có khớp cần điều tra. " +
+                "Khớp YARA là dấu hiệu để điều tra, không phải bằng chứng đã bị xâm nhập."));
+            _scanLog.Name = "YaraScanLog";
+            _scanLog.Dock = DockStyle.None;
+            _scanLog.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _scanLog.Height = Draw.SI(48);
+            _scanLog.Margin = new Padding(0);
+            scanSection.Controls.Add(_scanLog, 0, 5);
+            root.Controls.Add(scanSection, 0, 2);
+
+            // ---- Section 3: running processes (fills remaining height) ----
+            TableLayoutPanel processSection = ScanSection("YaraProcessSection",
+                L("3 · Running processes", "3 · Tiến trình đang chạy"),
+                L("Double-click a process to scan its memory. Status is per process and only green after that process completed a scan with no match.",
+                  "Bấm đúp một tiến trình để quét bộ nhớ của nó. Trạng thái theo từng tiến trình và chỉ xanh lá sau khi tiến trình đó quét hoàn tất mà không khớp."),
+                1);
+            processSection.RowStyles[2] = new RowStyle(SizeType.Percent, 100f);
+            processSection.Margin = new Padding(0);
+            _lvProcesses = PanelUi.ListView(
+                new[] { "PID", L("Process", "Tiến trình"), L("Status", "Trạng thái"),
+                        L("Working Set", "Bộ nhớ làm việc"),
+                        L("Executable Path", "Đường dẫn tệp chạy"),
+                        L("Recommended Action", "Hành động đề xuất") },
+                new[] { 70, 170, 190, 110, 380, 340 });
+            _lvProcesses.Name = "YaraProcessList";
+            _lvProcesses.MinimumSize = new Size(0, Draw.SI(140));
+            _lvProcesses.Margin = new Padding(0);
+            _lvProcesses.DoubleClick += (s, e) => ScanSelectedProcess();
+            TipL(_lvProcesses,
+                "What it does: lists running processes with their own YARA status.\nClick: double-click a row to scan that process memory after confirmation.",
+                "Là gì: liệt kê tiến trình đang chạy kèm trạng thái YARA riêng của từng tiến trình.\nKhi bấm: bấm đúp một dòng để quét bộ nhớ tiến trình đó sau khi xác nhận.");
+            processSection.Controls.Add(_lvProcesses, 0, 2);
+            root.Controls.Add(processSection, 0, 3);
+
+            root.Resize += (s, e) =>
+            {
+                WrapScanLabels();
+                AuditScanGeometry();
+            };
             page.Controls.Add(root);
+            WrapScanLabels();
             return page;
+        }
+
+        // One section card: 13pt title + 9pt muted wrapped description
+        // + caller content rows starting at row 2. All rows AutoSize
+        // (measured); the process section swaps its content row to
+        // Percent so the list fills the remaining height.
+        TableLayoutPanel ScanSection(string name, string title, string desc,
+            int contentRows)
+        {
+            TableLayoutPanel section = new TableLayoutPanel
+            {
+                Name = name,
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2 + contentRows,
+                Margin = new Padding(0, 0, 0, Draw.SI(10)),
+                Padding = new Padding(Draw.SI(16), Draw.SI(10), Draw.SI(16), Draw.SI(10)),
+                BackColor = ThemeManager.Current.Layer1,
+                AccessibleName = title
+            };
+            section.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            for (int i = 0; i < section.RowCount; i++)
+                section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Label titleLabel = PanelUi.Label(title,
+                Typography.SectionPt, Typography.Weight.Semibold, false);
+            titleLabel.Margin = new Padding(0, 0, 0, Draw.SI(2));
+            Label descLabel = PanelUi.Label(desc,
+                Typography.DescPt, Typography.Weight.Regular, true);
+            descLabel.Margin = new Padding(0, 0, 0, Draw.SI(8));
+            _scanWrapLabels.Add(descLabel);
+            section.Controls.Add(titleLabel, 0, 0);
+            section.Controls.Add(descLabel, 0, 1);
+            section.Paint += (s, e) =>
+            {
+                using (Pen pen = new Pen(ThemeManager.Current.Stroke))
+                    e.Graphics.DrawRectangle(pen, 0, 0,
+                        Math.Max(0, section.Width - 1),
+                        Math.Max(0, section.Height - 1));
+            };
+            _scanSections.Add(section);
+            return section;
+        }
+
+        // Equal-width neutral segment; wrapping flow moves whole
+        // segments to the next line instead of clipping text.
+        static FluentButton SegmentButton(string name, string text, Action onClick)
+        {
+            FluentButton button = PanelUi.Button(text, 168,
+                ButtonKind.Standard, onClick);
+            button.Name = name;
+            button.Margin = new Padding(0, 0, Draw.SI(1), Draw.SI(4));
+            return button;
+        }
+
+        // Label + input kept together so a wrapping options row never
+        // splits a label from its numeric box.
+        static TableLayoutPanel OptionGroup(string labelText, Control input)
+        {
+            TableLayoutPanel group = new TableLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0, 0, Draw.SI(18), Draw.SI(4)),
+                Padding = new Padding(0)
+            };
+            group.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            group.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            group.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Label label = PanelUi.Label(labelText,
+                Typography.LabelPt, Typography.Weight.Regular, true);
+            label.Margin = new Padding(0, Draw.SI(7), Draw.SI(8), 0);
+            input.Margin = new Padding(0, Draw.SI(3), 0, 0);
+            group.Controls.Add(label, 0, 0);
+            group.Controls.Add(input, 1, 0);
+            return group;
+        }
+
+        // Cap every wrapped scan label to the section-card content
+        // width so AutoSize rows measure the real wrapped height.
+        void WrapScanLabels()
+        {
+            if (_scanRoot == null) return;
+            int width = _scanRoot.ClientSize.Width - _scanRoot.Padding.Horizontal -
+                Draw.SI(32);
+            if (width < Draw.SI(200)) width = Draw.SI(200);
+            foreach (Label label in _scanWrapLabels)
+            {
+                if (label == null) continue;
+                // The status label shares its row with the
+                // "Status & verdict" title column, so its cap is
+                // narrower than a full-card description label.
+                int cap = label == _scanStatus
+                    ? Math.Max(Draw.SI(200), width - Draw.SI(160)) : width;
+                if (label.MaximumSize.Width != cap)
+                    label.MaximumSize = new Size(cap, 0);
+            }
+        }
+
+        // Log-only geometry guard (PanelUi.AuditGeometry): flags any
+        // child outside its parent, overlapping siblings, or wrapped
+        // text taller than its allocation, once per distinct size.
+        void AuditScanGeometry()
+        {
+            if (_scanRoot == null || _scanRoot.ClientSize.Width <= 0 ||
+                _scanRoot.ClientSize.Height <= 0 ||
+                _scanRoot.ClientSize == _scanGeometrySize)
+                return;
+            _scanGeometrySize = _scanRoot.ClientSize;
+            int issues = PanelUi.AuditGeometry(_scanRoot, "Yara.ScanTargets",
+                line => AppLog.Warn("geometry", line));
+            AppLog.Info("yara", "scan-targets geometry size=" +
+                _scanRoot.ClientSize.Width + "x" + _scanRoot.ClientSize.Height +
+                " sections=" + _scanSections.Count + " issues=" + issues);
+        }
+
+        // PanelUi.ApplyTheme resets containers to WindowBg; restore
+        // the section-card surface (and button parent surfaces) after.
+        void RecolorScanSections(Palette palette)
+        {
+            if (palette == null) return;
+            foreach (TableLayoutPanel section in _scanSections)
+            {
+                RecolorScanContainers(section, palette);
+                section.Invalidate();
+            }
+        }
+
+        static void RecolorScanContainers(Control control, Palette palette)
+        {
+            if (control is TableLayoutPanel || control is FlowLayoutPanel ||
+                control is Panel)
+                control.BackColor = palette.Layer1;
+            foreach (Control child in control.Controls)
+                RecolorScanContainers(child, palette);
         }
 
         // ------------------------------------------------------------------ tab 2: rules & engine
@@ -583,6 +930,12 @@ namespace Optimizer {
             return control;
         }
 
+        // Single-language hover: app language only, never EN+VN side by side.
+        Control TipL(Control control, string en, string vn)
+        {
+            return Tip(control, L(en, vn));
+        }
+
         static NumericUpDown MakeNumeric(int min, int max, int value)
         {
             return new NumericUpDown
@@ -590,9 +943,9 @@ namespace Optimizer {
                 Minimum = min,
                 Maximum = max,
                 Value = value,
-                Width = Draw.SI(76),
-                Font = Typography.Get(9.5f, Typography.Weight.Regular),
-                Margin = new Padding(0, Draw.SI(2), Draw.SI(12), Draw.SI(4))
+                Width = Draw.SI(84),
+                Font = Typography.Get(Typography.LabelPt, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(3), 0, 0)
             };
         }
 
@@ -880,7 +1233,7 @@ namespace Optimizer {
             StartScan(targets, null);
         }
 
-        void StartScan(List<YaraScannerHelper.YaraTarget> targets, List<string> scannedProcessKeys)
+        async void StartScan(List<YaraScannerHelper.YaraTarget> targets, List<string> scannedProcessKeys)
         {
             if (_scanRunning)
             {
@@ -948,14 +1301,19 @@ namespace Optimizer {
             if (processKeys.Count > 0) RefreshProcesses();
             PanelUi.AppendLog(_scanLog, "Scan started with " + rules.Count + " rule file(s): " + targetsText);
 
-            Task.Run(() =>
+            // Async service API: UI stays responsive, Cancel stays
+            // live, and a cancelled scan returns Incomplete instead
+            // of throwing. Matches never auto-delete/quarantine.
             {
                 YaraScannerHelper.ScanResult result;
                 try
                 {
-                    result = YaraScannerHelper.Scan(
-                        engine, rules, targets, recursive, timeout, maxSize, token,
-                        message => PanelUi.AppendLog(_scanLog, message));
+                    YaraScannerHelper.YaraScanResult asyncResult =
+                        await YaraScannerHelper.ScanTargetsAsync(
+                            engine, rules, targets, recursive, timeout,
+                            maxSize, token,
+                            message => PanelUi.AppendLog(_scanLog, message));
+                    result = asyncResult.ToScanResult();
                 }
                 catch (Exception ex)
                 {
@@ -974,9 +1332,8 @@ namespace Optimizer {
                         Errors = new List<string> { "Scan failed: " + ex.Message }
                     };
                 }
-                PanelUi.Ui(this, () =>
                 {
-                    if (IsDisposed) return;
+                    if (IsDisposed) { _scanRunning = false; return; }
                     try
                     {
                         _lastResult = result;
@@ -999,8 +1356,8 @@ namespace Optimizer {
                         _scanBtn.Enabled = true;
                         _cancelBtn.Enabled = false;
                     }
-                });
-            });
+                }
+            }
         }
 
         void CancelScan()
@@ -1037,7 +1394,7 @@ namespace Optimizer {
             ListViewItem item = new ListViewItem(StatusNotScanned);
             item.SubItems.Add(L("No scan yet", "Chưa quét"));
             item.SubItems.Add(L("Choose a target on tab 1 and press Scan Selected Target, or double-click a process.",
-                                "Chọn mục tiêu ở tab 1 và bấm Scan Selected Target, hoặc bấm đúp một tiến trình."));
+                                "Chọn mục tiêu ở tab 1 và bấm Quét mục tiêu đã chọn, hoặc bấm đúp một tiến trình."));
             item.SubItems.Add(string.Empty);
             item.SubItems.Add(string.Empty);
             item.SubItems.Add(L("Run a scan first - there is no result to act on yet.",
@@ -1765,11 +2122,13 @@ namespace Optimizer {
         public void ApplyTheme(Palette palette)
         {
             PanelUi.ApplyTheme(this, palette);
+            RecolorScanSections(palette);
             // PanelUi.ApplyTheme resets every label to the theme text
             // colour; re-apply the verdict colours afterwards so a
             // light/dark switch never greys out a live verdict.
             ApplyStatusColors(palette);
             WrapStatusLabels();
+            WrapScanLabels();
             Invalidate();
         }
 

@@ -134,6 +134,7 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="TweakUndoHelper.cs" />
+    <Compile Include="RestorePointHelper.cs" />
     <Compile Include="Controls\BrowserAccountSecurityPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -565,6 +566,20 @@
     <None Include="Resources\Scripts\DisableTelemetryTasks.bat" />
     <None Include="Resources\Scripts\DisableXboxTasks.bat" />
     <None Include="Resources\Scripts\OneDrive_Uninstaller.bin" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Bundled baseline rules ship beside the exe in rules\ so a dev
+         build and the release ZIP behave the same. The yara64.exe
+         engine itself is NOT in git: CI bundles the pinned, hash-
+         verified binary into tools\ (docs/YARA_BEST_PRACTICE.md). -->
+    <Content Include="..\rules\windows_baseline.yar">
+      <Link>rules\windows_baseline.yar</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\rules\helpdesk_template.yar">
+      <Link>rules\helpdesk_template.yar</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.5.2">
