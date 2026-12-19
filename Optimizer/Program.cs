@@ -555,6 +555,9 @@ namespace Optimizer {
 
         private static void MainForm_Load(object sender, EventArgs e)
         {
+            // Computer Health Report: Before snapshot at app open
+            // (background, in-memory only; see ComputerHealthReport).
+            ComputerHealthReport.CaptureBeforeInBackground();
             _MainForm.TopMost = true;
             _MainForm.Activate();
             _MainForm.TopMost = false;

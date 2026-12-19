@@ -6,6 +6,7 @@
         internal static string GITHUB_REPO = "https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk";
         internal static string CONTACT_EMAIL = "phuong.nguyenxnk@gmail.com";
         internal static string CONTACT_WHATSAPP = "0968677889";
+        internal static string CONTACT_TELEGRAM = "0968677889";
 
         internal static string INTERNAL_DNS = "1.1.1.1";
         internal static string THEME_FLAG = "themeable";

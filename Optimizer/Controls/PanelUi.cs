@@ -57,12 +57,18 @@ namespace Optimizer {
         {
             // Owner feedback 2026-12-18: body text read small; lift small labels by 0.5pt centrally.
             if (size < 11f) size += 0.5f;
+            // Explicit Fore/Back at creation: never inherit designer
+            // white-on-light (blank Overview root cause). ApplyTheme
+            // recolors later; visible from the first paint either way.
+            Palette palette = ThemeManager.Current;
             return new Label
             {
                 Text = text,
                 AutoSize = true,
                 Font = Typography.Get(size, weight),
                 Tag = secondary ? "secondary" : "primary",
+                ForeColor = secondary ? palette.TextSecondary : palette.TextPrimary,
+                BackColor = palette.WindowBg,
                 Margin = new Padding(0, Draw.SI(4), Draw.SI(8), Draw.SI(4))
             };
         }

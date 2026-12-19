@@ -46,6 +46,12 @@ namespace Optimizer {
             _pinned = font;
             _tone = tone;
             base.Font = font;
+            // Explicit colors at creation (blank Overview/Options root
+            // cause): a label must never inherit designer white text
+            // and sit on a light background before ThemeManager.Apply
+            // walks the tree. ApplyTheme still recolors on theme change.
+            ForeColor = Tones.Of(tone, ThemeManager.Current);
+            BackColor = ThemeManager.Current.WindowBg;
         }
 
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

@@ -208,6 +208,7 @@
     <Compile Include="SystemReportCollectors.cs" />
     <Compile Include="SystemReportAssessment.cs" />
     <Compile Include="SystemReportHtmlRenderer.cs" />
+    <Compile Include="ComputerHealthReport.cs" />
     <Compile Include="ReportDeliveryService.cs" />
     <Compile Include="ChannelValidationHelper.cs" />
     <Compile Include="DeliveryLogStore.cs" />

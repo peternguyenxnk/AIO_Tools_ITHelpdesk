@@ -1698,6 +1698,11 @@ namespace Optimizer {
             // in the pre-enhance order (no lazy loading).
             SafeInit("InitMenuBar", InitMenuBar);
             SetVersionLabel();
+            // Palette must match saved theme BEFORE Overview/Options are
+            // built; otherwise they are constructed with the default
+            // dark palette and rely on a later tree walk to recolor
+            // (white text on light background = blank tabs).
+            SafeInit("SyncPalette", () => OptionsHelper.SyncPalette());
             SafeInit("InitOverviewTab", InitOverviewTab);
             SafeInit("InitModernTabs", InitModernTabs);
             SafeInit("InitUninstallSoftwareTab", InitUninstallSoftwareTab);

@@ -34,14 +34,26 @@ namespace Optimizer {
 
         internal string Describe()
         {
-            return "IPs " + OnOff(MaskIpAddresses) +
-                   ", usernames " + OnOff(MaskUsernames) +
-                   ", Wi-Fi SSID/passwords " + OnOff(MaskWifi) +
-                   ", serials/MACs " + OnOff(MaskSerials) + ", hostname with usernames (masked = hidden)";
+            return Describe(false);
         }
 
-        static string OnOff(bool masked)
+        internal string Describe(bool vietnamese)
         {
+            if (vietnamese)
+                return "IP " + OnOff(MaskIpAddresses, true) +
+                       ", tên người dùng " + OnOff(MaskUsernames, true) +
+                       ", SSID/mật khẩu Wi-Fi " + OnOff(MaskWifi, true) +
+                       ", số sê-ri/MAC " + OnOff(MaskSerials, true) +
+                       ", tên máy theo tên người dùng (che = ẩn)";
+            return "IPs " + OnOff(MaskIpAddresses, false) +
+                   ", usernames " + OnOff(MaskUsernames, false) +
+                   ", Wi-Fi SSID/passwords " + OnOff(MaskWifi, false) +
+                   ", serials/MACs " + OnOff(MaskSerials, false) + ", hostname with usernames (masked = hidden)";
+        }
+
+        static string OnOff(bool masked, bool vietnamese)
+        {
+            if (vietnamese) return masked ? "đã che" : "hiển thị";
             return masked ? "masked" : "shown";
         }
     }
