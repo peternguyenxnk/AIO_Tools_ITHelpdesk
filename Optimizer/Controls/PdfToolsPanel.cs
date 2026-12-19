@@ -7,12 +7,11 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// PDF Tools sub-tab (Utilities, v1.0.3 Preview). Dependency-free subset:
-    /// PDF info, images-to-PDF, extract embedded JPEG images.
-    /// Merge/split/rotate/reorder/password/metadata-edit/PDF-compression
-    /// are WAITING on the pinned PDF-library decision (see
-    /// PdfToolsHelper header + WAITING_LIST 1.11) and are labelled as such
-    /// in the UI - no fake buttons.
+    /// PDF Tools sub-tab (Utilities). PDF info, images-to-PDF and extract
+    /// embedded JPEG images are dependency-free (PdfToolsHelper); merge
+    /// uses PdfEngine (PDFsharp-GDI pinned to the MIT 6.2.4 release).
+    /// Split/rotate/reorder/password/metadata-edit/PDF-compression are
+    /// not offered yet and are labelled as such in the UI.
     /// </summary>
     public sealed class PdfToolsPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
@@ -26,6 +25,7 @@ namespace Optimizer {
         FluentButton _clearImagesBtn;
         FluentButton _makePdfBtn;
         FluentButton _extractBtn;
+        FluentButton _mergeBtn;
         FluentButton _cancelBtn;
         CancellationTokenSource _cts;
         bool _busy;
@@ -49,6 +49,8 @@ namespace Optimizer {
             _infoBtn = PanelUi.Button(I18n.T("PDF Info..."), 150, ButtonKind.Primary, PickPdfInfo);
             _extractBtn = PanelUi.Button(I18n.T("Extract JPEG Images from PDF..."), 300,
                 ButtonKind.Standard, PickExtract);
+            _mergeBtn = PanelUi.Button(I18n.T("Merge PDFs..."), 170,
+                ButtonKind.Primary, PickMerge);
             Hover(_infoBtn,
                 "What it does: reads a PDF's version, page count estimate, encryption flag and metadata (title/author/dates) without changing the file.\n" +
                 "Caution: modern PDFs can hide this data in compressed object streams, so results are best-effort and labelled as an estimate. Scan is capped at 64 MiB.",
@@ -57,7 +59,13 @@ namespace Optimizer {
                 "What it does: saves the JPEG photos embedded inside a PDF as .jpg files, byte-for-byte (no quality loss).\n" +
                 "Caution: only JPEG (DCTDecode) images can be extracted without a PDF library; other image types are reported, not faked. Encrypted PDFs are refused. Existing files are never overwritten.",
                 "Lưu ảnh JPEG nhúng trong PDF thành tệp .jpg nguyên bản, không mất chất lượng. Chỉ hỗ trợ JPEG (DCTDecode); PDF mã hóa sẽ bị từ chối. Không ghi đè tệp cũ.");
-            bar1.Controls.AddRange(new Control[] { _infoBtn, _extractBtn });
+            Hover(_mergeBtn,
+                "What it does: merges two or more PDF files into one new PDF, in the order selected.\n" +
+                "Caution: originals are never modified and an existing file is never overwritten. " +
+                "PDFs that need a password to open cannot be merged yet.",
+                "Gộp hai hoặc nhiều tệp PDF thành một PDF mới, theo thứ tự đã chọn. " +
+                "Tệp gốc không bị sửa và không ghi đè tệp đã có. PDF cần mật khẩu để mở chưa gộp được.");
+            bar1.Controls.AddRange(new Control[] { _infoBtn, _extractBtn, _mergeBtn });
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
@@ -95,15 +103,14 @@ namespace Optimizer {
                 new[] { 44, 420 });
             split.Controls.Add(_imageList, 0, 0);
             _output = PanelUi.LogBox(
-                I18n.T("PDF Tools - what works now (no PDF library, fully offline):\r\n" +
+                I18n.T("PDF Tools - what works now (fully offline):\r\n" +
+                "- Merge PDFs: two or more files into one new PDF, in order.\r\n" +
                 "- PDF Info: version, page estimate, encryption flag, metadata.\r\n" +
                 "- Images to PDF: one image per A4 page; JPEG embedded losslessly.\r\n" +
                 "- Extract JPEG images embedded in a PDF, byte-for-byte.\r\n\r\n" +
-                "WAITING (needs the owner's pinned PDF-library decision): merge, split,\r\n" +
-                "rotate/reorder pages, password protect/remove, edit metadata, compress PDF.\r\n" +
-                "Reason: PDFsharp up to 6.2.4 is MIT, but 6.5.0+ is AGPL/commercial; pinning\r\n" +
-                "the MIT build into this app + packaging must be verified in CI first\r\n" +
-                "(WAITING_LIST 1.11). Until then these are honestly not offered."));
+                "Not offered yet: split, rotate/reorder pages, password\r\n" +
+                "protect/remove, edit metadata, compress PDF. Originals are\r\n" +
+                "never modified and existing files are never overwritten."));
             split.Controls.Add(_output, 1, 0);
             root.Controls.Add(split, 0, 2);
 
@@ -125,6 +132,7 @@ namespace Optimizer {
             _busy = busy;
             _infoBtn.Enabled = !busy;
             _extractBtn.Enabled = !busy;
+            _mergeBtn.Enabled = !busy;
             _addImagesBtn.Enabled = !busy;
             _removeImageBtn.Enabled = !busy;
             _clearImagesBtn.Enabled = !busy;
@@ -320,6 +328,70 @@ namespace Optimizer {
             {
                 _output.Text = "ERROR: " + ex.Message;
                 _status.Text = I18n.T("Extraction failed.");
+            }
+            finally
+            {
+                SetBusy(false, null);
+                if (_cts != null) { _cts.Dispose(); _cts = null; }
+            }
+        }
+
+        async void PickMerge()
+        {
+            if (_busy) return;
+            string[] inputs;
+            using (OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*",
+                Title = "Select PDF files to merge (in order)",
+                Multiselect = true
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                inputs = ofd.FileNames;
+            }
+            if (inputs.Length < 2)
+            {
+                _status.Text = I18n.T("Select at least two PDF files to merge.");
+                return;
+            }
+            string outputPath;
+            using (SaveFileDialog sfd = new SaveFileDialog
+            {
+                Filter = "PDF files (*.pdf)|*.pdf",
+                Title = "Save merged PDF (existing files are never overwritten)",
+                FileName = "merged.pdf"
+            })
+            {
+                if (sfd.ShowDialog(this) != DialogResult.OK) return;
+                outputPath = PdfToolsHelper.UniquePath(sfd.FileName);
+            }
+            List<string> queue = new List<string>(inputs);
+            _cts = new CancellationTokenSource();
+            SetBusy(true, "Merging PDFs...");
+            try
+            {
+                CancellationToken token = _cts.Token;
+                PdfEngine.MergeResult result = await Task.Run(
+                    () => PdfEngine.MergePdfs(queue, outputPath, token,
+                        line => PanelUi.AppendLog(_output, line)));
+                if (result.Error != null)
+                {
+                    _output.Text = "ERROR: " + result.Error;
+                    _status.Text = I18n.T("Merge did not complete.");
+                }
+                else
+                {
+                    _output.Text = "Merged: " + result.OutputPath + "\r\n" +
+                        "Input files: " + result.InputFiles + "\r\n" +
+                        "Pages: " + result.Pages + " (verified by reopening the output)";
+                    _status.Text = I18n.T("Merge complete. Open it once to verify before sending.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _output.Text = "ERROR: " + ex.Message;
+                _status.Text = I18n.T("Merge failed.");
             }
             finally
             {
