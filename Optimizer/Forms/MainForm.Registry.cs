@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -56,7 +56,7 @@ namespace Optimizer {
             AddRegistryItem(checkRunDialog, "regDescRunDialog", "Restores the Run dialog (Win+R).", () => PolicySet(explorer, "NoRun"));
             AddRegistryItem(checkContextMenu, "regDescContextMenu", "Restores the right-click menu in File Explorer and on the desktop.", () => PolicySet(explorer, "NoViewContextMenu"));
             AddRegistryItem(checkRegistryEditor, "regDescRegistryEditor", "Allows Registry Editor to open again.", () => PolicySet(system, "DisableRegistryTools"));
-            AddRegistryItem(checkFirewall, "regDescFirewall", "Turns Windows Firewall back on for the current network profile.", FirewallOff).IsFirewall = true;
+            AddRegistryItem(checkFirewall, "regDescFirewall", "Turns Windows Firewall back on (checked across Domain, Private/Standard and Public profiles).", FirewallOff).IsFirewall = true;
 
             _regApplyCard = NewCard(registryFixerTab);
             Reparent(checkRestartExplorer, _regApplyCard);
@@ -72,9 +72,20 @@ namespace Optimizer {
 
             regFixB.Click += (s, e) =>
             {
-                int restored = _regItems.Count(i => i.Check.Checked);
+                // The Designer-wired fix handler ran first; now re-probe each
+                // selected item and count only verified-restored ones. A
+                // machine policy (HKLM/GPO) can still block after the fix -
+                // say so instead of counting selected as restored.
+                List<RegistryItem> selected = _regItems.Where(i => i.Check.Checked).ToList();
+                int verified = selected.Count(i => !i.IsBlocked());
+                int stillBlocked = selected.Count - verified;
                 RefreshRegistryState();
-                _regStatus.Text = string.Format(T("regDone", "Done. {0} item(s) restored."), restored);
+                _regStatus.Tone = stillBlocked == 0 ? LabelTone.Success : LabelTone.Danger;
+                _regStatus.Text = stillBlocked == 0
+                    ? string.Format(T("regDone", "Done. {0} item(s) restored and verified."), verified)
+                    : string.Format(T("regDonePartial",
+                        "{0} item(s) verified restored; {1} still blocked (a machine policy/GPO may override this fix - an administrator must change that policy)."),
+                        verified, stillBlocked);
                 _regStatus.Visible = true;
                 LayoutRegistryTab();
             };
@@ -131,25 +142,28 @@ namespace Optimizer {
 
         static bool PolicySet(string path, string name)
         {
-            try
+            // Check HKCU and the HKLM equivalent: a machine policy blocks
+            // just as hard, and fixing only HKCU must not read as restored.
+            foreach (RegistryKey hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
             {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(path))
+                try
                 {
-                    object v = key == null ? null : key.GetValue(name);
-                    return v is int && (int)v != 0;
+                    using (RegistryKey key = hive.OpenSubKey(path))
+                    {
+                        object v = key == null ? null : key.GetValue(name);
+                        if (v is int && (int)v != 0) return true;
+                    }
                 }
+                catch { }
             }
-            catch
-            {
-                return false;
-            }
+            return false;
         }
 
         static bool FirewallOff()
         {
             try
             {
-                foreach (string profile in new[] { "StandardProfile", "PublicProfile" })
+                foreach (string profile in new[] { "DomainProfile", "StandardProfile", "PublicProfile" })
                 {
                     using (RegistryKey key = Registry.LocalMachine.OpenSubKey("SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\" + profile))
                     {

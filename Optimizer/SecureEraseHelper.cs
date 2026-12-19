@@ -766,8 +766,16 @@ namespace Optimizer {
                 "filler files; assurance is limited to bytes written + Flush(true) before deletion. " +
                 "This is Clear-level free-space overwriting only and does not reach flash " +
                 "over-provisioned cells, metadata, or shadow copies.";
+            bool cleanupFailed = result.Messages.Exists(m =>
+                m.IndexOf("CLEANUP FAILED", StringComparison.Ordinal) >= 0 ||
+                m.IndexOf("CLEANUP INCOMPLETE", StringComparison.Ordinal) >= 0);
+            bool shortWrite = fresh.TargetBytes > 0 && written < fresh.TargetBytes * 0.95;
+            if (shortWrite && !cancelled && failure == null)
+                result.Messages.Add("Only " + FormatBytes(written) + " of the " +
+                    FormatBytes(fresh.TargetBytes) + " target was written (reserve/other activity), so this is Partial, not Completed.");
             result.Status = cancelled ? "Cancelled"
-                : failure != null ? (written > 0 ? "Partial" : "Failed") : "Completed";
+                : failure != null || cleanupFailed || shortWrite
+                    ? (written > 0 ? "Partial" : "Failed") : "Completed";
             Report(progress, written, Math.Max(1, fresh.TargetBytes), "Finished: " + result.Status);
 
             SanitizationRecord record = NewRecord();
@@ -999,7 +1007,7 @@ namespace Optimizer {
             sb.Append("<style>body{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111}" +
                       "table{border-collapse:collapse}td,th{border:1px solid #999;padding:6px 10px;text-align:left;vertical-align:top}" +
                       "th{background:#eee}@media print{body{margin:12px}}</style></head><body>");
-            sb.Append("<h1>Sanitization Record / Certificate</h1>");
+            sb.Append("<h1>Sanitization Record (self-issued record, not an independent certificate)</h1>");
             sb.Append("<p>NIST SP 800-88 categories: Clear / Purge / Destroy. " +
                       "This record documents what was done; it is not a NIST certification.</p><table>");
             AppendRow(sb, "Record ID", r.RecordId);

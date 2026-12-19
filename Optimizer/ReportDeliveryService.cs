@@ -64,10 +64,11 @@ namespace Optimizer {
                                 new { name = "Endpoint Hostname", value = report.HostName },
                                 new { name = "Operator", value = report.OperatorName },
                                 new { name = "Operating System", value = report.OsSummary },
-                                new { name = "Active Hardening Controls", value = report.ActiveControlsCount.ToString(CultureInfo.InvariantCulture) },
+                                new { name = "Saved-option controls set (not live-probed)", value = report.ActiveControlsCount.ToString(CultureInfo.InvariantCulture) },
                                 new { name = "Audit Exceptions / Warnings", value = report.ExceptionsCount.ToString(CultureInfo.InvariantCulture) },
                                 new { name = "HTML Artifact Path", value = Path.GetFileName(report.FilePath) },
-                                new { name = "SHA-256 Digest", value = report.Sha256Digest }
+                                new { name = "SHA-256 Digest (canonical payload, not a signature)", value = report.Sha256Digest },
+                                new { name = "Attachment", value = "None - summary card only; HTML stays at the local path above" }
                             },
                             markdown = true
                         }
@@ -84,7 +85,7 @@ namespace Optimizer {
                     }
                 }
 
-                return Ok("MS Teams", "Audit summary card delivered via Teams webhook.");
+                return Ok("MS Teams", "Audit SUMMARY card delivered via Teams webhook (summary only - the HTML report is not attached; Teams webhooks cannot attach files).");
             }
             catch (Exception ex)
             {
@@ -182,6 +183,10 @@ namespace Optimizer {
                     {
                         if (!resp.IsSuccessStatusCode)
                         {
+                            if (outcomes.Count > 0)
+                                return Ok("Slack", string.Join(" + ", outcomes) +
+                                    ". Webhook summary failed (HTTP " + (int)resp.StatusCode +
+                                    ") but the report was already delivered, so this is NOT queued for retry (a retry would duplicate the upload).");
                             return Fail("Slack", "Slack webhook returned HTTP " + (int)resp.StatusCode);
                         }
                     }
@@ -209,6 +214,9 @@ namespace Optimizer {
             {
                 string url = "https://discord.com/api/v10/channels/" + cfg.ChannelId.Trim() + "/messages";
                 byte[] htmlBytes = Encoding.UTF8.GetBytes(report.HtmlContent);
+                if (htmlBytes.Length > 25 * 1024 * 1024)
+                    return Fail("Discord", "HTML report is " + (htmlBytes.Length / (1024 * 1024)) +
+                        " MiB, over Discord's 25 MiB bot upload cap; not sent. Use another channel or reduce report size.");
                 string fileName = Path.GetFileName(report.FilePath);
 
                 using (HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, url))
@@ -216,7 +224,10 @@ namespace Optimizer {
                 {
                     req.Headers.Authorization = new AuthenticationHeaderValue("Bot", cfg.BotToken.Trim());
 
-                    string jsonPayload = JsonConvert.SerializeObject(new { content = report.PlainSummary });
+                    string discordContent = report.PlainSummary.Length > 1900
+                        ? report.PlainSummary.Substring(0, 1900) + "\n[summary truncated to Discord's 2000-character cap; full text is in the attached HTML]"
+                        : report.PlainSummary;
+                    string jsonPayload = JsonConvert.SerializeObject(new { content = discordContent });
                     StringContent jsonPart = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
                     form.Add(jsonPart, "payload_json");
 
@@ -256,6 +267,8 @@ namespace Optimizer {
                 string token = cfg.BotToken.Trim();
                 string url = "https://api.telegram.org/bot" + token + "/sendDocument";
                 byte[] htmlBytes = Encoding.UTF8.GetBytes(report.HtmlContent);
+                if (htmlBytes.Length > 50 * 1024 * 1024)
+                    return Fail("Telegram", "HTML report exceeds Telegram's 50 MiB bot document cap; not sent.");
                 string fileName = Path.GetFileName(report.FilePath);
                 string caption = report.PlainSummary.Length > 1000
                     ? report.PlainSummary.Substring(0, 1000)
@@ -272,9 +285,20 @@ namespace Optimizer {
 
                     using (HttpResponseMessage resp = await _http.PostAsync(url, form).ConfigureAwait(false))
                     {
-                        if (!resp.IsSuccessStatusCode)
+                        string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        bool ok = false;
+                        string description = string.Empty;
+                        try
                         {
-                            return Fail("Telegram", "Telegram Bot API returned HTTP " + (int)resp.StatusCode + ".");
+                            JObject j = JObject.Parse(body);
+                            ok = j["ok"] != null && j["ok"].Value<bool>();
+                            if (j["description"] != null) description = j["description"].ToString();
+                        }
+                        catch { /* non-JSON body: treated as failure below */ }
+                        if (!resp.IsSuccessStatusCode || !ok)
+                        {
+                            return Fail("Telegram", "Telegram Bot API rejected the send (HTTP " +
+                                (int)resp.StatusCode + (description.Length > 0 ? ": " + description : ", ok=false") + ").");
                         }
                     }
                 }
@@ -389,6 +413,9 @@ namespace Optimizer {
             if (entry == null) return Fail("Delivery Queue", "No delivery entry selected.");
             if (entry.Kind != "Report")
                 return Fail(entry.ChannelName, "Test sends are not queued for retry; use Test Send again.");
+            if (!DeliveryLogStore.TryClaimRetry(entry.Id))
+                return Fail(entry.ChannelName,
+                    "Retry not sent: this entry is already claimed by another process (GUI/silent) or already succeeded. Not resending avoids a duplicate delivery.");
 
             GeneratedAuditReport report = null;
             string rebuildError = string.Empty;

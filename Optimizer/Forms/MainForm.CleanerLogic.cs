@@ -148,10 +148,14 @@ namespace Optimizer {
             }
 
             List<int> idx = listCleanPreview.CheckedIndices.Cast<int>().ToList();
-            if (idx.Count > 0)
+            // Confirmation covers the Recycle Bin too, even when it is the
+            // only thing selected (emptying it is permanent).
+            if (idx.Count > 0 || checkBin.Checked)
             {
                 long total = idx.Sum(i => i < _cleanItemSize.Length ? _cleanItemSize[i] : 0);
                 string msg = string.Format(T("cleanerConfirm", "Permanently delete {0} selected items ({1})?"), idx.Count, ByteSize.FromBytes(total));
+                if (checkBin.Checked)
+                    msg += "\n" + T("cleanerConfirmBin", "The Recycle Bin will also be emptied permanently.");
                 if (FluentMessageBox.Show(this, msg, cleanDriveB.Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             }
 
@@ -168,14 +172,19 @@ namespace Optimizer {
             Thread worker = new Thread(() =>
             {
                 long freed = 0;
+                int remaining = 0;
+                int binResult = 0;
                 try
                 {
-                    if (bin) CleanHelper.EmptyRecycleBin();
+                    if (bin) binResult = CleanHelper.EmptyRecycleBin();
                     CleanHelper.PreviewCleanList.Clear();
                     CleanHelper.PreviewCleanList.AddRange(targets);
                     CleanHelper.Clean();
                     foreach (string t in targets)
+                    {
                         if (!File.Exists(t) && !Directory.Exists(t)) freed += sizeOf[t];
+                        else remaining++;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -186,8 +195,20 @@ namespace Optimizer {
                 {
                     ResetCleanPreview();
                     SetCleanBusy(false, null);
-                    _cleanStatus.Tone = LabelTone.Success;
-                    _cleanStatus.Text = string.Format(T("cleanerFreed", "Done. Freed {0}"), ByteSize.FromBytes(freed));
+                    bool binFailed = bin && binResult != 0;
+                    if (remaining > 0 || binFailed)
+                    {
+                        _cleanStatus.Tone = LabelTone.Danger;
+                        _cleanStatus.Text = string.Format(T("cleanerFreedPartial",
+                            "Freed {0}, but {1} item(s) could not be deleted (in use or access denied).{2}"),
+                            ByteSize.FromBytes(freed), remaining,
+                            binFailed ? " " + string.Format(T("cleanerBinFailed", "Recycle Bin emptying reported error 0x{0:X8}."), binResult) : string.Empty);
+                    }
+                    else
+                    {
+                        _cleanStatus.Tone = LabelTone.Success;
+                        _cleanStatus.Text = string.Format(T("cleanerFreed", "Done. Freed {0}"), ByteSize.FromBytes(freed));
+                    }
                     UpdateCleanSelection();
                     LayoutCleanerTab();
                 });

@@ -82,7 +82,7 @@ namespace Optimizer {
             _btnOpenLogs.Click += (s, e) => AppLog.OpenLogFolder();
             AddOptionsAction(_btnOpenLogs, "optDescOpenLogs", "Open the logs folder (app.log, startup-trace.log, crash.log) next to the exe, or the AppData fallback if that folder is not writable.");
             AddOptionsAction(btnOpenConf, "optDescOpenConf", "Open the folder where settings and logs are stored.");
-            AddOptionsAction(btnResetConfig, "optDescReset", "Reset Optimizer's settings if something misbehaves.");
+            AddOptionsAction(btnResetConfig, "optDescReset", "Deletes this app's data folder (settings, logs, icons, startup backups) and restarts. Applied Windows tweaks and Integrator registry entries are NOT undone.");
             AddOptionsAction(btnReinforce, "optDescReinforce", "Re-apply the tweaks you enabled, in case Windows reverted them.");
             _optMeasure[_optTroubleCard] = LayoutOptionsTrouble;
 

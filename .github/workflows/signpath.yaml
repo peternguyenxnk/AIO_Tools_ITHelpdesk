@@ -1,4 +1,4 @@
-name: Build and sign Optimizer
+name: Build and TEST-sign Optimizer (self-signed test certificate, NOT trusted)
 
 on:
   workflow_dispatch:
@@ -9,28 +9,28 @@ permissions:
 
 jobs:
   build-and-sign:
-    name: Build and sign
+    name: Build and test-sign (untrusted test certificate)
     runs-on: windows-2022
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
 
       - name: Setup NuGet
-        uses: NuGet/setup-nuget@v2
+        uses: NuGet/setup-nuget@296fd3ccf8528660c91106efefe2364482f86d6f # v1 (verified SHA; v2 tag unverified)
 
-      - name: Find solution file
+      - name: Resolve solution file (explicit path)
         id: find_sln
         shell: pwsh
         run: |
-          $sln = Get-ChildItem -Recurse -Filter "Optimizer.sln" | Select-Object -First 1
-          if ($null -eq $sln) { throw "Solution file Optimizer.sln not found in repository" }
-          echo "SLN_PATH=$($sln.FullName)" >> $env:GITHUB_OUTPUT
-          echo "SLN_DIR=$($sln.DirectoryName)" >> $env:GITHUB_OUTPUT
-          Write-Host "Found solution: $($sln.FullName)"
+          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'Optimizer.sln'
+          if (-not (Test-Path -LiteralPath $slnPath -PathType Leaf)) { throw "Explicit solution not found: $slnPath" }
+          echo "SLN_PATH=$slnPath" >> $env:GITHUB_OUTPUT
+          echo "SLN_DIR=$env:GITHUB_WORKSPACE" >> $env:GITHUB_OUTPUT
+          Write-Host "Solution (explicit): $slnPath"
 
       - name: Restore NuGet packages
         run: nuget restore "${{ steps.find_sln.outputs.SLN_PATH }}" -NonInteractive
@@ -55,7 +55,7 @@ jobs:
 
       - name: Upload unsigned executable
         id: upload-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           path: ${{ steps.find_sln.outputs.SLN_DIR }}/bin/release/Optimizer.exe
           archive: false
@@ -64,7 +64,7 @@ jobs:
 
       - name: Sign with SignPath
         id: signpath
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
@@ -132,11 +132,12 @@ jobs:
           Write-Host "Signer: $($certificate.Subject)"
           Write-Host "Thumbprint: $($certificate.Thumbprint)"
           Write-Host "Signature verification completed."
+          Write-Warning "TEST CERTIFICATE ONLY: Windows does not trust this signature. Release ZIPs are unsigned unless a trusted certificate is applied; label them unsigned."
 
-      - name: Upload signed executable
-        uses: actions/upload-artifact@v4
+      - name: Upload TEST-signed executable (untrusted test certificate - do not ship as trusted)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Optimizer-signed-${{ github.ref_name }}
+          name: Optimizer-TEST-signed-untrusted-${{ github.ref_name }}
           path: signed/Optimizer.exe
           if-no-files-found: error
           retention-days: 30

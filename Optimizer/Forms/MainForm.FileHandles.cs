@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -221,6 +222,7 @@ namespace Optimizer {
                     using (pr)
                     {
                         LockerRow row = new LockerRow { Pid = pr.Id };
+                        try { row.StartTime = pr.StartTime; } catch { row.StartTime = DateTime.MinValue; }
                         try { row.Name = pr.ProcessName; } catch (InvalidOperationException) { continue; }
                         row.Path = ProcessImagePath(pr.Id);
                         if (!string.IsNullOrEmpty(row.Path))
@@ -264,17 +266,36 @@ namespace Optimizer {
             foreach (LockerRow r in _fhList.Rows) if (r.Checked) targets.Add(r);
             if (targets.Count == 0) return;
 
-            int failed = 0;
+            // Ending a process discards unsaved work - confirm with names/PIDs.
+            string listing = string.Join("\n", targets.Select(r =>
+                "• " + r.Name + " (PID " + r.Pid + ")" +
+                (string.IsNullOrEmpty(r.Path) ? string.Empty : " - " + r.Path)).ToArray());
+            string confirm = string.Format(T("fhKillConfirm",
+                "End these {0} process(es)? Unsaved work in them will be lost.\n\n{1}"),
+                targets.Count, listing);
+            if (FluentMessageBox.Show(this, confirm, _fhKill.Text,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+
+            int failed = 0, skippedIdentity = 0, killed = 0;
             foreach (LockerRow r in targets)
             {
                 try
                 {
                     using (Process pr = Process.GetProcessById(r.Pid))
                     {
-                        // the PID could have been reused since the scan
-                        if (!string.Equals(pr.ProcessName, r.Name, StringComparison.OrdinalIgnoreCase)) continue;
+                        // PID reuse guard: name AND start time must still match
+                        // the process seen during the scan.
+                        bool sameName = string.Equals(pr.ProcessName, r.Name, StringComparison.OrdinalIgnoreCase);
+                        bool sameStart = r.StartTime == DateTime.MinValue;
+                        if (!sameStart)
+                        {
+                            try { sameStart = pr.StartTime == r.StartTime; }
+                            catch { sameStart = false; }
+                        }
+                        if (!sameName || !sameStart) { skippedIdentity++; continue; }
                         pr.Kill();
-                        pr.WaitForExit(3000);
+                        if (pr.WaitForExit(3000)) killed++;
+                        else failed++;
                     }
                 }
                 catch (ArgumentException) { }
@@ -283,7 +304,12 @@ namespace Optimizer {
 
             string again = _fhLastPath;
             if (!string.IsNullOrEmpty(again)) FindFileLockers(again);
-            if (failed > 0) SetFileHandlesStatus(string.Format(T("fhKillFailed", "{0} process(es) couldn't be ended."), failed), LabelTone.Danger);
+            if (failed > 0 || skippedIdentity > 0)
+                SetFileHandlesStatus(string.Format(T("fhKillReport",
+                    "Ended {0}. Couldn't end {1}. Skipped {2} (process identity changed since the scan - rescan)."),
+                    killed, failed, skippedIdentity), LabelTone.Danger);
+            else
+                SetFileHandlesStatus(string.Format(T("fhKillDone", "Ended {0} process(es)."), killed), LabelTone.Success);
         }
 
         static void RevealInExplorer(string path)

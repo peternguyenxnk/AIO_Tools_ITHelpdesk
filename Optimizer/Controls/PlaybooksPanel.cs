@@ -22,7 +22,7 @@ namespace Optimizer {
     /// the restore point created at start, with honest limits printed.
     /// </summary>
     public sealed class PlaybooksPanel : UserControl, IThemeable {
-        internal event Action<string> NavigateRequested;
+        internal event Func<string, bool> NavigateRequested; // returns true only when the target tab actually opened
 
         readonly ToolTip _toolTip = new ToolTip();
         Label _status;
@@ -295,12 +295,15 @@ namespace Optimizer {
                 SetStatus("This is a manual step (Windows Settings / physical check).");
                 return;
             }
-            AuditChainHelper.Append("PlaybookStepToolOpened",
-                p.Id + " step " + (index + 1) + " -> " + step.NavigateTo);
-            Action<string> handler = NavigateRequested;
-            if (handler != null) handler(step.NavigateTo);
-            SetStatus("Opened linked tool for step " + (index + 1) +
-                ". Return here to mark it done.");
+            Func<string, bool> handler = NavigateRequested;
+            bool opened = handler != null && handler(step.NavigateTo);
+            AuditChainHelper.Append(opened ? "PlaybookStepToolOpened" : "PlaybookStepToolOpenFailed",
+                p.Id + " step " + (index + 1) + " -> " + step.NavigateTo +
+                (opened ? string.Empty : " (target tab not found/disabled)"));
+            SetStatus(opened
+                ? "Opened linked tool for step " + (index + 1) + ". Return here to mark it done."
+                : "Could not open the linked tool for step " + (index + 1) +
+                  " (target '" + step.NavigateTo + "' not available). Do this step manually.");
         }
 
         void MarkStep(bool done)

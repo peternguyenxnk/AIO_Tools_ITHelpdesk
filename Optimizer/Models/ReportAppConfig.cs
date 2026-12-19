@@ -332,9 +332,13 @@ namespace Optimizer {
                 string json = ExtractJsonObjectFromJs(raw);
                 if (string.IsNullOrWhiteSpace(json))
                 {
-                    loadWarning = "config.js does not contain a valid JSON configuration object.";
+                    loadWarning = "config.js does not contain a valid JSON configuration object. " +
+                        "Showing empty defaults; do NOT click Save until you fix or back up config.js, or the file will be overwritten.";
                     ReportAppConfig fallback = new ReportAppConfig();
                     fallback.EnsureDefaults();
+                    string pw = string.Empty;
+                    SecretProtectionHelper.ApplyToConfig(fallback, out pw);
+                    if (!string.IsNullOrWhiteSpace(pw)) loadWarning += " " + pw;
                     return fallback;
                 }
 
@@ -365,9 +369,13 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 Logger.LogError("ConfigJsHelper.Load", "Failed to parse config.js (details redacted if sensitive).", ex.GetType().Name);
-                loadWarning = "Syntax error in config.js: " + ex.Message;
+                loadWarning = "Syntax error in config.js: " + ex.Message +
+                    " Showing empty defaults; do NOT click Save until you fix or back up config.js, or the file will be overwritten.";
                 ReportAppConfig fallback = new ReportAppConfig();
                 fallback.EnsureDefaults();
+                string pw2 = string.Empty;
+                SecretProtectionHelper.ApplyToConfig(fallback, out pw2);
+                if (!string.IsNullOrWhiteSpace(pw2)) loadWarning += " " + pw2;
                 return fallback;
             }
         }

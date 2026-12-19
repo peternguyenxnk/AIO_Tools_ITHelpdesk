@@ -358,3 +358,77 @@ No commit/push/build claim is made by the agent for this final checkpoint.
 - **Files changed (11):** `Optimizer/Forms/MainForm.cs`, `Optimizer/Forms/MainForm.Designer.cs`, `Optimizer/Controls/OverviewPanel.cs`, `Optimizer/Program.cs`, `Optimizer/FeatureDescriptions.cs`, `Optimizer/Resources/i18n/EN.json`, `Optimizer/Resources/i18n/VN.json`, `README.md`, `CHANGELOG.md`, `CHECKPOINT.md`, `PROJECT_INSTRUCTIONS.md`.
 - **Verification (local, agent):** sidebar/tab order identical to pre-enhance (32-tab `ReorderTabsForNavigation` order, 32 `SetGlyph` sequence, 21 `ModuleForTab` cases, 13 Designer tab-adds, 19 eager `SafeInit` inits - all extracted before/after, diff empty); Roslyn csc (net48 refs, `/warn:4 /warnaserror`, SMA/Shell32 stubs) over all 176 csproj Compile files exit 0, zero warnings; EN/VN i18n 619/619 keys (was 617/617, +`windows10Tab`/`stickersSw`); FeatureDescriptions 192 entries / 302 labels, duplicate scope+label scan clean; added-line grep: no PDFsharp/selftest/LazyPanel/Optimizer.Tests/CatalogValidation/UpdateService introduced. MSBuild/CI + Windows smoke still required; nothing released, no version bump.
 - **Next:** owner commit/push (one batch), CI green, then Windows smoke: menu bar File/View/Tools/Help + EN/VN switch + hovers, sidebar order/expanded at launch, header/status version 1.0.3 + build stamp (no `[VN]`), Overview not blank at DPI 192, Windows Features tab + `(Windows 11)` suffixes. Suggested commit: `Preview_1.0.3_Selective menu version overview Windows Features` (explicit paths only, never `git add .`).
+
+## Pre_1.0.3 Checkpoint — Backup + State Freeze (2026-12-19)
+
+> **State:** Pre_1.0.3 = pre-enhance v1.0.3 + selective UI fixes only (menu bar, version/build label, Overview blank fix, Windows Features rename). `version.txt` = `1.0.3`. Last owner-confirmed baseline remains `1.0.2`; 1.0.3 is Preview, NOT released/confirmed.
+>
+> **Backup:** `_backup_Pre_1.0.3_2026-12-19/` local-only (never commit/push; `.gitignore` `_backup_*/`), 473 visible recursive entries + `.github/` + `.gitignore`, exclusions verified: no `01_OriginalSourceCode/`, `02_ProjectDocuments/`, `00_Project_MGMT/`, `config.js`, `.git`, other backups, `bin`/`obj`/`package`.
+>
+> **Enhancements:** P0-P3 enhancements were reverted by owner order (menu scrambled); enhanced state preserved in local-only `_backup_v1.0.3_enhanced_scrambled_2026-12-19/` for selective re-apply one batch at a time with CI + menu smoke between batches. Enhance-only leftovers (e.g. `CatalogValidation.cs`) must be staged as deletions (`git add -u`) — verify `git ls-files` has no enhance-only path before pushing.
+>
+> **Verification:** Roslyn csc (net48 refs, `/warn:4 /warnaserror`) 176 csproj Compile files exit 0 zero warnings; EN/VN i18n 619/619; hover duplicate scan clean; sidebar/tab order diff-identical to pre-enhance (32 tabs). Not verified: MSBuild/CI green, Windows 10/11 smoke from packaged ZIP, owner confirmation.
+>
+> **Pending / next:** (1) owner commit/push pending batches incl. enhance-leftover deletions + selective fixes + this checkpoint docs commit; (2) CI green, stamped artifact `AIO_Helpdesk_1.0.3_b<YYYYMMDD.HHmm>.<run>.zip`; (3) Windows smoke (UAC, menu bar EN/VN, version/build, Overview not blank DPI 192, Windows Features suffixes, logs folder); (4) owner confirmation; (5) only then GitHub Release (clean `AIO_Helpdesk_1.0.3.zip`, Preview changelog finalized).
+>
+> **Commit names pending:** `Preview_1.0.3_Fix remove enhance leftover CatalogValidation`, `Preview_1.0.3_Selective menu version overview Windows Features`, `Preview_1.0.3_Checkpoint Pre_1.0.3 backup` (docs only; backup never committed).
+
+
+## Overview realtime widgets polish (2026-12-19, pending CI + Windows smoke)
+
+- **Owner ask:** Overview was not showing info well vs the VN light-theme screenshot (health 92/100, deductions, machine strip, live gauges/charts, Quick Cleanup); wants that design realtime + more widgets (benchmark score, YARA, ...). One batch only on Pre_1.0.3 state; backup `_backup_Pre_1.0.3_2026-12-19/` verified present before edits; NO enhancements re-applied (no lazy panels/PDFsharp/tests/selftest/installer/auto-update/CIS expansion/sidebar groups).
+- **Audit findings:** value text SingleLine+EndEllipsis truncated long machine/disk names; summary CPU from WMI (VM 1 core/1 thread) contradicted live bar `Environment.ProcessorCount` (8 threads); GPU `—`/Not exposed when Indicium missed VM adapter and detail was EN-only; GiB primary already correct with GB decimal labelled once; light-theme not-counted used TextDisabled (low contrast), deduction lines fixed-height truncated; 1 s timer kept ticking while tab hidden (guarded, not stopped).
+- **Implemented:** timer stops when hidden/restarts+warm-up when visible; single logical-thread source; two-line wrap + font shrink card values, taller balanced rows (wide summary 118/score-health 272/widgets 158), measured deduction lines, TextSecondary not-counted, GPU `Win32_VideoController` fallback + structured EN/VN detail; widget row Benchmark/Diagnostics (ScanHistoryStore last suite or Not run yet), YARA (LocateEngine/GetEngineVersion/ListRules/ReportStore+history), CIS (ProbeAll/ComputeScore), Restore/Undo (ListRestorePoints + undoable count), Network (NetworkInterface IPv4/gateway/speed + 800 ms gateway Ping), Security Posture (admin/TPM/drivers/CIS/YARA probed summary); click card/button navigates via existing NavigateRequested to diagnostics/yara/cis/restore/network/security tabs; async CollectWidgets with per-section isolation; EN/VN labels, 6 FeatureDescriptions OverviewPanel hover entries.
+- **Files changed (8):** `Optimizer/Controls/OverviewPanel.cs`, `Optimizer/OverviewHealthHelper.cs`, `Optimizer/Forms/MainForm.cs` (navigation map only), `Optimizer/FeatureDescriptions.cs`, `README.md`, `CHANGELOG.md`, `CHECKPOINT.md`, `PROJECT_INSTRUCTIONS.md`. No new files, csproj unchanged (176 Compile).
+- **Verification (local, agent):** Roslyn csc net48 `/warn:4 /warnaserror` all 176 csproj Compile files exit 0 zero warnings (SMA/Shell32 stubs; baseline also exit 0); nav order 32 tabs + 32 glyphs extracted before/after identical; EN/VN i18n 619/619 keys equal; FeatureDescriptions 198 entries/314 labels, duplicate scope+label scan clean; added-line grep: no PDFsharp/selftest/LazyPanel/Optimizer.Tests/CatalogValidation/installer introduced. MSBuild/CI + Windows smoke still required; nothing released, no version bump.
+- **Next:** owner commit/push, CI green, Windows smoke (Overview VN+EN light/dark, widgets show real/N/A honestly, click-through to each tab, hide/show tab timer pause, Parallels VM cores/threads consistent, no truncation at DPI 100/150/192, Quick Cleanup). Suggested commit: `Preview_1.0.3_Overview realtime widgets benchmark YARA` (explicit paths only, never `git add .`).
+
+## Toggle Catalog live-state batch (2026-12-19)
+
+- Backup first: `_backup_Pre_1.0.3_toggles_2026-12-19/` local-only, 474 entries scanned, version.txt 1.0.3, exclusions verified (no OriginalSourceCode/_backup_/config.js inside).
+- Audit: 69 existing toggles; owner list 46 items = 7 dedicated / 19 partial / 20 missing (visual+transparency split => catalog 47 entries, 40 rendered new, 7 mapped existing not duplicated).
+- Implemented: `Optimizer/ToggleCatalog.cs`, `Optimizer/ToggleStateReader.cs`, `Optimizer/Controls/ToggleCatalogPanel.cs`; MainForm appends sections to General/Windows Features layouts, language refresh, catalog undo (`catalog:<id>` via Restore & Undo). ON=feature enabled. State read live from Windows; Managed/Unsupported/Unknown honest; guidance-only for Defender realtime/exclusions, Sandbox/Hyper-V/WSL, metered, Startup Apps.
+- Verification (local): Roslyn csc net48 /warn:4 /warnaserror 179 Compile files exit 0; nav order 32 tabs identical, 32 glyphs; i18n EN/VN 619/619; catalog ids unique. MSBuild/CI + Windows smoke required (toggle each category in VM, Managed/Unsupported display, Explorer/restart badges, undo a catalog change).
+- Suggested commit: `Preview_1.0.3_General Windows Features toggle catalog states` (explicit paths, never `git add .`, backups never committed).
+
+## Full Feature Audit Pre_1.0.3 (2026-12-19, pending CI + Windows smoke + owner confirmation)
+
+Backup first: local-only `_backup_Pre_1.0.3_full-audit_2026-12-19/` (Optimizer + docs + scripts + .github + version.txt=1.0.3; forbidden zones/config.js/.git/backups excluded; never commit/push backups). Rule applied: fix what is fixable; where a full fix is infeasible, relabel/disable honestly instead of faking success. Verification (agent, VM): Roslyn csc net48 /warn:4 /warnaserror over all 179 csproj Compile files exit 0; tab-add sequence, 32 glyph assignments and menu items identical to pre-audit; i18n EN/VN 628/628; hover scope+label duplicates none; TODO/FIXME none (placeholder hits are legitimate UI/code terms). NOT verified: MSBuild/CI, Windows 10/11 launch/smoke, owner confirmation. 1.0.3 remains Preview; baseline 1.0.2. Six orphan .cs files on the Mac (FileUnlockForm/SplashForm/SubForm + Designers) are not in the csproj and were not added.
+
+| Tab | Feature | Status | Audit outcome |
+|---|---|---|---|
+| `overviewTab` | Overview | Fixed | INFO instead of PASS for identity/no-sample/probe-failed; CIS fails count in posture; stale restore/gateway latency warn |
+| `dashboardTab` | Dashboard & History | Fixed | Source-aware event classification, dedupe, virtual-adapter exclusion, fastest-link utilization |
+| `universalTab` | General | Fixed | Catalog Managed direction/policy-0/edition/Recall/power/firewall honesty; legacy saved-state + obsolete labels |
+| `windows10Tab` | Windows Features | Fixed | Same catalog fixes; Win11-only suffixes retained |
+| `advancedTab` | Advanced | Partial | Legacy toggles are saved-settings state, not live-probed (labelled); obsolete toggles disabled with reason |
+| `executionControlTab` | Execution Control | Fixed | Apply re-probes and reports mismatches; UserChoice override detected; association-only label |
+| `cisBenchmarkTab` | CIS Benchmark | Fixed | Defender absent = N/A not PASS; service/registry apply verified |
+| `restoreUndoTab` | Restore / Undo | Fixed | Restore-point verify tightened; Global Restore keeps enable-defaults, catalog manual-review list, bundle undo |
+| `browserAccountTab` | Browser Account | Fixed | Firefox unknown permissions = REVIEW; Chromium optional sensitive permissions scored |
+| `yaraScannerTab` | YARA Scanner | Fixed | Incomplete scan never CLEAN; engine trust note |
+| `secureEraseTab` | Secure Erase | Fixed | Partial free-space wipe reported Partial; Certificates renamed Records (self-issued) |
+| `alertsAuditTab` | Alerts & Audit | Fixed | Dismiss 7-day suppression from dismissal date; audit chain blank-HMAC/truncation/key-overwrite fixes |
+| `networkMonitorTab` | Network Monitor | Fixed | IPv4/IPv6 label+data; LAN cancel partial; toolbox exit codes |
+| `pingerTab` | Pinger / DNS | Fixed | DNS via netsh.exe direct, quoted adapter, family-validated addresses, exit codes |
+| `diskActivityTab` | Folder Activity | Fixed | Renamed from Disk Activity (folder watcher, not disk I/O) |
+| `diagnosticsTab` | Hardware Diagnostics | Fixed | GPU smoke thresholds; presence = Info; sampled RAM test labelled |
+| `indiciumTab` | Indicium | Real | No audit fake-success found in this pass |
+| `deviceDriverTab` | Device / Driver | Fixed | AV probe error = UNKNOWN warning; shutdown counting source-aware |
+| `startupTab` | Startup | Fixed | Restore per-item hive reset, validation, read-back, report; StartupApproved disclosed |
+| `appsTab` | Apps Downloader | Fixed | HTTPS only; unsigned installers never auto-run; installer exit codes reported |
+| `modernAppsTab` | Uninstall UWP Apps | Fixed | UWP-only label EN/VN; restore async with error report |
+| `cleanerTab` | Cleaner | Fixed | Recycle Bin confirmation + HRESULT; remaining-item failures; all browser profiles |
+| `fileHandlesTab` | File Handles | Fixed | Kill confirmation with PID/path; name+start-time identity guard |
+| `hostsEditorTab` | HOSTS Editor | Fixed | Restore confirm + timestamped backup before overwrite |
+| `registryFixerTab` | Registry Fixer | Fixed | Verified-restored count; HKLM policies checked; firewall all profiles |
+| `integratorTab` | Integrator | Fixed | PATH DoNotExpand; delete confirmations; quoted commands; ready-menu live re-read |
+| `softwareLicenseTab` | Software & License | Real | No audit fake-success found in this pass |
+| `playbooksTab` | Playbooks | Fixed | Navigation success verified (target tab selected) before claiming opened |
+| `utilitiesTab` | Utilities | Fixed | Screenshot history opt-in + Clear, region hides app; PDF caps; image first-frame note |
+| `applicationConfigTab` | Report & Dispatch | Fixed | Teams summary-only label; Slack no duplicate retry; Discord/Telegram caps+ok; cross-process lock/claim; DPAPI/redaction/CSV fixes |
+| `cloudTab` | Cloud Readiness | Cloud-wait | Not deployed, no server, no network by default; local previews only |
+| `optionsTab` | Options | Fixed | Reset scope explicit; autostart path quoted; File>Exit really exits; update notify-only (ZIP, no hash) |
+
+Cross-cutting: audit-chain head anchor + no blank-HMAC + key never overwritten; ISO policy rows labelled saved-options (not live) and digest labelled plain hash (not signature); delivery cross-process mutex + retry claim lease; silent snapshot baseline advances only after successful delivery; CLI multi/invalid args exit 2, /config path case preserved; packaging delete-guard + FileVersion check; workflows explicit Optimizer.sln, SHA-pinned actions, ZIP smoke step, SignPath test-certificate/unsigned-release labelling. Update check is notify-only (release asset is a ZIP with no published hash, so no auto-download/replace claim).
+Suggested combined commit: `Preview_1.0.3_Full feature audit no fake features checkpoint` (explicit paths only, never `git add .`).

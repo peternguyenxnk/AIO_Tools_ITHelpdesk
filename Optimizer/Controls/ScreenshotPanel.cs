@@ -33,6 +33,7 @@ namespace Optimizer {
         CheckBox _hotkeyCheck;
         ComboBox _hotkeyCombo;
         FlowLayoutPanel _historyBar;
+        CheckBox _historyOptIn;
         bool _capturing;
 
         public ScreenshotPanel()
@@ -143,8 +144,25 @@ namespace Optimizer {
                 "What it does: when ON, the chosen key combination starts a region capture from anywhere in Windows, even when this app is not focused.\n" +
                 "When OFF (default): no global key is reserved. Caution: if another app already owns the combination, Windows refuses and you will be told - pick a different one.",
                 "Khi BẬT, phím tắt đã chọn sẽ chụp vùng từ bất cứ đâu trong Windows. Mặc định TẮT. Nếu app khác đã dùng tổ hợp này, Windows sẽ từ chối và báo cho bạn.");
+            _historyOptIn = PanelUi.Check("Save captures to local history (opt-in)", false);
+            FluentButton clearHistoryBtn = PanelUi.Button("Clear History", 140,
+                ButtonKind.Standard, () =>
+                {
+                    int[] r = ScreenshotHelper.ClearHistory();
+                    RefreshHistory();
+                    _status.Text = r[1] == 0
+                        ? "Local screenshot history cleared (" + r[0] + " file(s) deleted)."
+                        : "History clear partial: " + r[0] + " deleted, " + r[1] + " could not be deleted (in use?).";
+                });
+            Hover(_historyOptIn,
+                "What it does: when ON, each capture is also saved as a PNG in the local app-data history (newest 30) so you can reopen it below.\n" +
+                "When OFF (default): captures exist only in memory until you copy/save them - nothing is written to history. Caution: history files can contain anything that was on screen; use Clear History to delete them.",
+                "Khi BẬT, mỗi ảnh chụp được lưu thêm vào lịch sử cục bộ (30 ảnh mới nhất). Mặc định TẮT: ảnh chỉ ở trong bộ nhớ tới khi bạn sao chép/lưu. Dùng Xóa lịch sử để xóa các tệp này.");
+            Hover(clearHistoryBtn,
+                "What it does: permanently deletes every PNG in the local screenshot history folder. Saved copies elsewhere are not touched.",
+                "Xóa vĩnh viễn mọi PNG trong thư mục lịch sử ảnh chụp cục bộ. Bản đã lưu nơi khác không bị ảnh hưởng.");
             bar3.Controls.AddRange(new Control[]
-                { copyBtn, savePngBtn, saveJpgBtn, _hotkeyCheck, _hotkeyCombo });
+                { copyBtn, savePngBtn, saveJpgBtn, _hotkeyCheck, _hotkeyCombo, _historyOptIn, clearHistoryBtn });
             root.Controls.Add(bar3, 0, 2);
 
             _canvas = new Canvas();
@@ -177,7 +195,7 @@ namespace Optimizer {
             root.Controls.Add(_historyBar, 0, 4);
 
             _status = PanelUi.Label(
-                "Ready. Captures stay on this PC (local history below, newest first; click one to reopen it).",
+                "Ready. History is opt-in (off by default): captures stay in memory until you copy/save, unless you tick Save to local history.",
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 5);
             Controls.Add(root);
@@ -245,8 +263,10 @@ namespace Optimizer {
             try
             {
                 int delay = DelayMs();
-                if (mode != "region" && host != null)
+                if (host != null)
                 {
+                    // Region too: the frozen photo behind the overlay must
+                    // not contain this app window.
                     _status.Text = delay > 0
                         ? "Hiding this window; capturing in " + (delay / 1000) + "s - switch to the target now."
                         : "Capturing...";
@@ -256,7 +276,6 @@ namespace Optimizer {
                 }
                 else if (delay > 0)
                 {
-                    _status.Text = "Region capture in " + (delay / 1000) + "s...";
                     await Task.Delay(delay);
                 }
 
@@ -286,10 +305,15 @@ namespace Optimizer {
                     return;
                 }
                 SetImage(captured);
-                string historyPath = ScreenshotHelper.AddToHistory(_image);
+                string historyNote = "not saved to history (opt-in off)";
+                if (_historyOptIn != null && _historyOptIn.Checked)
+                {
+                    string historyPath = ScreenshotHelper.AddToHistory(_image);
+                    historyNote = "local history: " + Path.GetFileName(historyPath);
+                }
                 AuditChainHelper.Append("ScreenshotCapture",
                     "Captured " + mode + " screenshot " + _image.Width + "x" + _image.Height +
-                    " (local history: " + Path.GetFileName(historyPath) + ")");
+                    " (" + historyNote + ")");
                 RefreshHistory();
                 _status.Text = "Captured " + _image.Width + "x" + _image.Height +
                     " px. Annotate, pixelate secrets, then copy or save.";
@@ -457,7 +481,7 @@ namespace Optimizer {
             if (files.Count == 0)
             {
                 _historyBar.Controls.Add(PanelUi.Label(
-                    "History: no captures yet (stored locally only).",
+                    "History: no captures saved (opt-in; stored locally only).",
                     9.5f, Typography.Weight.Regular, true));
                 return;
             }

@@ -603,10 +603,28 @@ namespace Optimizer {
                         }
 
                         string progId = key.GetValue("", "") as string ?? string.Empty;
-                        if (progId.StartsWith("OptimizerBlocked_", StringComparison.OrdinalIgnoreCase))
+                        // Per-user UserChoice (Explorer FileExts) overrides
+                        // the Classes association for double-click; if it
+                        // points elsewhere the redirect is NOT effective.
+                        string userChoice = null;
+                        try
+                        {
+                            using (RegistryKey uc = Registry.CurrentUser.OpenSubKey(
+                                @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\" + ext + @"\UserChoice"))
+                                if (uc != null) userChoice = uc.GetValue("ProgId", "") as string;
+                        }
+                        catch { }
+                        if (!string.IsNullOrEmpty(userChoice) &&
+                            !userChoice.StartsWith("OptimizerBlocked_", StringComparison.OrdinalIgnoreCase) &&
+                            progId.StartsWith("OptimizerBlocked_", StringComparison.OrdinalIgnoreCase))
+                        {
+                            rule.LiveBlocked = false;
+                            rule.LiveDetail = "UserChoice override (" + userChoice + ") - association redirect NOT effective";
+                        }
+                        else if (progId.StartsWith("OptimizerBlocked_", StringComparison.OrdinalIgnoreCase))
                         {
                             rule.LiveBlocked = true;
-                            rule.LiveDetail = "Redirected (" + progId + ")";
+                            rule.LiveDetail = "Association redirected (" + progId + ") - double-click only";
                         }
                         else
                         {
@@ -1089,7 +1107,25 @@ namespace Optimizer {
             SaveDraftSettings();
             RefreshAllTablesLiveStatus();
 
-            FluentMessageBox.Show(this, "Execution Control policies applied and verified.", "Execution Control", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            // Verify against live re-probe, never claim success blindly:
+            // extension association can be overridden by per-user
+            // UserChoice, and IFEO writes can fail without admin.
+            int mismatches = _extRules.Count(r => r.DesiredBlocked != r.LiveBlocked)
+                + _intRules.Count(r => r.DesiredBlocked != r.LiveBlocked)
+                + _lolRules.Count(r => r.DesiredBlocked != r.LiveBlocked);
+            if (mismatches == 0)
+                FluentMessageBox.Show(this,
+                    "Execution Control applied and verified by re-reading the registry.\n\n" +
+                    "Note: file-extension rules change the double-click association only; " +
+                    "running a script via its interpreter (e.g. python file.py) is not blocked by association. " +
+                    "Interpreter/LOLBin IFEO blocks are the stronger control.",
+                    "Execution Control", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else
+                FluentMessageBox.Show(this,
+                    mismatches + " rule(s) did NOT verify after Apply (desired != live). " +
+                    "Common causes: a per-user UserChoice association overrides the extension redirect, " +
+                    "or IFEO/Classes writes need administrator rights. Rows still showing PENDING are not enforced.",
+                    "Execution Control - not fully applied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         void ResetToDefaults()

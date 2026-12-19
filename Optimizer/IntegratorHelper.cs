@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -22,7 +22,7 @@ namespace Optimizer {
             string key = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + keyword;
 
             Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + keyword);
-            Registry.SetValue(key, "", file);
+            Registry.SetValue(key, "", "\"" + file.Trim('"') + "\""); // quote: paths with spaces must not split
             Registry.SetValue(key, "Path", file.Substring(0, file.LastIndexOf("\\")));
         }
 
@@ -238,13 +238,13 @@ namespace Optimizer {
             switch (type)
             {
                 case DesktopItemType.Program:
-                    Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", item);
+                    Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", QuoteCommandPath(item));
                     break;
                 case DesktopItemType.Folder:
-                    Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", "explorer " + item);
+                    Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", "explorer.exe \"" + item.Trim('"') + "\"");
                     break;
                 case DesktopItemType.Link:
-                    Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", "explorer " + item);
+                    Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", "explorer.exe \"" + item.Trim('"') + "\"");
                     break;
                 case DesktopItemType.File:
                     string tmp = @"""";
@@ -256,6 +256,23 @@ namespace Optimizer {
                     Registry.SetValue(@"HKEY_CLASSES_ROOT\DesktopBackground\Shell\" + name + "\\command", "", item);
                     break;
             }
+        }
+
+        // Quote the executable part of a command line when it is a path
+        // containing spaces and is not already quoted.
+        static string QuoteCommandPath(string item)
+        {
+            if (string.IsNullOrWhiteSpace(item)) return item;
+            string trimmed = item.Trim();
+            if (trimmed.StartsWith("\"")) return trimmed;
+            string[] exts = { ".exe", ".bat", ".cmd", ".com" };
+            foreach (string ext in exts)
+            {
+                int at = trimmed.IndexOf(ext, StringComparison.OrdinalIgnoreCase);
+                if (at > 0 && trimmed.Substring(0, at).Contains(" "))
+                    return "\"" + trimmed.Substring(0, at + ext.Length) + "\"" + trimmed.Substring(at + ext.Length);
+            }
+            return trimmed;
         }
 
         internal static void InstallOpenWithCMD()
@@ -322,7 +339,7 @@ namespace Optimizer {
                 string basePathKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
                 using (var key = Registry.LocalMachine.OpenSubKey(basePathKey, false))
                 {
-                    string result = key.GetValue("Path", new string[] { }).ToString();
+                    string result = key.GetValue("Path", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames).ToString(); // keep %SystemRoot% etc. unexpanded, or write-back destroys them
                     return result.Split(';');
                 }
             }

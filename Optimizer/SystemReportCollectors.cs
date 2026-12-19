@@ -56,6 +56,10 @@ namespace Optimizer {
     ///   Lockout) and Win32_GroupUser membership references.
     /// </summary>
     internal sealed class ReportPolicyRow {
+        // Source of IsApplied: these rows come from the app's saved Options
+        // (what the user toggled in this app), NOT a live registry/service
+        // probe. Renderers must label them as saved-state, not verified.
+        public string Source { get; set; } = "Saved app options (not live-probed)";
         public string Domain { get; set; }
         public string ControlName { get; set; }
         public bool IsApplied { get; set; }

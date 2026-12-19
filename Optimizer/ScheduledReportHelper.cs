@@ -333,16 +333,9 @@ namespace Optimizer {
                 return 1;
             }
 
-            if (inventory != null)
-            {
-                try { AssetInventoryHelper.SaveSnapshot(inventory); }
-                catch (Exception ex)
-                {
-                    Logger.LogError("ScheduledReportHelper.RunSilentReport",
-                        "Asset snapshot save failed during silent run.", ex.GetType().Name);
-                }
-            }
-
+            // Snapshot baseline advances only AFTER successful delivery
+            // (below). Saving it here would erase the diff if delivery
+            // then failed, and the next report would claim "no changes".
             if (channelKeys.Count == 0)
             {
                 Logger.LogError("ScheduledReportHelper.RunSilentReport",
@@ -359,6 +352,21 @@ namespace Optimizer {
                 ChannelDeliveryResult result = await ReportDeliveryService.SendChannelAsync(
                     channelKey, config, report, false).ConfigureAwait(false);
                 if (result == null || !result.Success) failures++;
+            }
+
+            if (failures == 0 && inventory != null)
+            {
+                try { AssetInventoryHelper.SaveSnapshot(inventory); }
+                catch (Exception ex)
+                {
+                    Logger.LogError("ScheduledReportHelper.RunSilentReport",
+                        "Asset snapshot save failed after successful delivery.", ex.GetType().Name);
+                }
+            }
+            else if (failures > 0)
+            {
+                Logger.LogError("ScheduledReportHelper.RunSilentReport",
+                    "Delivery failed; asset snapshot baseline NOT advanced, so the diff is reported again next run.", "snapshot-held");
             }
 
             await RetryDueQuietlyAsync(config).ConfigureAwait(false);

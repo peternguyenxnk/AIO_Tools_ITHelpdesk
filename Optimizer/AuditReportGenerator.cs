@@ -188,7 +188,7 @@ namespace Optimizer {
                 assessment.Risks.Count(r => r.Band == "High"),
                 data.SoftwareTotal).AppendLine();
             summary.AppendFormat(CultureInfo.InvariantCulture,
-                "Active Controls: {0} | Audit Exceptions/Warnings: {1} | " +
+                "Saved-option controls set: {0} (not live-probed) | Audit Exceptions/Warnings: {1} | " +
                 "Custom HOSTS: {2}",
                 activeCount, exceptionCount, customHosts.Count).AppendLine();
             if (assessment.Risks.Count > 0)

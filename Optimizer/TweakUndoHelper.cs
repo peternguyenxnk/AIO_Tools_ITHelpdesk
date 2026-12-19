@@ -369,16 +369,22 @@ namespace Optimizer {
             List<RestorePointInfo> points = ListRestorePoints(out listError);
             if (!string.IsNullOrEmpty(listError))
             {
+                // Unverified is NOT success: callers gate risky changes on
+                // this result, so a false "verified" would be dangerous.
                 message = "Windows reported the restore point was created, but the list could not be " +
-                          "read back to verify it: " + listError;
-                RecordAudit("RestorePoint", "Info", "Create reported success; verification list failed.");
-                return true;
+                          "read back to verify it: " + listError +
+                          " Treat this as NOT verified before making big changes.";
+                RecordAudit("RestorePoint", "Failed", "Create reported success; verification list failed (not verified).");
+                return false;
             }
 
             foreach (RestorePointInfo point in points)
             {
+                // Only a point created at/after this call started counts;
+                // a same-named point from minutes earlier must not verify
+                // a creation Windows actually skipped (24h throttle).
                 if (string.Equals(point.Description, name, StringComparison.Ordinal) &&
-                    point.CreationTimeLocal >= startedLocal.AddMinutes(-10))
+                    point.CreationTimeLocal >= startedLocal.AddSeconds(-5))
                 {
                     message = "Restore point created and verified in the list: \"" + name + "\" (" +
                               point.CreationTimeLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + ").";

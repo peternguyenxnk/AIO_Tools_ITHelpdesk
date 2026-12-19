@@ -18,7 +18,7 @@ namespace Optimizer {
     ///  4 Purge/Destroy Guidance (GUIDANCE ONLY - this app never issues a
     ///    drive sanitize command and never erases a disk/partition; an
     ///    operator-attested record can document external work)
-    ///  5 Certificates (sanitization records stored in %APPDATA%)
+    ///  5 Records (sanitization records stored in %APPDATA%)
     /// UI only: all logic lives in SecureEraseHelper. Never one-click:
     /// preview + acknowledgement + typed confirmation + double confirm.
     /// </summary>
@@ -701,11 +701,11 @@ namespace Optimizer {
         }
 
         // ------------------------------------------------------------------
-        // Tab 5: Certificates
+        // Tab 5: Records (self-issued sanitization records, not independent certificates)
         // ------------------------------------------------------------------
         TabPage BuildCertificatesTab()
         {
-            TabPage page = new TabPage("5 · Certificates");
+            TabPage page = new TabPage("5 · Records");
             TableLayoutPanel root = PanelUi.Rows(64, 46, 0, 0);
             root.Controls.Add(Explain(
                 "Every executed Clear/free-space wipe and every attested Purge/Destroy saves a sanitization " +
@@ -792,7 +792,7 @@ namespace Optimizer {
             string txtPath = SelectedRecordPath();
             if (txtPath == null)
             {
-                FluentMessageBox.Show("Select a record first.", "Certificates",
+                FluentMessageBox.Show("Select a record first.", "Records",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -800,7 +800,7 @@ namespace Optimizer {
             if (!File.Exists(source))
             {
                 FluentMessageBox.Show("That format is missing for the selected record: " + source,
-                    "Certificates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Records", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             using (SaveFileDialog dialog = new SaveFileDialog
@@ -873,9 +873,9 @@ namespace Optimizer {
             foreach (string message in result.Messages) lines.Add("- " + message);
             if (result.RecordTextPath.Length > 0)
             {
-                lines.Add("Certificate TXT: " + result.RecordTextPath);
-                lines.Add("Certificate HTML: " + result.RecordHtmlPath);
-                lines.Add("Certificate JSON: " + result.RecordJsonPath);
+                lines.Add("Record TXT: " + result.RecordTextPath);
+                lines.Add("Record HTML: " + result.RecordHtmlPath);
+                lines.Add("Record JSON: " + result.RecordJsonPath);
                 if (result.Record != null)
                     lines.Add("Record SHA-256: " + result.Record.RecordSha256);
             }

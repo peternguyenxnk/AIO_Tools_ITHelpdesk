@@ -120,6 +120,12 @@ namespace Optimizer {
 
         internal static void PreviewFolder(string path)
         {
+            foreach (string expanded in ExpandBrowserProfiles(path))
+                PreviewFolderSingle(expanded);
+        }
+
+        static void PreviewFolderSingle(string path)
+        {
             try
             {
                 if (File.Exists(path))
@@ -164,9 +170,33 @@ namespace Optimizer {
             }
         }
 
-        internal static void EmptyRecycleBin()
+        /// <summary>Empties the Recycle Bin; returns the shell HRESULT
+        /// (0 = S_OK). Confirmation is the caller's job - the shell flags
+        /// below suppress the shell's own prompt, never the app's.</summary>
+        internal static int EmptyRecycleBin()
         {
-            SHEmptyRecycleBin(IntPtr.Zero, null, RecycleFlag.SHERB_NOSOUND | RecycleFlag.SHERB_NOCONFIRMATION);
+            return SHEmptyRecycleBin(IntPtr.Zero, null, RecycleFlag.SHERB_NOSOUND | RecycleFlag.SHERB_NOCONFIRMATION);
+        }
+
+        // Chromium-family browsers keep extra profiles in "Profile N"
+        // folders beside "Default". Expand a Default-profile path to every
+        // profile that exists so preview/clean do not silently skip them.
+        static List<string> ExpandBrowserProfiles(string path)
+        {
+            List<string> result = new List<string> { path };
+            try
+            {
+                string marker = "\\User Data\\Default\\";
+                int at = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                if (at < 0) return result;
+                string userData = path.Substring(0, at + "\\User Data".Length);
+                string tail = path.Substring(at + marker.Length);
+                if (!Directory.Exists(userData)) return result;
+                foreach (string dir in Directory.GetDirectories(userData, "Profile *"))
+                    result.Add(Path.Combine(dir, tail));
+            }
+            catch { }
+            return result;
         }
 
         internal static void PreviewTemp()
@@ -203,6 +233,19 @@ namespace Optimizer {
         }
 
         internal static ByteSize CalculateSize(string fileOrFolder)
+        {
+            // Sum every browser profile, matching PreviewFolder expansion.
+            List<string> expandedPaths = ExpandBrowserProfiles(fileOrFolder);
+            if (expandedPaths.Count > 1)
+            {
+                ByteSize sum = new ByteSize(0);
+                foreach (string expanded in expandedPaths) sum += CalculateSizeSingle(expanded);
+                return sum;
+            }
+            return CalculateSizeSingle(fileOrFolder);
+        }
+
+        static ByteSize CalculateSizeSingle(string fileOrFolder)
         {
             ByteSize totalSize = new ByteSize(0);
             bool isFolder = Directory.Exists(fileOrFolder);
@@ -276,7 +319,7 @@ namespace Optimizer {
             {
                 foreach (string x in Directory.EnumerateDirectories(firefoxRoaming))
                 {
-                    if (x.ToLowerInvariant().Contains("release"))
+                    if (true) // every Firefox profile, not only *.default-release
                     {
                         if (cookies)
                         {
@@ -305,7 +348,7 @@ namespace Optimizer {
                 {
                     foreach (string x in Directory.EnumerateDirectories(firefoxLocal))
                     {
-                        if (x.ToLowerInvariant().Contains("release"))
+                        if (true) // every Firefox profile, not only *.default-release
                         {
                             PreviewFolder(Path.Combine(x, "cache2"));
                             PreviewSizeToBeFreed += CalculateSize(Path.Combine(x, "cache2"));

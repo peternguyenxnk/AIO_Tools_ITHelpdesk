@@ -193,7 +193,20 @@ namespace Optimizer {
             _status.Text = "Loading hardware inventory...";
             Task.Run(delegate
             {
-                Inventory data = Collect();
+                Inventory data;
+                try { data = Collect(); }
+                catch (Exception ex)
+                {
+                    // Never leave _loading stuck true on a collect failure.
+                    PanelUi.Ui(this, delegate
+                    {
+                        _loading = false;
+                        _status.Text = "Hardware inventory failed: " + ex.Message +
+                            " Press Refresh to retry.";
+                        AppLog.Warn("hardware", "Collect failed: " + ex.Message);
+                    });
+                    return;
+                }
                 PanelUi.Ui(this, delegate
                 {
                     _loading = false;
@@ -405,13 +418,15 @@ namespace Optimizer {
             if (vm != null && vm.TotalVirtualMemory.Bytes > 0)
             {
                 usedPercent = 100.0 * vm.UsedVirtualMemory.Bytes / vm.TotalVirtualMemory.Bytes;
-                Add(data, "RAM", usedPercent >= 90 ? "WARN" : "PASS", "Memory in use",
+                // TotalVirtualMemory is commit charge (RAM + pagefile),
+                // not physical RAM; label it honestly.
+                Add(data, "RAM", usedPercent >= 90 ? "WARN" : "INFO", "Commit charge (virtual memory)",
                     GiB(vm.UsedVirtualMemory.Bytes) + " of " + GiB(vm.TotalVirtualMemory.Bytes) +
-                    " (" + usedPercent.ToString("0", CultureInfo.InvariantCulture) + "% used, " +
-                    GiB(vm.AvailableVirtualMemory.Bytes) + " available)");
+                    " (" + usedPercent.ToString("0", CultureInfo.InvariantCulture) + "% of commit limit, " +
+                    GiB(vm.AvailableVirtualMemory.Bytes) + " available) - includes pagefile, not physical RAM alone");
             }
-            data.Summaries["RAM"] = GiB(total) + " installed · " + modules + " module(s) · " +
-                usedPercent.ToString("0", CultureInfo.InvariantCulture) + "% in use";
+            data.Summaries["RAM"] = GiB(total) + " installed · " + modules + " module(s) · commit " +
+                usedPercent.ToString("0", CultureInfo.InvariantCulture) + "%";
         }
 
         static void CollectStorage(Inventory data)
@@ -424,9 +439,13 @@ namespace Optimizer {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
                     @"root\Microsoft\Windows\Storage",
                     "SELECT FriendlyName, HealthStatus, MediaType, BusType, Size, FirmwareVersion, SerialNumber FROM MSFT_PhysicalDisk"))
+                {
+                int diskIndex = 0; int worstHealth = -1;
                 foreach (ManagementBaseObject disk in searcher.Get())
                 {
+                    diskIndex++;
                     int health = SafeInt(disk["HealthStatus"], -1);
+                    if (health > worstHealth) worstHealth = health;
                     string status = health == 0 ? "PASS" : health == 1 ? "WARN" : health == 2 ? "FAIL" : "INFO";
                     string healthText = health == 0 ? "Healthy" : health == 1 ? "Warning"
                         : health == 2 ? "Unhealthy" : "Unknown";
@@ -436,16 +455,21 @@ namespace Optimizer {
                     summary = model + "  ·  " + bus + "  ·  " + GiB(size) +
                         " (" + (size / 1000000000.0).ToString("0.0", CultureInfo.InvariantCulture) +
                         " GB decimal)  ·  health " + healthText;
-                    Add(data, "Storage", status, "Disk health", healthText + " - " + model);
-                    Add(data, "Storage", string.Empty, "Model", model);
-                    Add(data, "Storage", string.Empty, "Interface", bus +
+                    Add(data, "Storage", status, "Disk "+diskIndex+" disk health", healthText + " - " + model);
+                    Add(data, "Storage", string.Empty, "Disk "+diskIndex+" model", model);
+                    Add(data, "Storage", string.Empty, "Disk "+diskIndex+" interface", bus +
                         (bus.IndexOf("Virtual", StringComparison.OrdinalIgnoreCase) >= 0
                             ? " - the hypervisor presents this disk; physical SSD details live on the host" : string.Empty));
-                    Add(data, "Storage", string.Empty, "Capacity",
+                    Add(data, "Storage", string.Empty, "Disk "+diskIndex+" capacity",
                         GiB(size) + " (" + (size / 1000000000.0).ToString("0.0", CultureInfo.InvariantCulture) +
                         " GB decimal - same disk, two unit systems)");
-                    Add(data, "Storage", string.Empty, "Firmware", Clean(disk["FirmwareVersion"]));
-                    Add(data, "Storage", string.Empty, "Serial number", Clean(disk["SerialNumber"]));
+                    Add(data, "Storage", string.Empty, "Disk "+diskIndex+" firmware", Clean(disk["FirmwareVersion"]));
+                    Add(data, "Storage", string.Empty, "Disk "+diskIndex+" serial number", Clean(disk["SerialNumber"]));
+                }
+                if (diskIndex > 1)
+                    summary = diskIndex + " physical disks · worst health " +
+                        (worstHealth == 0 ? "Healthy" : worstHealth == 1 ? "Warning" : worstHealth == 2 ? "Unhealthy" : "Unknown") +
+                        " · " + summary;
                 }
             }
             catch (Exception ex)

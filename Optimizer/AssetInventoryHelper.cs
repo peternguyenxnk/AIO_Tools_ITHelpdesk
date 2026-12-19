@@ -864,6 +864,12 @@ namespace Optimizer {
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
             string v = value.Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ");
+            // Spreadsheet formula injection: a cell starting with = + - @
+            // (or tab/CR before them) executes as a formula in Excel/Sheets.
+            // Prefix with an apostrophe so it stays inert text.
+            string trimmed = v.TrimStart(' ', '\t');
+            if (trimmed.Length > 0 && "=+-@".IndexOf(trimmed[0]) >= 0)
+                v = "'" + v;
             return v.IndexOfAny(new[] { ',', '"', ';' }) >= 0 ? "\"" + v + "\"" : v;
         }
 

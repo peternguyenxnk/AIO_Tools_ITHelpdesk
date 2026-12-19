@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -110,12 +110,22 @@ namespace Optimizer {
             if (listRestoreItems.SelectedIndex > -1)
             {
                 List<BackupStartupItem> backup = JsonConvert.DeserializeObject<List<BackupStartupItem>>(File.ReadAllText(_backups[listRestoreItems.SelectedIndex]));
-
-                string keyPath = string.Empty;
-                RegistryKey hive = null;
+                if (backup == null) backup = new List<BackupStartupItem>();
+                int restored = 0, failed = 0, skipped = 0;
+                List<string> problems = new List<string>();
 
                 foreach (BackupStartupItem x in backup)
                 {
+                    // Reset per item: a previous item's hive/path must never be
+                    // reused for an unknown location/type (wrong-hive write).
+                    string keyPath = string.Empty;
+                    RegistryKey hive = null;
+                    if (x == null || string.IsNullOrWhiteSpace(x.Name) || string.IsNullOrWhiteSpace(x.FileLocation))
+                    {
+                        skipped++;
+                        problems.Add("(unnamed entry): missing name or command");
+                        continue;
+                    }
                     if (x.RegistryLocation == StartupItemLocation.HKLM.ToString())
                     {
                         hive = Registry.LocalMachine;
@@ -156,22 +166,43 @@ namespace Optimizer {
                         }
                     }
 
-                    if (hive != null)
+                    if (hive == null || keyPath.Length == 0)
                     {
-                        try
+                        skipped++;
+                        problems.Add(x.Name + ": unknown location/type (" +
+                            x.RegistryLocation + "/" + x.StartupType + ")");
+                        continue;
+                    }
+                    try
+                    {
+                        using (RegistryKey key = hive.CreateSubKey(keyPath, true))
                         {
-                            RegistryKey key = hive.OpenSubKey(keyPath, true);
+                            if (key == null) throw new InvalidOperationException("Could not open " + keyPath);
                             key.SetValue(x.Name, x.FileLocation, RegistryValueKind.String);
-
+                            object readBack = key.GetValue(x.Name);
+                            if (!string.Equals(readBack as string, x.FileLocation, StringComparison.Ordinal))
+                                throw new InvalidOperationException("Read-back did not match for " + x.Name);
                         }
-                        catch (Exception ex)
-                        {
-                            Logger.LogError("StartupRestoreForm.RestoreStartupBackup", ex.Message, ex.StackTrace);
-                        }
+                        restored++;
+                    }
+                    catch (Exception ex)
+                    {
+                        failed++;
+                        problems.Add(x.Name + ": " + ex.Message);
+                        Logger.LogError("StartupRestoreForm.RestoreStartupBackup", ex.Message, ex.StackTrace);
                     }
                 }
 
-                this.Close();
+                bool vn = OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+                string report = string.Format(vn
+                    ? "Đã khôi phục {0} mục khởi động. Thất bại: {1}. Bỏ qua: {2}.\nLưu ý: trạng thái bật/tắt trong Task Manager (StartupApproved) không nằm trong bản sao lưu này; mục đã khôi phục sẽ chạy khi đăng nhập trừ khi bạn tắt trong Task Manager."
+                    : "Restored {0} startup item(s). Failed: {1}. Skipped: {2}.\nNote: the Task Manager enabled/disabled state (StartupApproved) is not part of this backup; restored items will run at sign-in unless disabled in Task Manager.",
+                    restored, failed, skipped);
+                if (problems.Count > 0)
+                    report += "\n\n" + string.Join("\n", problems.Take(15).ToArray());
+                FluentMessageBox.Show(report, this.Text, MessageBoxButtons.OK,
+                    failed + skipped == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                if (failed + skipped == 0) this.Close();
             }
         }
     }

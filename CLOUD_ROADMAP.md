@@ -1,6 +1,6 @@
 # Cloud Roadmap — AIO Tools IT Helpdesk
 
-> Status: **readiness only (Remaining Batch R3, hardened in Enhance P3, 2026-12-19). No server
+> Status: **readiness only (Remaining Batch R3, 2026-12-19). No server
 > exists, no endpoint is contacted, and nothing in the standalone `.exe`
 > sends data anywhere for cloud purposes.** Server components remain
 > **WAITING** in [WAITING_LIST.md](WAITING_LIST.md) §2 and need their own
@@ -62,20 +62,6 @@ design is approved, the verifier ignores the field for trust decisions
 and says so in its verdict. Execution policy — who may approve a
 verified script, on which device groups, with what rollback and audit —
 is future server/RBAC scope; this build never runs the script.
-
-## P3 hardening (2026-12-19)
-
-Pure rules extracted to `Optimizer/CloudReadinessCore.cs` and
-unit-tested via `Optimizer.Tests` (endpoint/settings validation,
-payload-envelope versioning, manifest validation, trust decision);
-`CloudReadinessHelper` delegates and logs decisions to AppLog
-category `cloud` (never endpoint/group/paths/thumbprints).
-Endpoint validation now also rejects `?query`, placeholder example
-domains, and loopback hosts; enabling requires a valid endpoint;
-invalid stored settings fail closed (flag forced OFF). The panel no
-longer suggests an example-domain endpoint. Full server design —
-phases, auth, RBAC, audit, data minimization, threat model — is in
-[docs/cloud/README.md](docs/cloud/README.md).
 
 ## Future server components (all WAITING)
 

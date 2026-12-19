@@ -79,6 +79,23 @@ namespace Optimizer {
                 "Smallest file; fine detail and small text can soften. Check before sending as evidence.";
         }
 
+        /// <summary>Frame/page count for animated GIF / multi-page TIFF
+        /// (1 for ordinary images). Compression keeps the first frame only.</summary>
+        internal static int FrameCount(string path)
+        {
+            try
+            {
+                using (Image img = Image.FromFile(path))
+                {
+                    int total = 1;
+                    foreach (Guid dim in img.FrameDimensionsList)
+                        total = Math.Max(total, img.GetFrameCount(new FrameDimension(dim)));
+                    return total;
+                }
+            }
+            catch { return 1; }
+        }
+
         /// <summary>True when GDI+ on this machine really has the encoder.</summary>
         internal static bool EncoderAvailable(string mimeType)
         {
@@ -196,6 +213,10 @@ namespace Optimizer {
                 item.Detail = outSize.Width + "x" + outSize.Height +
                     (keepPng ? " PNG (lossless)" :
                         " JPEG q" + QualityFor(level).ToString(CultureInfo.InvariantCulture));
+                int frames = FrameCount(source);
+                if (frames > 1)
+                    item.Detail += " - note: source has " + frames +
+                        " frames/pages; only the first frame was kept (animation/pages are not preserved)";
                 if (item.AfterBytes >= item.BeforeBytes)
                     item.Detail += " - note: output is not smaller (already compressed?)";
                 return item;

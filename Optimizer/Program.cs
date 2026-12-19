@@ -274,9 +274,21 @@ namespace Optimizer {
 
             CoreHelper.Deploy();
 
+            if (switches.Length > 1)
+            {
+                // Multiple switches were silently ignored (GUI opened).
+                // Refuse honestly with a usage exit code instead.
+                Trace("multiple arguments refused: " + switches.Length);
+                MessageBox.Show(_argInvalidMsg + "\n\nOnly one switch at a time is supported.",
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Environment.Exit(2);
+                return;
+            }
+
             if (switches.Length == 1)
             {
-                string arg = switches[0].Trim().ToLowerInvariant();
+                string rawArg = switches[0].Trim();
+                string arg = rawArg.ToLowerInvariant();
 
                 // UNSAFE mode switch (allows running on Windows Server 2008+)
                 if (arg == "/unsafe")
@@ -315,9 +327,17 @@ namespace Optimizer {
 
                 if (arg.StartsWith("/svchostsplit="))
                 {
-                    string x = arg.Replace("/svchostsplit=", string.Empty);
-                    bool isValid = !x.Any(c => !char.IsDigit(c));
-                    if (isValid && int.TryParse(x, out int result)) Utilities.DisableSvcHostProcessSplitting(result);
+                    string x = arg.Substring("/svchostsplit=".Length);
+                    int result;
+                    if (x.Length == 0 || x.Any(c => !char.IsDigit(c)) ||
+                        !int.TryParse(x, out result))
+                    {
+                        MessageBox.Show(_argInvalidMsg + "\n\n/svchostsplit= needs a number (RAM in KB).",
+                            Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        Environment.Exit(2);
+                        return;
+                    }
+                    Utilities.DisableSvcHostProcessSplitting(result);
                     Environment.Exit(0);
                     return;
                 }
@@ -352,8 +372,20 @@ namespace Optimizer {
                 // other options for disabling specific tools
                 if (arg.StartsWith("/disable="))
                 {
-                    string x = arg.Replace("/disable=", string.Empty);
+                    string x = arg.Substring("/disable=".Length);
                     string[] opts = x.Split(',');
+                    string[] knownTools = { Constants.INDICIUM_TOOL, Constants.UWP_TOOL,
+                        Constants.APPS_TOOL, Constants.HOSTS_EDITOR, Constants.STARTUP_TOOL,
+                        Constants.CLEANER_TOOL, Constants.INTEGRATOR_TOOL, Constants.PINGER_TOOL };
+                    string unknownTool = opts.FirstOrDefault(o => !knownTools.Contains(o.Trim()));
+                    if (unknownTool != null)
+                    {
+                        MessageBox.Show(_argInvalidMsg + "\n\nUnknown tool in /disable=: " + unknownTool +
+                            "\nKnown: " + string.Join(", ", knownTools),
+                            Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        Environment.Exit(2);
+                        return;
+                    }
 
                     bool? o1, o2, o3, o4, o5, o6, o7, o8;
                     if (opts.Contains(Constants.INDICIUM_TOOL)) o1 = true; else o1 = null;
@@ -372,12 +404,14 @@ namespace Optimizer {
                 if (arg.StartsWith("/config="))
                 {
                     UNSAFE_MODE = true;
-                    string fileName = arg.Replace("/config=", string.Empty);
+                    // Preserve the file name's case: lowercasing the whole
+                    // argument broke case-sensitive paths/names.
+                    string fileName = rawArg.Substring("/config=".Length).Trim().Trim('"');
 
                     if (!File.Exists(fileName))
                     {
                         FluentMessageBox.Show(_confNotFoundMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        Environment.Exit(0);
+                        Environment.Exit(2);
                         return;
                     }
 
@@ -386,13 +420,13 @@ namespace Optimizer {
                     if (SilentOps.CurrentSilentConfig == null)
                     {
                         FluentMessageBox.Show(_confInvalidFormatMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        Environment.Exit(0);
+                        Environment.Exit(2);
                         return;
                     }
                     if (!SilentOps.ProcessWindowsVersionCompatibility())
                     {
                         FluentMessageBox.Show(_confInvalidVersionMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        Environment.Exit(0);
+                        Environment.Exit(2);
                         return;
                     }
                     SILENT_MODE = true;
@@ -402,11 +436,12 @@ namespace Optimizer {
                     return;
                 }
 
-                // Unknown single argument was a silent exit. Tell the user
-                // and open the GUI instead.
-                Trace("unknown argument, opening GUI");
+                // Unknown switch: refuse with a usage exit code instead of
+                // opening the GUI as if the switch had worked.
+                Trace("unknown argument refused");
                 MessageBox.Show(_argInvalidMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                StartMainForm();
+                Environment.Exit(2);
+                return;
             }
             else
             {

@@ -288,27 +288,3 @@ _backup_*/
 /AIO-Tools-ITHelpdesk-*.zip
 # Locally packaged ZIPs (clean release name + build-stamped CI name)
 /AIO_Helpdesk_*.zip
-
-# --- P3 repo hygiene (2026-12-19): forbidden / local-only areas ---
-# Never commit or push these. .gitignore only stops NEW untracked
-# files; scripts/pre-push-check.sh/.ps1 additionally fail when a
-# forbidden path is staged and warn when one is already tracked
-# (owner removes it with: git rm --cached <path>).
-# Project-management / document areas (owner-only, not source):
-02_ProjectDocuments/
-00_Project_MGMT/
-# Local rollback backups (local only, never GitHub):
-**/_backup_*/
-backups/
-**/backups/
-# Runtime secrets (real webhooks/tokens/SMTP live here; the tracked
-# template is config.example.js and stays tracked):
-# (config.js + **/config.js + !config.example.js above)
-# Build / packaging output:
-**/bin/
-**/obj/
-**/package/
-*.zip
-# Signing keys / certificates (never commit a private key):
-*.pfx
-*.key

@@ -91,8 +91,8 @@ namespace Optimizer {
                 "Bản nén được ghi vào thư mục này. Không ghi đè tệp cũ.");
             Hover(_runBtn,
                 "What it does: compresses every queued image and shows before/after size and saved % for each file.\n" +
-                "Caution: PNG stays lossless PNG (resize only at Balanced/Strong); BMP becomes JPG. PDF files are not compressed here - see the note below the queue.",
-                "Nén mọi ảnh trong hàng đợi và hiện dung lượng trước/sau cùng % tiết kiệm. PNG giữ lossless; BMP thành JPG.");
+                "Caution: PNG stays lossless PNG (resize only at Balanced/Strong); BMP becomes JPG. Animated GIF / multi-page TIFF: only the first frame is kept and the result row says so. PDF files are not compressed here.",
+                "Nén mọi ảnh trong hàng đợi. GIF động/TIFF nhiều trang: chỉ giữ khung đầu và dòng kết quả sẽ ghi rõ. PNG giữ lossless; BMP thành JPG.");
             bar2.Controls.AddRange(new Control[]
                 { _outputBox, _browseBtn, _runBtn, _cancelBtn });
             root.Controls.Add(bar2, 0, 1);

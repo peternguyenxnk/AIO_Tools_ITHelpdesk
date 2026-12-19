@@ -316,9 +316,9 @@ namespace Optimizer {
                 items.Add(new HealthAlertItem
                 {
                     Area = "Antivirus",
-                    Severity = "OK",
-                    Summary = "SecurityCenter2 unavailable (e.g. Windows Server)",
-                    Details = "Verify Windows Defender via Get-MpComputerStatus"
+                    Severity = "Warning",
+                    Summary = "Antivirus status UNKNOWN - SecurityCenter2 unavailable (e.g. Windows Server)",
+                    Details = "Not an OK result. Verify Windows Defender via Get-MpComputerStatus / Windows Security."
                 });
             }
 
@@ -347,7 +347,10 @@ namespace Optimizer {
                         var entry = log.Entries[i];
                         if (entry.TimeGenerated < cutoff) break;
                         long id = entry.InstanceId & 0xFFFF;
-                        if (id == 41 || id == 6008) shutdownCount++;
+                        string src = entry.Source ?? string.Empty;
+                        if ((id == 41 && src.IndexOf("Kernel-Power", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                            (id == 6008 && src.IndexOf("EventLog", StringComparison.OrdinalIgnoreCase) >= 0))
+                            shutdownCount++;
                     }
                 }
                 items.Add(new HealthAlertItem

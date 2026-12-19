@@ -230,6 +230,26 @@ namespace Optimizer {
             catch (UnauthorizedAccessException) { /* best-effort */ }
         }
 
+        /// <summary>Deletes every local history capture. Returns
+        /// (deleted, failed) so the UI can report honestly.</summary>
+        internal static int[] ClearHistory()
+        {
+            int deleted = 0, failed = 0;
+            try
+            {
+                if (Directory.Exists(HistoryFolder))
+                {
+                    foreach (string f in Directory.GetFiles(HistoryFolder, "capture_*.png"))
+                    {
+                        try { File.Delete(f); deleted++; }
+                        catch { failed++; }
+                    }
+                }
+            }
+            catch { failed++; }
+            return new[] { deleted, failed };
+        }
+
         /// <summary>Newest-first history file paths (local only).</summary>
         internal static List<string> HistoryFiles()
         {

@@ -188,9 +188,14 @@ namespace Optimizer {
                     "Test cancelled by operator.", watch);
             }
             double fps = frames / Math.Max(0.001, watch.Elapsed.TotalSeconds);
+            // Any-fps PASS was fake: a slideshow is not a healthy GPU.
+            HardwareDiagnosticsHelper.Status smokeStatus =
+                fps < 5 ? HardwareDiagnosticsHelper.Status.Fail :
+                fps < 15 ? HardwareDiagnosticsHelper.Status.Warn :
+                HardwareDiagnosticsHelper.Status.Pass;
             return Make("GPU", "2D render smoke (GDI+, not GPU stress)",
-                HardwareDiagnosticsHelper.Status.Pass,
-                fps.ToString("0", CultureInfo.InvariantCulture) + " frames/s (640x360 offscreen)",
+                smokeStatus,
+                fps.ToString("0", CultureInfo.InvariantCulture) + " frames/s (640x360 offscreen; <5 FAIL, <15 WARN - 2D smoke only, not a GPU benchmark)",
                 frames.ToString("N0", CultureInfo.InvariantCulture) +
                 " GDI+ frames drawn to an offscreen Bitmap in " +
                 watch.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) +
@@ -269,7 +274,7 @@ namespace Optimizer {
             }
             return Make(category, test,
                 anyError ? HardwareDiagnosticsHelper.Status.Warn
-                         : HardwareDiagnosticsHelper.Status.Pass,
+                         : HardwareDiagnosticsHelper.Status.Info,
                 names.Count + " device(s)",
                 string.Join("; ", names.ToArray()) +
                 (anyError ? " · at least one device reports a non-OK status - check Device Manager."
@@ -320,7 +325,7 @@ namespace Optimizer {
             }
             return Make("Peripherals", "Camera presence (no capture)",
                 anyError ? HardwareDiagnosticsHelper.Status.Warn
-                         : HardwareDiagnosticsHelper.Status.Pass,
+                         : HardwareDiagnosticsHelper.Status.Info,
                 names.Count + " device(s)",
                 string.Join("; ", names.ToArray()) +
                 " · presence/status only - no photo or video was captured. " +

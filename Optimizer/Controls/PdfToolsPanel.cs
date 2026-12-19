@@ -74,8 +74,8 @@ namespace Optimizer {
                 "Thêm ảnh JPG/PNG/BMP/GIF/TIFF vào danh sách; mỗi ảnh là một trang PDF. Không hỗ trợ WebP.");
             Hover(_makePdfBtn,
                 "What it does: creates a new PDF, one image per page (A4, aspect kept). JPEGs are embedded losslessly; PNG/BMP/GIF/TIFF are converted to JPEG quality 90 on white, so transparency is flattened.\n" +
-                "Caution: the output is a new file - an existing file is never overwritten (a numbered copy is created instead).",
-                "Tạo PDF mới, mỗi ảnh một trang A4. JPEG nhúng nguyên bản; định dạng khác chuyển thành JPEG chất lượng 90 nền trắng. Không bao giờ ghi đè tệp cũ.");
+                "Caps: max 200 images, 64 MiB per image, 256 MiB total; over-cap images are skipped and listed. Animated/multi-page images contribute their first frame only. The output is a new file - never overwritten.",
+                "Tạo PDF mới, mỗi ảnh một trang A4. Giới hạn: tối đa 200 ảnh, 64 MiB/ảnh, 256 MiB tổng; ảnh động/nhiều trang chỉ lấy khung đầu. Không bao giờ ghi đè tệp cũ.");
             bar2.Controls.AddRange(new Control[]
                 { _addImagesBtn, _removeImageBtn, _clearImagesBtn, _makePdfBtn, _cancelBtn });
             root.Controls.Add(bar2, 0, 1);

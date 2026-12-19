@@ -272,10 +272,19 @@ namespace Optimizer {
                     if (nic.OperationalStatus != OperationalStatus.Up) continue;
                     if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
                         nic.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    // Virtual/VPN adapters double-count the physical
+                    // adapter's traffic; exclude them from totals.
+                    string nicText = (nic.Name + " " + nic.Description).ToLowerInvariant();
+                    if (nicText.Contains("virtual") || nicText.Contains("hyper-v") ||
+                        nicText.Contains("vmware") || nicText.Contains("virtualbox") ||
+                        nicText.Contains("wan miniport") || nicText.Contains("tap-") ||
+                        nicText.Contains("vpn")) continue;
                     IPv4InterfaceStatistics stats = nic.GetIPv4Statistics();
                     received += stats.BytesReceived;
                     sent += stats.BytesSent;
-                    if (nic.Speed > 0) linkBitsPerSecond += nic.Speed;
+                    // Utilization denominator: fastest link, not the sum
+                    // of all links (summing understates utilization).
+                    if (nic.Speed > linkBitsPerSecond) linkBitsPerSecond = nic.Speed;
                     adapters.Add(nic.Name);
                 }
             }
@@ -430,8 +439,15 @@ namespace Optimizer {
 
         static void AddIfNew(HistoryEvent ev, List<HistoryEvent> events, HashSet<string> seen)
         {
+            // Include product + message prefix: same-second events from
+            // the same source with different products are distinct and
+            // must not be deduped away; true duplicates across
+            // ReliabilityRecords/EventLog share these fields.
+            string msg = ev.Message ?? string.Empty;
+            if (msg.Length > 80) msg = msg.Substring(0, 80);
             string key = ev.TimeLocal.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) +
-                         "|" + ev.Source + "|" + ev.EventId;
+                         "|" + ev.Source + "|" + ev.EventId + "|" + (ev.Product ?? string.Empty) +
+                         "|" + msg;
             if (seen.Add(key)) events.Add(ev);
         }
 
@@ -439,14 +455,19 @@ namespace Optimizer {
         internal static string Classify(string source, string eventId)
         {
             string s = (source ?? string.Empty).Trim();
-            if (eventId == "41" || eventId == "6008") return "Unexpected Shutdown";
+            // Event IDs are only meaningful per-source: 1001/1000/1002/
+            // 41/6008 from unrelated providers must not be classified
+            // as BSOD/crash/hang/shutdown.
+            if ((eventId == "41" && s.IndexOf("Kernel-Power", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                (eventId == "6008" && s.IndexOf("EventLog", StringComparison.OrdinalIgnoreCase) >= 0))
+                return "Unexpected Shutdown";
             if (s.IndexOf("BugCheck", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                s.IndexOf("WER-SystemErrorReporting", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                eventId == "1001") return "BSOD";
-            if (s.Equals("Application Hang", StringComparison.OrdinalIgnoreCase) || eventId == "1002") return "Hang";
+                s.IndexOf("WER-SystemErrorReporting", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "BSOD";
+            if (s.Equals("Application Hang", StringComparison.OrdinalIgnoreCase)) return "Hang";
             if (s.Equals("Application Error", StringComparison.OrdinalIgnoreCase) ||
-                s.IndexOf("Windows Error Reporting", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                eventId == "1000") return "Crash";
+                s.IndexOf("Windows Error Reporting", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Crash";
             if (s.IndexOf("MsiInstaller", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 s.IndexOf("WindowsUpdateClient", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 s.IndexOf("Servicing", StringComparison.OrdinalIgnoreCase) >= 0) return "Update";

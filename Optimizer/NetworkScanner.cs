@@ -110,7 +110,23 @@ namespace Optimizer {
                     .Select(i => ScanHostAsync(prefix + i, i, timeoutMs, cancellationToken))
                     .ToArray();
 
-                var results = await Task.WhenAll(scanTasks).ConfigureAwait(false);
+                // Real cancellation: SendPingAsync cannot be cancelled,
+                // so race completion against the token and keep only
+                // hosts that actually finished (partial, honest).
+                Task<NetworkDevice[]> all = Task.WhenAll(scanTasks);
+                if (cancellationToken.CanBeCanceled)
+                {
+                    Task cancelled = Task.Delay(Timeout.Infinite, cancellationToken);
+                    Task winner = await Task.WhenAny(all, cancelled).ConfigureAwait(false);
+                    if (winner != all)
+                    {
+                        devices = scanTasks
+                            .Where(t => t.Status == TaskStatus.RanToCompletion && t.Result != null && t.Result.IsOnline)
+                            .Select(t => t.Result).ToList();
+                        return devices.OrderBy(d => d.HostOctet).ToList();
+                    }
+                }
+                var results = await all.ConfigureAwait(false);
                 devices = results.Where(d => d != null && d.IsOnline).ToList();
 
                 var arpTable = NetworkMonitor.GetArpTable();
