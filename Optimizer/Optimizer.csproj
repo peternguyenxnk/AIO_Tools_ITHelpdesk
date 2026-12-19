@@ -201,6 +201,11 @@
     <Compile Include="Controls\NotificationAuditPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="DiagnosticBundleHelper.cs" />
+    <Compile Include="SnapshotDiffHelper.cs" />
+    <Compile Include="Controls\DiagnosticSnapshotPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\SoftwareLicensePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
