@@ -1,46 +1,52 @@
-## Run Optimizer on Windows Server 2008-2012-2016-2019-2022 ##
-#### Some options might not work properly ####
-- ```optimizer.exe /unsafe```
+## Run Optimizer on Windows Server 2008-2012-2016-2019-2022
 
-## How to restart in SAFE MODE / NORMAL easily ##
+#### Some options might not work properly
 
-- ```optimizer.exe /restart=safemode```
-- ```optimizer.exe /restart=normal```
+- `` `optimizer.exe /unsafe` ``
+
+## How to restart in SAFE MODE / NORMAL easily
+
+- `` `optimizer.exe /restart=safemode` ``
+- `` `optimizer.exe /restart=normal` ``
 
 ## Display version info from command line using:
 
-- ```optimizer.exe /version```
+- `` `optimizer.exe /version` ``
 
-## You may disable specific tools for troubleshooting purposes ##
-#### Available list: ####
+## You may disable specific tools for troubleshooting purposes
 
-* Hardware inspection utility (```indicium```)
-* Common Apps downloader tool (```apps```)
-* HOSTS Editor tool (```hosts```)
-* UWP Apps Uninstaller (```uwp```)
-* Startup items tool (```startup```)
-* Cleaner utility (```cleaner```)
-* Integrator tool (```integrator```)
-* Pinger tool (```pinger```)
+#### Available list:
 
-#### Examples ####
+- Hardware inspection utility (`indicium`)
+- Common Apps downloader tool (`apps`)
+- HOSTS Editor tool (`hosts`)
+- UWP Apps Uninstaller (`uwp`)
+- Startup items tool (`startup`)
+- Cleaner utility (`cleaner`)
+- Integrator tool (`integrator`)
+- Pinger tool (`pinger`)
 
-- ```optimizer.exe /disable=indicium,uwp```
-- ```optimizer.exe /disable=indicium,uwp,hosts```
+#### Examples
 
-## Disable or Reset svchost process splitting mechanism ##
-### Reduces the amount of svchost processes running, improving RAM usage ###
-### To disable it, you need to provide your amount of RAM using this command (example for 8GB RAM): ###
+- `` `optimizer.exe /disable=indicium,uwp` ``
+- `` `optimizer.exe /disable=indicium,uwp,hosts` ``
 
-```optimizer.exe /svchostsplit=8```
+## Disable or Reset svchost process splitting mechanism
+
+### Reduces the amount of svchost processes running, improving RAM usage
+
+### To disable it, you need to provide your amount of RAM using this command (example for 8GB RAM):
+
+`optimizer.exe /svchostsplit=8`
 
 #### Reset the mechanism to its default configuration using: ####
-```optimizer.exe /resetsvchostsplit```
+`optimizer.exe /resetsvchostsplit`
 
-## Reset Optimizer configuration might fix it when can't open ##
-```optimizer.exe /repair```
+## Reset Optimizer configuration might fix it when can't open
+
+`optimizer.exe /repair`
 
 ## How to disable/enable HPET (High Precision Event Timer) in order to gain a boost when gaming [use at your own risk!] ##
 
-- ```optimizer.exe /disablehpet```
-- ```optimizer.exe /enablehpet```
+- `optimizer.exe /disablehpet`
+- `optimizer.exe /enablehpet`

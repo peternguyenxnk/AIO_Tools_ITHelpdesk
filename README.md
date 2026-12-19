@@ -21,7 +21,7 @@ and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers</strong>
   <a href="#-highlights">Highlights</a> ·
   <a href="#-install--run">Install &amp; Run</a> ·
   <a href="#-feature-map">Feature Map</a> ·
-  <a href="#-the-30-tabs">30 Tabs</a> ·
+  <a href="#-the-29-tabs">29 Tabs</a> ·
   <a href="#-safety-undo--honesty-rules">Safety</a> ·
   <a href="#-report--dispatch">Report &amp; Dispatch</a> ·
   <a href="#-build-ci--packaging">Build &amp; CI</a> ·
@@ -38,6 +38,26 @@ and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers</strong>
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **Hardware + Hardware
+> Diagnostics merged into one Hardware tab** — subtabs **Inventory | Diagnostics** (nav 30 -> 29).
+> Inventory keeps the grouped hardware inventory (Overview / CPU / RAM / Storage /
+> Graphics & Board / Network & Devices / Battery & Power, Refresh/Save/Copy); Diagnostics keeps
+> all six classified test sections (Profiles, CPU & RAM Stress, Disk & SMART, Network & Battery,
+> GPU & 2D Render, Peripherals) with results/log/export. Menu Tools, tray, Overview widget,
+> playbook and Storage buttons open the correct subtab; disabling the hardware inventory removes
+> only the Inventory subtab. Same local backup as the Dashboard batch below covers this addition
+> (`_backup_Pre_1.0.3_dashboard-network-compact_2026-12-19/`, taken before both; no second backup).
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **Dashboard Live Monitor
+> compact + Network red-X / RAM N/A fix** - every gauge Paint is guarded (log once per gauge +
+> fallback card, NaN/Infinity rejected before Paint, so no WinForms red-X box); RAM now uses a
+> `MEMORYSTATUSEX` **struct** by ref with `dwLength = Marshal.SizeOf` (the old class-by-ref was a
+> pointer-to-pointer, so `GlobalMemoryStatusEx` always failed) plus a documented fallback
+> (`Memory\Available MBytes` + WMI total) and honest N/A; four equal CPU/RAM/Disk/Network cards
+> (title, big value, exactly one subline, sparkline), compact GPU/Battery/Temp/Fan chips with
+> tooltip-only explanations, toolbar Pause + refresh interval + Live/Paused dot + Updated time +
+> clickable warning count + **?** How-to-read, and a collapsible **Activity & Warnings** log
+> (collapsed by default, auto-expands on a new warning/error). Standard type ramp 18/13/10/9,
+> light/dark, EN/VN Live-tab strings, nav stays 30.
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): **Options restored to
 > original standard layout** — simple standard page (padding 20, gap 20, max content width
 > 1280 centred, 2 columns wide / 1 narrow: left Behavior/Appearance/Language, right
@@ -106,7 +126,7 @@ automation for workstation imaging, per-panel startup isolation with full run lo
 - [Install & Run](#-install--run)
 - [Screenshots](#-screenshots)
 - [Feature Map](#-feature-map) — classified feature tree
-- [The 30 Tabs](#-the-30-tabs) — usage guide per tab
+- [The 29 Tabs](#-the-29-tabs) — usage guide per tab
 - [Detailed Module Guide](#-detailed-module-guide)
 - [Safety, Undo & Honesty Rules](#-safety-undo--honesty-rules)
 - [Report & Dispatch](#-report--dispatch)
@@ -176,7 +196,7 @@ project banner (`banner.png`).
 ## 🗂️ Feature Map
 
 ```text
-AIO Tools IT Helpdesk (30 tabs)
+AIO Tools IT Helpdesk (29 tabs)
 ├─ Home & Monitoring
 │  ├─ Overview ................ health score, live cards/charts, clickable widgets
 │  ├─ Dashboard & History ..... live gauges, reliability timeline, scan history
@@ -196,8 +216,8 @@ AIO Tools IT Helpdesk (30 tabs)
 │  ├─ Secure Erase ............ NIST SP 800-88 Clear + Purge/Destroy guidance + records
 │  └─ Alerts & Audit .......... opt-in threshold alerts, hash-chained audit log
 ├─ Hardware & Devices
-│  ├─ Hardware Diagnostics .... quick/full/stress profiles, SMART, speed, battery
-│  ├─ Hardware (Indicium) ..... classified inventory tabs, GiB units, export
+│  ├─ Hardware ................ Inventory | Diagnostics subtabs: classified inventory
+│  │                            (GiB units, export) + quick/full/stress, SMART, speed, battery
 │  └─ Devices & Drivers ....... PnP health, driver backup/install, Wi-Fi backup, admin tools
 ├─ Everyday Helpdesk
 │  ├─ Apps .................... app downloader (feed.json, HTTPS, never auto-runs installers)
@@ -216,7 +236,7 @@ AIO Tools IT Helpdesk (30 tabs)
 └─ Options .................... appearance, language, behavior (tray/autostart/DPI), updates (notify-only + Releases), troubleshooting (logs, copy diagnostics), about
 ```
 
-## 🧭 The 30 Tabs
+## 🧭 The 29 Tabs
 
 Sidebar order is fixed as below (Overview first, Options last). Hover any non-obvious control for
 a beginner explanation (EN+VN). Toggle state is always read from real Windows on open/refresh.
@@ -237,22 +257,21 @@ a beginner explanation (EN+VN). Toggle state is always read from real Windows on
 | 12 | **Network Monitor** / Giám sát mạng | Throughput chart, connections+PID, ARP, DNS cache, Wi-Fi analyzer, LAN scanner, toolbox |
 | 13 | **Network** / Mạng | Pinger + quick DNS switcher |
 | 14 | **Folder Activity** | Watch a folder's file activity (not raw disk I/O) |
-| 15 | **Hardware Diagnostics** | Quick/Full/Stress profiles, SMART, disk speed, battery wear, CSV export |
-| 16 | **Hardware** / Phần cứng | Classified inventory (CPU/RAM/storage/GPU/board/network/battery), export |
-| 17 | **Devices & Drivers** / Thiết bị & Driver | PnP errors, driver backup/install/rollback guidance, Wi-Fi profile backup, admin launchers |
-| 18 | **Apps** / Ứng dụng | Curated app downloader (`feed.json`); unsigned installers are never auto-run |
-| 19 | **Apps & Startup** / Ứng dụng & Khởi động | Subtabs: Installed Apps (desktop + Store/UWP, search/sort/uninstall) \| Startup Apps (entries, approval state, backup/restore) |
-| 20 | **Cleaner** / Dọn dẹp | Temp, BSOD dumps, browser caches, Recycle Bin (with confirmation) |
-| 21 | **File Handles** | Find which process locks a file; guarded kill with PID/path confirmation |
-| 22 | **Hosts** | Edit the HOSTS file with timestamped backup before overwrite |
-| 23 | **Registry** | Registry repair with verified-restored count |
-| 24 | **Integrator** / Tích hợp | Explorer context-menu shortcuts |
-| 25 | **Software & License** / Phần mềm & Giấy phép | Installed-software CSV (no keys), Windows/Office activation posture, masked OA3 key |
-| 26 | **Playbooks** / Sổ tay xử lý sự cố | Guided incident flows that link the existing tools, with verify + rollback steps |
-| 27 | **Utilities** / Tiện ích | PDF info/images-to-PDF/extract, screenshot + annotate, batch image compression |
-| 28 | **Report & Dispatch** | Generate the ISO/IEC 27001 HTML report; dispatch to Teams/Slack/Discord/Telegram/SMTP |
-| 29 | **Cloud Readiness** / Sẵn sàng Cloud | **Not deployed** — local payload previews + signed-script verifier only; nothing is contacted |
-| 30 | **Options** / Tuỳ chọn | Appearance (dark mode, accent color), language, behavior (tray icon, start with Windows, High-DPI), updates (version/build, notify-only check, Open GitHub Releases, update on launch), troubleshooting (logs folder, Copy diagnostics, configuration folder, Repair, Reinforce), About & support links — state read from real settings/Windows on open |
+| 15 | **Hardware** / Phần cứng | Subtabs: Inventory (classified CPU/RAM/storage/GPU/board/network/battery, export) \| Diagnostics (Quick/Full/Stress profiles, SMART, disk speed, battery wear, CSV export) |
+| 16 | **Devices & Drivers** / Thiết bị & Driver | PnP errors, driver backup/install/rollback guidance, Wi-Fi profile backup, admin launchers |
+| 17 | **Apps** / Ứng dụng | Curated app downloader (`feed.json`); unsigned installers are never auto-run |
+| 18 | **Apps & Startup** / Ứng dụng & Khởi động | Subtabs: Installed Apps (desktop + Store/UWP, search/sort/uninstall) \| Startup Apps (entries, approval state, backup/restore) |
+| 19 | **Cleaner** / Dọn dẹp | Temp, BSOD dumps, browser caches, Recycle Bin (with confirmation) |
+| 20 | **File Handles** | Find which process locks a file; guarded kill with PID/path confirmation |
+| 21 | **Hosts** | Edit the HOSTS file with timestamped backup before overwrite |
+| 22 | **Registry** | Registry repair with verified-restored count |
+| 23 | **Integrator** / Tích hợp | Explorer context-menu shortcuts |
+| 24 | **Software & License** / Phần mềm & Giấy phép | Installed-software CSV (no keys), Windows/Office activation posture, masked OA3 key |
+| 25 | **Playbooks** / Sổ tay xử lý sự cố | Guided incident flows that link the existing tools, with verify + rollback steps |
+| 26 | **Utilities** / Tiện ích | PDF info/images-to-PDF/extract, screenshot + annotate, batch image compression |
+| 27 | **Report & Dispatch** | Generate the ISO/IEC 27001 HTML report; dispatch to Teams/Slack/Discord/Telegram/SMTP |
+| 28 | **Cloud Readiness** / Sẵn sàng Cloud | **Not deployed** — local payload previews + signed-script verifier only; nothing is contacted |
+| 29 | **Options** / Tuỳ chọn | Appearance (dark mode, accent color), language, behavior (tray icon, start with Windows, High-DPI), updates (version/build, notify-only check, Open GitHub Releases, update on launch), troubleshooting (logs folder, Copy diagnostics, configuration folder, Repair, Reinforce), About & support links — state read from real settings/Windows on open |
 
 ## 📖 Detailed Module Guide
 
@@ -634,7 +653,7 @@ Click a module to expand its full detail, limits and honesty notes.
   rows (identical CPUs grouped, partitions keyed by volume ID), consistent GiB units, partition cards with
   Used/Free bars and low-space warnings, disk model/interface (NVMe/SATA/USB/virtual) + firmware/serial, SSD
   temperature/wear/power-on hours when the bus exposes them (honest "not exposed" otherwise), boot time +
-  uptime, Save/Copy export without duplicates, and one-click links to Hardware Diagnostics for speed/SMART
+  uptime, Save/Copy export without duplicates, and one-click links to Hardware > Diagnostics for speed/SMART
   tests.
 
 </details>
@@ -725,7 +744,7 @@ Click a module to expand its full detail, limits and honesty notes.
 </details>
 
 <details>
-<summary><strong>10. Core Hardware Diagnostics (`DiagnosticsPanel`) — Hardware / Core Diagnostics</strong></summary>
+<summary><strong>10. Hardware > Diagnostics (`DiagnosticsPanel`) — Core Hardware Diagnostics</strong></summary>
 
 - **Profiles (Preview 1.0.3, pending CI + Windows smoke):** **Quick** (~1 min sweep), **Full** (longer, plus
   GPU inventory + 2D render smoke + peripheral presence), and **Stress** (60 s all-thread CPU + 2 GiB RAM ×3
@@ -1112,7 +1131,7 @@ log location) and requirements line.
 ## 🗺️ Roadmap & Waiting List
 
 **Now (Preview 1.0.3):** owner commit/push → CI green → Windows 10/11 smoke from the packaged
-ZIP (UAC first; 30 tabs; General combined; Apps & Startup subtabs; menu/buttons not clipped at
+ZIP (UAC first; 29 tabs; General combined; Apps & Startup + Hardware subtabs; menu/buttons not clipped at
 100/150/200% DPI, light+dark; `logs\startup-trace.log` has no `FAILED` lines) → owner
 confirmation → publish the GitHub Release from the draft notes.
 
@@ -1182,7 +1201,7 @@ báo cáo kiểm toán ISO/IEC 27001 và gửi báo cáo qua Teams/Slack/Discord
 > [!IMPORTANT]
 > **Phiên bản 1.0.3 hiện là Preview — chưa phát hành** (bản ổn định gần nhất được chủ dự án xác
 > nhận là **1.0.2**). Bản Preview đã gộp tab **General + Windows Features thành một tab General**
-> (tổng **30 tab**), đổi tên file phát hành thành **`AIO_Helpdesk_Tools_<Version>.exe`**, thay tab
+> (tổng **29 tab**: Startup đã gộp vào Apps & Startup, Chẩn đoán phần cứng đã gộp vào tab Phần cứng), đổi tên file phát hành thành **`AIO_Helpdesk_Tools_<Version>.exe`**, thay tab
 > UWP cũ bằng **Uninstall Software / Gỡ cài đặt phần mềm** (danh sách chương trình desktop +
 > Microsoft Store/UWP kiểu Windows: biểu tượng, tên, nhà phát hành, ngày cài, dung lượng, phiên
 > bản, mục đích/loại, nguồn), và sửa lỗi menu/header che nút bấm. Vẫn còn chờ **CI xanh + kiểm

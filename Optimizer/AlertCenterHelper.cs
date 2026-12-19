@@ -455,7 +455,7 @@ namespace Optimizer {
                                         (health == 2 ? "UNHEALTHY" : "WARNING") + ": " + name,
                                     Detail = "MSFT_PhysicalDisk reports HealthStatus=" + health +
                                         ". What to do: back up important data now, then run " +
-                                        "Hardware Diagnostics > Disk SMART and plan replacement " +
+                                        "Hardware > Diagnostics > Disk SMART and plan replacement " +
                                         "if it stays unhealthy. | Hãy sao lưu dữ liệu ngay."
                                 });
                             }

@@ -19,6 +19,69 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### Hardware + Hardware Diagnostics merged into one Hardware tab (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** no new backup — covered by the same verified local backup as the Dashboard batch
+  below, `_backup_Pre_1.0.3_dashboard-network-compact_2026-12-19/` (taken before the Dashboard
+  edits; existence re-verified before this addition; never commit).
+- **Merge:** standalone Hardware Diagnostics tab removed (nav 30 -> 29); **Hardware** host
+  (`indiciumTab`, Chip glyph, Monitoring) with subtabs **Inventory | Diagnostics**
+  (EN/VN: Inventory/Kiểm kê, Diagnostics/Chẩn đoán). Inventory is the existing `HardwarePanel`
+  unchanged (seven grouped subtabs Overview/CPU/RAM/Storage/Graphics & Board/Network & Devices/
+  Battery & Power, Refresh/Save Report/Copy All, badges, hover, theme, typography); Diagnostics
+  is the former `diagnosticsTab` page moved into the host unchanged (six sections: Profiles,
+  CPU & RAM Stress, Disk & SMART, Network & Battery, GPU & 2D Render, Peripherals, plus results
+  table/log/cancel/export/clear). Host-wrapper only (`Forms/MainForm.Hardware.cs`, same pattern as
+  Apps & Startup) — no panel rewrite.
+- **Gates/links:** `DisableIndicium` removes only the Inventory subtab (+ tray Hardware item);
+  Diagnostics stays reachable (no Diagnostics disable gate exists). Menu Tools > Hardware
+  Diagnostics, Overview Benchmark/Diagnostics widget, playbook step and HardwarePanel Storage
+  buttons open Hardware > Diagnostics; tray Hardware Information opens Hardware > Inventory.
+  Alert/playbook/hover wording updated to "Hardware > Diagnostics".
+- **Files:** new `Optimizer/Forms/MainForm.Hardware.cs`; `Optimizer/Forms/MainForm.cs`,
+  `Optimizer/Forms/MainForm.ModernTabs.cs`, `Optimizer/Optimizer.csproj`,
+  `Optimizer/Controls/HardwarePanel.cs` (fallback text), `Optimizer/FeatureDescriptions.cs`,
+  `Optimizer/PlaybookHelper.cs`, `Optimizer/AlertCenterHelper.cs`, README, CHANGELOG, CHECKPOINT,
+  PROJECT_INSTRUCTIONS.
+- **Verification:** nav order array 29 (no `diagnosticsTab`), sidebar glyphs 29, local
+  brace/identifier checks only in this batch — **not** Roslyn/CI/Windows verified; parent Roslyn
+  + Windows smoke still required (29 tabs, both subtabs, deep links, DisableIndicium gate).
+- **Commit:** `Preview_1.0.3_Merge Hardware Diagnostics into Hardware` (combined with the Dashboard
+  batch if still uncommitted — verify staged vs unstaged, explicit paths only).
+
+### Dashboard Live Monitor compact + Network red-X / RAM N/A fix (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_dashboard-network-compact_2026-12-19/` local-only (Optimizer +
+  `version.txt` 1.0.3 + README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS; exclusions verified,
+  `.gitignore` covers `_backup_*/`; never commit).
+- **Owner screenshot:** 4th (Network) gauge showed the WinForms red-X Paint-exception box, RAM was
+  N/A with a `GlobalMemoryStatusEx` error, long red hardware text wrapped over the tab, and the
+  log/help box took half the height.
+- **Root causes:** (1) `MetricGauge.OnPaint` had no guard and `SetValue` clamped with
+  `Math.Min/Max`, which do **not** reject NaN - a non-finite network percent/rate reached the arc
+  sweep/sparkline and GDI+ threw inside Paint. (2) RAM: `MEMORYSTATUSEX` was declared as a sealed
+  **class** and passed by `ref` (pointer-to-pointer), so the native `dwLength` check read pointer
+  bytes and `GlobalMemoryStatusEx` always failed. (3) Sensor strip was one long label; detail text
+  could stack multiple lines in a card.
+- **Fix:** all gauge Paint guarded (try/catch, log once per gauge via `AppLog`, fallback card,
+  bounds/NaN/Infinity/negative validation, GDI objects disposed via `using`); RAM struct-by-ref
+  with `dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX))`, Win32 error captured, documented
+  fallback (`Memory\Available MBytes` + WMI `Win32_ComputerSystem.TotalPhysicalMemory`, then
+  `Win32_OperatingSystem.TotalVisibleMemorySize`), source/failure logged once, honest N/A;
+  network counter-reset/link-speed/rate validation. Four equal cards (title, 18 pt big value,
+  exactly one subline, sparkline; Network down/up + utilization), compact GPU/Battery/Temp/Fan
+  chips (short values, tooltip-only explanations), toolbar Pause + refresh interval + Live/Paused
+  dot + Updated time + clickable warning count + **?** How-to-read dialog, collapsible
+  **Activity & Warnings (count)** collapsed by default and auto-expanding on a new warning/error.
+  Typography pinned 18/13/10/9, light/dark via palette, EN/VN Live-tab strings, nav unchanged (30).
+- **Files:** `Optimizer/Controls/DashboardPanel.cs`, `Optimizer/Controls/PanelUi.cs`,
+  `Optimizer/SystemDashboardHelper.cs`, `Optimizer/GpuPeripheralDiagnosticsHelper.cs`, README,
+  CHANGELOG, CHECKPOINT, PROJECT_INSTRUCTIONS. No new files, no csproj change.
+- **Verification:** local syntax/brace and identifier checks only in this batch - **not** CI or
+  Windows verified; parent Roslyn + Windows smoke still required (no red X, RAM value or honest
+  N/A with logged source, chips one row, Activity collapsed/auto-expand).
+- **Commit:** `Preview_1.0.3_Fix Dashboard network paint RAM compact`.
+
 ### General + Options font fix, Startup merged into Apps & Startup (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_general-font-startup-merge_2026-12-19/` local-only (Optimizer + version.txt;

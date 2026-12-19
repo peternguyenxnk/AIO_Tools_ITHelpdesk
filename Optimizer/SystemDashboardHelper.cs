@@ -31,6 +31,10 @@ namespace Optimizer {
             public double NetworkReceivedPerSecond { get; set; }
             public double NetworkSentPerSecond { get; set; }
             public string AdapterSummary { get; set; }
+            /// <summary>Which source produced the RAM figures
+            /// ("GlobalMemoryStatusEx" or the documented fallback),
+            /// for the log/tooltip. Empty when RAM is honestly N/A.</summary>
+            public string MemorySource { get; set; }
             public List<string> Warnings { get; set; }
             /// <summary>True when delta metrics (CPU/network) had no baseline yet,
             /// so the UI shows "warming up" instead of a misleading N/A.</summary>
@@ -59,6 +63,10 @@ namespace Optimizer {
             bool _hasNetBaseline;
             PerformanceCounter _diskBusy;
             PerformanceCounter _diskBytes;
+            PerformanceCounter _memAvailable;
+            long _memTotalFallback;
+            bool _memSourceLogged;
+            bool _memFailureLogged;
             string _diskWarning;
             bool _disposed;
 
@@ -161,10 +169,11 @@ namespace Optimizer {
                     {
                         ulong idleDelta = idle - _prevIdle;
                         ulong totalDelta = (kernel - _prevKernel) + (user - _prevUser);
-                        if (totalDelta > 0)
+                        if (totalDelta > 0 && idleDelta <= totalDelta)
                         {
                             double busy = 100.0 * (1.0 - (double)idleDelta / totalDelta);
-                            snap.CpuPercent = Math.Max(0, Math.Min(100, busy));
+                            if (!double.IsNaN(busy) && !double.IsInfinity(busy))
+                                snap.CpuPercent = Math.Max(0, Math.Min(100, busy));
                         }
                     }
                     _prevIdle = idle; _prevKernel = kernel; _prevUser = user;
@@ -178,23 +187,146 @@ namespace Optimizer {
 
             void SampleMemory(LiveSnapshot snap)
             {
+                // Primary: GlobalMemoryStatusEx with a STRUCT passed by
+                // ref. The previous declaration was a sealed CLASS also
+                // passed by ref, i.e. a pointer-to-pointer: the native
+                // dwLength check read pointer bytes, failed with
+                // ERROR_INVALID_PARAMETER, and RAM was always N/A
+                // (owner screenshot). Struct + ref is the canonical
+                // MEMORYSTATUSEX marshalling; dwLength must be set to
+                // Marshal.SizeOf before the call.
+                string primaryError = null;
                 try
                 {
-                    MemoryStatusEx status = new MemoryStatusEx();
-                    status.Length = (uint)Marshal.SizeOf(typeof(MemoryStatusEx));
-                    if (!GlobalMemoryStatusEx(ref status))
+                    MEMORYSTATUSEX status = new MEMORYSTATUSEX();
+                    status.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+                    if (GlobalMemoryStatusEx(ref status))
                     {
-                        snap.Warnings.Add("Memory sampling failed: GlobalMemoryStatusEx returned an error.");
-                        return;
+                        if (status.ullTotalPhys > 0 &&
+                            status.ullAvailPhys <= status.ullTotalPhys)
+                        {
+                            snap.MemoryTotalBytes = (long)status.ullTotalPhys;
+                            snap.MemoryUsedBytes =
+                                (long)(status.ullTotalPhys - status.ullAvailPhys);
+                            snap.MemoryUsedPercent = status.dwMemoryLoad <= 100
+                                ? status.dwMemoryLoad
+                                : 100.0 * snap.MemoryUsedBytes / snap.MemoryTotalBytes;
+                            snap.MemorySource = "GlobalMemoryStatusEx";
+                            LogMemorySourceOnce(snap.MemorySource);
+                            return;
+                        }
+                        primaryError = "GlobalMemoryStatusEx returned invalid totals";
                     }
-                    snap.MemoryTotalBytes = (long)status.TotalPhys;
-                    snap.MemoryUsedBytes = (long)(status.TotalPhys - status.AvailPhys);
-                    snap.MemoryUsedPercent = status.MemoryLoad;
+                    else
+                    {
+                        primaryError = "GlobalMemoryStatusEx failed, Win32 error " +
+                            Marshal.GetLastWin32Error();
+                    }
                 }
                 catch (Exception ex)
                 {
-                    snap.Warnings.Add("Memory sampling failed: " + ex.Message);
+                    primaryError = "GlobalMemoryStatusEx threw " +
+                        ex.GetType().Name + ": " + ex.Message;
                 }
+
+                // Documented fallback (only when the primary fails):
+                // available RAM from the "Memory\Available MBytes"
+                // performance counter, total RAM from WMI
+                // Win32_ComputerSystem.TotalPhysicalMemory (cached;
+                // Win32_OperatingSystem TotalVisibleMemorySize as the
+                // second WMI source). If every source fails, RAM stays
+                // honest N/A - never estimated.
+                try
+                {
+                    if (_memAvailable == null)
+                        _memAvailable = new PerformanceCounter(
+                            "Memory", "Available MBytes", true);
+                    double availableMb = _memAvailable.NextValue();
+                    long total = MemoryTotalFromWmi();
+                    if (total > 0 && !double.IsNaN(availableMb) &&
+                        !double.IsInfinity(availableMb) && availableMb >= 0)
+                    {
+                        long available = (long)(availableMb * 1024.0 * 1024.0);
+                        if (available > total) available = total;
+                        snap.MemoryTotalBytes = total;
+                        snap.MemoryUsedBytes = total - available;
+                        snap.MemoryUsedPercent =
+                            100.0 * snap.MemoryUsedBytes / total;
+                        snap.MemorySource =
+                            "fallback: Memory\\Available MBytes + WMI total";
+                        LogMemorySourceOnce(snap.MemorySource +
+                            " (primary: " + primaryError + ")");
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    primaryError += "; fallback threw " +
+                        ex.GetType().Name + ": " + ex.Message;
+                    if (_memAvailable != null)
+                    {
+                        _memAvailable.Dispose();
+                        _memAvailable = null;
+                    }
+                }
+
+                snap.MemorySource = string.Empty;
+                snap.Warnings.Add("Memory sampling unavailable: " + primaryError);
+                if (!_memFailureLogged)
+                {
+                    _memFailureLogged = true;
+                    try { AppLog.Warn("Dashboard", "RAM N/A: " + primaryError); }
+                    catch { }
+                }
+            }
+
+            void LogMemorySourceOnce(string source)
+            {
+                if (_memSourceLogged) return;
+                _memSourceLogged = true;
+                try { AppLog.Info("Dashboard", "RAM source: " + source); }
+                catch { }
+            }
+
+            long MemoryTotalFromWmi()
+            {
+                if (_memTotalFallback > 0) return _memTotalFallback;
+                _memTotalFallback = QueryWmiLong(
+                    "SELECT TotalPhysicalMemory FROM Win32_ComputerSystem",
+                    "TotalPhysicalMemory");
+                if (_memTotalFallback <= 0)
+                {
+                    // TotalVisibleMemorySize is in kilobytes.
+                    long kb = QueryWmiLong(
+                        "SELECT TotalVisibleMemorySize FROM Win32_OperatingSystem",
+                        "TotalVisibleMemorySize");
+                    if (kb > 0) _memTotalFallback = kb * 1024L;
+                }
+                return _memTotalFallback;
+            }
+
+            static long QueryWmiLong(string query, string property)
+            {
+                try
+                {
+                    using (ManagementObjectSearcher searcher =
+                        new ManagementObjectSearcher(query))
+                    using (ManagementObjectCollection rows = searcher.Get())
+                    {
+                        foreach (ManagementBaseObject row in rows)
+                        {
+                            using (row)
+                            {
+                                object value = row[property];
+                                if (value != null)
+                                    return Convert.ToInt64(value,
+                                        CultureInfo.InvariantCulture);
+                            }
+                        }
+                    }
+                }
+                catch { /* caller falls through to honest N/A */ }
+                return 0;
             }
 
             void SampleDisk(LiveSnapshot snap)
@@ -203,8 +335,12 @@ namespace Optimizer {
                 try
                 {
                     // % Disk Time can exceed 100 on parallel/SSD devices; the gauge caps at 100.
-                    snap.DiskBusyPercent = Math.Max(0, _diskBusy.NextValue());
-                    snap.DiskBytesPerSecond = Math.Max(0, _diskBytes.NextValue());
+                    float busy = _diskBusy.NextValue();
+                    float bytes = _diskBytes.NextValue();
+                    if (!float.IsNaN(busy) && !float.IsInfinity(busy))
+                        snap.DiskBusyPercent = Math.Max(0, busy);
+                    if (!float.IsNaN(bytes) && !float.IsInfinity(bytes))
+                        snap.DiskBytesPerSecond = Math.Max(0, bytes);
                 }
                 catch (Exception ex)
                 {
@@ -222,6 +358,9 @@ namespace Optimizer {
                     ReadNetworkTotals(out received, out sent, out linkBitsPerSecond, out adapters);
                     // Cap the summary so the gauge detail zone never overflows:
                     // first two adapters, then "+N more".
+                    if (adapters.Count == 0)
+                        snap.Warnings.Add(
+                            "No active network adapter found; network rates are N/A.");
                     snap.AdapterSummary = adapters.Count == 0
                         ? "No active adapter"
                         : adapters.Count <= 2
@@ -236,14 +375,37 @@ namespace Optimizer {
                     else
                     {
                         double seconds = (nowUtc - _prevNetTimeUtc).TotalSeconds;
-                        if (seconds > 0.1)
+                        if (received < _prevNetReceived || sent < _prevNetSent)
                         {
-                            snap.NetworkReceivedPerSecond = Math.Max(0, (received - _prevNetReceived) / seconds);
-                            snap.NetworkSentPerSecond = Math.Max(0, (sent - _prevNetSent) / seconds);
-                            if (linkBitsPerSecond > 0)
+                            // Adapter reset / counter wrap: this delta is
+                            // meaningless. Re-baseline (below) and report
+                            // warming-up instead of a negative/huge rate
+                            // that could poison the gauge paint.
+                            snap.WarmingUp = true;
+                        }
+                        else if (seconds > 0.1 && !double.IsNaN(seconds) &&
+                                 !double.IsInfinity(seconds))
+                        {
+                            double rx = (received - _prevNetReceived) / seconds;
+                            double tx = (sent - _prevNetSent) / seconds;
+                            if (!double.IsNaN(rx) && !double.IsInfinity(rx) && rx >= 0)
+                                snap.NetworkReceivedPerSecond = rx;
+                            if (!double.IsNaN(tx) && !double.IsInfinity(tx) && tx >= 0)
+                                snap.NetworkSentPerSecond = tx;
+                            // nic.Speed is -1 when unknown and can report
+                            // absurd values on virtual adapters; only a
+                            // plausible link speed may be a denominator.
+                            if (linkBitsPerSecond >= 1000000L &&
+                                linkBitsPerSecond <= 400000000000L &&
+                                snap.NetworkReceivedPerSecond >= 0 &&
+                                snap.NetworkSentPerSecond >= 0)
                             {
-                                double usedBits = (snap.NetworkReceivedPerSecond + snap.NetworkSentPerSecond) * 8.0;
-                                snap.NetworkUtilizationPercent = Math.Min(100, 100.0 * usedBits / linkBitsPerSecond);
+                                double usedBits = (snap.NetworkReceivedPerSecond +
+                                    snap.NetworkSentPerSecond) * 8.0;
+                                double util = 100.0 * usedBits / linkBitsPerSecond;
+                                if (!double.IsNaN(util) && !double.IsInfinity(util))
+                                    snap.NetworkUtilizationPercent =
+                                        Math.Max(0, Math.Min(100, util));
                             }
                         }
                         else
@@ -293,6 +455,7 @@ namespace Optimizer {
             {
                 if (_diskBusy != null) { _diskBusy.Dispose(); _diskBusy = null; }
                 if (_diskBytes != null) { _diskBytes.Dispose(); _diskBytes = null; }
+                if (_memAvailable != null) { _memAvailable.Dispose(); _memAvailable = null; }
             }
 
             public void Dispose()
@@ -305,22 +468,27 @@ namespace Optimizer {
                 }
             }
 
-            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-            sealed class MemoryStatusEx {
-                public uint Length;
-                public uint MemoryLoad;
-                public ulong TotalPhys;
-                public ulong AvailPhys;
-                public ulong TotalPageFile;
-                public ulong AvailPageFile;
-                public ulong TotalVirtual;
-                public ulong AvailVirtual;
-                public ulong AvailExtendedVirtual;
+            // MEMORYSTATUSEX (Win32): dwLength MUST be initialised to
+            // sizeof(MEMORYSTATUSEX) before the call. Declared as a
+            // struct and passed by ref - a class passed by ref would
+            // hand the native API a pointer-to-pointer and the
+            // dwLength check would always fail (the RAM N/A bug).
+            [StructLayout(LayoutKind.Sequential)]
+            struct MEMORYSTATUSEX {
+                public uint dwLength;
+                public uint dwMemoryLoad;
+                public ulong ullTotalPhys;
+                public ulong ullAvailPhys;
+                public ulong ullTotalPageFile;
+                public ulong ullAvailPageFile;
+                public ulong ullTotalVirtual;
+                public ulong ullAvailVirtual;
+                public ulong ullAvailExtendedVirtual;
             }
 
             [DllImport("kernel32.dll", SetLastError = true)]
             [return: MarshalAs(UnmanagedType.Bool)]
-            static extern bool GlobalMemoryStatusEx([In, Out] ref MemoryStatusEx buffer);
+            static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
             // FILETIME values are 100-ns intervals; reading them as ulong keeps the delta math exact.
             [DllImport("kernel32.dll", SetLastError = true)]

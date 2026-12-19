@@ -366,9 +366,22 @@ namespace Optimizer {
         /// the Overview tab - this strip points there instead of duplicating
         /// a second, possibly contradictory probe.
         /// </summary>
-        internal static string SensorSummary()
+        /// <summary>One compact hardware chip for the Dashboard:
+        /// short label + short value on the chip itself; the full
+        /// technical explanation lives ONLY in the hover tooltip
+        /// (owner screenshot: long red hardware text wrapped over
+        /// the dashboard). Values are real probe results or honest
+        /// N/A - never estimated.</summary>
+        internal sealed class SensorChip {
+            public string Label { get; set; }
+            public string Value { get; set; }
+            public string Tooltip { get; set; }
+        }
+
+        internal static List<SensorChip> SensorChips()
         {
-            string gpu = "GPU: not exposed";
+            string gpuValue = "N/A";
+            string gpuTip = "GPU: not exposed by Win32_VideoController on this machine.";
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
@@ -382,38 +395,88 @@ namespace Optimizer {
                             string name = SafeString(row["Name"]);
                             if (!string.IsNullOrEmpty(name))
                             {
-                                gpu = "GPU: " + name + " · driver " +
-                                      OrUnknown(SafeString(row["DriverVersion"]));
+                                gpuValue = Shorten(name, 30);
+                                gpuTip = "GPU: " + name + " \u00b7 driver " +
+                                    OrUnknown(SafeString(row["DriverVersion"])) +
+                                    " (Win32_VideoController). GPU utilization/temperature: " +
+                                    "N/A - no documented interface for a .NET 4.8 app " +
+                                    "without vendor/kernel drivers; never estimated.";
                                 break;
                             }
                         }
                     }
                 }
             }
-            catch { gpu = "GPU: query failed (see Diagnostics > GPU tab)"; }
+            catch
+            {
+                gpuTip = "GPU query failed (see Diagnostics > GPU tab for detail).";
+            }
 
-            string battery = "Battery: no battery / not exposed";
+            string batteryValue = "N/A";
+            string batteryTip = "Battery: no battery / not exposed on this machine " +
+                "(desktop or VM). Charge and wear come from the existing BatteryHealth probe.";
             try
             {
                 foreach (HardwareDiagnosticsHelper.DiagnosticResult r in
                          HardwareDiagnosticsHelper.BatteryHealth())
                 {
-                    if (r.TestName == "Current charge")
+                    if (r.TestName == "Current charge" &&
+                        !string.IsNullOrEmpty(r.Metric))
                     {
-                        battery = "Battery: " + r.Metric + " charge";
+                        batteryValue = Shorten(r.Metric, 14);
+                        batteryTip = "Battery charge: " + r.Metric +
+                            ". See Hardware tab for wear/health detail.";
                         break;
                     }
                     if (r.TestName == "Battery wear" &&
-                        r.ResultStatus != HardwareDiagnosticsHelper.Status.Info)
-                        battery = "Battery: " + r.Metric;
+                        r.ResultStatus != HardwareDiagnosticsHelper.Status.Info &&
+                        !string.IsNullOrEmpty(r.Metric))
+                    {
+                        batteryValue = Shorten(r.Metric, 14);
+                        batteryTip = "Battery: " + r.Metric +
+                            ". See Hardware tab for charge/health detail.";
+                    }
                 }
             }
-            catch { battery = "Battery: query failed"; }
+            catch
+            {
+                batteryTip = "Battery query failed; see Hardware tab for detail.";
+            }
 
-            return gpu + "   |   " + battery +
-                "   |   Temperature: see Overview tab (disk/ACPI sensor when exposed, otherwise N/A - never estimated)" +
-                "   |   Fan: N/A (no documented fan interface for a .NET 4.8 app without vendor/kernel drivers)" +
-                "   |   GPU utilization/temp: N/A (no documented interface; not estimated)";
+            return new List<SensorChip>
+            {
+                new SensorChip { Label = "GPU", Value = gpuValue, Tooltip = gpuTip },
+                new SensorChip { Label = "Battery", Value = batteryValue, Tooltip = batteryTip },
+                new SensorChip
+                {
+                    Label = "Temp", Value = "N/A",
+                    Tooltip = "Temperature: see the Overview tab (disk/ACPI sensor " +
+                        "when firmware exposes it, otherwise N/A - never estimated)."
+                },
+                new SensorChip
+                {
+                    Label = "Fan", Value = "N/A",
+                    Tooltip = "Fan: N/A - no documented fan interface for a .NET 4.8 " +
+                        "app without vendor/kernel drivers; never estimated."
+                }
+            };
+        }
+
+        static string Shorten(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text)) return "N/A";
+            string t = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            return t.Length <= max ? t : t.Substring(0, Math.Max(1, max - 1)) + "\u2026";
+        }
+
+        /// <summary>Short one-line summary kept for any existing
+        /// caller; the Dashboard itself renders SensorChips().</summary>
+        internal static string SensorSummary()
+        {
+            List<string> parts = new List<string>();
+            foreach (SensorChip chip in SensorChips())
+                parts.Add(chip.Label + ": " + chip.Value);
+            return string.Join("  |  ", parts.ToArray());
         }
 
         // ------------------------------------------------------------------ shared helpers

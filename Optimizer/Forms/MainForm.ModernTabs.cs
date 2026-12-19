@@ -188,8 +188,10 @@ namespace Optimizer {
                 SafeSetTabText(dashboardTab, Translate("dashboardTab"));
             if (yaraScannerTab != null)
                 SafeSetTabText(yaraScannerTab, Translate("yaraScannerTab"));
-            if (diagnosticsTab != null)
-                SafeSetTabText(diagnosticsTab, Translate("diagnosticsTab"));
+            // Diagnostics is a subtab of the Hardware host now;
+            // RefreshHardwareLanguage owns host + subtab titles
+            // (guarded until the host is built).
+            RefreshHardwareLanguage();
             if (applicationConfigTab != null)
                 SafeSetTabText(applicationConfigTab, Translate("applicationConfigTab"));
             if (alertsAuditTab != null)

@@ -165,9 +165,9 @@ namespace Optimizer {
                 "startup", "Open Startup",
                 "Re-enable the same item in Apps & Startup > Startup Apps - disable is fully reversible."));
             p.Steps.Add(Step("Check disk and health", "Kiểm tra đĩa và sức khỏe máy",
-                "Overview health score + Hardware Diagnostics quick test. A failing/slow disk mimics slow startup.",
-                "Điểm sức khỏe Tổng quan + kiểm tra nhanh phần cứng. Đĩa hỏng/chậm cũng gây khởi động chậm.",
-                "diagnostics", "Open Hardware Diagnostics", string.Empty));
+                "Overview health score + Hardware > Diagnostics quick test. A failing/slow disk mimics slow startup.",
+                "Điểm sức khỏe Tổng quan + kiểm tra nhanh ở Phần cứng > Chẩn đoán. Đĩa hỏng/chậm cũng gây khởi động chậm.",
+                "diagnostics", "Open Hardware > Diagnostics", string.Empty));
             p.Steps.Add(Step("Verify with a restart", "Kiểm chứng bằng khởi động lại",
                 "Restart once and time sign-in to usable desktop. If worse, re-enable the last disabled item.",
                 "Khởi động lại một lần và đo thời gian. Nếu tệ hơn, bật lại mục vừa tắt.",
