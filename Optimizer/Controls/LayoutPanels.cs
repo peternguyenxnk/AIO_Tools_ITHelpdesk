@@ -49,10 +49,12 @@ namespace Optimizer {
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = Draw.RoundedRect(r, Draw.S(7)))
-            using (SolidBrush b = new SolidBrush(p.Layer1))
+            using (GraphicsPath path = Draw.RoundedRect(r, Draw.S(10)))
             {
-                g.FillPath(b, path);
+                using (SolidBrush b = new SolidBrush(p.Layer1))
+                    g.FillPath(b, path);
+                using (Pen pen = new Pen(p.Stroke, Math.Max(1f, Draw.S(1f))))
+                    g.DrawPath(pen, path);
             }
         }
     }
@@ -184,8 +186,8 @@ namespace Optimizer {
     /// </summary>
     public sealed class ColumnsPanel : Panel {
         int _maxColumns = 2;
-        int _minColumnWidth = 400; // logical px
-        int _gap = 20;             // logical px: column + section gap
+        int _minColumnWidth = 380; // logical px
+        int _gap = 18;             // logical px: column + section gap
         bool _inLayout;
 
         public ColumnsPanel()
@@ -276,8 +278,8 @@ namespace Optimizer {
                 // switches) slid under the scrollbar and clipped at
                 // the viewport edge, worst at 150/200% DPI.
                 int scrollReserve = AutoScroll
-                    ? SystemInformation.VerticalScrollBarWidth + Draw.SI(4) : 0;
-                int avail = ClientSize.Width - Padding.Horizontal - scrollReserve;
+                    ? SystemInformation.VerticalScrollBarWidth + Draw.SI(12) : Draw.SI(4);
+                int avail = Math.Max(0, ClientSize.Width - Padding.Horizontal - scrollReserve);
                 int columns = _maxColumns;
                 while (columns > 1 && (avail - gap * (columns - 1)) / columns < Draw.SI(_minColumnWidth)) columns--;
 
@@ -360,10 +362,12 @@ namespace Optimizer {
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using (GraphicsPath path = Draw.RoundedRect(r, Draw.S(7)))
-            using (SolidBrush b = new SolidBrush(p.Layer1))
+            using (GraphicsPath path = Draw.RoundedRect(r, Draw.S(10)))
             {
-                g.FillPath(b, path);
+                using (SolidBrush b = new SolidBrush(p.Layer1))
+                    g.FillPath(b, path);
+                using (Pen pen = new Pen(p.Stroke, Math.Max(1f, Draw.S(1f))))
+                    g.DrawPath(pen, path);
             }
             g.SmoothingMode = SmoothingMode.None;
 

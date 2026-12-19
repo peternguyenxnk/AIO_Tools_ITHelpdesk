@@ -93,8 +93,51 @@ namespace Optimizer {
         public event EventHandler CollapsedChanged;
 
         int CollapsedWidth { get { return Draw.SI(56); } }
-        int ItemHeight { get { return Draw.SI(40); } }
+        int ItemHeight { get { return Draw.SI(36); } }
+        int ItemGap { get { return Draw.SI(2); } }
+        int GroupHeaderHeight { get { return _collapsed ? Draw.SI(12) : Draw.SI(26); } }
         int TopOffset { get { return Draw.SI(8); } }
+
+        Font _groupFont;
+        Font GroupFont
+        {
+            get { return _groupFont ?? (_groupFont = Typography.Get(8.5f, Typography.Weight.Semibold)); }
+        }
+
+        static string ModuleGroupLabel(ModuleKind kind)
+        {
+            bool vn = OptionsHelper.CurrentOptions != null && OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            switch (kind)
+            {
+                case ModuleKind.Overview: return vn ? "TỔNG QUAN" : "OVERVIEW";
+                case ModuleKind.Hardening: return vn ? "HỆ THỐNG & TỐI ƯU" : "SYSTEM & HARDENING";
+                case ModuleKind.Security: return vn ? "BẢO MẬT & KIỂM TRA" : "SECURITY & AUDIT";
+                case ModuleKind.Monitoring: return vn ? "MẠNG & PHẦN CỨNG" : "NETWORK & HARDWARE";
+                case ModuleKind.Utilities: return vn ? "TIỆN ÍCH & BẢO TRÌ" : "UTILITIES & TOOLS";
+                case ModuleKind.Reporting: return vn ? "BÁO CÁO & CẤU HÌNH" : "REPORTING & CONFIG";
+                default: return "SYSTEM";
+            }
+        }
+
+        bool StartsNewGroup(int index)
+        {
+            if (index < 0 || index >= _items.Count) return false;
+            if (index == 0) return true;
+            return ModuleFor(_items[index]) != ModuleFor(_items[index - 1]);
+        }
+
+        int ItemTop(int index)
+        {
+            int y = TopOffset + ItemHeight + Draw.SI(6); // below pinned menu button
+            for (int i = 0; i < index && i < _items.Count; i++)
+            {
+                if (StartsNewGroup(i)) y += GroupHeaderHeight;
+                y += ItemHeight + ItemGap;
+            }
+            if (index >= 0 && index < _items.Count && StartsNewGroup(index))
+                y += GroupHeaderHeight;
+            return y;
+        }
 
         public void SetGlyph(TabPage page, Glyph glyph)
         {
@@ -116,7 +159,14 @@ namespace Optimizer {
             return page != null && _modules.TryGetValue(page.Name, out module) ? module : ModuleKind.Overview;
         }
 
-        int ContentHeight { get { return TopOffset + (_items.Count + 1) * (ItemHeight + Draw.SI(2)) + Draw.SI(8); } }
+        int ContentHeight
+        {
+            get
+            {
+                if (_items.Count == 0) return TopOffset + ItemHeight + Draw.SI(12);
+                return ItemTop(_items.Count - 1) + ItemHeight + Draw.SI(14);
+            }
+        }
         int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
 
         void ClampScroll()
@@ -124,11 +174,15 @@ namespace Optimizer {
             _scrollOffset = Math.Max(0, Math.Min(_scrollOffset, MaxScroll));
         }
 
+        int ClipTop { get { return ItemRect(MenuIndex).Bottom + Draw.SI(4); } }
+
         void EnsureVisible(int index)
         {
-            if (index < 0) return;
+            if (index < 0 || index >= _items.Count) return;
             Rectangle r = ItemRect(index);
-            if (r.Top < TopOffset) _scrollOffset -= TopOffset - r.Top;
+            int topEdge = StartsNewGroup(index) ? r.Top - GroupHeaderHeight : r.Top;
+            int clipTop = ClipTop;
+            if (topEdge < clipTop) _scrollOffset -= clipTop - topEdge;
             else if (r.Bottom > Height) _scrollOffset += r.Bottom - Height;
             ClampScroll();
         }
@@ -183,6 +237,7 @@ namespace Optimizer {
         protected override void OnFontChanged(EventArgs e)
         {
             _boldFont = null;
+            _groupFont = null;
             base.OnFontChanged(e);
         }
 
@@ -223,6 +278,7 @@ namespace Optimizer {
 
         public void ApplyTheme(Palette palette)
         {
+            _groupFont = null;
             BackColor = palette.Sidebar;
             ForeColor = palette.TextPrimary;
             Invalidate();
@@ -230,15 +286,17 @@ namespace Optimizer {
 
         Rectangle ItemRect(int index)
         {
-            int pad = Draw.SI(4);
-            int y = TopOffset + (index + 1) * (ItemHeight + Draw.SI(2)) - _scrollOffset;
-            if (index == MenuIndex) y = TopOffset;
+            int pad = Draw.SI(8);
+            if (index == MenuIndex)
+                return new Rectangle(pad, TopOffset, Width - pad * 2, ItemHeight);
+            int y = ItemTop(index) - _scrollOffset;
             return new Rectangle(pad, y, Width - pad * 2, ItemHeight);
         }
 
         int HitTest(Point pt)
         {
             if (ItemRect(MenuIndex).Contains(pt)) return MenuIndex;
+            if (pt.Y < ClipTop) return -2;
             for (int i = 0; i < _items.Count; i++)
                 if (ItemRect(i).Contains(pt)) return i;
             return -2;
@@ -316,12 +374,34 @@ namespace Optimizer {
 
             TabPage selected = _tabs != null ? _tabs.SelectedTab : null;
             // Items scroll under the pinned menu button; clip so they never paint over it.
-            int clipTop = ItemRect(MenuIndex).Bottom + Draw.SI(2);
+            int clipTop = ClipTop;
             System.Drawing.Drawing2D.GraphicsState state = g.Save();
             g.SetClip(new Rectangle(0, clipTop, Width, Math.Max(0, Height - clipTop)));
             for (int i = 0; i < _items.Count; i++)
             {
                 Rectangle r = ItemRect(i);
+                if (StartsNewGroup(i))
+                {
+                    int headerTop = r.Top - GroupHeaderHeight;
+                    if (r.Top >= clipTop && headerTop <= Height)
+                    {
+                        if (_collapsed)
+                        {
+                            if (i > 0)
+                            {
+                                int lineY = headerTop + GroupHeaderHeight / 2;
+                                using (Pen sep = new Pen(p.Stroke))
+                                    g.DrawLine(sep, Draw.SI(14), lineY, Width - Draw.SI(14), lineY);
+                            }
+                        }
+                        else
+                        {
+                            Rectangle hr = new Rectangle(Draw.SI(14), headerTop + Draw.SI(6), Width - Draw.SI(24), GroupHeaderHeight - Draw.SI(6));
+                            TextRenderer.DrawText(g, ModuleGroupLabel(ModuleFor(_items[i])), GroupFont, hr, p.TextDisabled,
+                                TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                        }
+                    }
+                }
                 if (r.Bottom < clipTop || r.Top > Height) continue;
                 DrawItem(g, p, i, _items[i], _items[i] == selected);
             }
@@ -350,36 +430,50 @@ namespace Optimizer {
             Rectangle r = ItemRect(index);
             bool hover = _hover == index;
             bool pressed = _pressed == index && hover;
+            Color accentColor = p.IsDark ? p.ToggleOnText : p.ToggleOn;
 
             if (selected || hover)
             {
-                Color fill = selected ? p.ControlFill : p.ControlHover;
-                if (pressed) fill = p.ControlPressed;
+                Color fill = selected
+                    ? (p.IsDark ? p.Selection : p.Layer1)
+                    : (pressed ? p.ControlPressed : p.ControlHover);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (GraphicsPath path = Draw.RoundedRect(r, Draw.S(5)))
-                using (SolidBrush b = new SolidBrush(fill))
-                    g.FillPath(b, path);
+                RectangleF pill = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
+                using (GraphicsPath path = Draw.RoundedRect(pill, Draw.S(7)))
+                {
+                    using (SolidBrush b = new SolidBrush(fill))
+                        g.FillPath(b, path);
+                    if (selected)
+                    {
+                        using (Pen border = new Pen(p.IsDark ? p.StrokeStrong : p.Stroke, 1f))
+                            g.DrawPath(border, path);
+                    }
+                }
             }
 
             if (selected)
             {
                 float barH = Draw.S(16);
-                RectangleF bar = new RectangleF(r.Left, r.Top + (r.Height - barH) / 2f, Draw.S(3), barH);
+                RectangleF bar = new RectangleF(r.Left + Draw.S(1), r.Top + (r.Height - barH) / 2f, Draw.S(3), barH);
                 using (GraphicsPath path = Draw.RoundedRect(bar, Draw.S(1.5f)))
-                using (SolidBrush b = new SolidBrush(p.ModuleColor(ModuleFor(page))))
+                using (SolidBrush b = new SolidBrush(accentColor))
                     g.FillPath(b, path);
             }
 
             if (Focused && selected && ShowFocusCues)
             {
                 using (Pen fp = new Pen(p.TextPrimary, 1f))
-                using (GraphicsPath path = Draw.RoundedRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Draw.S(5)))
+                using (GraphicsPath path = Draw.RoundedRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Draw.S(7)))
                     g.DrawPath(fp, path);
             }
 
-            int iconSize = Draw.SI(16);
-            Rectangle icon = new Rectangle(r.Left + (CollapsedWidth - Draw.SI(8) - iconSize) / 2, r.Top + (r.Height - iconSize) / 2, iconSize, iconSize);
-            Color fg = selected ? p.TextPrimary : (pressed ? p.TextSecondary : p.TextPrimary);
+            int iconSize = Draw.SI(15);
+            int iconX = _collapsed
+                ? r.Left + (r.Width - iconSize) / 2
+                : r.Left + Draw.SI(12);
+            Rectangle icon = new Rectangle(iconX, r.Top + (r.Height - iconSize) / 2, iconSize, iconSize);
+            Color fg = selected ? p.TextPrimary : (hover ? p.TextPrimary : p.TextSecondary);
+            Color iconColor = selected ? accentColor : (hover ? p.TextPrimary : p.TextSecondary);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Glyph glyph = Glyph.Default;
@@ -387,14 +481,14 @@ namespace Optimizer {
             else
             {
                 if (page != null && !_glyphs.TryGetValue(page.Name, out glyph)) glyph = Glyph.Default;
-                DrawGlyph(g, glyph, icon, GlyphColor(glyph, p));
+                DrawGlyph(g, glyph, icon, iconColor);
             }
             g.SmoothingMode = SmoothingMode.None;
 
             if (!_collapsed && page != null)
             {
-                int tx = r.Left + CollapsedWidth - Draw.SI(4);
-                Rectangle tr = new Rectangle(tx, r.Top, r.Right - tx - Draw.SI(8), r.Height);
+                int tx = icon.Right + Draw.SI(10);
+                Rectangle tr = new Rectangle(tx, r.Top, Math.Max(0, r.Right - tx - Draw.SI(8)), r.Height);
                 TextRenderer.DrawText(g, page.Text, selected ? SelectedFont : Font, tr, fg,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }

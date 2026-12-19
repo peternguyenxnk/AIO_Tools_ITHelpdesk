@@ -9,7 +9,8 @@ namespace Optimizer {
     public enum ModuleKind { Overview, Hardening, Security, Monitoring, Utilities, Reporting }
 
     public sealed class Palette {
-        internal static readonly Color DefaultAccent = Color.FromArgb(56, 189, 248);
+        // Fluent Enterprise Studio default accent (Royal Blue #2563EB)
+        internal static readonly Color DefaultAccent = Color.FromArgb(37, 99, 235);
 
         public ThemeMode Mode { get; private set; }
         public bool IsDark { get { return Mode == ThemeMode.Dark; } }
@@ -83,71 +84,71 @@ namespace Optimizer {
 
             if (mode == ThemeMode.Light)
             {
-                // Light modern (owner 2026-12-19): soft blue-grey
-                // window, white cards, dark slate text - contrast
-                // checked pairs (TextPrimary/WindowBg > 12:1,
-                // TextSecondary/Layer1 > 6:1).
-                p.WindowBg = Color.FromArgb(246, 248, 252);
-                p.Sidebar = Color.FromArgb(237, 241, 247);
-                p.Layer1 = Color.FromArgb(255, 255, 255);
-                p.Layer1Hover = Color.FromArgb(241, 245, 249);
-                p.Layer2 = Color.FromArgb(248, 250, 252);
-                p.ControlFill = Color.FromArgb(255, 255, 255);
-                p.ControlHover = Color.FromArgb(241, 245, 249);
-                p.ControlPressed = Color.FromArgb(226, 232, 240);
-                p.InputFill = Color.FromArgb(255, 255, 255);
-                p.Stroke = Color.FromArgb(148, 163, 184);
-                p.StrokeStrong = Color.FromArgb(100, 116, 139);
-                p.TextPrimary = Color.FromArgb(15, 23, 42);
-                p.TextSecondary = Color.FromArgb(71, 85, 105);
-                p.TextDisabled = Color.FromArgb(100, 116, 139);
-                p.Selection = Color.FromArgb(219, 234, 254);
-                p.ToggleOff = Color.FromArgb(100, 116, 139);
-                p.ToggleOn = Color.FromArgb(15, 108, 189);
-                p.ToggleOnHover = Color.FromArgb(14, 94, 166);
-                p.ToggleOnPressed = Color.FromArgb(12, 80, 143);
-                p.ToggleOnText = Color.FromArgb(12, 80, 143);
+                // Style 1: Fluent Enterprise Studio (Light-First Pro)
+                // Clean soft canvas, crisp white cards with subtle 1px hairlines,
+                // high-contrast slate typography and unified Royal Blue accent.
+                p.WindowBg = Color.FromArgb(245, 247, 250);        // #F5F7FA
+                p.Sidebar = Color.FromArgb(238, 242, 246);         // #EEF2F6
+                p.Layer1 = Color.FromArgb(255, 255, 255);          // #FFFFFF
+                p.Layer1Hover = Color.FromArgb(248, 250, 252);     // #F8FAFC
+                p.Layer2 = Color.FromArgb(241, 245, 249);          // #F1F5F9
+                p.ControlFill = Color.FromArgb(255, 255, 255);     // #FFFFFF
+                p.ControlHover = Color.FromArgb(241, 245, 249);    // #F1F5F9
+                p.ControlPressed = Color.FromArgb(226, 232, 240);  // #E2E8F0
+                p.InputFill = Color.FromArgb(255, 255, 255);       // #FFFFFF
+                p.Stroke = Color.FromArgb(226, 232, 240);          // #E2E8F0
+                p.StrokeStrong = Color.FromArgb(203, 213, 225);    // #CBD5E1
+                p.TextPrimary = Color.FromArgb(15, 23, 42);        // #0F172A
+                p.TextSecondary = Color.FromArgb(71, 85, 105);     // #475569
+                p.TextDisabled = Color.FromArgb(148, 163, 184);    // #94A3B8
+                p.Selection = Color.FromArgb(239, 246, 255);       // #EFF6FF
+                p.ToggleOff = Color.FromArgb(203, 213, 225);       // #CBD5E1
+                p.ToggleOn = Color.FromArgb(37, 99, 235);          // #2563EB
+                p.ToggleOnHover = Color.FromArgb(29, 78, 216);     // #1D4ED8
+                p.ToggleOnPressed = Color.FromArgb(30, 64, 175);   // #1E40AF
+                p.ToggleOnText = Color.FromArgb(37, 99, 235);      // #2563EB
                 p.ToggleOnKnob = Color.White;
-                p.ToggleOffTrack = Color.FromArgb(226, 232, 240);
-                p.ToggleOffKnob = Color.FromArgb(71, 85, 105);
-                p.Danger = Color.FromArgb(196, 43, 28);
-                p.Success = Color.FromArgb(22, 101, 52);
-                p.Warning = Color.FromArgb(146, 64, 14);
-                p.Info = Color.FromArgb(3, 105, 161);
+                p.ToggleOffTrack = Color.FromArgb(203, 213, 225);  // #CBD5E1
+                p.ToggleOffKnob = Color.White;
+                p.Danger = Color.FromArgb(220, 38, 38);            // #DC2626
+                p.Success = Color.FromArgb(22, 101, 52);           // #166534
+                p.Warning = Color.FromArgb(146, 64, 14);           // #92400E
+                p.Info = Color.FromArgb(3, 105, 161);              // #0369A1
                 p.AccentHover = ColorMath.Blend(accent, accentStateTarget, 0.10);
                 p.AccentPressed = ColorMath.Blend(accent, accentStateTarget, 0.20);
                 p.AccentText = ColorMath.EnsureContrast(accent, p.Layer1, 4.5, Color.Black);
             }
             else
             {
-                // Pro Obsidian / Slate Dark Theme for IT Helpdesk & Engineering UI
-                p.WindowBg = Color.FromArgb(20, 23, 31);        // #14171F
-                p.Sidebar = Color.FromArgb(15, 18, 25);         // #0F1219
-                p.Layer1 = Color.FromArgb(27, 32, 44);          // #1B202C
-                p.Layer1Hover = Color.FromArgb(35, 42, 57);     // #232A39
-                p.Layer2 = Color.FromArgb(23, 27, 38);          // #171B26
-                p.ControlFill = Color.FromArgb(35, 42, 57);     // #232A39
-                p.ControlHover = Color.FromArgb(45, 54, 72);    // #2D3648
-                p.ControlPressed = Color.FromArgb(27, 33, 46);  // #1B212E
-                p.InputFill = Color.FromArgb(17, 21, 30);       // #11151E
-                p.Stroke = Color.FromArgb(45, 54, 72);          // #2D3648
-                p.StrokeStrong = Color.FromArgb(71, 85, 105);   // #475569
-                p.TextPrimary = Color.FromArgb(241, 245, 249);  // #F1F5F9
-                p.TextSecondary = Color.FromArgb(148, 163, 184);// #94A3B8
-                p.TextDisabled = Color.FromArgb(100, 116, 139); // #64748B
-                p.Selection = Color.FromArgb(38, 53, 77);       // #26354D
-                p.ToggleOff = Color.FromArgb(148, 163, 184);   // #94A3B8
-                p.ToggleOn = Color.FromArgb(76, 194, 255);
-                p.ToggleOnHover = Color.FromArgb(110, 207, 255);
-                p.ToggleOnPressed = Color.FromArgb(56, 170, 235);
-                p.ToggleOnText = Color.FromArgb(125, 211, 252);
-                p.ToggleOnKnob = Color.FromArgb(8, 47, 73);
-                p.ToggleOffTrack = Color.FromArgb(30, 41, 59);
-                p.ToggleOffKnob = Color.FromArgb(203, 213, 225);
-                p.Danger = Color.FromArgb(248, 113, 113);       // #F87171
-                p.Success = Color.FromArgb(74, 222, 128);
-                p.Warning = Color.FromArgb(251, 191, 36);
-                p.Info = Color.FromArgb(56, 189, 248);
+                // Style 2: Obsidian Cyber-Ops (Dark-First Pro)
+                // 3-layer Obsidian depth with crisp Linear-style borders and Electric Cyan accent.
+                p.WindowBg = Color.FromArgb(16, 21, 32);           // #101520
+                p.Sidebar = Color.FromArgb(11, 15, 23);            // #0B0F17
+                p.Layer1 = Color.FromArgb(22, 29, 43);             // #161D2B
+                p.Layer1Hover = Color.FromArgb(28, 37, 54);        // #1C2536
+                p.Layer2 = Color.FromArgb(19, 26, 39);             // #131A27
+                p.ControlFill = Color.FromArgb(28, 37, 54);        // #1C2536
+                p.ControlHover = Color.FromArgb(36, 48, 69);       // #243045
+                p.ControlPressed = Color.FromArgb(19, 26, 39);     // #131A27
+                p.InputFill = Color.FromArgb(13, 18, 28);          // #0D121C
+                p.Stroke = Color.FromArgb(36, 48, 69);             // #243045
+                p.StrokeStrong = Color.FromArgb(54, 71, 102);      // #364766
+                p.TextPrimary = Color.FromArgb(241, 245, 249);     // #F1F5F9
+                p.TextSecondary = Color.FromArgb(148, 163, 184);   // #94A3B8
+                p.TextDisabled = Color.FromArgb(100, 116, 139);    // #64748B
+                p.Selection = Color.FromArgb(19, 37, 58);          // #13253A
+                p.ToggleOff = Color.FromArgb(51, 65, 85);          // #334155
+                p.ToggleOn = Color.FromArgb(2, 132, 199);          // #0284C7
+                p.ToggleOnHover = Color.FromArgb(14, 165, 233);    // #0EA5E9
+                p.ToggleOnPressed = Color.FromArgb(3, 105, 161);   // #0369A1
+                p.ToggleOnText = Color.FromArgb(56, 189, 248);     // #38BDF8
+                p.ToggleOnKnob = Color.FromArgb(240, 249, 255);    // #F0F9FF
+                p.ToggleOffTrack = Color.FromArgb(30, 41, 59);     // #1E293B
+                p.ToggleOffKnob = Color.FromArgb(148, 163, 184);   // #94A3B8
+                p.Danger = Color.FromArgb(251, 113, 133);          // #FB7185
+                p.Success = Color.FromArgb(52, 211, 153);          // #34D399
+                p.Warning = Color.FromArgb(251, 191, 36);          // #FBBF24
+                p.Info = Color.FromArgb(56, 189, 248);             // #38BDF8
                 p.AccentHover = ColorMath.Blend(accent, accentStateTarget, 0.12);
                 p.AccentPressed = ColorMath.Blend(accent, accentStateTarget, 0.22);
                 p.AccentText = ColorMath.EnsureContrast(accent, p.Layer1, 4.5, Color.White);

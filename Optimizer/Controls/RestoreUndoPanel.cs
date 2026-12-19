@@ -45,6 +45,10 @@ namespace Optimizer {
         TextBox _restorePointName;
         FluentButton _createRestorePointBtn;
         FluentButton _refreshRestorePointsBtn;
+        FluentButton _enableProtectionBtn;
+        FluentButton _openProtectionBtn;
+        ComboBox _protectionAllocation;
+        TextBox _restorePointDiagnostics;
         bool _restorePointBusy;
 
         internal RestoreUndoPanel(UndoHandler undoHandler, GlobalPreviewHandler globalPreviewHandler,
@@ -190,19 +194,19 @@ namespace Optimizer {
         TabPage BuildRestorePointTab()
         {
             TabPage page = new TabPage("3 · System Restore Points");
-            TableLayoutPanel root = PanelUi.Rows(72, 42, 0);
+            TableLayoutPanel root = PanelUi.Rows(72, 42, 42, 118, 0);
             root.Controls.Add(Explain(L(
                 "A System Restore Point is Windows' own snapshot of system files and settings — bigger than this " +
                 "app's undo, and the safety net to create before big changes. It does not back up your documents. " +
-                "Windows normally allows only one new point per 24 hours, and System Protection must be on for " +
-                "the system drive. To actually roll back, use Windows System Restore (search 'Create a restore point').",
+                "Preflight below reads the real System Protection, policy, VSS service, disk-space and " +
+                "creation-frequency state. Creation is verified by a new sequence number, never by return code alone.",
                 "System Restore Point là bản chụp của chính Windows về file hệ thống và cài đặt — lớn hơn hoàn tác của " +
                 "ứng dụng này, là lưới an toàn nên tạo trước thay đổi lớn. Nó không sao lưu tài liệu của bạn. " +
-                "Windows thường chỉ cho tạo một điểm mới mỗi 24 giờ, và System Protection phải bật cho ổ hệ thống. " +
-                "Để quay lui thật, dùng Windows System Restore (tìm 'Create a restore point').")), 0, 0);
+                "Kiểm tra bên dưới đọc trạng thái thật của System Protection, policy, dịch vụ VSS, dung lượng đĩa và " +
+                "tần suất tạo điểm. Việc tạo được xác minh bằng sequence number mới, không chỉ bằng mã trả về.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            _refreshRestorePointsBtn = PanelUi.Button("Refresh List", 130, ButtonKind.Standard, RefreshRestorePoints);
+            _refreshRestorePointsBtn = PanelUi.Button("Refresh + Preflight", 170, ButtonKind.Standard, RefreshRestorePoints);
             _restorePointName = new TextBox
             {
                 Text = "AIO Tools IT Helpdesk - Before changes",
@@ -212,8 +216,8 @@ namespace Optimizer {
             };
             _createRestorePointBtn = PanelUi.Button("Create Restore Point", 190, ButtonKind.Primary, CreateRestorePoint);
             Hover(_createRestorePointBtn,
-                "What it does: asks Windows to create a restore point with the name on the left, then verifies it appears in the list.\nCaution: if one was created in the last 24 hours Windows may skip creating another; that is reported honestly.",
-                "Tạo điểm khôi phục với tên bên trái và kiểm tra lại trong danh sách.");
+                "What it does: runs preflight, asks Windows to create a restore point, then verifies a new sequence number appears.\nCaution: Windows may skip creation inside the creation-frequency window; that is reported honestly, not as success.",
+                "Chạy kiểm tra trước, yêu cầu Windows tạo điểm khôi phục, rồi xác minh sequence number mới. Windows có thể bỏ qua nếu còn trong cửa sổ tần suất; trường hợp đó được báo trung thực.");
             bar.Controls.AddRange(new Control[]
             {
                 _refreshRestorePointsBtn,
@@ -222,10 +226,32 @@ namespace Optimizer {
             });
             root.Controls.Add(bar, 0, 1);
 
+            FlowLayoutPanel protectionBar = PanelUi.Toolbar();
+            _protectionAllocation = PanelUi.Combo(
+                new[] { "5% allocation", "10% allocation", "15% allocation", "20% allocation" }, 1, 150);
+            _enableProtectionBtn = PanelUi.Button("Enable System Protection…", 225, ButtonKind.Standard, EnableProtection);
+            _openProtectionBtn = PanelUi.Button("Open System Protection Settings", 250, ButtonKind.Subtle, OpenProtectionSettings);
+            Hover(_enableProtectionBtn,
+                "What it does: after confirmation, enables System Protection on the system drive and increases shadow-storage allocation to the selected percentage, then retries creation.\nCaution: this app never disables protection and refuses to shrink an existing allocation because shrinking can delete restore points.",
+                "Sau khi xác nhận, bật System Protection trên ổ hệ thống, tăng dung lượng shadow storage theo phần trăm đã chọn, rồi thử tạo lại. Ứng dụng không bao giờ tắt protection và từ chối giảm dung lượng hiện có.");
+            Hover(_openProtectionBtn,
+                "Opens the Windows System Protection settings page so you can verify the drive shows On and review allocation.",
+                "Mở trang cài đặt System Protection của Windows để kiểm tra ổ hệ thống đang On và xem dung lượng.");
+            protectionBar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Label("Allocation", 9.5f, Typography.Weight.Regular, true),
+                _protectionAllocation, _enableProtectionBtn, _openProtectionBtn
+            });
+            root.Controls.Add(protectionBar, 0, 2);
+
+            _restorePointDiagnostics = PanelUi.LogBox(
+                "Click Refresh + Preflight to read the real System Protection state.");
+            root.Controls.Add(_restorePointDiagnostics, 0, 3);
+
             _restorePointList = PanelUi.ListView(
                 new[] { "Created (local)", "Description", "Type", "Sequence" },
                 new[] { 170, 430, 210, 110 });
-            root.Controls.Add(_restorePointList, 0, 2);
+            root.Controls.Add(_restorePointList, 0, 4);
             page.Controls.Add(root);
             return page;
         }
@@ -469,15 +495,19 @@ namespace Optimizer {
             _restorePointBusy = busy;
             _createRestorePointBtn.Enabled = !busy;
             _refreshRestorePointsBtn.Enabled = !busy;
+            if (_enableProtectionBtn != null) _enableProtectionBtn.Enabled = !busy;
+            if (_openProtectionBtn != null) _openProtectionBtn.Enabled = !busy;
+            if (_protectionAllocation != null) _protectionAllocation.Enabled = !busy;
             if (!string.IsNullOrEmpty(status)) _status.Text = status;
         }
 
         void RefreshRestorePoints()
         {
             if (_restorePointBusy) return;
-            SetRestorePointBusy(true, "Reading restore points from Windows (WMI)...");
+            SetRestorePointBusy(true, "Reading restore points and running preflight...");
             Task.Run(() =>
             {
+                RestorePointPreflight preflight = RestorePointHelper.Preflight();
                 string error;
                 List<RestorePointInfo> points = TweakUndoHelper.ListRestorePoints(out error);
                 PanelUi.Ui(this, () =>
@@ -495,11 +525,13 @@ namespace Optimizer {
                         _restorePointList.Items.Add(item);
                     }
                     _restorePointList.EndUpdate();
+                    _restorePointDiagnostics.Text = preflight.Summary() +
+                        (string.IsNullOrEmpty(error) ? string.Empty : "\r\nList error: " + error);
                     SetRestorePointBusy(false, !string.IsNullOrEmpty(error)
                         ? error
                         : points.Count == 0
-                            ? "No restore points found. System Protection may be off for the system drive, or no point has been created yet."
-                            : string.Format(CultureInfo.InvariantCulture, "{0} restore point(s), newest first.", points.Count));
+                            ? "No restore points found. See preflight diagnostics above."
+                            : string.Format(CultureInfo.InvariantCulture, "{0} restore point(s), newest first. Preflight updated.", points.Count));
                 });
             });
         }
@@ -509,21 +541,95 @@ namespace Optimizer {
             if (_restorePointBusy) return;
             string name = (_restorePointName.Text ?? string.Empty).Trim();
             if (name.Length == 0) name = "AIO Tools IT Helpdesk - Before changes";
-            SetRestorePointBusy(true, "Creating restore point — this can take a minute...");
+            SetRestorePointBusy(true, "Running preflight and creating restore point — this can take a minute...");
             Task.Run(() =>
             {
-                string message;
-                bool ok = TweakUndoHelper.CreateRestorePointVerified(name, out message);
+                RestorePointCreateResult result = RestorePointHelper.CreateVerified(name);
                 PanelUi.Ui(this, () =>
                 {
                     if (IsDisposed) return;
-                    SetRestorePointBusy(false, message);
+                    SetRestorePointBusy(false, result.Success
+                        ? "Restore point created and verified."
+                        : "Restore point not verified. See diagnostics.");
+                    _restorePointDiagnostics.Text = result.Message;
                     RefreshHistory();
-                    FluentMessageBox.Show(this, message, "System Restore Point",
-                        MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    if (result.NeedsEnable)
+                    {
+                        DialogResult choice = FluentMessageBox.Show(this,
+                            result.Message + "\r\n\r\nEnable System Protection on the system drive now?",
+                            "System Restore Point", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                        if (choice == DialogResult.Yes)
+                        {
+                            EnableProtection();
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        FluentMessageBox.Show(this, result.Message, "System Restore Point",
+                            MessageBoxButtons.OK,
+                            result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    }
                     RefreshRestorePoints();
                 });
             });
+        }
+
+        void EnableProtection()
+        {
+            if (_restorePointBusy) return;
+            int[] percents = { 5, 10, 15, 20 };
+            int index = _protectionAllocation == null ? 1 : _protectionAllocation.SelectedIndex;
+            if (index < 0 || index >= percents.Length) index = 1;
+            int percent = percents[index];
+            DialogResult confirm = FluentMessageBox.Show(this,
+                L("Enable System Protection on the system drive and set shadow-storage allocation to " +
+                  percent.ToString(CultureInfo.InvariantCulture) +
+                  "%? This app will not disable protection or shrink an existing allocation. After enabling, it will retry creating the restore point.",
+                  "Bật System Protection trên ổ hệ thống và đặt dung lượng shadow storage là " +
+                  percent.ToString(CultureInfo.InvariantCulture) +
+                  "%? Ứng dụng không tắt protection và không giảm dung lượng hiện có. Sau khi bật, ứng dụng sẽ thử tạo lại điểm khôi phục."),
+                "Enable System Protection", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (confirm != DialogResult.Yes) return;
+
+            string name = (_restorePointName.Text ?? string.Empty).Trim();
+            if (name.Length == 0) name = "AIO Tools IT Helpdesk - Before changes";
+            SetRestorePointBusy(true, "Enabling System Protection, then retrying restore point...");
+            Task.Run(() =>
+            {
+                string enableMessage;
+                bool enabled = RestorePointHelper.EnableProtection(percent, out enableMessage);
+                RestorePointCreateResult createResult = null;
+                if (enabled)
+                    createResult = RestorePointHelper.CreateVerified(name);
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    string message = enableMessage;
+                    if (createResult != null)
+                        message += "\r\n\r\nRetry creation:\r\n" + createResult.Message;
+                    _restorePointDiagnostics.Text = message;
+                    SetRestorePointBusy(false, createResult != null && createResult.Success
+                        ? "Protection enabled; restore point created and verified."
+                        : "System Protection step finished. See diagnostics.");
+                    RefreshHistory();
+                    FluentMessageBox.Show(this, message, "System Protection",
+                        MessageBoxButtons.OK,
+                        createResult != null && createResult.Success
+                            ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    RefreshRestorePoints();
+                });
+            });
+        }
+
+        void OpenProtectionSettings()
+        {
+            string message;
+            bool ok = RestorePointHelper.OpenSystemProtectionSettings(out message);
+            _status.Text = message;
+            if (!ok)
+                FluentMessageBox.Show(this, message, "System Protection",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         public void ApplyTheme(Palette palette)

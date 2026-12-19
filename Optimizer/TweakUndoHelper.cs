@@ -342,64 +342,24 @@ namespace Optimizer {
         }
 
         /// <summary>
-        /// Creates a restore point through the existing CIS helper (single
-        /// implementation), then verifies a matching new point actually appears.
-        /// Windows may skip creation inside the 24-hour window while reporting
-        /// success; that case is reported honestly instead of as success.
+        /// Creates a restore point through RestorePointHelper (preflight,
+        /// detailed Windows result, verification by a sequence number that
+        /// was absent before the call). A skipped 24-hour creation is
+        /// reported honestly instead of as success.
         /// </summary>
         internal static bool CreateRestorePointVerified(string description, out string message)
         {
-            string name = string.IsNullOrWhiteSpace(description)
-                ? "AIO Tools IT Helpdesk - Before changes"
-                : description.Trim();
-            DateTime startedLocal = DateTime.Now;
-
-            string createMessage;
-            bool created = CisBenchmarkHelper.CreateSystemRestorePoint(name, out createMessage);
-            if (!created)
-            {
-                message = createMessage +
-                    " Check that System Protection is turned on for the system drive " +
-                    "(search Windows for 'Create a restore point'), then try again.";
-                RecordAudit("RestorePoint", "Failed", "Create restore point failed: " + createMessage);
-                return false;
-            }
-
-            string listError;
-            List<RestorePointInfo> points = ListRestorePoints(out listError);
-            if (!string.IsNullOrEmpty(listError))
-            {
-                // Unverified is NOT success: callers gate risky changes on
-                // this result, so a false "verified" would be dangerous.
-                message = "Windows reported the restore point was created, but the list could not be " +
-                          "read back to verify it: " + listError +
-                          " Treat this as NOT verified before making big changes.";
-                RecordAudit("RestorePoint", "Failed", "Create reported success; verification list failed (not verified).");
-                return false;
-            }
-
-            foreach (RestorePointInfo point in points)
-            {
-                // Only a point created at/after this call started counts;
-                // a same-named point from minutes earlier must not verify
-                // a creation Windows actually skipped (24h throttle).
-                if (string.Equals(point.Description, name, StringComparison.Ordinal) &&
-                    point.CreationTimeLocal >= startedLocal.AddSeconds(-5))
-                {
-                    message = "Restore point created and verified in the list: \"" + name + "\" (" +
-                              point.CreationTimeLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + ").";
-                    RecordAudit("RestorePoint", "Info", "Created and verified restore point \"" + name + "\".");
-                    return true;
-                }
-            }
-
-            message = "Windows reported success but no new restore point appeared in the list. " +
-                      "Since Windows 8, a new point is normally skipped if one was already created " +
-                      "within the past 24 hours. The existing recent point still protects you; " +
-                      "check the list dates before making big changes.";
-            RecordAudit("RestorePoint", "Info",
-                "Create reported success but no new point appeared (likely 24-hour throttle).");
-            return false;
+            RestorePointCreateResult result = RestorePointHelper.CreateVerified(description);
+            message = result.Message;
+            RecordAudit("RestorePoint", result.Success ? "Info" : "Failed",
+                result.Success && result.VerifiedPoint != null
+                    ? "Created and verified restore point sequence " +
+                      result.VerifiedPoint.SequenceNumber.ToString(CultureInfo.InvariantCulture) + "."
+                    : "Create restore point not verified: " +
+                      (result.ReturnCode.HasValue
+                          ? "return code " + result.ReturnCode.Value.ToString(CultureInfo.InvariantCulture)
+                          : result.NeedsEnable ? "System Protection needs enabling" : "preflight/verification failed") + ".");
+            return result.Success;
         }
 
         static uint ToUInt32(object value)

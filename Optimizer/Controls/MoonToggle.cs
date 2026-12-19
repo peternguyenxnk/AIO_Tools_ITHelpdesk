@@ -26,12 +26,12 @@ namespace Optimizer {
             set { _stateText = value ?? string.Empty; Invalidate(); }
         }
 
-        // Standard logical geometry (96 DPI px). Hosts size the
+        // Slim modern Fluent switch geometry (96 DPI px). Hosts size the
         // control from PreferredSize; painting scales once via Draw.S.
-        internal const int TrackWidthLogical = 52;
-        internal const int TrackHeightLogical = 28;
+        internal const int TrackWidthLogical = 42;
+        internal const int TrackHeightLogical = 22;
         internal const int TextGapLogical = 8;
-        internal const int ControlHeightLogical = 32;
+        internal const int ControlHeightLogical = 28;
 
         [Browsable(true)]
         public override string Text
@@ -153,7 +153,7 @@ namespace Optimizer {
             RectangleF track = new RectangleF(x, y, trackW, trackH);
             float radius = trackH / 2f;
 
-            float knob = trackH * (_pressed && Enabled ? 0.72f : (_hover && Enabled ? 0.66f : 0.60f));
+            float knob = trackH * (_pressed && Enabled ? 0.78f : (_hover && Enabled ? 0.74f : 0.70f));
             float knobY = y + (trackH - knob) / 2f;
             float knobInset = (trackH - knob) / 2f;
 
@@ -163,7 +163,7 @@ namespace Optimizer {
                 fill = !Enabled
                     ? ColorMath.Blend(p.ToggleOn, surface, 0.55)
                     : (_pressed ? p.ToggleOnPressed : (_hover ? p.ToggleOnHover : p.ToggleOn));
-                stroke = fill;
+                stroke = p.IsDark && Enabled ? p.ToggleOnText : fill;
                 knobColor = !Enabled
                     ? ColorMath.Blend(p.ToggleOnKnob, surface, 0.35)
                     : p.ToggleOnKnob;
@@ -172,7 +172,7 @@ namespace Optimizer {
             {
                 fill = !Enabled
                     ? ColorMath.Blend(p.ToggleOffTrack, surface, 0.45)
-                    : (_hover ? ColorMath.Blend(p.ToggleOffTrack, p.ControlHover, 0.55) : p.ToggleOffTrack);
+                    : (_hover ? ColorMath.Blend(p.ToggleOffTrack, p.StrokeStrong, 0.35) : p.ToggleOffTrack);
                 stroke = Enabled ? p.ToggleOff : p.TextDisabled;
                 knobColor = Enabled ? p.ToggleOffKnob : p.TextDisabled;
             }
@@ -180,7 +180,7 @@ namespace Optimizer {
             using (GraphicsPath path = Draw.RoundedRect(track, radius))
             {
                 using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, path);
-                using (Pen pen = new Pen(stroke, Math.Max(1f, Draw.S(1.25f)))) g.DrawPath(pen, path);
+                using (Pen pen = new Pen(stroke, Math.Max(1f, Draw.S(1f)))) g.DrawPath(pen, path);
                 using (SolidBrush b = new SolidBrush(knobColor))
                 {
                     float knobX = Checked

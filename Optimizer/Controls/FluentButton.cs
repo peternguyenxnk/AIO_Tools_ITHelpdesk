@@ -78,7 +78,7 @@ namespace Optimizer {
             ResolveColors(p, out fill, out border, out text);
 
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            float radius = Draw.S(4);
+            float radius = Draw.S(Palette.ControlRadius);
 
             using (GraphicsPath path = Draw.RoundedRect(r, radius))
             {

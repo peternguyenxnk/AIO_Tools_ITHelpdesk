@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -101,12 +102,14 @@ namespace Optimizer {
         sealed class BottomStatusBar : Panel, IThemeable {
             readonly Label _left;
             readonly Label _right;
+            readonly Panel _adminBadge;
 
             public BottomStatusBar()
             {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
                 DoubleBuffered = true;
                 Dock = DockStyle.Bottom;
-                Height = Draw.SI(28);
+                Height = Draw.SI(32);
                 Padding = new Padding(Draw.SI(14), 0, Draw.SI(14), 0);
 
                 _left = new Label
@@ -114,24 +117,73 @@ namespace Optimizer {
                     Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleLeft,
                     AutoEllipsis = true,
-                    Font = Typography.Get(9.5f, Typography.Weight.Regular)
+                    Font = Typography.GetMono(9f)
                 };
 
                 _right = new Label
                 {
                     Dock = DockStyle.Right,
-                    Width = Draw.SI(260),
+                    Width = Draw.SI(240),
                     TextAlign = ContentAlignment.MiddleRight,
                     AutoEllipsis = true,
-                    Font = Typography.Get(9.5f, Typography.Weight.Semibold)
+                    Font = Typography.GetMono(9f)
                 };
+
+                _adminBadge = new Panel
+                {
+                    Dock = DockStyle.Right,
+                    Width = Draw.SI(88),
+                    Margin = new Padding(Draw.SI(8), 0, 0, 0)
+                };
+                _adminBadge.Paint += AdminBadge_Paint;
 
                 Controls.Add(_left);
                 Controls.Add(_right);
+                Controls.Add(_adminBadge);
+            }
+
+            void AdminBadge_Paint(object sender, PaintEventArgs e)
+            {
+                Palette p = ThemeManager.Current;
+                Graphics g = e.Graphics;
+                g.Clear(p.Sidebar);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                Color bg = p.IsDark ? Color.FromArgb(16, 43, 34) : Color.FromArgb(220, 252, 231);
+                Color border = p.IsDark ? Color.FromArgb(27, 77, 59) : Color.FromArgb(187, 247, 208);
+                Color fg = p.Success;
+
+                int badgeH = Draw.SI(20);
+                int badgeW = _adminBadge.Width - Draw.SI(8);
+                int bx = Draw.SI(8);
+                int by = (_adminBadge.Height - badgeH) / 2;
+                RectangleF rect = new RectangleF(bx, by, badgeW - 1, badgeH - 1);
+
+                using (GraphicsPath path = Draw.RoundedRect(rect, Draw.S(6)))
+                {
+                    using (SolidBrush b = new SolidBrush(bg)) g.FillPath(b, path);
+                    using (Pen pen = new Pen(border, 1f)) g.DrawPath(pen, path);
+                }
+
+                float dot = Draw.S(5.5f);
+                float dotX = bx + Draw.S(8);
+                float dotY = by + (badgeH - dot) / 2f;
+                using (SolidBrush db = new SolidBrush(fg))
+                    g.FillEllipse(db, dotX, dotY, dot, dot);
+
+                Rectangle textRect = new Rectangle((int)(dotX + dot + Draw.S(5)), by, Math.Max(0, badgeW - (int)(dot + Draw.S(16))), badgeH);
+                TextRenderer.DrawText(g, "ADMIN", Typography.GetMono(8.5f, FontStyle.Bold), textRect, fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
 
             public void SetInfo(string leftText, string rightText)
             {
+                // Strip trailing " • Administrator" since it is rendered as a dedicated semantic badge
+                if (!string.IsNullOrEmpty(leftText))
+                {
+                    leftText = leftText.Replace("  •  Administrator", string.Empty)
+                                       .Replace(" • Administrator", string.Empty);
+                }
                 _left.Text = leftText;
                 _right.Text = rightText;
             }
@@ -151,7 +203,9 @@ namespace Optimizer {
                 _left.BackColor = palette.Sidebar;
                 _left.ForeColor = palette.TextSecondary;
                 _right.BackColor = palette.Sidebar;
-                _right.ForeColor = palette.AccentText;
+                _right.ForeColor = palette.TextSecondary;
+                _adminBadge.BackColor = palette.Sidebar;
+                _adminBadge.Invalidate();
                 Invalidate();
             }
         }
@@ -4150,32 +4204,221 @@ namespace Optimizer {
             }
             tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); if (opened == overviewTab && _overviewPanel != null) _overviewPanel.EnsureReady(); if (opened == optionsTab) EnsureOptionsReady(); };
 
+            ThemeManager.SetRole(lblPageTitle, TextRole.Title);
+            Typography.Pin(lblPageTitle, Typography.TitlePt, Typography.Weight.Display);
+            lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
             lblPageTitle.AutoEllipsis = true;
             _titleIconInset = lblPageTitle.Padding.Left;
             Padding titlePadding = lblPageTitle.Padding;
-            titlePadding.Left = _titleIconInset + TitleIconSize + Draw.SI(14);
+            titlePadding.Left = _titleIconInset + TitleBadgeSize + Draw.SI(14);
             lblPageTitle.Padding = titlePadding;
             lblPageTitle.Paint += LblPageTitle_Paint;
 
+            InitGeneralQuickFilter();
             UpdatePageTitle();
         }
 
         private int _titleIconInset;
-        private static int TitleIconSize { get { return Draw.SI(28); } }
+        private static int TitleBadgeSize { get { return Draw.SI(34); } }
+        private static int TitleIconSize { get { return Draw.SI(18); } }
+        private TextBox _generalFilterBox;
+        private bool _generalFilterPlaceholder;
+        private readonly HashSet<Control> _generalFilterHidden = new HashSet<Control>();
+
+        private string GeneralFilterHint
+        {
+            get { return IsVietnameseUi() ? "Lọc tùy chọn..." : "Filter settings..."; }
+        }
+
+        private void InitGeneralQuickFilter()
+        {
+            if (_generalFilterBox != null) return;
+            _generalFilterBox = new TextBox
+            {
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Width = Draw.SI(220),
+                Anchor = AnchorStyles.Right,
+                Visible = false
+            };
+            SetGeneralFilterPlaceholder(true);
+            _generalFilterBox.GotFocus += (s, e) =>
+            {
+                if (_generalFilterPlaceholder) SetGeneralFilterPlaceholder(false);
+            };
+            _generalFilterBox.LostFocus += (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(_generalFilterBox.Text)) SetGeneralFilterPlaceholder(true);
+            };
+            _generalFilterBox.TextChanged += (s, e) =>
+            {
+                if (_generalFilterPlaceholder) return;
+                ApplyGeneralQuickFilter(_generalFilterBox.Text);
+            };
+            lblPageTitle.Controls.Add(_generalFilterBox);
+            lblPageTitle.Resize += (s, e) => PositionGeneralQuickFilter();
+            ThemeManager.ThemeChanged += (s, e) => RefreshGeneralFilterTheme();
+            PositionGeneralQuickFilter();
+            RefreshGeneralFilterTheme();
+        }
+
+        private void PositionGeneralQuickFilter()
+        {
+            if (_generalFilterBox == null) return;
+            int w = Math.Min(Draw.SI(230), Math.Max(Draw.SI(120), lblPageTitle.Width / 3));
+            _generalFilterBox.Width = w;
+            _generalFilterBox.Location = new Point(
+                Math.Max(Draw.SI(12), lblPageTitle.Width - w - Draw.SI(20)),
+                (lblPageTitle.Height - _generalFilterBox.Height) / 2);
+        }
+
+        private void SetGeneralFilterPlaceholder(bool active)
+        {
+            if (_generalFilterBox == null) return;
+            _generalFilterPlaceholder = active;
+            if (active)
+            {
+                _generalFilterBox.Text = GeneralFilterHint;
+                _generalFilterBox.ForeColor = ThemeManager.Current.TextDisabled;
+            }
+            else
+            {
+                _generalFilterBox.Text = string.Empty;
+                _generalFilterBox.ForeColor = ThemeManager.Current.TextPrimary;
+            }
+        }
+
+        private void RefreshGeneralFilterTheme()
+        {
+            if (_generalFilterBox == null || _generalFilterBox.IsDisposed) return;
+            Palette p = ThemeManager.Current;
+            _generalFilterBox.BackColor = p.InputFill;
+            _generalFilterBox.ForeColor = _generalFilterPlaceholder ? p.TextDisabled : p.TextPrimary;
+            if (_generalFilterPlaceholder) _generalFilterBox.Text = GeneralFilterHint;
+            if (lblPageTitle != null && !lblPageTitle.IsDisposed)
+                lblPageTitle.ForeColor = p.TextPrimary;
+        }
+
+        private void ApplyGeneralQuickFilter(string query)
+        {
+            if (universalTab == null || universalTab.IsDisposed) return;
+            string q = (query ?? string.Empty).Trim();
+
+            universalTab.SuspendLayout();
+            try
+            {
+                foreach (Control c in _generalFilterHidden)
+                {
+                    if (c != null && !c.IsDisposed) c.Visible = true;
+                }
+                _generalFilterHidden.Clear();
+
+                List<ToggleCatalogSection> catalogs = new List<ToggleCatalogSection>();
+                List<StackPanel> stacks = new List<StackPanel>();
+                CollectGeneralFilterTargets(universalTab, catalogs, stacks);
+
+                foreach (ToggleCatalogSection catalog in catalogs)
+                    catalog.ApplyVisualFilter(q);
+
+                if (q.Length > 0)
+                {
+                    foreach (StackPanel stack in stacks)
+                    {
+                        bool hadToggleCards = false;
+                        bool anyCardVisible = false;
+                        foreach (Control child in stack.Controls)
+                        {
+                            ToggleCard card = child as ToggleCard;
+                            if (card == null) continue;
+                            if (!LayoutUtil.IsShown(card)) continue;
+                            hadToggleCards = true;
+                            bool match = (card.LabelText ?? string.Empty).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (match)
+                            {
+                                anyCardVisible = true;
+                            }
+                            else
+                            {
+                                card.Visible = false;
+                                _generalFilterHidden.Add(card);
+                            }
+                        }
+                        if (hadToggleCards && !anyCardVisible && LayoutUtil.IsShown(stack))
+                        {
+                            stack.Visible = false;
+                            _generalFilterHidden.Add(stack);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                universalTab.ResumeLayout(true);
+            }
+        }
+
+        private static void CollectGeneralFilterTargets(Control root, List<ToggleCatalogSection> catalogs, List<StackPanel> stacks)
+        {
+            foreach (Control child in root.Controls)
+            {
+                ToggleCatalogSection cat = child as ToggleCatalogSection;
+                if (cat != null)
+                {
+                    catalogs.Add(cat);
+                    continue;
+                }
+                StackPanel sp = child as StackPanel;
+                if (sp != null) stacks.Add(sp);
+                if (child.HasChildren) CollectGeneralFilterTargets(child, catalogs, stacks);
+            }
+        }
 
         private void LblPageTitle_Paint(object sender, PaintEventArgs e)
         {
             TabPage page = tabCollection.SelectedTab;
             if (page == null) return;
 
-            int size = TitleIconSize;
-            Rectangle bounds = new Rectangle(_titleIconInset, (lblPageTitle.Height - size) / 2, size, size);
-            SidebarNav.PaintGlyph(e.Graphics, sidebarNav.GetGlyph(page), bounds, SidebarNav.GlyphColor(sidebarNav.GetGlyph(page), ThemeManager.Current));
+            Palette p = ThemeManager.Current;
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            int badgeSize = TitleBadgeSize;
+            int bx = _titleIconInset;
+            int by = (lblPageTitle.Height - badgeSize) / 2;
+            RectangleF badgeRect = new RectangleF(bx, by, badgeSize - 1, badgeSize - 1);
+            Color accentColor = p.IsDark ? p.ToggleOnText : p.ToggleOn;
+            Color borderColor = ColorMath.Blend(accentColor, p.Stroke, p.IsDark ? 0.55 : 0.65);
+
+            using (GraphicsPath path = Draw.RoundedRect(badgeRect, Draw.S(8)))
+            {
+                using (SolidBrush b = new SolidBrush(p.Selection)) g.FillPath(b, path);
+                using (Pen pen = new Pen(borderColor, 1f)) g.DrawPath(pen, path);
+            }
+
+            int iconSize = TitleIconSize;
+            Rectangle iconBounds = new Rectangle(bx + (badgeSize - iconSize) / 2, by + (badgeSize - iconSize) / 2, iconSize, iconSize);
+            SidebarNav.PaintGlyph(g, sidebarNav.GetGlyph(page), iconBounds, accentColor);
+
+            using (Pen sep = new Pen(p.Stroke, 1f))
+                g.DrawLine(sep, 0, lblPageTitle.Height - 1, lblPageTitle.Width, lblPageTitle.Height - 1);
         }
 
         private void UpdatePageTitle()
         {
-            lblPageTitle.Text = tabCollection.SelectedTab != null ? tabCollection.SelectedTab.Text : string.Empty;
+            TabPage selected = tabCollection.SelectedTab;
+            lblPageTitle.Text = selected != null ? selected.Text : string.Empty;
+            Typography.Pin(lblPageTitle, Typography.TitlePt, Typography.Weight.Display);
+            lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
+            if (_generalFilterBox != null)
+            {
+                bool showFilter = selected == universalTab;
+                _generalFilterBox.Visible = showFilter;
+                if (showFilter)
+                {
+                    PositionGeneralQuickFilter();
+                    RefreshGeneralFilterTheme();
+                }
+            }
             lblPageTitle.Invalidate();
         }
 
@@ -7611,6 +7854,12 @@ namespace Optimizer {
 
             label2.Location = new Point(Draw.SI(66), Draw.SI(10));
             txtVersion.Location = new Point(Draw.SI(68), Draw.SI(38));
+            txtVersion.Font = Typography.GetMono(8.5f);
+            tpanel.Paint += (s, e) =>
+            {
+                using (Pen sep = new Pen(ThemeManager.Current.Stroke, 1f))
+                    e.Graphics.DrawLine(sep, 0, tpanel.Height - 1, tpanel.Width, tpanel.Height - 1);
+            };
 
             _bottomStatusBar = new BottomStatusBar();
             Controls.Add(_bottomStatusBar);

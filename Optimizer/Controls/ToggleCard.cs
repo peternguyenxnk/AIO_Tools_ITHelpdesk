@@ -39,7 +39,7 @@ namespace Optimizer {
             // AutoScale also scale them double-counted DPI.
             AutoScaleMode = AutoScaleMode.None;
             Padding = new Padding(0);
-            MinimumSize = new Size(280, 52); // logical; parent scales once
+            MinimumSize = new Size(260, 46); // logical; parent scales once
 
             Panel.Dock = DockStyle.None;
             Panel.Margin = new Padding(0);
@@ -84,7 +84,7 @@ namespace Optimizer {
         {
             base.ScaleControl(factor, specified);
             PinStandardFonts();
-            MinimumSize = new Size(Draw.SI(280), Draw.SI(52));
+            MinimumSize = new Size(Draw.SI(260), Draw.SI(46));
             LayoutCard();
         }
 
@@ -160,8 +160,14 @@ namespace Optimizer {
         public void RefreshStateText()
         {
             Toggle.StateText = _obsolete ? (Vn ? "LỖI THỜI" : "OBSOLETE")
-                : Toggle.Checked ? (Vn ? "BẬT" : "ON") : (Vn ? "TẮT" : "OFF");
+                : Toggle.Checked ? (Vn ? "BẬT" : "ON") : string.Empty;
+            Color fill = CardFill;
+            BackColor = fill;
+            Panel.BackColor = fill;
+            Label.BackColor = fill;
+            Toggle.BackColor = fill;
             LayoutCard();
+            Invalidate(true);
         }
 
         Color CardFill
@@ -170,7 +176,10 @@ namespace Optimizer {
             {
                 Palette p = ThemeManager.Current;
                 if (_obsolete || !Enabled) return p.Layer2;
-                return _hover ? p.Layer1Hover : p.Layer1;
+                if (_hover) return p.Layer1Hover;
+                if (Toggle != null && Toggle.Checked)
+                    return ColorMath.Blend(p.Layer1, p.ToggleOn, p.IsDark ? 0.06 : 0.03);
+                return p.Layer1;
             }
         }
 
@@ -273,6 +282,7 @@ namespace Optimizer {
             g.Clear(Parent != null ? Parent.BackColor : p.WindowBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
+            bool isActive = !_obsolete && Enabled && Toggle != null && Toggle.Checked;
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Color border = _obsolete
                 ? ColorMath.Blend(p.Warning, p.Stroke, 0.45)
@@ -281,8 +291,19 @@ namespace Optimizer {
             {
                 using (SolidBrush b = new SolidBrush(CardFill))
                     g.FillPath(b, path);
-                using (Pen pen = new Pen(border, Math.Max(1f, Draw.S(1.1f))))
+                using (Pen pen = new Pen(border, Math.Max(1f, Draw.S(1f))))
                     g.DrawPath(pen, path);
+            }
+
+            if (isActive)
+            {
+                float barW = Draw.S(2.5f);
+                float barPad = Draw.S(8f);
+                float barH = Math.Max(Draw.S(14f), Height - barPad * 2f);
+                RectangleF bar = new RectangleF(Draw.S(1.5f), (Height - barH) / 2f, barW, barH);
+                using (GraphicsPath bp = Draw.RoundedRect(bar, barW / 2f))
+                using (SolidBrush ab = new SolidBrush(p.IsDark ? p.ToggleOnText : p.ToggleOn))
+                    g.FillPath(ab, bp);
             }
         }
 
@@ -368,12 +389,12 @@ namespace Optimizer {
             // Height is device px here; Arrange avoids AutoScale
             // re-scaling a user-set height. Margin bottom is exactly
             // the standard gap, not a designer/AutoScale leftover.
-            MinimumSize = new Size(Draw.SI(280), Draw.SI(52));
-            if (Height < Draw.SI(52))
+            MinimumSize = new Size(Draw.SI(260), Draw.SI(46));
+            if (Height != Draw.SI(46))
                 LayoutUtil.Arrange(this,
-                    new Rectangle(Left, Top, Width, Draw.SI(52)));
-            if (Margin.Bottom != Draw.SI(8))
-                Margin = new Padding(Margin.Left, Margin.Top, Margin.Right, Draw.SI(8));
+                    new Rectangle(Left, Top, Width, Draw.SI(46)));
+            if (Margin.Bottom != Draw.SI(6))
+                Margin = new Padding(Margin.Left, Margin.Top, Margin.Right, Draw.SI(6));
             LayoutCard();
             RefreshHoverFromCursor();
         }
