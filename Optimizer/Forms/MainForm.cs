@@ -3246,6 +3246,21 @@ namespace Optimizer {
                     Opacity = 0;
                     _launchFaded = true;
                 }
+                // Failsafe: a cloaked/transparent window must never stay
+                // invisible if Shown/reveal is missed (silent-startup bug).
+                System.Windows.Forms.Timer revealFailsafe = new System.Windows.Forms.Timer();
+                revealFailsafe.Interval = 3000;
+                revealFailsafe.Tick += delegate
+                {
+                    revealFailsafe.Stop();
+                    revealFailsafe.Dispose();
+                    if (IsDisposed) return;
+                    _revealPending = false;
+                    try { WindowChrome.Cloak(this, false); } catch { }
+                    Opacity = 1;
+                    Program.Trace("reveal failsafe fired, window forced visible");
+                };
+                revealFailsafe.Start();
             }
             base.OnHandleCreated(e);
         }

@@ -53,14 +53,81 @@ namespace Optimizer {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 
+        // Startup trace: dependency-free, never throws. Every milestone is
+        // appended+flushed so a silent startup failure still leaves evidence
+        // at %APPDATA%\AIO_Helpdesk\startup-trace.log (crash.log on fatal).
+        internal static string TraceLogPath
+        {
+            get
+            {
+                try
+                {
+                    string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AIO_Helpdesk");
+                    Directory.CreateDirectory(dir);
+                    return Path.Combine(dir, "startup-trace.log");
+                }
+                catch { return Path.Combine(Path.GetTempPath(), "AIO_Helpdesk-startup-trace.log"); }
+            }
+        }
+
+        internal static void Trace(string step)
+        {
+            try
+            {
+                File.AppendAllText(TraceLogPath,
+                    DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)
+                    + " pid=" + Process.GetCurrentProcess().Id + " " + step + Environment.NewLine);
+            }
+            catch { }
+        }
+
+        static void Fatal(string where, Exception ex, int exitCode)
+        {
+            Trace("FATAL " + where + ": " + ex.GetType().FullName + ": " + ex.Message);
+            try { Logger.LogError(where, ex.Message, ex.StackTrace); } catch { }
+            try
+            {
+                string crash = Path.Combine(Path.GetDirectoryName(TraceLogPath), "crash.log");
+                File.AppendAllText(crash, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
+                    + " " + where + Environment.NewLine + ex + Environment.NewLine + Environment.NewLine);
+            }
+            catch { }
+            if (!SILENT_MODE)
+            {
+                try
+                {
+                    MessageBox.Show(Constants.APP_NAME + " could not start.\n\n" + ex.GetType().Name + ": " + ex.Message
+                        + "\n\nDetails were written to:\n" + TraceLogPath,
+                        Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                catch { }
+            }
+            Environment.Exit(exitCode);
+        }
+
         [STAThread]
         static void Main(string[] switches)
         {
+            Trace("Main entered, args=" + switches.Length);
+            try { MainInner(switches); }
+            catch (Exception ex) { Fatal("Program.Main", ex, 13); }
+        }
+
+        static void MainInner(string[] switches)
+        {
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
+            Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
+            {
+                Trace("ThreadException: " + e.Exception.GetType().FullName + ": " + e.Exception.Message);
+                try { Logger.LogError("Program.ThreadException", e.Exception.Message, e.Exception.StackTrace); } catch { }
+            };
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
             EmbeddedAssembly.Load(_jsonAssembly, _jsonAssembly.Replace("Optimizer.", string.Empty));
 
-            DPI_PREFERENCE = Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager", "LastLoadedDPI", "96"));
+            int dpiValue;
+            object dpiRaw = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager", "LastLoadedDPI", "96");
+            DPI_PREFERENCE = int.TryParse(Convert.ToString(dpiRaw, CultureInfo.InvariantCulture), out dpiValue) ? dpiValue : 96;
+            Trace("embedded assembly + DPI ok, dpi=" + DPI_PREFERENCE);
             if (DPI_PREFERENCE <= 0)
             {
                 DPI_PREFERENCE = 96;
@@ -120,24 +187,56 @@ namespace Optimizer {
                 return;
             }
 
-            // single-instance mechanism
-            MUTEX = new Mutex(true, MUTEX_GUID, out _notRunning);
-
-            if (!_notRunning)
+            // Elevation FIRST, mutex second. Previously the non-elevated
+            // parent held the mutex while spawning the elevated child; the
+            // child could see "already running" and exit silently (and a
+            // medium-integrity process opening a high-integrity mutex can
+            // throw UnauthorizedAccessException). The embedded
+            // requireAdministrator manifest normally makes this fallback
+            // unreachable.
+            if (!Utilities.IsAdmin())
             {
-                FluentMessageBox.Show(_alreadyRunningMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Trace("not admin, relaunching elevated");
+                try
+                {
+                    string file = Process.GetCurrentProcess().MainModule.FileName;
+                    ProcessStartInfo p = new ProcessStartInfo(file);
+                    p.Verb = "runas";
+                    p.UseShellExecute = true;
+                    p.WorkingDirectory = Path.GetDirectoryName(file);
+                    p.Arguments = string.Join(" ", switches.Select(s => s.Contains(" ") ? "\"" + s + "\"" : s));
+                    Process.Start(p);
+                }
+                catch (Exception ex)
+                {
+                    Trace("elevation failed: " + ex.GetType().Name + ": " + ex.Message);
+                    MessageBox.Show(_adminMissingMessage, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Environment.Exit(11);
+                }
                 Environment.Exit(0);
                 return;
             }
+            Trace("admin ok");
 
-            if (!Utilities.IsAdmin())
+            // single-instance mechanism (after elevation)
+            try
             {
-                string file = Process.GetCurrentProcess().MainModule.FileName;
-                ProcessStartInfo p = new ProcessStartInfo(file);
-                p.Verb = "runas";
-                p.Arguments = string.Join(" ", switches);
-                Process.Start(p);
-                Environment.Exit(0);
+                MUTEX = new Mutex(false, MUTEX_GUID);
+                try { _notRunning = MUTEX.WaitOne(3000); }
+                catch (AbandonedMutexException) { _notRunning = true; }
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Trace("mutex access denied (another integrity level instance?): " + ex.Message);
+                _notRunning = false;
+            }
+            Trace("mutex acquired=" + _notRunning);
+
+            if (!_notRunning)
+            {
+                MessageBox.Show(_alreadyRunningMsg + "\n\nCheck the system tray (overflow arrow). If no window appears, end AIO_Helpdesk / Optimizer in Task Manager > Details, then launch again.",
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Environment.Exit(10);
                 return;
             }
 
@@ -276,7 +375,14 @@ namespace Optimizer {
                     LoadSettings();
                     SilentOps.ProcessAllActions();
                     OptionsHelper.SaveSettings();
+                    return;
                 }
+
+                // Unknown single argument was a silent exit. Tell the user
+                // and open the GUI instead.
+                Trace("unknown argument, opening GUI");
+                MessageBox.Show(_argInvalidMsg, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                StartMainForm();
             }
             else
             {
@@ -286,8 +392,21 @@ namespace Optimizer {
 
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
-            Exception error = (Exception)e.ExceptionObject;
-            Logger.LogError("Program.Main-UnhandledException", error.Message, error.StackTrace);
+            Exception error = e.ExceptionObject as Exception;
+            if (error == null) { Trace("UnhandledException non-Exception object"); return; }
+            Trace("UnhandledException: " + error.GetType().FullName + ": " + error.Message);
+            try { Logger.LogError("Program.Main-UnhandledException", error.Message, error.StackTrace); } catch { }
+            if (!SILENT_MODE)
+            {
+                try
+                {
+                    MessageBox.Show(Constants.APP_NAME + " hit an unexpected error and will close.\n\n"
+                        + error.GetType().Name + ": " + error.Message
+                        + "\n\nDetails were written to:\n" + TraceLogPath,
+                        Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                catch { }
+            }
         }
 
         private static void LoadSettings()
@@ -329,8 +448,8 @@ namespace Optimizer {
             }
             catch (Exception ex)
             {
-                Logger.LogError("Program.Main-LoadSettings", ex.Message, ex.StackTrace);
-                Environment.Exit(0);
+                // Was: silent Environment.Exit(0) before MainForm.
+                Fatal("Program.Main-LoadSettings", ex, 12);
             }
         }
 
@@ -354,10 +473,14 @@ namespace Optimizer {
 
         private static void StartMainForm()
         {
+            Trace("LoadSettings start");
             LoadSettings();
+            Trace("LoadSettings ok, MainForm ctor start");
             _MainForm = new MainForm();
+            Trace("MainForm ctor ok, Application.Run");
             _MainForm.Load += MainForm_Load;
             Application.Run(_MainForm);
+            Trace("Application.Run returned");
         }
 
         private static void StartMainForm(bool?[] codes)
