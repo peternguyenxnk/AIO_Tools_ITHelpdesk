@@ -200,7 +200,7 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(48)));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar, never clips buttons
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             Controls.Add(root);
 
@@ -215,7 +215,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                WrapContents = true // wrap, never clip at narrow width/DPI
             };
 
             _refreshBtn = MakeButton("Refresh Now", 120, () => RefreshActiveTab(false));

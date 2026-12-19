@@ -4,25 +4,25 @@
 
 .DESCRIPTION
     Stages the build output under the owner published-name convention
-    AIO_Helpdesk_<Version>.exe (for example AIO_Helpdesk_1.0.2.exe,
-    AIO_Helpdesk_1.0.3.exe) with the pinned official YARA engine at
+    AIO_Helpdesk_Tools_<Version>.exe (for example AIO_Helpdesk_Tools_1.0.2.exe,
+    AIO_Helpdesk_Tools_1.0.3.exe) with the pinned official YARA engine at
     tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
 
     Naming rules (packaging only - the csproj, assembly and project keep
     the Optimizer name, so MSBuild still produces Optimizer.exe):
-      published exe    AIO_Helpdesk_<Version>.exe        (always clean)
-      published config AIO_Helpdesk_<Version>.exe.config (always clean)
-      CI/preview ZIP   AIO_Helpdesk_<Version>_b<YYYYMMDD.HHmm>.<run>.zip
-      release ZIP      AIO_Helpdesk_<Version>.zip        (clean, -CleanZipName)
+      published exe    AIO_Helpdesk_Tools_<Version>.exe        (always clean)
+      published config AIO_Helpdesk_Tools_<Version>.exe.config (always clean)
+      CI/preview ZIP   AIO_Helpdesk_Tools_<Version>_b<YYYYMMDD.HHmm>.<run>.zip
+      release ZIP      AIO_Helpdesk_Tools_<Version>.zip        (clean, -CleanZipName)
     The build stamp is UTC (CI runners are UTC; local runs convert to
     UTC too, so names sort chronologically and never depend on the
     machine timezone). <run> is the GitHub Actions run number
     (github.run_number / GITHUB_RUN_NUMBER: unique per workflow run,
     increments each new run) so two builds in the same minute still
     get different download names. Example:
-    AIO_Helpdesk_1.0.3_b20261219.0016.42.zip = v1.0.3, built
+    AIO_Helpdesk_Tools_1.0.3_b20261219.0016.42.zip = v1.0.3, built
     2026-12-19 00:16 UTC, workflow run 42. The exe inside the ZIP
     keeps the clean published name; only the ZIP/artifact name is
     stamped. GitHub Release assets stay clean (-CleanZipName) so
@@ -41,11 +41,12 @@
     version is read from version.txt.
 
     Backward-compatibility note: ZIPs published before this convention
-    contained Optimizer.exe / Optimizer.exe.config. Scheduled tasks
+    contained Optimizer.exe / Optimizer.exe.config, then
+    AIO_Helpdesk_<Version>.exe. Scheduled tasks
     (weekly report / weekly YARA scan) registered by an older exe point
     at that old file name and path; after upgrading, re-create the task
     from the renamed exe (or keep the old folder) so Task Scheduler
-    launches AIO_Helpdesk_<Version>.exe. Runtime code resolves its own
+    launches AIO_Helpdesk_Tools_<Version>.exe. Runtime code resolves its own
     path (Process.MainModule / AppDomain base directory), never a
     hard-coded Optimizer.exe name.
 #>
@@ -71,7 +72,7 @@ param(
     [Parameter(Mandatory = $false)]
     [string] $BuildStamp,
 
-    # GitHub Release mode: clean ZIP name AIO_Helpdesk_<Version>.zip
+    # GitHub Release mode: clean ZIP name AIO_Helpdesk_Tools_<Version>.zip
     # with no build stamp (stable release download name).
     [Parameter(Mandatory = $false)]
     [switch] $CleanZipName
@@ -108,7 +109,7 @@ if ($resolvedVersion -notmatch '^\d+\.\d+\.\d+$') {
 if (-not [string]::IsNullOrWhiteSpace($fileVersion) -and $fileVersion -ne $resolvedVersion) {
     throw "Version mismatch: -Version/tag resolves to '$resolvedVersion' but version.txt says '$fileVersion'. version.txt is the single source of truth - fix the tag or version.txt before packaging."
 }
-$publishedExeName = "AIO_Helpdesk_$resolvedVersion.exe"
+$publishedExeName = "AIO_Helpdesk_Tools_$resolvedVersion.exe"
 $publishedConfigName = "$publishedExeName.config"
 
 # --- Build stamp: CI/preview ZIPs are stamped, release ZIP is clean ----
@@ -133,9 +134,9 @@ if (-not $CleanZipName) {
     }
 }
 if ($CleanZipName) {
-    $publishedZipName = "AIO_Helpdesk_$resolvedVersion.zip"
+    $publishedZipName = "AIO_Helpdesk_Tools_$resolvedVersion.zip"
 } else {
-    $publishedZipName = "AIO_Helpdesk_${resolvedVersion}_b${resolvedStamp}.zip"
+    $publishedZipName = "AIO_Helpdesk_Tools_${resolvedVersion}_b${resolvedStamp}.zip"
 }
 Write-Host "Published names for version $resolvedVersion : $publishedExeName, $publishedConfigName, $publishedZipName" 
 
@@ -170,8 +171,8 @@ if ($packageFull -eq [System.IO.Path]::GetPathRoot($packageFull) -or
     (Test-IsSameOrAncestor $packageFull $buildOutputFull) -or
     (Test-IsSameOrAncestor $packageFull $zipFull) -or
     ($packageFull.TrimEnd('\', '/').Split('\').Count -lt 3) -or
-    ($packageLeaf -notmatch '^AIO_Helpdesk_\d+\.\d+\.\d+$' -and $packageLeaf -ne 'package')) {
-    throw "Refusing to use unsafe package directory (it is recursively deleted): $packageFull. Use a dedicated folder named AIO_Helpdesk_<Version>."
+    ($packageLeaf -notmatch '^AIO_Helpdesk_Tools_\d+\.\d+\.\d+$' -and $packageLeaf -ne 'package')) {
+    throw "Refusing to use unsafe package directory (it is recursively deleted): $packageFull. Use a dedicated folder named AIO_Helpdesk_Tools_<Version>."
 }
 
 $zipLeaf = [System.IO.Path]::GetFileName($zipFull)

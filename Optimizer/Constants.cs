@@ -12,7 +12,8 @@
         internal static int CONTRAST_THRESHOLD = 149;
 
         internal static string INDICIUM_TOOL = "indicium";
-        internal static string UWP_TOOL = "uwp";
+        internal static string UWP_TOOL = "uwp"; // legacy /disable alias
+        internal static string UNINSTALL_TOOL = "uninstall";
         internal static string APPS_TOOL = "apps";
         internal static string HOSTS_EDITOR = "hosts";
         internal static string STARTUP_TOOL = "startup";

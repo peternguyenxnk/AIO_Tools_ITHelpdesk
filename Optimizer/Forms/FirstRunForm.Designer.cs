@@ -936,7 +936,7 @@ namespace Optimizer
             this.Name = "FirstRunForm";
             this.SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Optimizer";
+            this.Text = "AIO Tools IT Helpdesk";
             this.Load += new System.EventHandler(this.FirstRunForm_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox88)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox87)).EndInit();

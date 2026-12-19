@@ -3,6 +3,10 @@ using System.Text;
 
 namespace Optimizer {
     internal static class CoreHelper {
+        // Legacy internal data folder (ProgramData\Optimizer) kept on
+        // purpose: renaming it would orphan existing settings, startup
+        // backups and extracted icons. User-facing name is
+        // AIO Tools IT Helpdesk / AIO_Helpdesk_Tools.
         internal readonly static string CoreFolder = CleanHelper.ProgramData + "\\Optimizer\\";
         internal readonly static string ReadyMadeMenusFolder = CleanHelper.ProgramData + "\\Optimizer\\ReadyMadeMenus\\";
         internal readonly static string ScriptsFolder = CleanHelper.ProgramData + "\\Optimizer\\Required\\";

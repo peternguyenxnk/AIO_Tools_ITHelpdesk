@@ -1,4 +1,4 @@
-name: Build and TEST-sign Optimizer (self-signed test certificate, NOT trusted)
+name: Build and TEST-sign AIO_Helpdesk_Tools (self-signed test certificate, NOT trusted)
 
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
       - name: Restore NuGet packages
         run: nuget restore "${{ steps.find_sln.outputs.SLN_PATH }}" -NonInteractive
 
-      - name: Build Optimizer
+      - name: Build AIO_Helpdesk_Tools (build output Optimizer.exe)
         run: >
           msbuild "${{ steps.find_sln.outputs.SLN_PATH }}"
           /m
@@ -137,7 +137,7 @@ jobs:
       - name: Upload TEST-signed executable (untrusted test certificate - do not ship as trusted)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Optimizer-TEST-signed-untrusted-${{ github.ref_name }}
+          name: AIO_Helpdesk_Tools-TEST-signed-untrusted-${{ github.ref_name }}
           path: signed/Optimizer.exe
           if-no-files-found: error
           retention-days: 30

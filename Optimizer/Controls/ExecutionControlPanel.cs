@@ -123,10 +123,12 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(84)));  // Row 0: Prominent Top Toolbar
+            // Toolbar/action rows are auto-height: fixed 84/52 rows
+            // clipped buttons when text wrapped or DPI/font grew.
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));               // Row 0: Prominent Top Toolbar
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));          // Row 1: Horizontal Tabs + Multi-column ListView
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(186))); // Row 2: Enlarged Syntax-Highlighted Inspector
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(52)));  // Row 3: Action Bar
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));               // Row 3: Action Bar
             Controls.Add(root);
 
             // ===== ROW 0: PROMINENT TOP TOOLBAR =====
@@ -145,15 +147,15 @@ namespace Optimizer {
                 RowCount = 2
             };
             toolbarGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            toolbarGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(36)));
-            toolbarGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(32)));
+            toolbarGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            toolbarGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _topToolbar.Controls.Add(toolbarGrid);
 
             var topRow1 = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                WrapContents = true // wrap, never clip buttons at narrow width/DPI
             };
 
             _addCustomBtn = MakeButton("+ Add Custom Target...", 175, () => OnAddCustomClicked());
@@ -189,7 +191,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                WrapContents = true // wrap, never clip buttons at narrow width/DPI
             };
 
             _actionLabel = new Label
@@ -297,7 +299,7 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
+                WrapContents = true, // wrap, never clip buttons at narrow width/DPI
                 Padding = new Padding(0, Draw.SI(8), 0, 0)
             };
 
@@ -862,7 +864,7 @@ namespace Optimizer {
 
                                     if (!string.IsNullOrEmpty(backup))
                                     {
-                                        AppendColored("Backup ProgID (Optimizer_OriginalProgId): ", keyColor, false);
+                                        AppendColored("Backup ProgID (legacy registry value Optimizer_OriginalProgId): ", keyColor, false);
                                         AppendColored(backup + "\r\n", pathColor, false);
                                     }
 

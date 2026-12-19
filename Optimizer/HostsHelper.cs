@@ -90,7 +90,7 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 Logger.LogError("HostsHelper.SaveHosts", ex.Message, ex.StackTrace);
-                FluentMessageBox.Show(OptionsHelper.TranslationList("dnsCacheM").ToString(), "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(OptionsHelper.TranslationList("dnsCacheM").ToString(), Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 

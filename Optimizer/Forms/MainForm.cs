@@ -64,6 +64,9 @@ namespace Optimizer {
         OverviewPanel _overviewPanel;
         ToggleCatalogSection _catalogGeneral;
         ToggleCatalogSection _catalogWindows;
+        // Windows Features sections moved into the single General tab
+        // (owner combine, 2026-12-19); kept for OS-version visibility.
+        readonly List<Control> _windowsFeatureSections = new List<Control>();
 
         // Remaining R2: alerts/audit, software/license, playbooks
         TabPage alertsAuditTab;
@@ -154,7 +157,6 @@ namespace Optimizer {
         List<string> _hostsEntries = new List<string>();
         List<string> _customCommands = new List<string>();
         List<string> _desktopItems = new List<string>();
-        List<UwpApp> _modernApps = new List<UwpApp>();
         int _modernAppsLoad;
         int _startupItemsLoad;
         int _availableFontsLoad;
@@ -203,7 +205,7 @@ namespace Optimizer {
         string _removeDesktopItemsMessage = "Are you sure you want to delete all desktop items?";
         string _removeModernAppsMessage = "Are you sure you want to uninstall the following app(s)?";
         string _errorModernAppsMessage = "The following app(s) couldn't be uninstalled:\n";
-        string _repairMessage = "Reset this app's own data and restart?\n\nThis permanently deletes the app data folder (ProgramData\\Optimizer): settings/preferences, app logs, extracted icons, ready-made menu/script files, and startup-item backups.\n\nIt does NOT undo Windows tweaks already applied, does not remove registry/context-menu entries Integrator created, and does not touch your documents or other programs.";
+        string _repairMessage = "Reset this app's own data and restart?\n\nThis permanently deletes the app data folder (ProgramData\\Optimizer, legacy internal folder name kept for compatibility): settings/preferences, app logs, extracted icons, ready-made menu/script files, and startup-item backups.\n\nIt does NOT undo Windows tweaks already applied, does not remove registry/context-menu entries Integrator created, and does not touch your documents or other programs.";
         string _flushDNSMessage = "Are you sure you wish to flush the DNS cache of Windows?\n\nThis will cause internet disconnection for a moment and it may be needed a restart to function properly.";
         string _uwpRestoreMessage = "Are you sure you want to do this?";
         string _reinforcePoliciesMessage = "Are you sure you want to re-apply your current active policies?";
@@ -273,7 +275,7 @@ namespace Optimizer {
             Version version;
             if (!TryParseReleaseVersion(Program.GetCurrentVersionTostring(), out version))
             {
-                throw new InvalidOperationException("Optimizer's current version is invalid.");
+                throw new InvalidOperationException("AIO Tools IT Helpdesk current version is invalid.");
             }
 
             return version;
@@ -511,7 +513,7 @@ namespace Optimizer {
                 if (_updateForm.ShowDialog() == DialogResult.Yes)
                 {
                     // Honest notify-only: the release asset is
-                    // AIO_Helpdesk_<Version>.zip and no hash is published, so
+                    // AIO_Helpdesk_Tools_<Version>.zip and no hash is published, so
                     // this app must not download/replace itself. Open the
                     // official Releases page for a manual, verifiable update.
                     try
@@ -909,7 +911,7 @@ namespace Optimizer {
             if (keptEnableStyle > 0)
                 results.Add(keptEnableStyle + " enable-style switch(es) kept ON (see Preview).");
             results.Add("Catalog toggles are not auto-flipped by Global Restore (re-enabling RDP/sharing/recording silently would be unsafe); " +
-                        "Preview lists OFF catalog items for manual review in General / Windows Features.");
+                        "Preview lists OFF catalog items for manual review in the General tab (Windows Features sections).");
             if (includeCisDefaults)
             {
                 int cisRestored = 0;
@@ -929,17 +931,85 @@ namespace Optimizer {
             return results;
         }
 
-        // Toggle Catalog (owner task 4): appended sections, tab order unchanged.
-        // State is read live from Windows on show/refresh, never from options.
+        // Toggle Catalog (owner task 4): appended sections inside the
+        // single General tab (General + Windows Features catalogs stay
+        // separate classified sections). State is read live from
+        // Windows on show/refresh, never from options.
         void InitToggleCatalog()
         {
             _catalogGeneral = new ToggleCatalogSection("General");
             universalTabLayout.Controls.Add(_catalogGeneral);
             _catalogWindows = new ToggleCatalogSection("WindowsFeatures");
-            windows10TabLayout.Controls.Add(_catalogWindows);
-            AppLog.Info("toggle", "catalog sections added: General=" +
+            // Same OS gate the old Windows Features tab had: its
+            // toggles do not exist on Windows 7/8 or unsupported OSes.
+            _catalogWindows.Visible =
+                Utilities.CurrentWindowsVersion == WindowsVersion.Windows10 ||
+                Utilities.CurrentWindowsVersion == WindowsVersion.Windows11;
+            universalTabLayout.Controls.Add(_catalogWindows);
+            AppLog.Info("toggle", "catalog sections added to General tab: General=" +
                 ToggleCatalog.ForTab("General").Count + " WindowsFeatures=" +
                 ToggleCatalog.ForTab("WindowsFeatures").Count);
+        }
+
+        // Owner combine (2026-12-19): General + Windows Features are
+        // ONE General tab. Every Windows Features section (System /
+        // Privacy / Gaming / Touch / Windows Update / Taskbar /
+        // Extras, incl. the Win11 panel) moves into the General
+        // layout after the existing General sections, keeping its
+        // own classified header and every toggle/handler unchanged.
+        // The empty windows10Tab page is removed before navigation
+        // setup, so the sidebar/menu never show it and every other
+        // tab keeps its relative order. Runs before SetupNavigation.
+        void CombineGeneralAndWindowsFeatures()
+        {
+            Control[] moved =
+            {
+                windows10TabSection1, windows10TabSection2,
+                windows10TabSection3, windows10TabSection4,
+                windows10TabSection5, panelWin11Tweaks
+            };
+            bool win10Or11 =
+                Utilities.CurrentWindowsVersion == WindowsVersion.Windows10 ||
+                Utilities.CurrentWindowsVersion == WindowsVersion.Windows11;
+            foreach (Control section in moved)
+            {
+                windows10TabLayout.Controls.Remove(section);
+                section.Visible = win10Or11;
+                universalTabLayout.Controls.Add(section);
+                _windowsFeatureSections.Add(section);
+            }
+            // Win11-only panel stays Win11-only inside General.
+            panelWin11Tweaks.Visible =
+                Utilities.CurrentWindowsVersion == WindowsVersion.Windows11;
+            tabCollection.TabPages.Remove(windows10Tab);
+            AppLog.Info("ui", "General + Windows Features combined into one General tab; sections moved=" +
+                moved.Length + " visible=" + win10Or11);
+        }
+
+        // Shell dock order (header/menu overlap fix, 2026-12-19).
+        // WinForms docks controls in reverse z-order: the LAST child
+        // reserves its edge first. The menu bar and bottom status
+        // bar used to BringToFront() after Controls.Add, which made
+        // them dock LAST - after the Fill content panel had taken
+        // the whole client area - so they painted OVER the header/
+        // tab content and covered buttons (owner Execution Control
+        // screenshot). Reserve edges in this order instead:
+        // menu (Top) -> bottom status (Bottom) -> header (Top) ->
+        // sidebar (Left) -> page title (Top) -> content (Fill).
+        void ArrangeShellDockOrder()
+        {
+            Control[] order =
+            {
+                bpanel, lblPageTitle, sidebarNav, tpanel,
+                _bottomStatusBar, _menuBar
+            };
+            int index = 0;
+            foreach (Control control in order)
+            {
+                if (control != null && Controls.Contains(control))
+                    Controls.SetChildIndex(control, index++);
+            }
+            PerformLayout();
         }
 
         private void RegBackupSw_ToggleClicked(object sender, EventArgs e)
@@ -1620,6 +1690,9 @@ namespace Optimizer {
                 ReshowDelay = 100,
                 AutoPopDelay = 10000
             };
+            // Combine first so navigation/menu only ever see the
+            // single General tab (other tab order unchanged).
+            SafeInit("CombineGeneralAndWindowsFeatures", CombineGeneralAndWindowsFeatures);
             // Selective re-apply (2026-12-19): classic menu bar +
             // version label only; every panel below stays eager and
             // in the pre-enhance order (no lazy loading).
@@ -1627,6 +1700,7 @@ namespace Optimizer {
             SetVersionLabel();
             SafeInit("InitOverviewTab", InitOverviewTab);
             SafeInit("InitModernTabs", InitModernTabs);
+            SafeInit("InitUninstallSoftwareTab", InitUninstallSoftwareTab);
             SafeInit("InitExecutionControlTab", InitExecutionControlTab);
             SafeInit("InitCisBenchmarkTab", InitCisBenchmarkTab);
             SafeInit("InitRestoreUndoTab", InitRestoreUndoTab);
@@ -1742,7 +1816,6 @@ namespace Optimizer {
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Unsupported)
             {
                 tabCollection.TabPages.Remove(universalTab);
-                tabCollection.TabPages.Remove(windows10Tab);
                 tabCollection.TabPages.Remove(modernAppsTab);
             }
 
@@ -1750,8 +1823,10 @@ namespace Optimizer {
             {
                 LoadUniversalToggleStates();
 
-                tabCollection.TabPages.Remove(windows10Tab);
-                tabCollection.TabPages.Remove(modernAppsTab);
+                // Uninstall Software stays: desktop programs come from
+                // the registry on Windows 7 too (no UWP packages there).
+                if (!_disableUWPApps) chkOnlyRemovable.Checked = true;
+                else tabCollection.TabPages.Remove(modernAppsTab);
             }
 
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Windows8)
@@ -1759,8 +1834,6 @@ namespace Optimizer {
                 LoadUniversalToggleStates();
                 LoadWindows8ToggleStates();
                 disableOneDriveSw.Visible = true;
-
-                tabCollection.TabPages.Remove(windows10Tab);
 
                 if (!_disableUWPApps)
                 {
@@ -1779,7 +1852,10 @@ namespace Optimizer {
                 LoadWindows10ToggleStates();
                 vbsSw.Visible = false;
                 oldMixerSw.Visible = true;
-                this.Controls.Remove(panelWin11Tweaks);
+                // Win11 section inside General stays hidden on Win10
+                // (was Controls.Remove on the form, which never
+                // removed it from its layout panel).
+                panelWin11Tweaks.Visible = false;
 
                 if (!_disableUWPApps)
                 {
@@ -1799,7 +1875,6 @@ namespace Optimizer {
                 LoadWindows10ToggleStates();
                 LoadWindows11ToggleStates();
 
-                windows10Tab.Text = Translate("windows10Tab");
                 vbsSw.Visible = true;
                 panelWin11Tweaks.Visible = true;
                 oldMixerSw.Visible = false;
@@ -2997,10 +3072,16 @@ namespace Optimizer {
                 toolHWGoogle.Text = translationList["toolHWGoogle"];
 
                 label14s.Text = translationList["subSystem"];
-                label14.Text = translationList["subSystem"];
+                // Combined General tab: the former Windows Features
+                // System/Privacy sections keep a classified suffix so
+                // they are not confused with the General sections of
+                // the same name above them.
+                label14.Text = translationList["subSystem"] +
+                    (IsVietnameseUi() ? " — Tính năng Windows" : " — Windows Features");
                 label4a.Text = translationList["appsTab"];
                 label13.Text = translationList["subPrivacy"];
-                label16.Text = translationList["subPrivacy"];
+                label16.Text = translationList["subPrivacy"] +
+                    (IsVietnameseUi() ? " — Tính năng Windows" : " — Windows Features");
                 label17.Text = translationList["subGaming"];
                 label18.Text = translationList["subTouch"];
                 label19.Text = translationList["subTaskbar"];
@@ -3030,6 +3111,7 @@ namespace Optimizer {
             // the raw placeholder (owner report "[VN]").
             SetVersionLabel();
             RefreshMenuBarLanguage();
+            RefreshUninstallSoftwareLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
             if (_catalogGeneral != null) _catalogGeneral.RefreshLanguage();
             if (_catalogWindows != null) _catalogWindows.RefreshLanguage();
@@ -3548,10 +3630,10 @@ namespace Optimizer {
                 "Opens live CPU/RAM/disk/network gauges and history.",
                 "Mở đồng hồ đo trực tiếp CPU/RAM/ổ đĩa/mạng và lịch sử.",
                 () => SelectTab(dashboardTab)));
-            view.DropDownItems.Add(MenuItem("Windows Features", "Tính năng Windows",
-                "Opens Windows settings toggles. Items marked (Windows 11) only exist on Windows 11.",
-                "Mở các công tắc thiết lập Windows. Mục ghi (Windows 11) chỉ có trên Windows 11.",
-                () => SelectTab(windows10Tab)));
+            view.DropDownItems.Add(MenuItem("General", "Chung",
+                "Opens the General tab: general tweaks plus the Windows Features sections in one place. Items marked (Windows 11) only exist on Windows 11.",
+                "Mở tab Chung: tinh chỉnh chung và các mục Tính năng Windows trong cùng một tab. Mục ghi (Windows 11) chỉ có trên Windows 11.",
+                () => SelectTab(universalTab)));
             view.DropDownItems.Add(new ToolStripSeparator());
             view.DropDownItems.Add(MenuItem("Expand / collapse sidebar menu", "Mở rộng / thu gọn menu bên",
                 "Makes the left sidebar wide (with names) or narrow (icons only). Tab order never changes.",
@@ -3605,7 +3687,9 @@ namespace Optimizer {
             _menuBar.Items.AddRange(new ToolStripItem[] { file, view, tools, help });
             Controls.Add(_menuBar);
             MainMenuStrip = _menuBar;
-            _menuBar.BringToFront();
+            // Never BringToFront a docked shell bar: that docks it
+            // last, over the Fill content (see ArrangeShellDockOrder).
+            ArrangeShellDockOrder();
             RefreshMenuBarLanguage();
             AppLog.Info("ui", "menu bar restored (File/View/Tools/Help)");
         }
@@ -3667,7 +3751,6 @@ namespace Optimizer {
             switch (name)
             {
                 case "universalTab":
-                case "windows10Tab":
                 case "advancedTab":
                 case "executionControlTab":
                 case "cisBenchmarkTab":
@@ -3707,7 +3790,7 @@ namespace Optimizer {
             string[] order =
             {
                 "overviewTab", "dashboardTab",
-                "universalTab", "windows10Tab", "advancedTab", "executionControlTab",
+                "universalTab", "advancedTab", "executionControlTab",
                 "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
                 "yaraScannerTab", "secureEraseTab", "alertsAuditTab",
                 "networkMonitorTab", "pingerTab", "diskActivityTab", "diagnosticsTab",
@@ -3761,7 +3844,6 @@ namespace Optimizer {
             sidebarNav.Width = Draw.SI(240);
             sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Heart);
             sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Shield);
-            sidebarNav.SetGlyph(windows10Tab, SidebarNav.Glyph.Windows);
             sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Gear);
             sidebarNav.SetGlyph(modernAppsTab, SidebarNav.Glyph.Apps);
             sidebarNav.SetGlyph(startupTab, SidebarNav.Glyph.Rocket);
@@ -3804,6 +3886,7 @@ namespace Optimizer {
             }
             tabCollection.SelectedIndexChanged += (s, e) => { UpdatePageTitle(); TabPage opened = tabCollection.SelectedTab; if (opened != null) AppLog.Info("panel", "open " + opened.Name); if (opened == overviewTab && _overviewPanel != null) _overviewPanel.EnsureReady(); };
 
+            lblPageTitle.AutoEllipsis = true;
             _titleIconInset = lblPageTitle.Padding.Left;
             Padding titlePadding = lblPageTitle.Padding;
             titlePadding.Left = _titleIconInset + TitleIconSize + Draw.SI(14);
@@ -4299,7 +4382,7 @@ namespace Optimizer {
                     SetStartupEnabled(new[] { card }, !card.Item.Enabled);
                     break;
                 case StartupCardAction.Delete:
-                    if (FluentMessageBox.Show(_removeStartupItemsMessage + Environment.NewLine + Environment.NewLine + card.Item.Name + Environment.NewLine, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    if (FluentMessageBox.Show(_removeStartupItemsMessage + Environment.NewLine + Environment.NewLine + card.Item.Name + Environment.NewLine, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     {
                         card.Item.Remove();
                         GetStartupItems();
@@ -4329,7 +4412,7 @@ namespace Optimizer {
             if (failed > 0)
             {
                 FluentMessageBox.Show(string.Format("Could not change the state of {0} item(s). See the error log for details.", failed),
-                    "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -4539,140 +4622,6 @@ namespace Optimizer {
 
         #endregion
 
-        private async void GetModernApps(bool showAll)
-        {
-            int load = ++_modernAppsLoad;
-            uninstallModernAppsButton.Enabled = false;
-            refreshModernAppsButton.Enabled = false;
-
-            List<UwpApp> apps;
-            try
-            {
-                apps = await Task.Run(() => UWPHelper.GetUWPApps(showAll)
-                    .OrderBy(a => a.Title, StringComparer.CurrentCultureIgnoreCase)
-                    .ToList());
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("MainForm.GetModernApps", ex.Message, ex.StackTrace);
-                apps = new List<UwpApp>();
-            }
-
-            // a newer refresh started meanwhile, or the window is gone
-            if (load != _modernAppsLoad || IsDisposed)
-            {
-                DisposeLogos(apps);
-                return;
-            }
-
-            PopulateModernApps(apps);
-
-            uninstallModernAppsButton.Enabled = true;
-            refreshModernAppsButton.Enabled = true;
-        }
-
-        private static void DisposeLogos(List<UwpApp> apps)
-        {
-            foreach (UwpApp app in apps)
-            {
-                if (app.Logo != null) app.Logo.Dispose();
-                app.Logo = null;
-            }
-        }
-
-        private void PopulateModernApps(List<UwpApp> apps)
-        {
-            List<UwpApp> previous = _modernApps;
-            _modernApps = apps;
-
-            AppCard[] cards = new AppCard[apps.Count];
-
-            panelUwp.SuspendLayout();
-            try
-            {
-                Control[] old = new Control[panelUwp.Controls.Count];
-                panelUwp.Controls.CopyTo(old, 0);
-                panelUwp.Controls.Clear();
-                foreach (Control c in old) c.Dispose();
-                panelUwp.AutoScrollPosition = Point.Empty;
-
-                for (int i = 0; i < apps.Count; i++)
-                {
-                    AppCard appCard = new AppCard();
-                    appCard.AutoSize = true;
-                    appCard.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-                    appCard.appImage.SizeMode = PictureBoxSizeMode.Zoom;
-                    appCard.App = apps[i];
-                    cards[i] = appCard;
-                }
-                panelUwp.Controls.AddRange(cards);
-            }
-            finally
-            {
-                panelUwp.ResumeLayout();
-            }
-
-            // stack by the real (auto-sized, DPI-scaled) card height
-            panelUwp.SuspendLayout();
-            try
-            {
-                int y = 0;
-                int gap = Draw.SI(6);
-                foreach (AppCard appCard in cards)
-                {
-                    appCard.Location = new Point(0, y);
-                    y += appCard.Height + gap;
-                }
-            }
-            finally
-            {
-                panelUwp.ResumeLayout();
-            }
-
-            if (!ReferenceEquals(previous, apps)) DisposeLogos(previous);
-        }
-
-        private async void UninstallModernApps()
-        {
-            List<UwpApp> selectedApps = new List<UwpApp>();
-
-            foreach (Control c in panelUwp.Controls)
-            {
-                AppCard card = c as AppCard;
-                if (card != null && card.App != null && card.appTitle.Checked)
-                {
-                    selectedApps.Add(card.App);
-                }
-            }
-
-            if (selectedApps.Count <= 0) return;
-
-            if (FluentMessageBox.Show(_removeModernAppsMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-            {
-                uninstallModernAppsButton.Enabled = false;
-                refreshModernAppsButton.Enabled = false;
-
-                string failedApps = string.Empty;
-
-                foreach (UwpApp app in selectedApps)
-                {
-                    bool errorOccured = await Task.Run(() => UWPHelper.UninstallUWPApp(app));
-
-                    if (errorOccured)
-                    {
-                        failedApps += Environment.NewLine + app.Title;
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(failedApps))
-                {
-                    FluentMessageBox.Show(_errorModernAppsMessage + failedApps, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-
-                GetModernApps(!chkOnlyRemovable.Checked);
-            }
-        }
-
         private void GetCustomCommands()
         {
             _customCommands = IntegratorHelper.GetCustomCommands();
@@ -4714,7 +4663,7 @@ namespace Optimizer {
             {
                 report += card.Item.Name + Environment.NewLine;
             }
-            if (FluentMessageBox.Show(_removeStartupItemsMessage + Environment.NewLine + Environment.NewLine + report, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_removeStartupItemsMessage + Environment.NewLine + Environment.NewLine + report, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 foreach (StartupCard card in selected)
                 {
@@ -4795,7 +4744,7 @@ namespace Optimizer {
             string confirm = vn
                 ? "Khôi phục tệp hosts về mặc định? Mọi mục tùy chỉnh sẽ bị xóa. Một bản sao lưu có dấu thời gian sẽ được tạo cạnh tệp hosts trước."
                 : "Restore the hosts file to default? All custom entries will be removed. A timestamped backup is written beside the hosts file first.";
-            if (FluentMessageBox.Show(confirm, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (FluentMessageBox.Show(confirm, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
             try
             {
@@ -4804,13 +4753,13 @@ namespace Optimizer {
                 FluentMessageBox.Show(vn
                     ? "Đã khôi phục hosts mặc định." + (backup == null ? string.Empty : "\nBản sao lưu: " + backup)
                     : "Default hosts restored." + (backup == null ? string.Empty : "\nBackup: " + backup),
-                    "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
                 Logger.LogError("MainForm.RestoreDefaultHosts", ex.Message, ex.StackTrace);
                 FluentMessageBox.Show((vn ? "Không khôi phục được hosts (bản sao lưu hoặc ghi tệp thất bại): " : "Hosts restore failed (backup or write failed; hosts was not overwritten without a backup): ") + ex.Message,
-                    "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -4854,7 +4803,7 @@ namespace Optimizer {
             {
                 List<string> selected = listHostEntries.SelectedItems.Cast<object>().Select(x => x.ToString().Replace(" : ", " ")).ToList();
                 string msg = string.Format(T("hostsRemoveSelected", "Remove {0} selected entries from the hosts file?"), selected.Count);
-                if (FluentMessageBox.Show(this, msg, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (FluentMessageBox.Show(this, msg, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 HostsHelper.RemoveAllEntries(selected);
                 GetHostsEntries();
             }
@@ -4927,7 +4876,7 @@ namespace Optimizer {
                 if (FluentMessageBox.Show(vn
                         ? "Xóa mục menu chuột phải \"" + item + "\"? Thao tác này xóa khóa registry của mục đó."
                         : "Delete the right-click menu item \"" + item + "\"? This removes its registry key.",
-                        "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                        Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
                 IntegratorHelper.RemoveItem(item);
                 GetDesktopItems();
                 LoadReadyMenusState();
@@ -5313,7 +5262,7 @@ namespace Optimizer {
                 if (FluentMessageBox.Show(vn
                         ? "Xóa lệnh Run tùy chỉnh \"" + cmd + "\"? Win+R sẽ không còn chạy lệnh này."
                         : "Delete the custom Run command \"" + cmd + "\"? Win+R will no longer launch it.",
-                        "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                        Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
                 IntegratorHelper.DeleteCustomCommand(cmd);
                 GetCustomCommands();
             }
@@ -5321,25 +5270,30 @@ namespace Optimizer {
 
         private void button75_Click(object sender, EventArgs e)
         {
-            GetModernApps(!chkOnlyRemovable.Checked);
+            LoadInstalledSoftware();
         }
 
         private void button74_Click(object sender, EventArgs e)
         {
-            UninstallModernApps();
+            UninstallSelectedSoftware();
         }
 
         private void chkSelectAllModernApps_CheckedChanged(object sender, EventArgs e)
         {
-            foreach (Control c in Utilities.GetSelfAndChildrenRecursive(panelUwp))
+            if (_softwareList == null) return;
+            _softwareList.BeginUpdate();
+            try
             {
-                if (c is MoonCheck mc) mc.Checked = chkSelectAllModernApps.Checked;
+                foreach (ListViewItem item in _softwareList.Items)
+                    item.Selected = chkSelectAllModernApps.Checked;
             }
+            finally { _softwareList.EndUpdate(); }
+            UpdateSoftwareFooter();
         }
 
         private void btnResetConfig_Click(object sender, EventArgs e)
         {
-            if (FluentMessageBox.Show(_repairMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_repairMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 Utilities.Repair();
             }
@@ -5376,7 +5330,7 @@ namespace Optimizer {
         {
             if (systemRestoreSw.ToggleChecked)
             {
-                if (FluentMessageBox.Show(OptionsHelper.TranslationList["systemRestoreM"].ToString(), "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
+                if (FluentMessageBox.Show(OptionsHelper.TranslationList["systemRestoreM"].ToString(), Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
                 {
                     _skipSystemRestore = true;
                     systemRestoreSw.ToggleChecked = false;
@@ -5543,7 +5497,7 @@ namespace Optimizer {
         {
             if (uODSw.ToggleChecked)
             {
-                if (FluentMessageBox.Show(OptionsHelper.TranslationList["onedriveM"].ToString(), "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
+                if (FluentMessageBox.Show(OptionsHelper.TranslationList["onedriveM"].ToString(), Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
                 {
                     _skipOneDrive = true;
                     uODSw.ToggleChecked = false;
@@ -5801,7 +5755,7 @@ namespace Optimizer {
 
             if (string.IsNullOrWhiteSpace(txtDownloadFolder.Text) || !Directory.Exists(txtDownloadFolder.Text))
             {
-                FluentMessageBox.Show(OptionsHelper.TranslationList["downloadDirInvalid"].ToString(), "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(OptionsHelper.TranslationList["downloadDirInvalid"].ToString(), Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -5815,7 +5769,7 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 Logger.LogError("MainForm.btnDownloadApps_Click", ex.Message, ex.StackTrace);
-                FluentMessageBox.Show(OptionsHelper.TranslationList["downloadDirInvalid"].ToString(), "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(OptionsHelper.TranslationList["downloadDirInvalid"].ToString(), Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -6085,7 +6039,7 @@ namespace Optimizer {
 
         private void chkOnlyRemovable_CheckedChanged(object sender, EventArgs e)
         {
-            GetModernApps(!chkOnlyRemovable.Checked);
+            LoadInstalledSoftware();
         }
 
         private void btnGetFeed_Click(object sender, EventArgs e)
@@ -6108,7 +6062,7 @@ namespace Optimizer {
             }
             else
             {
-                FluentMessageBox.Show(OptionsHelper.TranslationList["noErrorsM"].ToString(), "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FluentMessageBox.Show(OptionsHelper.TranslationList["noErrorsM"].ToString(), Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -6172,7 +6126,7 @@ namespace Optimizer {
                 catch (Exception ex)
                 {
                     Logger.LogError("btnExport.Click", ex.Message, ex.StackTrace);
-                    FluentMessageBox.Show(ex.Message, "Optimizer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    FluentMessageBox.Show(ex.Message, Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
         }
@@ -6258,7 +6212,7 @@ namespace Optimizer {
 
         private void flushCacheB_Click(object sender, EventArgs e)
         {
-            if (FluentMessageBox.Show(_flushDNSMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_flushDNSMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 PingerHelper.FlushDNSCache();
             }
@@ -6481,7 +6435,7 @@ namespace Optimizer {
             SaveFileDialog d = new SaveFileDialog();
             d.InitialDirectory = Application.StartupPath;
             d.Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*";
-            d.FileName = $"Optimizer_Hardware_{Environment.MachineName}_{DateTime.Now.ToString("dd-MM-yyyy")}.txt";
+            d.FileName = $"AIO_Helpdesk_Tools_Hardware_{Environment.MachineName}_{DateTime.Now.ToString("dd-MM-yyyy")}.txt";
 
             if (d.ShowDialog() == DialogResult.OK) File.WriteAllText(d.FileName, GetSpecsToString(specsTree), Encoding.UTF8);
         }
@@ -6965,7 +6919,7 @@ namespace Optimizer {
 
         private async void btnRestoreUwp_Click(object sender, EventArgs e)
         {
-            if (FluentMessageBox.Show(_uwpRestoreMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (FluentMessageBox.Show(_uwpRestoreMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             btnRestoreUwp.Enabled = false;
             try
@@ -6981,9 +6935,9 @@ namespace Optimizer {
                         : string.Format(vn
                             ? "Khôi phục UWP hoàn tất nhưng có {0} gói báo lỗi (thường do tệp đã bị xóa). Cài lại các ứng dụng đó từ Microsoft Store. Chi tiết trong log."
                             : "UWP restore finished but {0} package(s) reported errors (usually deleted files). Reinstall those apps from the Microsoft Store. Details are in the log.", errors);
-                FluentMessageBox.Show(msg, "Optimizer", MessageBoxButtons.OK,
+                FluentMessageBox.Show(msg, Constants.APP_NAME, MessageBoxButtons.OK,
                     errors == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                GetModernApps(!chkOnlyRemovable.Checked);
+                LoadInstalledSoftware();
             }
             finally { btnRestoreUwp.Enabled = true; }
         }
@@ -7000,7 +6954,7 @@ namespace Optimizer {
 
         private void ConfirmAndReboot()
         {
-            if (FluentMessageBox.Show(_uwpRestoreMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_uwpRestoreMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 OptionsHelper.SaveSettings();
                 Utilities.Reboot();
@@ -7024,7 +6978,7 @@ namespace Optimizer {
 
         private void btnRestoreFont_Click(object sender, EventArgs e)
         {
-            if (FluentMessageBox.Show(_uwpRestoreMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_uwpRestoreMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 FontHelper.RestoreDefaultGlobalFont();
                 ShowRestartNeeded();
@@ -7037,7 +6991,7 @@ namespace Optimizer {
             {
                 return;
             }
-            if (FluentMessageBox.Show(_uwpRestoreMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_uwpRestoreMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 string fontName = listFonts.SelectedItem.ToString();
                 FontHelper.ChangeGlobalFont(fontName);
@@ -7075,7 +7029,7 @@ namespace Optimizer {
 
         private void btnReinforce_Click(object sender, EventArgs e)
         {
-            if (FluentMessageBox.Show(_reinforcePoliciesMessage, "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (FluentMessageBox.Show(_reinforcePoliciesMessage, Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 Utilities.ReinforceCurrentTweaks();
 
@@ -7127,7 +7081,7 @@ namespace Optimizer {
                 if (FluentMessageBox.Show(vn
                         ? "Xóa mục PATH hệ thống này?\n\n" + entry + "\n\nChương trình dựa vào mục này có thể không còn chạy được từ dòng lệnh."
                         : "Delete this system PATH entry?\n\n" + entry + "\n\nPrograms relying on it may stop launching from the command line.",
-                        "Optimizer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                        Constants.APP_NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
                 var indexToDelete = _systemVariables.FindIndex(x => x.Equals(listSystemVariables.SelectedItem.ToString(), StringComparison.OrdinalIgnoreCase));
                 if (indexToDelete != -1)
                 {
@@ -7387,7 +7341,9 @@ namespace Optimizer {
 
             _bottomStatusBar = new BottomStatusBar();
             Controls.Add(_bottomStatusBar);
-            _bottomStatusBar.BringToFront();
+            // Same dock-order rule as the menu bar: reserve the
+            // bottom edge before the Fill content, never over it.
+            ArrangeShellDockOrder();
             _bottomStatusBar.ApplyTheme(ThemeManager.Current);
 
             txtOS.TextChanged += (s, e) => UpdateBottomStatusBar();
@@ -7439,8 +7395,6 @@ namespace Optimizer {
                 return "Secure Erase";
             if (key == "overviewTab")
                 return "Overview";
-            if (key == "windows10Tab")
-                return IsVietnameseUi() ? "Tính năng Windows" : "Windows Features";
             if (key == "deviceDriverTab")
                 return "Devices & Drivers";
             if (key == "networkMonitorTab")

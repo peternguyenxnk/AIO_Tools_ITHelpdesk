@@ -19,10 +19,10 @@ jobs:
 
       # Tag handling: the entered tag is kept verbatim for the GitHub
       # Release tag/title, but published file names use the version with
-      # any leading v stripped (v1.0.3 -> AIO_Helpdesk_1.0.3.exe/.zip).
+      # any leading v stripped (v1.0.3 -> AIO_Helpdesk_Tools_1.0.3.exe/.zip).
       # Release asset name stays CLEAN (no build stamp) for stable
       # download URLs; only CI/preview artifacts are build-stamped
-      # (build.yml: AIO_Helpdesk_VERSION_bYYYYMMDD.HHmm.RUN.zip, UTC).
+      # (build.yml: AIO_Helpdesk_Tools_VERSION_bYYYYMMDD.HHmm.RUN.zip, UTC).
       # version.txt is the single source of truth: a tag whose stripped
       # version differs from version.txt fails before building.
       - name: Resolve and validate release version
@@ -43,7 +43,7 @@ jobs:
             throw "Tag/version mismatch: tag '$tag' resolves to version '$version' but version.txt says '$fileVersion'. version.txt is the single source of truth - fix the tag or version.txt."
           }
           echo "VERSION=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "Release version: $version (asset AIO_Helpdesk_$version.zip, exe AIO_Helpdesk_$version.exe)"
+          Write-Host "Release version: $version (asset AIO_Helpdesk_Tools_$version.zip, exe AIO_Helpdesk_Tools_$version.exe)"
 
       - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
 
@@ -73,8 +73,8 @@ jobs:
         run: |
           $version = '${{ steps.version.outputs.VERSION }}'
           $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\Release'
-          $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version"
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO_Helpdesk_$version.zip"
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_Tools_$version"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO_Helpdesk_Tools_$version.zip"
           & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
             -BuildOutputDir $buildOutputDir `
             -PackageDir $packageDir `
