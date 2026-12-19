@@ -193,8 +193,8 @@ See [AUTOMATION.md](AUTOMATION.md) for switches, schemas and exit codes.
 ## 🔨 Build & Packaging
 
 ```powershell
-nuget restore .\Optimizer.sln -NonInteractive
-msbuild .\Optimizer.sln /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
+nuget restore .\AIO_Tools_Helpdesk.sln -NonInteractive
+msbuild .\AIO_Tools_Helpdesk.sln /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
 ```
 
 | Artifact | Name |

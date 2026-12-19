@@ -53,7 +53,7 @@ jobs:
         id: find_sln
         shell: pwsh
         run: |
-          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'Optimizer.sln'
+          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'AIO_Tools_Helpdesk.sln'
           if (-not (Test-Path -LiteralPath $slnPath -PathType Leaf)) { throw "Explicit solution not found: $slnPath" }
           echo "SLN_PATH=$slnPath" >> $env:GITHUB_OUTPUT
           echo "SLN_DIR=$env:GITHUB_WORKSPACE" >> $env:GITHUB_OUTPUT
