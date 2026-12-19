@@ -86,11 +86,11 @@ namespace Optimizer {
         {
             if (e.KeyCode == Keys.Escape) { Close(); e.Handled = true; }
             else if (e.KeyCode == Keys.Enter) { Choose(); e.Handled = true; e.SuppressKeyPress = true; }
-            else if (e.KeyCode == Keys.Down) { Move(1); e.Handled = true; }
-            else if (e.KeyCode == Keys.Up) { Move(-1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Down) { MoveSelection(1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Up) { MoveSelection(-1); e.Handled = true; }
         }
 
-        void Move(int delta)
+        void MoveSelection(int delta)
         {
             if (_list.Items.Count == 0) return;
             int next = _list.SelectedIndex + delta;
