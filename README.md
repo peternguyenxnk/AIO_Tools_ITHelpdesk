@@ -38,6 +38,29 @@ and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers</strong>
 > menu/dock overlap fix, this README) is implemented locally and still **pending GitHub Actions CI
 > green + a Windows 10/11 smoke test from the packaged ZIP + owner confirmation**.
 > Draft release notes: [RELEASE_NOTES_1.0.3_DRAFT.md](RELEASE_NOTES_1.0.3_DRAFT.md) — do not publish yet.
+> Latest local batch (2026-12-19, also pending CI + Windows smoke): **License
+> copy-only commands + desktop watermark hide toggle + single-language UI**.
+> License Commands is now **copy-only — the app never auto-runs a command and
+> never opens CMD/PowerShell for you**: left-click copies the exact command
+> (toast + status confirm), you paste it into your own elevated CMD/PowerShell
+> and press Enter. Curated Check/Manage/KMS groups (24 rows): Windows CMD
+> `slmgr.vbs` /dli /dlv /xpr /ipk /ato /upk /cpky /rearm /rilc /skms /ckms +
+> `winver` + `slui 3`; PowerShell CIM OA3 key, SoftwareLicensingProduct
+> partial key, `Get-ComputerInfo`; Office CMD `ospp.vbs` (detected path, honest
+> not-found) /dstatus /inpkey /act /unpkey /sethst /setprt /remhst /chngpid
+> (legacy). Top fields (Product key / KMS host / Port / Office last 5) are
+> validated and substituted into the copied command; missing/invalid blocks
+> the copy. Risk badge + What/Click/Don't/Caution hover, app language only.
+> New General toggle **Hide desktop version watermark** (ON = hide,
+> `HKCU\Control Panel\Desktop` `PaintDesktopVersion` = 0, OFF = show = 1,
+> absent reads hidden; state read from real registry, undo recorded, Explorer
+> restart prompted never forced; cosmetic only — does not activate Windows
+> and may not remove the "Activate Windows" notice). Bilingual EN+VN side
+> text removed app-wide from labels/descriptions/hovers/status (app language
+> only; docs/report bilingual exceptions kept). Backup:
+> `_backup_Pre_1.0.3_license-copy-watermark_2026-12-19/` (local only, never
+> commit; keep-5: nothing pruned). Verification: Roslyn net48 warnaserror
+> 187 files exit 0, i18n 675/675, nav 27 — NOT Windows-proven.
 > Latest local batch (2026-12-19, also pending CI + Windows smoke): **License Commands
 > subtab** — Software & License subtabs are now Installed Software | License & Activation |
 > **License Commands / Lệnh bản quyền** | Unused Candidates (main nav stays 27). The old

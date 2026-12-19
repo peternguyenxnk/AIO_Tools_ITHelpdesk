@@ -19,11 +19,12 @@ namespace Optimizer {
     ///    Office keys are partial last-5 only; digital license may
     ///    have no full key; DigitalProductId never decoded), Office
     ///    Click-to-Run info, optional DPAPI owner-key vault.
-    ///  3 License Commands — slmgr.vbs/ospp.vbs command rows grouped
-    ///    Windows/Office; left-click copies the exact command and
-    ///    runs it in a visible elevated PowerShell (-NoExit,
-    ///    EncodedCommand). Input/destructive commands prompt +
-    ///    validate + confirm (default No) first. Labeled inputs.
+    ///  3 License Commands — curated Check/Manage/KMS rows (Windows
+    ///    CMD slmgr.vbs, PowerShell CIM checks, Office CMD ospp.vbs).
+    ///    COPY-ONLY: left-click copies the exact command (top-field
+    ///    values validated + substituted first) and NEVER runs it;
+    ///    the owner pastes into their own elevated CMD/PowerShell.
+    ///    UI text is app-language only (EN or VN, never both).
     ///  4 Unused Candidates (&gt;180 days) — age observation only.
     ///    Last-used is honestly "unknown" (no UserAssist/usage tracing);
     ///    nothing is auto-uninstalled.
@@ -93,9 +94,10 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 0, 30);
             root.Controls.Add(PanelUi.Header(
-                "SOFTWARE & LICENSE / PHẦN MỀM & BẢN QUYỀN",
-                "Software & License",
-                "Installed-software inventory, activation state, and old-software review hints."), 0, 0);
+                L("SOFTWARE & LICENSE", "PHẦN MỀM & BẢN QUYỀN"),
+                L("Software & License", "Phần mềm & Bản quyền"),
+                L("Installed-software inventory, activation state, and old-software review hints.",
+                  "Danh sách phần mềm đã cài, trạng thái kích hoạt và gợi ý rà soát phần mềm cũ.")), 0, 0);
             _tabs = PanelUi.Tabs(BuildSoftwareTab(), BuildLicenseTab(),
                 BuildLicenseCommandsTab(), BuildUnusedTab());
             root.Controls.Add(_tabs, 0, 1);
@@ -124,9 +126,26 @@ namespace Optimizer {
             return label;
         }
 
+        // App-language only (owner rule, 2026-12-19): every label,
+        // description, hover and status shows EN or VN, never both
+        // side by side. VN app language -> VN; anything else -> EN
+        // (documented fallback, same as the HTML report).
+        static bool Vn
+        {
+            get
+            {
+                return OptionsHelper.CurrentOptions != null &&
+                    OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            }
+        }
+        static string L(string english, string vietnamese)
+        {
+            return Vn ? vietnamese : english;
+        }
+
         void Hover(Control control, string english, string vietnamese)
         {
-            _toolTip.SetToolTip(control, english + "\r\n\r\n" + vietnamese);
+            _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
         void SetStatus(string text)
@@ -140,10 +159,13 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("1 · Installed Software");
             TableLayoutPanel root = PanelUi.Rows(58, 42, 0, 72);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "From the Windows Uninstall registry (HKLM/HKCU, 64-bit + 32-bit views). " +
                 "Size is the installer's EstimatedSize and can be missing/wrong - treat as a hint. " +
-                "CSV export contains NO license keys. | Danh sách phần mềm từ registry gỡ cài đặt."), 0, 0);
+                "CSV export contains NO license keys.",
+                "Từ registry gỡ cài đặt của Windows (HKLM/HKCU, bản 64-bit + 32-bit). " +
+                "Dung lượng là EstimatedSize của trình cài đặt, có thể thiếu/sai - chỉ là gợi ý. " +
+                "Xuất CSV không chứa khóa bản quyền.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton refreshBtn = PanelUi.Button("Refresh Inventory", 170,
@@ -282,9 +304,9 @@ namespace Optimizer {
 
         TabPage BuildLicenseTab()
         {
-            TabPage page = new TabPage("2 · License & Activation / Bản quyền");
+            TabPage page = new TabPage(L("2 · License & Activation", "2 · Bản quyền & Kích hoạt"));
             TableLayoutPanel root = AutoRows();
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "FULL KEY - what Windows actually exposes: the OA3 firmware key (embedded by the " +
                 "manufacturer) is shown in full when present. The installed Windows key and the " +
                 "Office key are exposed by Microsoft as partial last-5 only, so only the last 5 " +
@@ -293,7 +315,7 @@ namespace Optimizer {
                 "to your Microsoft account may have no full key at all; activation then lives in " +
                 "Settings > System > Activation. If you know a full key (retail box, volume " +
                 "agreement), save it in the encrypted vault below. Keys are never logged, " +
-                "exported or reported; copy is always an explicit click.\r\n" +
+                "exported or reported; copy is always an explicit click.",
                 "KHÓA ĐẦY ĐỦ - Windows thực sự cho xem gì: khóa OA3 trong firmware (nhà sản xuất " +
                 "nhúng sẵn) hiện đầy đủ nếu có. Khóa Windows đang cài và khóa Office, Microsoft " +
                 "chỉ cho xem 5 ký tự cuối nên chỉ hiện được 5 ký tự cuối - không có giao diện " +
@@ -301,7 +323,7 @@ namespace Optimizer {
                 "mã DigitalProductId. Bản quyền số gắn với tài khoản Microsoft có thể không có " +
                 "khóa đầy đủ nào; khi đó xem tại Settings > System > Activation. Nếu bạn biết " +
                 "khóa đầy đủ (hộp bán lẻ, hợp đồng volume), hãy lưu vào kho mã hóa bên dưới. " +
-                "Khóa không bao giờ bị ghi log, xuất file hay đưa vào báo cáo."), 0, 0);
+                "Khóa không bao giờ bị ghi log, xuất file hay đưa vào báo cáo.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton revealBtn = PanelUi.Button("Show / Hide Keys", 170,
@@ -323,11 +345,13 @@ namespace Optimizer {
             _licenseList.SelectedIndexChanged += (s, e) => UpdateLicenseDetail();
             root.Controls.Add(_licenseList, 0, 2);
 
-            _licenseDetail = PanelUi.LogBox(
-                "Select a license row. Admin commands moved to the " +
-                "'3 · License Commands' subtab: click a command row to copy it " +
-                "and run it in a visible elevated PowerShell window. / " +
-                "Lệnh quản trị đã chuyển sang tab con '3 · License Commands'.");
+            _licenseDetail = PanelUi.LogBox(L(
+                "Select a license row. Admin commands are on the '3 · License Commands' " +
+                "subtab: click a command row to copy it (copy-only, never auto-run), then " +
+                "paste it into your own elevated CMD/PowerShell.",
+                "Chọn một dòng bản quyền. Lệnh quản trị ở tab con '3 · Lệnh bản quyền': " +
+                "nhấp một dòng lệnh để sao chép (chỉ sao chép, không bao giờ tự chạy), " +
+                "rồi dán vào CMD/PowerShell nâng quyền của bạn."));
             root.Controls.Add(_licenseDetail, 0, 3);
 
             root.Controls.Add(BuildVaultSection(), 0, 4);
@@ -355,15 +379,15 @@ namespace Optimizer {
             box.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             Label title = PanelUi.Label(
-                "My key vault (optional, DPAPI-encrypted) / Kho khóa của tôi (tùy chọn, mã hóa DPAPI)",
+                L("My key vault (optional, DPAPI-encrypted)", "Kho khóa của tôi (tùy chọn, mã hóa DPAPI)"),
                 Typography.SectionPt, Typography.Weight.Semibold, false);
             title.Margin = new Padding(0, 0, 0, Draw.SI(2));
             box.Controls.Add(title, 0, 0);
-            box.Controls.Add(Explain(
+            box.Controls.Add(Explain(L(
                 "Only for full keys you type yourself. Encrypted with Windows DPAPI for your " +
-                "user account on this machine only; never logged/exported/reported. / " +
+                "user account on this machine only; never logged/exported/reported.",
                 "Chỉ dành cho khóa đầy đủ bạn tự nhập. Mã hóa DPAPI cho tài khoản của bạn " +
-                "trên máy này; không ghi log/xuất/báo cáo."), 0, 1);
+                "trên máy này; không ghi log/xuất/báo cáo.")), 0, 1);
 
             TableLayoutPanel grid = new TableLayoutPanel
             {
@@ -381,16 +405,16 @@ namespace Optimizer {
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             _vaultLabelInput = LabeledInput(grid, 0,
-                "Label / Nhãn (e.g. Windows Pro retail)",
+                L("Label (e.g. Windows Pro retail)", "Nhãn (vd. Windows Pro retail)"),
                 "A name you recognize. Stored encrypted with the key.",
                 "Tên dễ nhớ. Lưu mã hóa cùng khóa.", false);
             _vaultKeyInput = LabeledInput(grid, 1,
-                "Full product key / Khóa đầy đủ (XXXXX-…)",
+                L("Full product key (XXXXX-…)", "Khóa đầy đủ (XXXXX-…)"),
                 "5 groups of 5 characters. Masked while typing; validated before saving.",
                 "5 nhóm, mỗi nhóm 5 ký tự. Che khi gõ; kiểm tra trước khi lưu.", true);
 
             TableLayoutPanel savedCell = LabeledCell(
-                "Saved keys / Khóa đã lưu (masked)");
+                L("Saved keys (masked)", "Khóa đã lưu (đã che)"));
             _vaultList = new ListBox
             {
                 Dock = DockStyle.Fill,
@@ -497,12 +521,12 @@ namespace Optimizer {
             string key = (_vaultKeyInput.Text ?? string.Empty).Trim().ToUpperInvariant();
             if (!LicenseKeyVault.IsValidLabel(label))
             {
-                SetStatus("Enter a short label for the vault key first. / Nhập nhãn ngắn cho khóa trước.");
+                SetStatus(L("Enter a short label for the vault key first.", "Nhập nhãn ngắn cho khóa trước."));
                 return;
             }
             if (!LicenseAdminHelper.IsValidKey(key))
             {
-                SetStatus("Enter a valid 5x5 product key (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX). / Nhập khóa 5x5 hợp lệ.");
+                SetStatus(L("Enter a valid 5x5 product key (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).", "Nhập khóa 5x5 hợp lệ (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX)."));
                 return;
             }
             List<LicenseKeyVault.Entry> entries = LicenseKeyVault.Load();
@@ -520,8 +544,9 @@ namespace Optimizer {
             }
             _vaultKeyInput.Clear();
             RefreshVaultList();
-            SetStatus("Key saved to DPAPI vault (masked, ending " +
-                key.Substring(key.Length - 5) + "). / Đã lưu vào kho DPAPI.");
+            SetStatus(L("Key saved to DPAPI vault (masked, ending ",
+                    "Đã lưu khóa vào kho DPAPI (đã che, đuôi ") +
+                key.Substring(key.Length - 5) + ").");
         }
 
         void ShowVaultEntry()
@@ -529,13 +554,14 @@ namespace Optimizer {
             LicenseKeyVault.Entry entry = SelectedVaultEntry();
             if (entry == null)
             {
-                SetStatus("Select a saved vault key first. / Chọn khóa đã lưu trước.");
+                SetStatus(L("Select a saved vault key first.", "Chọn khóa đã lưu trước."));
                 return;
             }
             _licenseDetail.Text = entry.Label + "\r\n\r\n" + entry.Key +
-                "\r\n\r\nVault key REVEALED on screen (explicit Show). " +
-                "Hide it by selecting a license row. / Khóa đang hiện trên màn hình.";
-            SetStatus("Vault key shown on explicit request. / Đã hiện khóa theo yêu cầu.");
+                L("\r\n\r\nVault key REVEALED on screen (explicit Show). ",
+                  "\r\n\r\nKhóa trong kho ĐANG HIỆN trên màn hình (bạn bấm Hiện). ") +
+                L("Hide it by selecting a license row.", "Ẩn bằng cách chọn một dòng bản quyền.");
+            SetStatus(L("Vault key shown on explicit request.", "Đã hiện khóa theo yêu cầu."));
         }
 
         void CopyVaultEntry()
@@ -543,13 +569,13 @@ namespace Optimizer {
             LicenseKeyVault.Entry entry = SelectedVaultEntry();
             if (entry == null)
             {
-                SetStatus("Select a saved vault key first. / Chọn khóa đã lưu trước.");
+                SetStatus(L("Select a saved vault key first.", "Chọn khóa đã lưu trước."));
                 return;
             }
             try
             {
                 Clipboard.SetText(entry.Key);
-                SetStatus("Vault key copied. Clear clipboard after use. / Đã sao chép; xóa clipboard sau khi dùng.");
+                SetStatus(L("Vault key copied. Clear clipboard after use.", "Đã sao chép khóa; xóa clipboard sau khi dùng."));
             }
             catch (Exception ex)
             {
@@ -562,14 +588,14 @@ namespace Optimizer {
             LicenseKeyVault.Entry entry = SelectedVaultEntry();
             if (entry == null)
             {
-                SetStatus("Select a saved vault key first. / Chọn khóa đã lưu trước.");
+                SetStatus(L("Select a saved vault key first.", "Chọn khóa đã lưu trước."));
                 return;
             }
             DialogResult result = MessageBox.Show(this,
-                "Delete vault entry '" + entry.Label + "' (ending " + entry.Last5 +
-                ")? This cannot be undone.\r\nXóa khóa '" + entry.Label +
-                "' khỏi kho? Không hoàn tác được.",
-                "License key vault / Kho khóa",
+                L("Delete vault entry '", "Xóa khóa '") + entry.Label +
+                L("' (ending ", "' (đuôi ") + entry.Last5 +
+                L(")? This cannot be undone.", ")? Không hoàn tác được."),
+                L("License key vault", "Kho khóa bản quyền"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2);
             if (result != DialogResult.Yes) return;
@@ -586,7 +612,7 @@ namespace Optimizer {
                 return;
             }
             RefreshVaultList();
-            SetStatus("Vault entry deleted. / Đã xóa khóa khỏi kho.");
+            SetStatus(L("Vault entry deleted.", "Đã xóa khóa khỏi kho."));
         }
 
         void RenderLicense()
@@ -674,7 +700,7 @@ namespace Optimizer {
 
         TabPage BuildLicenseCommandsTab()
         {
-            TabPage page = new TabPage("3 · License Commands / Lệnh bản quyền");
+            TabPage page = new TabPage(L("3 · License Commands", "3 · Lệnh bản quyền"));
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -689,21 +715,24 @@ namespace Optimizer {
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            root.Controls.Add(Explain(
-                "Left-click a command row: the exact command is copied to the clipboard AND run " +
-                "in a visible elevated PowerShell window (-NoExit) so you see the output. " +
-                "Commands that need a value prompt first and validate it; destructive commands " +
-                "ask for confirmation (default No) before anything is copied or run. KMS host is " +
-                "only your organization server that you type - never a public KMS. / " +
-                "Nhấp chuột trái vào một dòng lệnh: lệnh chính xác được sao chép vào clipboard " +
-                "VÀ chạy trong cửa sổ PowerShell nâng quyền hiện rõ (-NoExit) để bạn thấy kết " +
-                "quả. Lệnh cần giá trị sẽ hỏi và kiểm tra trước; lệnh nguy hiểm hỏi xác nhận " +
-                "(mặc định Không) trước khi sao chép/chạy. Máy chủ KMS chỉ là máy chủ của tổ " +
-                "chức bạn tự nhập - không bao giờ dùng KMS công cộng."), 0, 0);
+            root.Controls.Add(Explain(L(
+                "COPY-ONLY: left-click a command row to copy the exact command to the " +
+                "clipboard. This app never runs it and never opens CMD/PowerShell for you - " +
+                "paste it into your own elevated CMD (Windows/Office rows) or PowerShell " +
+                "(PowerShell rows) and press Enter yourself. Values in the fields below are " +
+                "validated and substituted into the copied command; a missing/invalid value " +
+                "blocks the copy. KMS host is only your organization server that you type - " +
+                "never a public KMS.",
+                "CHỈ SAO CHÉP: nhấp chuột trái vào một dòng lệnh để sao chép lệnh chính xác " +
+                "vào clipboard. Ứng dụng này không bao giờ chạy lệnh và không tự mở " +
+                "CMD/PowerShell - bạn dán vào CMD nâng quyền (dòng Windows/Office) hoặc " +
+                "PowerShell (dòng PowerShell) của mình rồi tự nhấn Enter. Giá trị trong các ô " +
+                "bên dưới được kiểm tra và thay vào lệnh đã sao chép; giá trị thiếu/sai sẽ " +
+                "chặn sao chép. Máy chủ KMS chỉ là máy chủ của tổ chức bạn tự nhập - không " +
+                "bao giờ dùng KMS công cộng.")), 0, 0);
 
-            // Labeled inputs (visible EN/VN labels, standard type
-            // ramp). Values here prefill the prompt dialog; the
-            // prompt + validation still happen on every click.
+            // Top fields: substituted into the copied command after
+            // validation (no prompt dialog, no auto-run).
             TableLayoutPanel inputs = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -719,30 +748,31 @@ namespace Optimizer {
             inputs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             inputs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _keyInput = LabeledInput(inputs, 0,
-                "Product key / Khóa sản phẩm (XXXXX-…)",
-                "5x5 key for Install Key commands. Masked; prompted + validated again on click, never logged.",
-                "Khóa 5x5 cho lệnh cài khóa. Che khi gõ; khi nhấp sẽ hỏi + kiểm tra lại, không ghi log.", true);
+                L("Product key (XXXXX-…)", "Khóa sản phẩm (XXXXX-…)"),
+                "What it is: 5x5 key substituted into Install/Change Key commands when copied. Masked; validated first; never logged. Clear the clipboard after pasting a command that contains it.",
+                "Là gì: khóa 5x5 được thay vào lệnh Cài/Đổi khóa khi sao chép. Che khi gõ; kiểm tra trước; không ghi log. Xóa clipboard sau khi dán lệnh có chứa khóa.", true);
             _kmsHostInput = LabeledInput(inputs, 1,
-                "Organization KMS host / Máy chủ KMS của tổ chức",
-                "Your organization KMS server name/IP only. No public KMS is suggested or bundled.",
-                "Chỉ tên/IP máy chủ KMS của tổ chức bạn. Không gợi ý/kèm KMS công cộng.", false);
+                L("Organization KMS host", "Máy chủ KMS của tổ chức"),
+                "What it is: your organization KMS server name/IP, substituted into Set KMS host commands. No public KMS is suggested or bundled.",
+                "Là gì: tên/IP máy chủ KMS của tổ chức bạn, thay vào lệnh Đặt máy chủ KMS. Không gợi ý/kèm KMS công cộng.", false);
             _kmsPortInput = LabeledInput(inputs, 2,
-                "KMS port / Cổng",
-                "KMS TCP port, default 1688. Valid range 1-65535.",
-                "Cổng TCP KMS, mặc định 1688. Hợp lệ 1-65535.", false);
+                L("KMS port", "Cổng KMS"),
+                "What it is: KMS TCP port, default 1688, valid 1-65535. Substituted into Set KMS commands.",
+                "Là gì: cổng TCP KMS, mặc định 1688, hợp lệ 1-65535. Thay vào lệnh Đặt KMS.", false);
             _kmsPortInput.Text = "1688";
             _officeLast5Input = LabeledInput(inputs, 3,
-                "Office last 5 / 5 ký tự cuối Office",
-                "Last 5 characters of the Office key to uninstall (see Office Status first).",
-                "5 ký tự cuối khóa Office cần gỡ (xem Office Status trước).", false);
+                L("Office last 5", "5 ký tự cuối Office"),
+                "What it is: last 5 characters of the Office key to uninstall (see Office Status first).",
+                "Là gì: 5 ký tự cuối khóa Office cần gỡ (xem Trạng thái Office trước).", false);
             root.Controls.Add(inputs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
-            FluentButton refreshBtn = PanelUi.Button("Re-check ospp.vbs", 180,
+            FluentButton refreshBtn = PanelUi.Button(
+                L("Re-check ospp.vbs", "Kiểm tra lại ospp.vbs"), 200,
                 ButtonKind.Standard, () => { BuildCommandRows(); SetStatus(OsppStatusText()); });
             Hover(refreshBtn,
-                "What it does: re-checks the documented ospp.vbs locations and rebuilds the command rows.",
-                "Kiểm tra lại các vị trí ospp.vbs theo tài liệu và dựng lại các dòng lệnh.");
+                "What it does: re-checks the documented ospp.vbs locations and rebuilds the command rows.\nClick: refresh only; nothing is copied or run.\nCaution: none - read-only check.",
+                "Là gì: kiểm tra lại các vị trí ospp.vbs theo tài liệu và dựng lại các dòng lệnh.\nKhi bấm: chỉ làm mới; không sao chép/chạy gì.\nLưu ý: không có - chỉ kiểm tra đọc.");
             _osppStatus = PanelUi.Label(OsppStatusText(), Typography.DescPt,
                 Typography.Weight.Regular, true);
             bar.Controls.AddRange(new Control[] { refreshBtn, _osppStatus });
@@ -781,8 +811,19 @@ namespace Optimizer {
         {
             string ospp = LicenseAdminHelper.FindOspp();
             return ospp.Length > 0
-                ? "ospp.vbs found: " + ospp
-                : "ospp.vbs NOT found - Office rows explain why; nothing fake is run. / Không tìm thấy ospp.vbs.";
+                ? L("ospp.vbs found: ", "Đã tìm thấy ospp.vbs: ") + ospp
+                : L("ospp.vbs NOT found - Office rows explain why; no fake command is copied.",
+                    "Không tìm thấy ospp.vbs - dòng Office sẽ giải thích; không sao chép lệnh giả.");
+        }
+
+        static string GroupHeaderText(string group, string category)
+        {
+            string cat = category == "Check" ? L("Check", "Kiểm tra")
+                : category == "Manage" ? L("Manage", "Quản lý") : "KMS";
+            string tool = group == "Windows" ? "Windows — slmgr.vbs (CMD)"
+                : group == "Office" ? "Office — ospp.vbs (CMD)"
+                : "PowerShell";
+            return tool + " · " + cat;
         }
 
         void BuildCommandRows()
@@ -798,20 +839,20 @@ namespace Optimizer {
             string currentGroup = string.Empty;
             foreach (LicenseAdminHelper.CommandDef def in LicenseAdminHelper.Catalog())
             {
-                if (def.Group != currentGroup)
+                string groupKey = def.Group + "|" + def.Category;
+                if (groupKey != currentGroup)
                 {
-                    currentGroup = def.Group;
+                    currentGroup = groupKey;
                     Label header = PanelUi.Label(
-                        currentGroup == "Windows"
-                            ? "Windows — slmgr.vbs"
-                            : "Office — ospp.vbs",
+                        GroupHeaderText(def.Group, def.Category),
                         Typography.SectionPt, Typography.Weight.Semibold, false);
                     header.Margin = new Padding(0, Draw.SI(10), 0, Draw.SI(4));
                     AddCommandRow(header, row++);
-                    if (currentGroup == "Office" &&
+                    if (def.Group == "Office" && def.Category == "Check" &&
                         LicenseAdminHelper.FindOspp().Length == 0)
                     {
-                        Label missing = Explain(LicenseAdminHelper.OsppNotFoundText());
+                        Label missing = Explain(
+                            LicenseAdminHelper.OsppNotFoundText(Vn));
                         AddCommandRow(missing, row++);
                     }
                 }
@@ -833,6 +874,7 @@ namespace Optimizer {
         {
             string command = LicenseAdminHelper.BuildCommand(def, null);
             bool available = command.Length > 0;
+            string nameText = L(def.NameEn, def.NameVn);
 
             Panel panel = new Panel
             {
@@ -840,7 +882,7 @@ namespace Optimizer {
                 Margin = new Padding(0, 0, 0, Draw.SI(6)),
                 Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8)),
                 Cursor = Cursors.Hand,
-                AccessibleName = def.NameEn + " / " + def.NameVn
+                AccessibleName = nameText
             };
             TableLayoutPanel grid = new TableLayoutPanel
             {
@@ -857,7 +899,7 @@ namespace Optimizer {
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             Label name = PanelUi.Label(
-                def.NameEn + "  ·  " + def.NameVn + "  (/" + def.Option + ")",
+                nameText + (def.Template.Length == 0 ? "  (/" + def.Option + ")" : string.Empty),
                 Typography.LabelPt, Typography.Weight.Semibold, false);
             name.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
             grid.Controls.Add(name, 0, 0);
@@ -874,7 +916,7 @@ namespace Optimizer {
             grid.Controls.Add(badge, 1, 0);
             grid.SetRowSpan(badge, 1);
 
-            Label desc = Explain(def.DescEn + " / " + def.DescVn);
+            Label desc = Explain(L(def.DescEn, def.DescVn));
             desc.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(2));
             grid.Controls.Add(desc, 0, 1);
             grid.SetColumnSpan(desc, 2);
@@ -882,7 +924,8 @@ namespace Optimizer {
             Label commandLabel = new Label
             {
                 Text = available ? command
-                    : "ospp.vbs not found - click for the checked locations / Không tìm thấy ospp.vbs - nhấp để xem các vị trí đã kiểm tra",
+                    : L("ospp.vbs not found - click for the checked locations",
+                        "Không tìm thấy ospp.vbs - nhấp để xem các vị trí đã kiểm tra"),
                 AutoSize = true,
                 Font = Typography.GetMono(Typography.DescPt),
                 Tag = "primary",
@@ -898,36 +941,43 @@ namespace Optimizer {
             _wrapLabels.Add(commandLabel);
             _commandRowPanels.Add(panel);
 
-            EventHandler click = (s, e) => OnCommandRowClicked(def);
+            EventHandler click = (s, e) => OnCommandRowClicked(def, panel);
             panel.Click += click;
             grid.Click += click;
             name.Click += click;
             desc.Click += click;
             commandLabel.Click += click;
             badge.Click += click;
-            string hover =
-                "Left-click: copy the exact command and run it in a visible elevated " +
-                "PowerShell window (-NoExit)." +
+            // Hover: What / Click / Don't / Caution, app language only.
+            string hoverEn =
+                "What it does: " + def.DescEn +
+                "\n\nClick: copies the exact command to the clipboard ONLY - this app never runs it. Paste it into your own elevated " + def.Shell + " and press Enter yourself." +
                 (def.Input != LicenseAdminHelper.InputKind.None
-                    ? "\nYou will be prompted for the value; it is validated before substitution."
+                    ? "\nThe value from the field above is validated and substituted into the copied command; missing/invalid blocks the copy."
                     : string.Empty) +
-                (def.Destructive
-                    ? "\nDestructive/change command: confirmation first (default No)."
-                    : "\nRead-only command.") +
-                "\nRisk: " + def.Risk + ".";
+                "\n\nDon't: " + (def.Destructive
+                    ? "do not paste/run it until you are sure - it changes licensing state and may need a restart or a valid key to recover."
+                    : "nothing to avoid - read-only check; it changes no licensing state.") +
+                "\n\nCaution: risk " + def.Risk + ". " +
+                (def.Input == LicenseAdminHelper.InputKind.ProductKey
+                    ? "The copied command contains the full key - clear the clipboard after use."
+                    : "Review the copied command before pressing Enter.");
             string hoverVn =
-                "Nhấp chuột trái: sao chép lệnh chính xác và chạy trong cửa sổ PowerShell " +
-                "nâng quyền hiện rõ (-NoExit)." +
+                "Là gì: " + def.DescVn +
+                "\n\nKhi bấm: chỉ sao chép lệnh chính xác vào clipboard - ứng dụng này không bao giờ chạy lệnh. Bạn dán vào " + def.Shell + " nâng quyền của mình rồi tự nhấn Enter." +
                 (def.Input != LicenseAdminHelper.InputKind.None
-                    ? "\nSẽ hỏi giá trị; kiểm tra hợp lệ trước khi thay vào lệnh."
+                    ? "\nGiá trị trong ô nhập ở trên được kiểm tra và thay vào lệnh đã sao chép; thiếu/sai sẽ chặn sao chép."
                     : string.Empty) +
-                (def.Destructive
-                    ? "\nLệnh nguy hiểm/thay đổi: xác nhận trước (mặc định Không)."
-                    : "\nLệnh chỉ đọc.") +
-                "\nMức rủi ro: " + def.Risk + ".";
-            Hover(panel, hover, hoverVn);
-            Hover(commandLabel, hover, hoverVn);
-            Hover(name, hover, hoverVn);
+                "\n\nĐừng: " + (def.Destructive
+                    ? "đừng dán/chạy cho đến khi chắc chắn - lệnh thay đổi trạng thái bản quyền, có thể cần khởi động lại hoặc khóa hợp lệ để khôi phục."
+                    : "không có gì phải tránh - chỉ kiểm tra đọc; không thay đổi trạng thái bản quyền.") +
+                "\n\nLưu ý: mức rủi ro " + def.Risk + ". " +
+                (def.Input == LicenseAdminHelper.InputKind.ProductKey
+                    ? "Lệnh đã sao chép chứa khóa đầy đủ - xóa clipboard sau khi dùng."
+                    : "Xem lại lệnh đã sao chép trước khi nhấn Enter.");
+            Hover(panel, hoverEn, hoverVn);
+            Hover(commandLabel, hoverEn, hoverVn);
+            Hover(name, hoverEn, hoverVn);
 
             panel.Controls.Add(grid);
             return panel;
@@ -941,61 +991,133 @@ namespace Optimizer {
                     label.MaximumSize = new Size(width, 0);
         }
 
-        void OnCommandRowClicked(LicenseAdminHelper.CommandDef def)
+        // Reads + validates the top field for this command. Returns
+        // false (with a status message + focus) when the value is
+        // missing/invalid: the copy is blocked, never a placeholder.
+        bool TryTopFieldArgument(LicenseAdminHelper.CommandDef def,
+            out string argument)
         {
-            // Honest not-found: never copy/run a command pointing at
-            // a script that does not exist on this machine.
+            argument = null;
+            string problem = null;
+            Control focus = null;
+            switch (def.Input)
+            {
+                case LicenseAdminHelper.InputKind.None:
+                    return true;
+                case LicenseAdminHelper.InputKind.ProductKey:
+                {
+                    string value = (_keyInput.Text ?? string.Empty)
+                        .Trim().ToUpperInvariant();
+                    if (LicenseAdminHelper.IsValidKey(value)) argument = value;
+                    else
+                    {
+                        problem = L("Not copied: enter a valid 5x5 product key in the Product key field above first.",
+                                    "Chưa sao chép: nhập khóa 5x5 hợp lệ vào ô Khóa sản phẩm ở trên trước.");
+                        focus = _keyInput;
+                    }
+                    break;
+                }
+                case LicenseAdminHelper.InputKind.KmsHost:
+                {
+                    string value = (_kmsHostInput.Text ?? string.Empty).Trim();
+                    if (LicenseAdminHelper.IsValidHost(value)) argument = value;
+                    else
+                    {
+                        problem = L("Not copied: enter your organization KMS host in the field above first.",
+                                    "Chưa sao chép: nhập máy chủ KMS của tổ chức vào ô ở trên trước.");
+                        focus = _kmsHostInput;
+                    }
+                    break;
+                }
+                case LicenseAdminHelper.InputKind.KmsPort:
+                {
+                    int port;
+                    if (LicenseAdminHelper.IsValidPort(_kmsPortInput.Text, out port) &&
+                        !string.IsNullOrWhiteSpace(_kmsPortInput.Text))
+                        argument = port.ToString(CultureInfo.InvariantCulture);
+                    else
+                    {
+                        problem = L("Not copied: enter a KMS port 1-65535 (default 1688) in the Port field above.",
+                                    "Chưa sao chép: nhập cổng KMS 1-65535 (mặc định 1688) vào ô Cổng ở trên.");
+                        focus = _kmsPortInput;
+                    }
+                    break;
+                }
+                case LicenseAdminHelper.InputKind.KmsHostPort:
+                {
+                    string host = (_kmsHostInput.Text ?? string.Empty).Trim();
+                    int port;
+                    if (!LicenseAdminHelper.IsValidHost(host))
+                    {
+                        problem = L("Not copied: enter your organization KMS host in the field above first.",
+                                    "Chưa sao chép: nhập máy chủ KMS của tổ chức vào ô ở trên trước.");
+                        focus = _kmsHostInput;
+                    }
+                    else if (!LicenseAdminHelper.IsValidPort(_kmsPortInput.Text, out port))
+                    {
+                        problem = L("Not copied: KMS port must be 1-65535 (default 1688).",
+                                    "Chưa sao chép: cổng KMS phải từ 1-65535 (mặc định 1688).");
+                        focus = _kmsPortInput;
+                    }
+                    else argument = host + ":" +
+                        port.ToString(CultureInfo.InvariantCulture);
+                    break;
+                }
+                case LicenseAdminHelper.InputKind.OfficeLast5:
+                {
+                    string value = (_officeLast5Input.Text ?? string.Empty)
+                        .Trim().ToUpperInvariant();
+                    if (LicenseAdminHelper.IsValidLast5(value)) argument = value;
+                    else
+                    {
+                        problem = L("Not copied: enter exactly the last 5 characters of the Office key in the field above.",
+                                    "Chưa sao chép: nhập đúng 5 ký tự cuối khóa Office vào ô ở trên.");
+                        focus = _officeLast5Input;
+                    }
+                    break;
+                }
+            }
+            if (problem != null)
+            {
+                SetStatus(problem);
+                if (focus != null) focus.Focus();
+                return false;
+            }
+            return true;
+        }
+
+        void OnCommandRowClicked(LicenseAdminHelper.CommandDef def, Control anchor)
+        {
+            // Honest not-found: never copy a command pointing at a
+            // script that does not exist on this machine.
             if (def.Group == "Office" && LicenseAdminHelper.FindOspp().Length == 0)
             {
-                MessageBox.Show(this, LicenseAdminHelper.OsppNotFoundText(),
+                MessageBox.Show(this, LicenseAdminHelper.OsppNotFoundText(Vn),
                     "Office ospp.vbs", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                SetStatus("ospp.vbs not found; no command copied or run. / Không tìm thấy ospp.vbs; chưa sao chép/chạy lệnh nào.");
+                SetStatus(L("ospp.vbs not found; nothing copied.",
+                            "Không tìm thấy ospp.vbs; chưa sao chép gì."));
                 return;
             }
-            if (def.Group == "Windows" &&
+            if (def.Group == "Windows" && def.Template.Length == 0 &&
                 !System.IO.File.Exists(LicenseAdminHelper.SlmgrPath))
             {
                 MessageBox.Show(this,
-                    "slmgr.vbs not found at " + LicenseAdminHelper.SlmgrPath +
-                    ". No command was copied or run.",
+                    L("slmgr.vbs not found at ", "Không tìm thấy slmgr.vbs tại ") +
+                    LicenseAdminHelper.SlmgrPath +
+                    L(". Nothing was copied.", ". Chưa sao chép gì."),
                     "Windows slmgr.vbs", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string argument = null;
-            if (def.Input != LicenseAdminHelper.InputKind.None)
-            {
-                if (!PromptForArgument(def, out argument)) return; // cancelled/invalid: nothing copied or run
-            }
+            string argument;
+            if (!TryTopFieldArgument(def, out argument)) return;
 
             string command = LicenseAdminHelper.BuildCommand(def, argument);
             if (command.Length == 0)
             {
-                SetStatus("Command unavailable on this machine; nothing copied or run.");
+                SetStatus(L("Command unavailable on this machine; nothing copied.",
+                            "Lệnh không khả dụng trên máy này; chưa sao chép gì."));
                 return;
-            }
-
-            if (def.Destructive || def.Input != LicenseAdminHelper.InputKind.None)
-            {
-                string shown = LicenseAdminHelper.Redact(command);
-                DialogResult confirm = MessageBox.Show(this,
-                    def.NameEn + " / " + def.NameVn + "\r\n\r\n" +
-                    def.DescEn + "\r\n" + def.DescVn + "\r\n\r\n" +
-                    "Exact command (key redacted here):\r\n" + shown + "\r\n\r\n" +
-                    "Risk: " + def.Risk + ". The exact command will be copied to " +
-                    "the clipboard" +
-                    (def.Input == LicenseAdminHelper.InputKind.ProductKey
-                        ? " (including the key - clear the clipboard after use)"
-                        : string.Empty) +
-                    " and run in a visible elevated PowerShell window. Continue?",
-                    "License Commands / Lệnh bản quyền",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2);
-                if (confirm != DialogResult.Yes)
-                {
-                    SetStatus("Cancelled before copy/run. / Đã hủy trước khi sao chép/chạy.");
-                    return;
-                }
             }
 
             try
@@ -1004,183 +1126,27 @@ namespace Optimizer {
             }
             catch (Exception ex)
             {
-                SetStatus("Clipboard copy failed safely: " + ex.GetType().Name +
-                    " - command not run.");
+                SetStatus(L("Clipboard copy failed safely: ",
+                            "Sao chép clipboard thất bại an toàn: ") + ex.GetType().Name);
                 return;
             }
-            // The key input is single-use: clear it once copied/run.
+            // The key field is single-use: clear it once copied so a
+            // full key does not sit in the UI.
             if (def.Input == LicenseAdminHelper.InputKind.ProductKey && _keyInput != null)
                 _keyInput.Clear();
 
-            try
-            {
-                LicenseAdminHelper.RunInElevatedPowerShell(
-                    def.Group + " /" + def.Option + " - " + def.NameEn, command);
-                SetStatus("Copied + elevated PowerShell opened for /" + def.Option +
-                    " (approve UAC; output stays in that window). / Đã sao chép + mở PowerShell nâng quyền.");
-            }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-            {
-                SetStatus("UAC declined - command is on the clipboard; paste it into an " +
-                    "elevated PowerShell yourself. / Đã từ chối UAC; lệnh đã ở clipboard.");
-            }
-            catch (Exception ex)
-            {
-                SetStatus("PowerShell launch failed safely (" + ex.GetType().Name +
-                    "); exact command is on the clipboard.");
-            }
-        }
-
-        // Modal prompt for input commands. Prefilled from the labeled
-        // inputs above; OK validates (XXXXX-… key, KMS host/port,
-        // Office last-5) and only then may the caller substitute the
-        // value into the command. Cancel = nothing copied or run.
-        bool PromptForArgument(LicenseAdminHelper.CommandDef def, out string argument)
-        {
-            argument = null;
-            using (Form dialog = new Form
-            {
-                Text = def.NameEn + " / " + def.NameVn,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                StartPosition = FormStartPosition.CenterParent,
-                MinimizeBox = false,
-                MaximizeBox = false,
-                ShowInTaskbar = false,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(Draw.SI(14)),
-                Font = Typography.Get(Typography.LabelPt, Typography.Weight.Regular)
-            })
-            {
-                TableLayoutPanel root = new TableLayoutPanel
-                {
-                    Dock = DockStyle.Fill,
-                    ColumnCount = 1,
-                    Margin = new Padding(0),
-                    Padding = new Padding(0)
-                };
-                root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-
-                Label explain = Explain(def.DescEn + "\r\n" + def.DescVn);
-                explain.MaximumSize = new Size(Draw.SI(460), 0);
-                root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                root.Controls.Add(explain, 0, 0);
-
-                int row = 1;
-                TextBox primary = null;
-                TextBox secondary = null;
-                if (def.Input == LicenseAdminHelper.InputKind.ProductKey)
-                {
-                    primary = PromptField(root, ref row,
-                        "Product key / Khóa sản phẩm (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX)",
-                        _keyInput.Text, true);
-                }
-                else if (def.Input == LicenseAdminHelper.InputKind.KmsHostPort ||
-                         def.Input == LicenseAdminHelper.InputKind.KmsHost)
-                {
-                    primary = PromptField(root, ref row,
-                        "Organization KMS host / Máy chủ KMS của tổ chức (your server only)",
-                        _kmsHostInput.Text, false);
-                    if (def.Input == LicenseAdminHelper.InputKind.KmsHostPort)
-                        secondary = PromptField(root, ref row,
-                            "KMS port / Cổng (default 1688)",
-                            _kmsPortInput.Text, false);
-                }
-                else if (def.Input == LicenseAdminHelper.InputKind.OfficeLast5)
-                {
-                    primary = PromptField(root, ref row,
-                        "Office key last 5 / 5 ký tự cuối khóa Office",
-                        _officeLast5Input.Text, false);
-                }
-
-                Label error = PanelUi.Label(string.Empty, Typography.DescPt,
-                    Typography.Weight.Semibold, false);
-                error.Tag = "accent";
-                root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                root.Controls.Add(error, 0, row++);
-
-                FlowLayoutPanel buttons = PanelUi.Toolbar();
-                FluentButton okBtn = PanelUi.Button("Validate & Continue", 190,
-                    ButtonKind.Primary, null);
-                FluentButton cancelBtn = PanelUi.Button("Cancel / Hủy", 130,
-                    ButtonKind.Standard, null);
-                cancelBtn.DialogResult = DialogResult.Cancel;
-                buttons.Controls.AddRange(new Control[] { okBtn, cancelBtn });
-                root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                root.Controls.Add(buttons, 0, row);
-
-                string validated = null;
-                okBtn.Click += (s, e) =>
-                {
-                    string value = (primary.Text ?? string.Empty).Trim();
-                    string problem = null;
-                    string result = null;
-                    switch (def.Input)
-                    {
-                        case LicenseAdminHelper.InputKind.ProductKey:
-                            value = value.ToUpperInvariant();
-                            if (LicenseAdminHelper.IsValidKey(value)) result = value;
-                            else problem = "Enter a valid 5x5 key: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX. / Nhập khóa 5x5 hợp lệ.";
-                            break;
-                        case LicenseAdminHelper.InputKind.KmsHost:
-                            if (LicenseAdminHelper.IsValidHost(value)) result = value;
-                            else problem = "Enter your organization KMS host name/IP (letters, digits, . _ - only). / Nhập máy chủ KMS của tổ chức.";
-                            break;
-                        case LicenseAdminHelper.InputKind.KmsHostPort:
-                            int port;
-                            if (!LicenseAdminHelper.IsValidHost(value))
-                                problem = "Enter your organization KMS host name/IP (letters, digits, . _ - only). / Nhập máy chủ KMS của tổ chức.";
-                            else if (!LicenseAdminHelper.IsValidPort(secondary.Text, out port))
-                                problem = "Port must be 1-65535 (default 1688). / Cổng phải từ 1-65535.";
-                            else result = value + ":" + port;
-                            break;
-                        case LicenseAdminHelper.InputKind.OfficeLast5:
-                            value = value.ToUpperInvariant();
-                            if (LicenseAdminHelper.IsValidLast5(value)) result = value;
-                            else problem = "Enter exactly the last 5 characters of the Office key. / Nhập đúng 5 ký tự cuối khóa Office.";
-                            break;
-                    }
-                    if (problem != null)
-                    {
-                        error.Text = problem;
-                        primary.Focus();
-                        primary.SelectAll();
-                        return;
-                    }
-                    validated = result;
-                    dialog.DialogResult = DialogResult.OK;
-                    dialog.Close();
-                };
-                dialog.CancelButton = cancelBtn;
-                dialog.Controls.Add(root);
-                PanelUi.ApplyTheme(dialog, ThemeManager.Current);
-                if (dialog.ShowDialog(this) != DialogResult.OK || validated == null)
-                    return false;
-                argument = validated;
-                return true;
-            }
-        }
-
-        TextBox PromptField(TableLayoutPanel root, ref int row, string labelText,
-            string initial, bool masked)
-        {
-            Label label = PanelUi.Label(labelText, Typography.LabelPt,
-                Typography.Weight.Semibold, false);
-            label.Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(2));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.Controls.Add(label, 0, row++);
-            TextBox box = new TextBox
-            {
-                Width = Draw.SI(460),
-                Font = Typography.GetMono(Typography.LabelPt),
-                Text = initial ?? string.Empty,
-                UseSystemPasswordChar = masked,
-                AccessibleName = labelText,
-                Margin = new Padding(0, 0, 0, Draw.SI(4))
-            };
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.Controls.Add(box, 0, row++);
-            return box;
+            string toast = L("Copied - paste into elevated ", "Đã sao chép - dán vào ") +
+                def.Shell + L(" and press Enter yourself. Nothing was run.",
+                              " nâng quyền rồi tự nhấn Enter. Chưa chạy gì cả.");
+            SetStatus("✓ " + L(def.NameEn, def.NameVn) + ": " + toast +
+                (def.Input == LicenseAdminHelper.InputKind.ProductKey
+                    ? L(" Clear the clipboard after use.", " Xóa clipboard sau khi dùng.")
+                    : string.Empty));
+            // Toast-style teaching tip anchored at the row (status
+            // line above carries the same text persistently).
+            try { TipBubble.ShowHover(anchor, L("Copied", "Đã sao chép"), toast); }
+            catch (Exception) { /* status line already reported it */ }
+            AppLog.Info("license", "command copied (not run): " + def.Id);
         }
 
         // Auto-height rows (explain/toolbar/vault) + percent list row
@@ -1221,13 +1187,17 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("4 · Unused Candidates (>180d)");
             TableLayoutPanel root = PanelUi.Rows(72, 0, 84);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Review hints ONLY: programs installed more than 180 days ago. Windows does not " +
                 "expose a documented per-app last-used time, and this app does not read usage " +
                 "traces (UserAssist etc.), so last-used is honestly UNKNOWN. Old does not mean " +
                 "unused - drivers, runtimes and rarely-opened tools belong here too. Nothing is " +
-                "auto-uninstalled; use Windows Settings after checking. " +
-                "| Chỉ là gợi ý rà soát; cũ không có nghĩa là không dùng."), 0, 0);
+                "auto-uninstalled; use Windows Settings after checking.",
+                "Chỉ là gợi ý rà soát: chương trình cài hơn 180 ngày trước. Windows không " +
+                "công khai thời gian dùng lần cuối của từng ứng dụng và ứng dụng này không đọc " +
+                "dấu vết sử dụng (UserAssist...), nên lần dùng cuối là KHÔNG RÕ. Cũ không có " +
+                "nghĩa là không dùng - driver, runtime và công cụ ít mở cũng nằm ở đây. Không " +
+                "tự gỡ gì cả; kiểm tra rồi dùng Windows Settings.")), 0, 0);
 
             _unusedList = PanelUi.ListView(
                 new[] { "Name", "Version", "Publisher", "Installed", "Age / observation" },

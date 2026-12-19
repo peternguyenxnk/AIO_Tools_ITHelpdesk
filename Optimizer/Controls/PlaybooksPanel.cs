@@ -61,9 +61,10 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 42, 0, 0, 118, 30);
             root.Controls.Add(PanelUi.Header(
-                "GUIDED REMEDIATION / KHẮC PHỤC CÓ HƯỚNG DẪN",
-                "Remediation Playbooks",
-                "Step-by-step fixes with a restore point first, verification, and rollback."), 0, 0);
+                L("GUIDED REMEDIATION", "KHẮC PHỤC CÓ HƯỚNG DẪN"),
+                L("Remediation Playbooks", "Playbook khắc phục"),
+                L("Step-by-step fixes with a restore point first, verification, and rollback.",
+                  "Sửa từng bước với điểm khôi phục trước, kiểm chứng và hoàn tác.")), 0, 0);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
             _startBtn = PanelUi.Button("Start Playbook (restore point first)", 320,
@@ -117,9 +118,15 @@ namespace Optimizer {
             Controls.Add(root);
         }
 
+
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         void Hover(Control control, string english, string vietnamese)
         {
-            _toolTip.SetToolTip(control, english + "\r\n\r\n" + vietnamese);
+            _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
         void SetStatus(string text)
@@ -136,8 +143,8 @@ namespace Optimizer {
             {
                 ListViewItem item = new ListViewItem(new[]
                 {
-                    p.TitleEn + " / " + p.TitleVn,
-                    p.SymptomEn,
+                    L(p.TitleEn, p.TitleVn),
+                    L(p.SymptomEn, p.SymptomVn),
                     p.Steps.Count.ToString()
                 });
                 item.Tag = p;
@@ -168,10 +175,12 @@ namespace Optimizer {
                 return;
             }
             RenderSteps(p);
-            _detail.Text = p.TitleEn + " / " + p.TitleVn + "\r\n" +
-                p.SymptomEn + "\r\n" + p.SymptomVn + "\r\n\r\n" +
-                "Press Start Playbook: a System Restore Point is created and verified " +
-                "first. Then work the steps in order, one change at a time.";
+            _detail.Text = L(p.TitleEn, p.TitleVn) + "\r\n" +
+                L(p.SymptomEn, p.SymptomVn) + "\r\n\r\n" +
+                L("Press Start Playbook: a System Restore Point is created and verified " +
+                  "first. Then work the steps in order, one change at a time.",
+                  "Bấm Bắt đầu Playbook: System Restore Point được tạo và kiểm chứng trước. " +
+                  "Sau đó làm các bước theo thứ tự, mỗi lần một thay đổi.");
         }
 
         void RenderSteps(Playbook p)
@@ -189,7 +198,7 @@ namespace Optimizer {
                     ListViewItem item = new ListViewItem(new[]
                     {
                         (i + 1).ToString(),
-                        step.TitleEn + " / " + step.TitleVn,
+                        L(step.TitleEn, step.TitleVn),
                         step.NavigateLabel.Length > 0 ? step.NavigateLabel : "(manual)",
                         state
                     });
@@ -214,11 +223,13 @@ namespace Optimizer {
             if (p == null || index < 0 || index >= p.Steps.Count) return;
             PlaybookStep step = p.Steps[index];
             _detail.Text = "Step " + (index + 1) + "/" + p.Steps.Count + ": " +
-                step.TitleEn + " / " + step.TitleVn + "\r\n\r\n" +
-                step.DetailEn + "\r\n" + step.DetailVn +
+                L(step.TitleEn, step.TitleVn) + "\r\n\r\n" +
+                L(step.DetailEn, step.DetailVn) +
                 (step.UndoEn.Length > 0
-                    ? "\r\n\r\nUndo for this step: " + step.UndoEn
-                    : "\r\n\r\nRead-only step: nothing to undo.");
+                    ? L("\r\n\r\nUndo for this step: ", "\r\n\r\nHoàn tác bước này: ") +
+                      step.UndoEn
+                    : L("\r\n\r\nRead-only step: nothing to undo.",
+                        "\r\n\r\nBước chỉ đọc: không có gì để hoàn tác."));
         }
 
         void StartPlaybook()

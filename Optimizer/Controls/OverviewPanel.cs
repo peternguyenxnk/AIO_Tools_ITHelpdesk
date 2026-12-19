@@ -395,7 +395,7 @@ namespace Optimizer {
 
         void Hover(Control control, string en, string vn)
         {
-            _tips.SetToolTip(control, en + "\r\n\r\n" + vn);
+            _tips.SetToolTip(control, L(en, vn));
         }
 
         // ---------------------------------------------------------- layout

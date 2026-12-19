@@ -19,6 +19,57 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### License copy commands + watermark toggle + single-language UI (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** `_backup_Pre_1.0.3_license-copy-watermark_2026-12-19/` local-only
+  (Optimizer + `version.txt` 1.0.3 + README/CHANGELOG/CHECKPOINT/
+  PROJECT_INSTRUCTIONS; 6 entries, sizes verified — no
+  `01_OriginalSourceCode`/`02_ProjectDocuments`/`00_Project_MGMT`/`config.js`/
+  other backups; never commit). Keep-5 note: nothing pruned.
+- **License Commands copy-only (supersedes copy+run):** left-click copies the
+  exact command and **never auto-runs** it — the elevated PowerShell launch
+  (`RunInElevatedPowerShell`, `-EncodedCommand`, `-NoExit`) is removed. Owner
+  pastes into their own elevated CMD/PowerShell. Toast (teaching tip) + status
+  line confirm the copy. Curated grouped **Check/Manage/KMS** (24 rows):
+  Windows CMD `slmgr.vbs` /dli /dlv /xpr (Check), /ipk /ato /upk /cpky /rearm
+  /rilc (Manage), /skms /ckms (KMS), plus `winver`, `slui 3`; PowerShell Check
+  CIM OA3 (`SoftwareLicensingService.OA3xOriginalProductKey`),
+  `SoftwareLicensingProduct` partial key, `Get-ComputerInfo`; Office CMD
+  `ospp.vbs` detected-path /dstatus (Check), /inpkey /act /unpkey /chngpid
+  legacy (Manage), /sethst /setprt /remhst (KMS), honest ospp not-found (no
+  fake command copied). Commands are CMD form
+  `cscript //nologo "<full script path>" /option`. Top fields Product key /
+  KMS host / Port / Office last 5 substitute into the copied command after
+  validation; missing/invalid **blocks** the copy (status + focus, no
+  placeholder reaches the clipboard). No prompt dialog. Risk badge kept;
+  hover is What/Click/Don't/Caution in the app language only. Key field clears
+  after a key command is copied; keys never logged (log records command id).
+- **Desktop watermark hide toggle:** General catalog gains
+  `desktop_watermark_hide` (Explorer category). ON = hide
+  (`HKCU\Control Panel\Desktop` `PaintDesktopVersion` DWORD = 0), OFF = show
+  (= 1), absent reads ON/hidden (Windows default). Semantics verified in code
+  comments (1 = paint edition/build, 0/absent = not painted; Insider/
+  evaluation watermarks may be forced by Windows). State read from the real
+  registry on every refresh, change recorded for Restore & Undo, Explorer
+  restart **prompted, never forced**. Honest cosmetic-only wording: does not
+  activate Windows, may not remove the "Activate Windows" notice.
+- **Single-language UI:** bilingual EN+VN side text removed app-wide from
+  labels/descriptions/hovers/status/detail (License, Overview, Restore &
+  Undo, Browser/Account, Alerts & Audit, Playbooks, Secure Erase incl.
+  recommendation + class list, Cloud, Utilities, alert details, obsolete-card
+  note): app language only (VN app -> VN, otherwise EN fallback), explanations
+  in hover. Docs/report bilingual exceptions unchanged. i18n keys preserved;
+  `licenseCommandsHint` updated to copy-only, new `licenseCopied`,
+  `licenseCopyBlocked`, `desktopWatermarkHide`,
+  `desktopWatermarkHideCaution` EN/VN.
+- **Files:** `Optimizer/LicenseAdminHelper.cs`, `Optimizer/Controls/SoftwareLicensePanel.cs`, `Optimizer/ToggleCatalog.cs`, `Optimizer/ToggleStateReader.cs`, `Optimizer/Controls/OverviewPanel.cs`, `Optimizer/Controls/RestoreUndoPanel.cs`, `Optimizer/Controls/BrowserAccountSecurityPanel.cs`, `Optimizer/Controls/NotificationAuditPanel.cs`, `Optimizer/Controls/PlaybooksPanel.cs`, `Optimizer/Controls/SecureErasePanel.cs`, `Optimizer/Controls/CloudReadinessPanel.cs`, `Optimizer/Controls/UtilitiesPanel.cs`, `Optimizer/AlertCenterHelper.cs`, `Optimizer/SecureEraseHelper.cs`, `Optimizer/Forms/MainForm.cs`, `Optimizer/Resources/i18n/EN.json`, `Optimizer/Resources/i18n/VN.json`, README/CHANGELOG/CHECKPOINT/PROJECT_INSTRUCTIONS.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 187 csproj files exit
+  0; i18n 675/675 EN/VN parity; nav order count 27; hover-duplicate scan
+  clean; catalog option audit (all requested options present, no
+  `RunInElevatedPowerShell`/`EncodedCommand`/`-NoExit` in License files).
+  NOT Windows-proven.
+- **Commit:** `Preview_1.0.3_License copy commands watermark toggle`.
+
 ### License command subtab + PowerShell (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_license-commands_2026-12-19/` local-only (Optimizer +

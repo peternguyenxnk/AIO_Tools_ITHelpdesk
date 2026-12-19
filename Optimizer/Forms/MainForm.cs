@@ -711,8 +711,11 @@ namespace Optimizer {
             // SetObsolete survives Translate() (the old code appended
             // the suffix to LabelText, which translation overwrote,
             // and disabled the whole card, killing the hover).
-            card.SetObsolete(reason + " Kept visible for history; use Restore & Undo / Global Restore notes. | " +
-                "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng.");
+            bool vnObsolete = OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN;
+            card.SetObsolete(vnObsolete
+                ? "Tính năng đã bị gỡ khỏi Windows này; công tắc không còn tác dụng. Giữ hiển thị để tra cứu; xem ghi chú Restore & Undo / Global Restore."
+                : reason + " Kept visible for history; use Restore & Undo / Global Restore notes.");
         }
 
         // General standard sizing (owner 2026-12-19: previous pass

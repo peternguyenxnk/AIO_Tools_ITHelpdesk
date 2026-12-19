@@ -111,9 +111,15 @@ namespace Optimizer {
             };
         }
 
+
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         void Hover(Control control, string english, string vietnamese)
         {
-            _toolTip.SetToolTip(control, english + "\r\n\r\n" + vietnamese);
+            _toolTip.SetToolTip(control, L(english, vietnamese));
         }
 
         static TextBox PathBox(int width)
@@ -132,17 +138,19 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("1 · Decide");
             TableLayoutPanel root = PanelUi.Rows(92, 150, 46, 0);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "BEGINNER WARNINGS: back up first and verify the backup; erased data cannot be recovered; " +
                 "do NOT erase anything under legal hold / investigation / retention policy; overwriting flash " +
                 "(SSD/NVMe/USB) adds wear and may miss hidden cells. NIST SP 800-88 Rev. 1 was withdrawn " +
-                "2025-09-26 and superseded by Rev. 2 - the Clear/Purge/Destroy categories carry over.  |  " +
-                "Sao lưu trước và kiểm tra bản sao lưu; dữ liệu đã xóa không khôi phục được; không xóa dữ liệu " +
-                "đang bị giữ pháp lý/điều tra; ghi đè flash gây mòn và có thể sót ô ẩn."), 0, 0);
+                "2025-09-26 and superseded by Rev. 2 - the Clear/Purge/Destroy categories carry over.",
+                "CẢNH BÁO CHO NGƯỜI MỚI: sao lưu trước và kiểm tra bản sao lưu; dữ liệu đã xóa không khôi phục được; " +
+                "không xóa bất cứ thứ gì đang bị giữ pháp lý/điều tra/chính sách lưu trữ; ghi đè flash (SSD/NVMe/USB) " +
+                "gây mòn và có thể sót ô ẩn. NIST SP 800-88 Rev. 1 đã bị rút ngày 2025-09-26, thay bằng Rev. 2 - " +
+                "các nhóm Clear/Purge/Destroy vẫn giữ nguyên.")), 0, 0);
 
             PanelUi.BufferedListView list = PanelUi.ListView(
-                new[] { "Class", "Meaning (EN)", "Ý nghĩa (VN)", "In this app" },
-                new[] { 110, 520, 520, 300 });
+                new[] { "Class", L("Meaning", "Ý nghĩa"), L("In this app", "Trong ứng dụng này") },
+                new[] { 110, 760, 300 });
             AddClassRow(list, "Clear",
                 "Logical overwrite via standard read/write; protects against simple recovery tools. Media stays usable.",
                 "Ghi đè logic qua đọc/ghi thông thường; chống công cụ khôi phục đơn giản. Media dùng tiếp được.",
@@ -190,8 +198,7 @@ namespace Optimizer {
         static void AddClassRow(PanelUi.BufferedListView list, string cls, string en, string vn, string app)
         {
             ListViewItem item = new ListViewItem(cls);
-            item.SubItems.Add(en);
-            item.SubItems.Add(vn);
+            item.SubItems.Add(L(en, vn));
             item.SubItems.Add(app);
             list.Items.Add(item);
         }
@@ -213,14 +220,16 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("2 · File/Folder Clear");
             TableLayoutPanel root = PanelUi.Rows(84, 46, 46, 92, 84, 26, 46, 0);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "IMPLEMENTED (Clear): overwrite file content (1 pass is the NIST-documented Clear technique for " +
                 "modern HDDs; 3 passes adds time/wear, not NIST assurance), flush to disk, sampled read-back " +
                 "verification, then rename + truncate + delete. Windows/Program Files/this app/drive roots/links " +
                 "are refused; locked files are reported, never force-closed. Does NOT clean free space, metadata, " +
-                "shadow copies, or SSD hidden cells.  |  ĐÃ TRIỂN KHAI (Clear): ghi đè nội dung file, flush, kiểm " +
-                "chứng lấy mẫu, đổi tên + cắt + xóa. Từ chối Windows/Program Files/app/gốc ổ/link; file đang khóa " +
-                "sẽ báo lỗi, không ép đóng."), 0, 0);
+                "shadow copies, or SSD hidden cells.",
+                "ĐÃ TRIỂN KHAI (Clear): ghi đè nội dung file (1 lượt là kỹ thuật Clear NIST ghi nhận cho HDD hiện đại; " +
+                "3 lượt chỉ thêm thời gian/mòn, không thêm bảo đảm NIST), flush xuống đĩa, kiểm chứng đọc lại lấy mẫu, " +
+                "rồi đổi tên + cắt + xóa. Từ chối Windows/Program Files/ứng dụng này/gốc ổ/link; file đang khóa sẽ báo, " +
+                "không ép đóng. Không làm sạch dung lượng trống, metadata, shadow copy hay ô ẩn SSD.")), 0, 0);
 
             FlowLayoutPanel pathBar = PanelUi.Toolbar();
             _targetPathBox = PathBox(520);
@@ -419,13 +428,15 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("3 · Free-Space Wipe");
             TableLayoutPanel root = PanelUi.Rows(84, 46, 92, 84, 26, 46, 0);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "IMPLEMENTED with bounds: fills a new private subfolder on a NON-system drive with pattern files " +
                 "until a reserve (at least 1 GiB or 5%) remains, then deletes the filler files - cleanup runs " +
                 "even on cancel/failure. The running Windows system drive is refused. On SSD/NVMe this adds wear " +
-                "and cannot reach over-provisioned cells; Purge is preferred.  |  ĐÃ TRIỂN KHAI có giới hạn: lấp " +
-                "thư mục tạm trên ổ KHÔNG phải ổ hệ thống, giữ dự trữ tối thiểu 1 GiB/5%, rồi xóa file lấp; " +
-                "từ chối ổ Windows đang chạy."), 0, 0);
+                "and cannot reach over-provisioned cells; Purge is preferred.",
+                "ĐÃ TRIỂN KHAI có giới hạn: lấp thư mục con riêng mới trên ổ KHÔNG phải ổ hệ thống bằng file mẫu cho đến " +
+                "khi còn dự trữ (ít nhất 1 GiB hoặc 5%), rồi xóa file lấp - dọn dẹp chạy cả khi hủy/lỗi. Ổ hệ thống " +
+                "Windows đang chạy bị từ chối. Trên SSD/NVMe việc này gây mòn và không tới được ô over-provisioned; " +
+                "nên ưu tiên Purge.")), 0, 0);
 
             FlowLayoutPanel pathBar = PanelUi.Toolbar();
             _freeFolderBox = PathBox(520);
@@ -707,12 +718,13 @@ namespace Optimizer {
         {
             TabPage page = new TabPage("5 · Records");
             TableLayoutPanel root = PanelUi.Rows(64, 46, 0, 0);
-            root.Controls.Add(Explain(
+            root.Controls.Add(Explain(L(
                 "Every executed Clear/free-space wipe and every attested Purge/Destroy saves a sanitization " +
                 "record (JSON + TXT + HTML, with SHA-256 of the record) in %APPDATA%\\AIO_Tools_ITHelpdesk\\" +
-                "secure-erase, plus an audit entry in Restore & Undo history. Export copies for the ticket.  |  " +
-                "Mỗi lần Clear/wipe đã thực thi và mỗi biên bản attested đều lưu chứng nhận JSON+TXT+HTML kèm " +
-                "SHA-256 trong %APPDATA%, và một dòng audit trong lịch sử Restore & Undo."), 0, 0);
+                "secure-erase, plus an audit entry in Restore & Undo history. Export copies for the ticket.",
+                "Mỗi lần Clear/wipe dung lượng trống đã thực thi và mỗi biên bản Purge/Destroy attested đều lưu hồ sơ " +
+                "sanitization (JSON + TXT + HTML, kèm SHA-256 của hồ sơ) trong %APPDATA%\\AIO_Tools_ITHelpdesk\\" +
+                "secure-erase, cộng một dòng audit trong lịch sử Restore & Undo. Xuất bản sao cho ticket.")), 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
             FluentButton refreshBtn = PanelUi.Button("Refresh", 130, ButtonKind.Primary, RefreshRecords);
             FluentButton openBtn = PanelUi.Button("Open folder", 150, ButtonKind.Standard, OpenRecordFolder);

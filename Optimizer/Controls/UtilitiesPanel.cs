@@ -10,6 +10,11 @@ namespace Optimizer {
     /// ImageCompressionHelper; this file only hosts the sub-panels.
     /// </summary>
     public sealed class UtilitiesPanel : UserControl, IThemeable {
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
+
         readonly PdfToolsPanel _pdfPanel;
         readonly ScreenshotPanel _screenshotPanel;
         readonly ImageCompressionPanel _compressionPanel;
@@ -33,7 +38,7 @@ namespace Optimizer {
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header(
-                "UTILITIES / TIỆN ÍCH",
+                L("UTILITIES", "TIỆN ÍCH"),
                 "Utilities",
                 "Everyday helpdesk tools that work fully offline: PDF info and images-to-PDF, " +
                 "screenshot capture with annotation, and image compression. Originals are never overwritten.",

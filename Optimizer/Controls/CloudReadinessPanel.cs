@@ -41,7 +41,7 @@ namespace Optimizer {
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
             TableLayoutPanel root = PanelUi.Rows(74, 42, 42, 42, 0, 30);
             root.Controls.Add(PanelUi.Header(
-                "CLOUD READINESS / SẴN SÀNG CLOUD (CHƯA CÓ SERVER)",
+                L("CLOUD READINESS (NO SERVER YET)", "SẴN SÀNG CLOUD (CHƯA CÓ SERVER)"),
                 "Cloud Readiness (no server yet)",
                 "Disabled by default. Settings and previews stay on this PC; nothing is sent anywhere."),
                 0, 0);
@@ -129,6 +129,12 @@ namespace Optimizer {
             _toolTip.SetToolTip(box, placeholderHint);
             return box;
         }
+
+
+        // App-language only (owner rule, 2026-12-19): EN or VN, never both.
+        static bool Vn { get { return OptionsHelper.CurrentOptions != null &&
+            OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
+        static string L(string en, string vn) { return Vn ? vn : en; }
 
         void Hover(Control control, string english, string vietnamese)
         {
