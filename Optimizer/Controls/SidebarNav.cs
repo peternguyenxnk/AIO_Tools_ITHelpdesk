@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -105,6 +105,14 @@ namespace Optimizer {
         }
 
         static string ModuleGroupLabel(ModuleKind kind)
+        {
+            // Paint path: a localization failure must never blank
+            // the sidebar (2026-12-19 I18n type-init incident).
+            try { return ModuleGroupLabelCore(kind); }
+            catch { return kind.ToString().ToUpperInvariant(); }
+        }
+
+        static string ModuleGroupLabelCore(ModuleKind kind)
         {
             switch (kind)
             {

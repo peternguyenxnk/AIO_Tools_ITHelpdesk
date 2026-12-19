@@ -2222,6 +2222,7 @@ namespace Optimizer {
             // selection before translation touches tab texts.
             EnsureOverviewSelected("ctor after tab removals");
             SafeInit("LoadTranslation", LoadTranslation);
+            SafeInit("VerifyNavigationComplete", VerifyNavigationComplete);
             SafeInit("EnableToggleEvents", EnableToggleEvents);
             SafeInit("InitToggleCatalog", InitToggleCatalog);
 
@@ -4128,6 +4129,44 @@ namespace Optimizer {
                 UpdateBottomStatusBar();
             }
             catch { }
+        }
+
+        // Navigation completeness gate (owner incident 2026-12-19:
+        // an I18n type-initialization failure made every code-built
+        // panel init throw inside SafeInit, so the sidebar silently
+        // showed only designer tabs). Log expected vs actual so a
+        // missing tab is named in app.log, not found by screenshot.
+        // advancedTab is expected only in UNSAFE_MODE.
+        void VerifyNavigationComplete()
+        {
+            string[] expected =
+            {
+                "overviewTab", "universalTab", "advancedTab",
+                "executionControlTab", "cisBenchmarkTab", "restoreUndoTab",
+                "browserAccountTab", "yaraScannerTab", "secureEraseTab",
+                "pingerTab", "diskActivityTab", "indiciumTab",
+                "deviceDriverTab", "appsTab", "modernAppsTab",
+                "cleanerTab", "fileHandlesTab", "registryFixerTab",
+                "integratorTab", "softwareLicenseTab", "playbooksTab",
+                "applicationConfigTab", "cloudTab", "utilitiesTab",
+                "optionsTab"
+            };
+            List<string> present = new List<string>();
+            foreach (TabPage page in tabCollection.TabPages) present.Add(page.Name);
+            List<string> missing = new List<string>();
+            foreach (string name in expected)
+            {
+                if (name == "advancedTab" && !Program.UNSAFE_MODE) continue;
+                if (!present.Contains(name)) missing.Add(name);
+            }
+            sidebarNav.RefreshItems();
+            if (missing.Count == 0)
+                AppLog.Info("tabs", "navigation complete: " + present.Count +
+                    " workspaces, order=" + string.Join(",", present.ToArray()));
+            else
+                AppLog.Warn("tabs", "navigation INCOMPLETE: " + present.Count +
+                    " present, missing=" + string.Join(",", missing.ToArray()) +
+                    " (check SafeInit failures above / disable flags)");
         }
 
         // Sidebar groups (owner audit, 2026-12-19): EVERY nav tab is

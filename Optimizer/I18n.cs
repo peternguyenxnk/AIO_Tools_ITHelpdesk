@@ -58,11 +58,23 @@ namespace Optimizer {
             return en != null && Table.TryGetValue(en, out row) ? row[1] : en;
         }
 
-        static readonly Dictionary<string, string[]> Reverse = BuildReverse();
+        // Lazy, NOT a static field initializer: static initializers
+        // run in textual order, and Table is declared below, so
+        // BuildReverse() at type-init time iterated a null Table and
+        // threw TypeInitializationException on the first I18n touch.
+        // Every code-built panel constructor then failed inside
+        // SafeInit and its tab never reached the sidebar (owner
+        // screenshot 2026-12-19: only designer tabs remained).
+        static Dictionary<string, string[]> _reverse;
+        static Dictionary<string, string[]> Reverse
+        {
+            get { return _reverse ?? (_reverse = BuildReverse()); }
+        }
 
         static Dictionary<string, string[]> BuildReverse()
         {
             var map = new Dictionary<string, string[]>(StringComparer.Ordinal);
+            if (Table == null) return map;
             foreach (KeyValuePair<string, string[]> kv in Table)
             {
                 if (!map.ContainsKey(kv.Key))

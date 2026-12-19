@@ -324,88 +324,45 @@
 	"virtualAdapters": "虚拟适配器",
 	"keyboards": "键盘",
 	"pointings": "鼠标设备",
-	"performanceTip": "收集内部Windows设置以优化性能.
-	完全安全使用.
-
-- 减少杀死无响应进程之前的等待时间.
-- 减少菜单显示延迟时间.
-- 禁用低磁盘空间检查通知
-- 禁用shake-to-minimize特性
-- 总是显示文件扩展名
-- 显示隐藏文件",
-	"networkTip": "Windows实现了一个网络节流机制，该机制将进行限制
-	运行多媒体应用程序时的网络流量。它还可以减少网络的占用
-	玩网络游戏时的表现.",
-	"smartScreenTip": "SmartScreen 是自动扫描文件，下载和网站，阻止
-	已知的危险内容，并在运行它们之前警告您的功能.",
-	"systemRestoreTip": "系统还原是一个功能，允许还原 Windows 的状态
-	从故障或其他问题中恢复.",
+	"performanceTip": "收集内部Windows设置以优化性能.\n\t完全安全使用.\n\n- 减少杀死无响应进程之前的等待时间.\n- 减少菜单显示延迟时间.\n- 禁用低磁盘空间检查通知\n- 禁用shake-to-minimize特性\n- 总是显示文件扩展名\n- 显示隐藏文件",
+	"networkTip": "Windows实现了一个网络节流机制，该机制将进行限制\n\t运行多媒体应用程序时的网络流量。它还可以减少网络的占用\n\t玩网络游戏时的表现.",
+	"smartScreenTip": "SmartScreen 是自动扫描文件，下载和网站，阻止\n\t已知的危险内容，并在运行它们之前警告您的功能.",
+	"systemRestoreTip": "系统还原是一个功能，允许还原 Windows 的状态\n\t从故障或其他问题中恢复.",
 	"reportingTip": "错误报告收集应用程序崩溃和错误并将它们发送给微软.",
 	"defenderTelemetryTip": "禁用 MAPS 报告、文件样本提交、恶意软件删除工具感染报告，以及首次拦截和潜在不需要应用的防护。这些更改会降低部分云端防护能力。",
-	"telemetryTasksTip": "遥测服务定期向微软发送使用和性能数据，
-	以备将来改进.",
-	"officeTelemetryTip": "Office 遥测系统定期发送使用情况和
-	性能数据到微软，以备将来改进.",
+	"telemetryTasksTip": "遥测服务定期向微软发送使用和性能数据，\n\t以备将来改进.",
+	"officeTelemetryTip": "Office 遥测系统定期发送使用情况和\n\t性能数据到微软，以备将来改进.",
 	"ffTelemetryTip": "禁用 Mozilla Firefox 遥测和数据报告服务.",
 	"vsTip": "禁用 Visual Studio 遥测和反馈功能，包括 SQM 客户端.",
-	"chromeTelemetryTip": "禁用 Google Chrome 遥测和软件报告工具
-（可能会导致CPU使用率变高).",
+	"chromeTelemetryTip": "禁用 Google Chrome 遥测和软件报告工具\n（可能会导致CPU使用率变高).",
 	"printTip": "打印服务负责检测、安装和使用打印机.",
 	"faxTip": "传真业务负责发送和接收传真.",
 	"mediaSharingTip": "媒体播放器共享为Windows媒体播放器提供家庭媒体共享.",
-	"stickyTip": "Sticky Keys是一个帮助Windows用户使用的辅助功能
-	对于身体残疾用户减少了与之相关的运动以避免重复性劳损.",
-	"homegroupTip": "HomeGroup是一个允许共享文件的功能
-	在家庭网络中使用 Windows 资源管理器.",
-	"superfetchTip": "Superfetch会将常用应用预加载到内存中，导致磁盘占用率高，
-	尤其是在机械硬盘上更为明显.",
+	"stickyTip": "Sticky Keys是一个帮助Windows用户使用的辅助功能\n\t对于身体残疾用户减少了与之相关的运动以避免重复性劳损.",
+	"homegroupTip": "HomeGroup是一个允许共享文件的功能\n\t在家庭网络中使用 Windows 资源管理器.",
+	"superfetchTip": "Superfetch会将常用应用预加载到内存中，导致磁盘占用率高，\n\t尤其是在机械硬盘上更为明显.",
 	"compatTip": "兼容性助手服务检测旧程序中的已知兼容性问题.",
 	"disableOneDriveTip": "禁用OneDrive云存储集成.",
 	"oldMixerTip": "恢复经典的音量混合器控制面板.",
-	"oldExplorerTip": "- 禁用快速访问历史记录
-	-将文件资源管理器默认视图设置为“此PC”
-	-禁用最近文件
-	-从任务栏移除搜索，任务和天气
-	-禁用“文件历史记录”功能",
+	"oldExplorerTip": "- 禁用快速访问历史记录\n\t-将文件资源管理器默认视图设置为“此PC”\n\t-禁用最近文件\n\t-从任务栏移除搜索，任务和天气\n\t-禁用“文件历史记录”功能",
 	"adsTip": "阻止广告显示在开始菜单.",
 	"uODTip": "完全移除 OneDrive 云存储集成.",
 	"peopleTip": "My pepole是一个在任务栏显示最近联系人的新功能.",
 	"longPathsTip": "删除256个字符的最大路径长度限制.",
 	"inkTip": "Windows Ink支持数字笔在屏幕上绘制.",
-	"spellTip": "仅使用触摸键盘的功能包括:
-	—自动校对功能
-	—文本建议
-	—拼写检查",
+	"spellTip": "仅使用触摸键盘的功能包括:\n\t—自动校对功能\n\t—文本建议\n\t—拼写检查",
 	"xboxTip": "Xbox Live服务为Xbox游戏提供流媒体、录音和社交功能.",
-	"actionTip": "通知中心是一个通知和快速动作瓷贴的功能，
-	比如Wi-Fi、蓝牙等。",
-	"autoUpdatesTip": "禁用自动下载和安装Windows更新。
-	相反，当有新的更新可用时，会有一个通知.
-	它还禁用了交付优化服务.",
-	"driversTip": "当Windows更新不断替换一个适当的
-	有故障的工作磁盘.",
-	"telemetryServicesTip": "遥测服务跟踪并记录使用数据，发送反馈
-	供微软分析.",
-	"privacyTip": "额外的隐私调整禁用以下:
-	- 生物识别技术
-	- 地理位置
-	- 跨设备共享应用程序
-	- 文本日志记录器
-	- 诊断",
-	"ccTip": "云剪贴板在您的设备上共享剪贴板数据。
-	它允许在一个设备上复制并粘贴到另一个设备上。
-	需要微软帐户登录.",
-	"cortanaTip": "Cortana是一个基于人工智能的虚拟助手。
-	- 禁用Cortana。
-	- 禁用开始菜单中的网络搜索
-	- 禁止保留搜索历史记录",
-	"sensorTip": "管理传感器功能的服务，
-	如自动旋转，自动亮度等。
-	仅适用于平板电脑或带有触摸屏的设备.",
+	"actionTip": "通知中心是一个通知和快速动作瓷贴的功能，\n\t比如Wi-Fi、蓝牙等。",
+	"autoUpdatesTip": "禁用自动下载和安装Windows更新。\n\t相反，当有新的更新可用时，会有一个通知.\n\t它还禁用了交付优化服务.",
+	"driversTip": "当Windows更新不断替换一个适当的\n\t有故障的工作磁盘.",
+	"telemetryServicesTip": "遥测服务跟踪并记录使用数据，发送反馈\n\t供微软分析.",
+	"privacyTip": "额外的隐私调整禁用以下:\n\t- 生物识别技术\n\t- 地理位置\n\t- 跨设备共享应用程序\n\t- 文本日志记录器\n\t- 诊断",
+	"ccTip": "云剪贴板在您的设备上共享剪贴板数据。\n\t它允许在一个设备上复制并粘贴到另一个设备上。\n\t需要微软帐户登录.",
+	"cortanaTip": "Cortana是一个基于人工智能的虚拟助手。\n\t- 禁用Cortana。\n\t- 禁用开始菜单中的网络搜索\n\t- 禁止保留搜索历史记录",
+	"sensorTip": "管理传感器功能的服务，\n\t如自动旋转，自动亮度等。\n\t仅适用于平板电脑或带有触摸屏的设备.",
 	"castTip": "删除右键以共享媒体内容到Miracast设备.",
 	"gameBarTip": "游戏栏是Xbox游戏服务的快速访问菜单.",
-	"insiderTip": "Windows Insider程序允许你测试测试版 Windows 的最新的功能。
-	对于不想参与的用户来说，它被认为是不必要的服务.",
+	"insiderTip": "Windows Insider程序允许你测试测试版 Windows 的最新的功能。\n\t对于不想参与的用户来说，它被认为是不必要的服务.",
 	"tpmTip": "绕过安全启动和TPM 2.0要求，允许升级到 Windows 11.",
 	"leftTaskbarTip": "将任务栏图标向左对齐.",
 	"snapAssistTip": "当鼠标悬停最大化按钮时禁用Snap Assist Flyout.",
@@ -423,18 +380,15 @@
 	"hibernateTip": "禁用 Windows 休眠功能。",
 	"smb1Sw": "禁用 SMBv1 协议",
 	"smb2Sw": "禁用 SMBv2 协议",
-	"smbTip": "SMB{v} 协议负责 Windows 计算机之间的文件共享。
-	它已被更安全的 SMBv3 取代。",
+	"smbTip": "SMB{v} 协议负责 Windows 计算机之间的文件共享。\n\t它已被更安全的 SMBv3 取代。",
 	"smb2Warning": "禁用 SMBv2 也会禁用 SMBv3，因为两者使用相同的协议栈。",
 	"ntfsStampSw": "禁用 NTFS 时间戳",
-	"ntfsStampTip": "指示文件的最后一次访问时间戳。
-	禁用它可以减少磁盘上的 I/O 操作。",
+	"ntfsStampTip": "指示文件的最后一次访问时间戳。\n\t禁用它可以减少磁盘上的 I/O 操作。",
 	"autoStartToggle": "从 Windows 开始",
 	"nvidiaTelemetrySw": "禁用 NVIDIA 遥测",
 	"dnsTitle": "快速更换DNS服务器",
 	"vbsSw": "禁用基于虚拟化的安全性",
-	"vbsTip": "防止恶意驱动程序注入进程的内核功能。
-它对性能有负面影响。",
+	"vbsTip": "防止恶意驱动程序注入进程的内核功能。\n它对性能有负面影响。",
 	"winSearchSw": "禁用搜索",
 	"winSearchTip": "禁用 Windows 搜索服务。",
 	"storeUpdatesSw": "禁用 Microsoft Store 更新",

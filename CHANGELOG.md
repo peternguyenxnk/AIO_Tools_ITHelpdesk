@@ -19,6 +19,24 @@
 > Last owner-confirmed baseline: `1.0.2` (local-only backup `_backup_v1.0.2_2026-12-19/` , never
 > committed/pushed; `.gitignore` now covers `_backup_*/` ).
 
+### Sidebar missing tabs after i18n fix (2026-12-19, pending CI + Windows smoke)
+
+- **Backup:** same batch backup `_backup_Pre_1.0.3_readme-banner-logo_2026-12-19/` plus `nav-fix/` copies of `Optimizer/I18n.cs`, `Optimizer/Forms/MainForm.cs`, `Optimizer/Controls/SidebarNav.cs`, `Optimizer/Resources/i18n/CN.json`; local-only, never commit, nothing pruned.
+- **Owner defect:** after the full-i18n build the sidebar showed only Overview, General, Network, Folder Activity, Hardware, Apps, Uninstall, Cleaner, File Handles, Registry, Integrator, Options, Startup, Hosts — most of the 25 workspaces missing and Startup/Hosts unmerged.
+- **Root cause:** `Optimizer/I18n.cs` declared `static readonly Reverse = BuildReverse()` (line 61) BEFORE `static readonly Table` (line 157). C# static field initializers run in textual order, so `BuildReverse()` iterated a still-null `Table`, threw `NullReferenceException`, and the first touch of `I18n` raised `TypeInitializationException`. Every code-built panel constructor that calls `I18n.T/Pick` then failed inside `SafeInit` and its tab was never added; host merges depending on those panels never ran, leaving only designer tabs. Sidebar classification/language filtering was not the cause — `SidebarNav` mirrors `tabCollection.Controls` and all 25 tabs are classified in `ModuleForTab`.
+- **Fix:** `Reverse` is now lazily built on first use (after `Table` exists) with a null guard in `BuildReverse()`; `SidebarNav.ModuleGroupLabel` paint path is guarded with an English fallback so localization can never blank the sidebar; new `VerifyNavigationComplete()` logs `navigation complete: N workspaces` or names every missing tab in `app.log` (advancedTab expected only in UNSAFE_MODE). `CN.json` literal newlines inside strings escaped (83) so it parses as strict JSON (683 keys, 0 empty). Overview untouched.
+- **Verification:** Roslyn net48 `/warn:4 /warnaserror` 191 csproj files exit 0; nav order/classification audited 25/25 (Overview first, Options last; groups OVERVIEW / SYSTEM & HARDENING / SECURITY & AUDIT / NETWORK & HARDWARE / APPS & MAINTENANCE / REPORTING & CONFIG / UTILITIES & TOOLS); EN/VN/CN tab titles present. Windows/CI not yet proven — smoke: sidebar shows all 25 (24 without UNSAFE Advanced), Startup inside Apps & Startup, Hosts inside Network, log `navigation complete`, EN/VN/CN group headers.
+- **Commit:** included in `Preview_1.0.3_Readme banner logo redesign` batch.
+
+### README banner/logo redesign (2026-12-19, pending GitHub render check)
+
+- **Backup:** `_backup_Pre_1.0.3_readme-banner-logo_2026-12-19/` local-only, verified README/banner/docs/version files; never commit; nothing pruned.
+- **Owner defect:** GitHub presentation was poor and the root banner still showed the old upstream **OPTIMIZER** branding after the project rename; README still described 27 tabs and accumulated batch history.
+- **Fix:** new programmatic AIO Tools IT Helpdesk banner/logo in `docs/assets/` (`banner.png`/`banner.svg`, `logo.png`/`logo.svg`); README rewritten concise and current — 25 workspaces, Highlights, Install, Safety, Reports/YARA/Automation, Build/Packaging, Known Limitations, Roadmap, Documentation, Vietnamese summary and contact footer. Old Optimizer branding remains only in upstream attribution and deliberate internal-identifier notes. No current-UI screenshot is claimed; historical `images/` are explicitly not presented as current.
+- **Governance preserved:** commit naming, backup keep-5, Overview protection, version-diff maintenance and GitHub release-changelog format moved verbatim to `docs/PROJECT_GOVERNANCE.md` and linked from README; no rule deleted. Overview/code untouched.
+- **Verification:** local Markdown links/images checked against repository paths; stale 27-tab/Dashboard/CIS-Win11 presentation removed. GitHub render still requires owner check after push.
+- **Commit:** `Preview_1.0.3_Readme banner logo redesign`.
+
 ### Full i18n EN / VN / Chinese (2026-12-19, pending CI + Windows smoke)
 
 - **Backup:** `_backup_Pre_1.0.3_full-i18n_2026-12-19/` local-only, verified (34 visible top entries + `.gitignore`/`.github`, `version.txt` 1.0.3, no `01_OriginalSourceCode`/`02_ProjectDocuments`/`00_Project_MGMT`/`config.js`/existing backups/`.git`); never commit; nothing pruned.
