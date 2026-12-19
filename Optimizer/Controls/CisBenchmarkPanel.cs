@@ -7,8 +7,8 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// Detailed CIS checklist (v1.0.3 Batch 2): extends the existing
-    /// 19-control probe/apply/restore engine in CisBenchmarkHelper (no
+    /// Detailed CIS checklist (v1.0.3 Batch 2, expanded P2): extends the
+    /// probe/apply/restore engine in CisBenchmarkHelper (no
     /// duplicate engine). Adds per-item category/level/expected-vs-actual,
     /// PASS/FAIL/N/A badges, transparent equal-weight score with stated
     /// methodology, plain-language meaning + blind-tick risk in EN and VN,
@@ -16,7 +16,9 @@ namespace Optimizer {
     /// with confirmation (risky items individually, never bulk), bulk
     /// apply limited to the safe Level 1 / Low-risk subset, restore-point
     /// prompt and audit entries via TweakUndoHelper (Batch 1).
-    /// This is a 19-control subset, not the full CIS Windows 11 Benchmark;
+    /// This is a 29-control subset (19 CIS-labelled + 10 Microsoft
+    /// baseline/security settings labelled MS-BL, no CIS ID claimed),
+    /// not the full CIS Windows 11 Benchmark;
     /// scored/not-scored status is not recorded in the app data and is
     /// labelled as such instead of being invented.
     /// </summary>
@@ -49,6 +51,7 @@ namespace Optimizer {
         Label _filterCountLbl;
 
         BufferedListView _table;
+        Label _emptyLbl;
 
         Panel _impactCard;
         Label _impactHeaderLbl;
@@ -107,7 +110,7 @@ namespace Optimizer {
             var topLine = new Panel { Dock = DockStyle.Fill };
             _scoreTitleLbl = new Label
             {
-                Text = "CIS Benchmark for Windows 11 — Detailed Checklist (19 probed controls, not the full Benchmark)",
+                Text = "CIS / Microsoft Baseline Checklist for Windows 11 — 29 probed controls (19 CIS + 10 MS-BL, not the full Benchmark)",
                 Dock = DockStyle.Left,
                 AutoSize = true,
                 Font = Typography.Get(10f, Typography.Weight.Semibold)
@@ -158,7 +161,7 @@ namespace Optimizer {
             _searchBox.TextChanged += (s, e) => RefreshTable();
             _statusFilter = PanelUi.Combo(new[] { "Status: All", "Status: PASS", "Status: FAIL", "Status: N/A" }, 0, 130);
             _statusFilter.SelectedIndexChanged += (s, e) => RefreshTable();
-            _levelFilter = PanelUi.Combo(new[] { "Level: All", "Level 1 (L1)", "Level 2 (L2)", "Unclassified" }, 0, 140);
+            _levelFilter = PanelUi.Combo(new[] { "Level: All", "Level 1 (L1)", "Level 2 (L2)", "Microsoft baseline (MS)", "Unclassified" }, 0, 190);
             _levelFilter.SelectedIndexChanged += (s, e) => RefreshTable();
 
             var categories = new List<string> { "Category: All" };
@@ -193,7 +196,7 @@ namespace Optimizer {
             };
 
             _rescanBtn = MakeButton("Re-Scan", 95, () => RescanLiveCompliance());
-            _selectSafeBtn = MakeButton("Select Safe L1", 130, () => SelectSafeL1Only());
+            _selectSafeBtn = MakeButton("Select Safe (L1/MS Low)", 190, () => SelectSafeL1Only());
             _restorePointBtn = MakeButton("Restore Point", 130, () => CreateRestorePointClicked());
             _applySelectedBtn = MakeButton("Apply Checked Safe", 155, () => ApplyCheckedControls());
             _applyItemBtn = MakeButton("Apply Item", 105, () => ApplySelectedItem());
@@ -221,12 +224,12 @@ namespace Optimizer {
                 Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(8)),
                 Font = Typography.Get(10F, Typography.Weight.Regular)
             };
-            _table.Columns.Add("[✓] CIS ID", Draw.SI(100));
+            _table.Columns.Add("[✓] ID (CIS / MS-BL)", Draw.SI(130));
             _table.Columns.Add("Lvl", Draw.SI(44));
             _table.Columns.Add("Status", Draw.SI(66));
             _table.Columns.Add("Risk", Draw.SI(64));
             _table.Columns.Add("Category", Draw.SI(130));
-            _table.Columns.Add("CIS Control Setting", Draw.SI(270));
+            _table.Columns.Add("Control Setting", Draw.SI(270));
             _table.Columns.Add("Expected", Draw.SI(110));
             _table.Columns.Add("Actual", Draw.SI(120));
             _table.Columns.Add("Weight", Draw.SI(70));
@@ -240,7 +243,14 @@ namespace Optimizer {
             _table.SelectedIndexChanged += (s, e) => UpdateImpactInspector();
             _table.ItemChecked += Table_ItemChecked;
 
-            root.Controls.Add(_table, 0, 1);
+            _emptyLbl = PanelUi.EmptyState(
+                "No controls match the current filters.\nClear the search or choose 'All' in the Status / Level / Category filters above.\nKhông có mục nào khớp bộ lọc hiện tại - hãy xóa tìm kiếm hoặc chọn 'All'.");
+            _emptyLbl.Visible = false;
+            var tableHost = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            tableHost.Controls.Add(_table);
+            tableHost.Controls.Add(_emptyLbl);
+            _emptyLbl.BringToFront();
+            root.Controls.Add(tableHost, 0, 1);
 
             // ===== ROW 2: MEANING & BLIND-TICK RISK INSPECTOR =====
             _impactCard = new Panel
@@ -384,7 +394,8 @@ namespace Optimizer {
             {
                 if (_levelFilter.SelectedIndex == 1 && c.Level != "L1") return false;
                 if (_levelFilter.SelectedIndex == 2 && c.Level != "L2") return false;
-                if (_levelFilter.SelectedIndex == 3 && (c.Level == "L1" || c.Level == "L2")) return false;
+                if (_levelFilter.SelectedIndex == 3 && c.Level != "MS") return false;
+                if (_levelFilter.SelectedIndex == 4 && (c.Level == "L1" || c.Level == "L2" || c.Level == "MS")) return false;
             }
             if (_categoryFilter != null && _categoryFilter.SelectedIndex > 0)
             {
@@ -416,8 +427,9 @@ namespace Optimizer {
                 score.Pass, score.Applicable, score.Percent, score.Fail, score.NotApplicable);
             _scoreProgress.Value = score.Percent;
             _scoreDetailLbl.Text = string.Format(CultureInfo.InvariantCulture,
-                "Level 1: {0}/{1} passed.  Level 2: {2}/{3} passed.  Each applicable item = {4:0.0}% of the score.  {5}",
+                "Level 1: {0}/{1} passed.  Level 2: {2}/{3} passed.  Microsoft baseline (MS-BL, no CIS ID claimed): {4}/{5} passed.  Each applicable item = {6:0.0}% of the score.  {7}",
                 score.Level1Pass, score.Level1Applicable, score.Level2Pass, score.Level2Applicable,
+                score.MicrosoftPass, score.MicrosoftApplicable,
                 score.PerItemWeightPercent, CisBenchmarkHelper.ScoreMethodology);
         }
 
@@ -467,6 +479,7 @@ namespace Optimizer {
                 if (_table.Items.Count > 0 && _table.SelectedItems.Count == 0)
                     _table.Items[0].Selected = true;
                 _table.EndUpdate();
+                if (_emptyLbl != null) _emptyLbl.Visible = shown == 0;
                 if (_filterCountLbl != null)
                 {
                     _filterCountLbl.Text = string.Format(CultureInfo.InvariantCulture,
@@ -551,7 +564,9 @@ namespace Optimizer {
                 "What it means: " + detail.MeaningEn + "\n\n" +
                 "What may break: " + detail.BreakRiskEn + "\n\n" +
                 "Expected: " + CisBenchmarkHelper.ExpectedValueText(c) + "   Actual now: " + (c.CurrentValueText ?? "-") + "\n" +
-                "You can undo this one item later with 'Restore Item' (Windows default).";
+                (c.RestoreSupported
+                    ? "You can undo this one item later with 'Restore Item' (Windows default)."
+                    : "Per-item restore is NOT offered for this item (restoring would weaken the machine - see above).");
             if (FluentMessageBox.Show(this, warn, risky ? "Risky CIS Item Confirmation" : "Apply CIS Item",
                     MessageBoxButtons.YesNo, risky ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
@@ -576,6 +591,14 @@ namespace Optimizer {
         void RestoreSelectedItem()
         {
             var c = SelectedControl();
+            if (c != null && !c.RestoreSupported)
+            {
+                FluentMessageBox.Show(this,
+                    "Per-item restore is not offered for " + c.CisId + " because restoring would weaken this machine.\n\n" +
+                    c.ImpactComment,
+                    "Restore Not Offered For This Item", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             if (c == null)
             {
                 FluentMessageBox.Show(this, "Select one CIS item in the list first.",
@@ -614,8 +637,8 @@ namespace Optimizer {
             if (selected.Count == 0)
             {
                 FluentMessageBox.Show(this,
-                    "Check one or more CIS controls first (or click 'Select Safe L1 Only').\n\n" +
-                    "Beginner-safe rule: bulk apply only applies the safe subset (Level 1 + Low risk). " +
+                    "Check one or more CIS controls first (or click 'Select Safe (L1/MS Low)').\n\n" +
+                    "Beginner-safe rule: bulk apply only applies the safe subset (Level 1 / Microsoft-baseline + Low risk). " +
                     "Medium/High-risk or Level 2 items are never bulk-applied - select them one by one and use 'Apply Item' after reading what may break.",
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -627,7 +650,7 @@ namespace Optimizer {
             if (safe.Count == 0)
             {
                 FluentMessageBox.Show(this,
-                    "None of the checked items are in the safe bulk subset (Level 1 + Low risk), so nothing was applied.\n\n" +
+                    "None of the checked items are in the safe bulk subset (Level 1 / Microsoft-baseline + Low risk), so nothing was applied.\n\n" +
                     "Blind-tick warning - these checked items need individual review:\n- " +
                     string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" + h.RiskLevel + "] " + h.Title)) +
                     "\n\nSelect one, read its meaning + what may break below, then use 'Apply Item'.",
@@ -636,7 +659,7 @@ namespace Optimizer {
             }
 
             string confirm = string.Format(CultureInfo.InvariantCulture,
-                "Apply {0} safe Level 1 / Low-risk item(s)?\n- {1}", safe.Count,
+                "Apply {0} safe Level 1 / Microsoft-baseline Low-risk item(s)?\n- {1}", safe.Count,
                 string.Join("\n- ", safe.Select(h => h.CisId + " " + h.Title)));
             if (risky.Count > 0)
             {
@@ -660,7 +683,7 @@ namespace Optimizer {
             }
             TweakUndoHelper.RecordAudit("CisApply", failCount == 0 ? "Info" : "Failed",
                 string.Format(CultureInfo.InvariantCulture,
-                    "CIS bulk apply (safe L1/Low only): {0} applied, {1} failed, {2} risky checked item(s) skipped.",
+                    "CIS bulk apply (safe L1/MS Low only): {0} applied, {1} failed, {2} risky checked item(s) skipped.",
                     okCount, failCount, risky.Count));
 
             RescanLiveCompliance();
@@ -683,19 +706,21 @@ namespace Optimizer {
             }
 
             int restored = 0;
+            int skipped = 0;
             foreach (var c in _controls)
             {
+                if (!c.RestoreSupported) { skipped++; continue; }
                 string err;
                 if (CisBenchmarkHelper.RestoreControlDefault(c, out err)) restored++;
             }
 
             TweakUndoHelper.RecordAudit("GlobalRestore", restored == _controls.Count ? "Info" : "Failed",
                 string.Format(CultureInfo.InvariantCulture,
-                    "CIS tab Restore Defaults: {0} of {1} setting(s) restored to Windows defaults.",
-                    restored, _controls.Count));
+                    "CIS tab Restore Defaults: {0} of {1} setting(s) restored to Windows defaults; {2} skipped (restore would weaken the machine).",
+                    restored, _controls.Count, skipped));
             RescanLiveCompliance();
             FluentMessageBox.Show(this,
-                string.Format(CultureInfo.InvariantCulture, "Restored {0} setting(s) to Windows defaults. A reboot is recommended.", restored),
+                string.Format(CultureInfo.InvariantCulture, "Restored {0} setting(s) to Windows defaults ({1} skipped: restore would weaken the machine, e.g. re-enable RDP). A reboot is recommended.", restored, skipped),
                 "Restore Defaults Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -730,10 +755,15 @@ namespace Optimizer {
                 CisBenchmarkHelper.IsRisky(c) ? Color.FromArgb(248, 113, 113) : p.TextPrimary, CisBenchmarkHelper.IsRisky(c));
             AppendLine("Rủi ro tick mù — có thể hỏng gì (VN): " + detail.BreakRiskVn, p.TextPrimary, false);
             AppendLine("Impact note: " + c.ImpactComment, p.TextSecondary, false);
+            AppendLine("Source: " + (string.IsNullOrEmpty(c.Source)
+                    ? "CIS-labelled control from existing app data (no pinned Benchmark version recorded)"
+                    : c.Source), p.TextSecondary, false);
             AppendLine("Registry / Service: " + c.RegistryDisplayPath +
                 "   |   Apply: 'Apply Item' (confirmation" +
                 (CisBenchmarkHelper.IsRisky(c) ? ", risky: individual only, never bulk" : string.Empty) +
-                ")   |   Undo: 'Restore Item' (Windows default).", p.TextSecondary, false);
+                ")   |   Undo: " + (c.RestoreSupported
+                    ? "'Restore Item' (Windows default)."
+                    : "per-item restore NOT offered (would weaken the machine)."), p.TextSecondary, false);
         }
 
         void AppendLine(string text, Color color, bool bold)

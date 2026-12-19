@@ -14,10 +14,13 @@ jobs:
       - uses: actions/checkout@v4
 
       # version.txt is the single source of truth for published names:
-      # exe AIO_Helpdesk_VERSION.exe, config AIO_Helpdesk_VERSION.exe.config,
-      # ZIP/artifact AIO_Helpdesk_VERSION.zip (artifact name without .zip,
-      # GitHub appends .zip on download). A leading v is stripped.
-      - name: Resolve version from version.txt
+      # exe inside ZIP AIO_Helpdesk_VERSION.exe (clean), config
+      # AIO_Helpdesk_VERSION.exe.config (clean). CI/preview ZIP + artifact
+      # carry a build stamp so repeated downloads never collide:
+      # AIO_Helpdesk_VERSION_bYYYYMMDD.HHmm.RUN.zip (UTC + github.run_number,
+      # unique per workflow run). GitHub Release assets stay clean
+      # (ci.yaml, -CleanZipName). A leading v is stripped from version.txt.
+      - name: Resolve version and build stamp
         id: version
         shell: pwsh
         run: |
@@ -26,8 +29,34 @@ jobs:
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
             throw "version.txt must contain X.Y.Z (for example 1.0.3); got '$version'."
           }
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd.HHmm') + '.${{ github.run_number }}'
+          $zipName = "AIO_Helpdesk_${version}_b${stamp}.zip"
+          $artifactName = "AIO_Helpdesk_${version}_b${stamp}"
           echo "VERSION=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "Published version: $version (AIO_Helpdesk_$version.exe / AIO_Helpdesk_$version.zip)"
+          echo "BUILD_STAMP=$stamp" >> $env:GITHUB_OUTPUT
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_OUTPUT
+          echo "ARTIFACT_NAME=$artifactName" >> $env:GITHUB_OUTPUT
+          Write-Host "Published version: $version, build stamp (UTC): $stamp"
+          Write-Host "Exe inside ZIP: AIO_Helpdesk_$version.exe | CI ZIP/artifact: $zipName"
+
+      # P0 gates (2026-12-19): an untracked csproj include is a
+      # guaranteed CS2001 on a clean checkout, and an unembedded
+      # app.manifest makes the exe launch unelevated/silent. Fail fast,
+      # before MSBuild, with the exact paths to stage.
+      - name: P0 gate - tracked csproj includes and manifest wiring
+        shell: pwsh
+        run: |
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\check-tracked-includes.ps1')
+          if ($LASTEXITCODE -ne 0) { throw 'Tracked-include gate failed (see paths above).' }
+          $csproj = Get-Content -LiteralPath 'Optimizer\Optimizer.csproj' -Raw
+          if ($csproj -notmatch '<ApplicationManifest>app\.manifest</ApplicationManifest>') {
+            throw 'Optimizer.csproj does not embed app.manifest (<ApplicationManifest> missing).'
+          }
+          $manifest = Get-Content -LiteralPath 'Optimizer\app.manifest' -Raw
+          if ($manifest -notmatch 'requireAdministrator') {
+            throw 'Optimizer\app.manifest does not request requireAdministrator.'
+          }
+          Write-Host 'Manifest wiring OK: csproj embeds app.manifest (requireAdministrator).'
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -55,23 +84,65 @@ jobs:
           msbuild "${{ steps.find_sln.outputs.SLN_PATH }}" /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
           if ($LASTEXITCODE -ne 0) { throw 'MSBuild failed.' }
 
+      # P1 unit tests (2026-12-19): plain console harness
+      # (Optimizer.Tests, linked pure helpers only - no WinForms,
+      # admin, network or NuGet test framework). Runs before
+      # packaging; a nonzero exit code fails the build so a broken
+      # pure helper never reaches the ZIP. Start-Process -Wait
+      # -PassThru is used for the real exit code, same as /selftest.
+      - name: P1 unit tests (Optimizer.Tests)
+        shell: pwsh
+        run: |
+          $testExe = Join-Path $env:GITHUB_WORKSPACE 'Optimizer.Tests\bin\Release\Optimizer.Tests.exe'
+          if (-not (Test-Path -LiteralPath $testExe -PathType Leaf)) {
+            throw "Optimizer.Tests.exe not found at $testExe (solution build must produce it)."
+          }
+          $proc = Start-Process -FilePath $testExe -ArgumentList "`"$env:GITHUB_WORKSPACE`"" -Wait -PassThru -NoNewWindow
+          if ($proc.ExitCode -ne 0) { throw "Optimizer.Tests failed with exit code $($proc.ExitCode) (see PASS/FAIL lines above)." }
+          Write-Host 'Optimizer.Tests PASS.'
+
       - name: Package release ZIP with bundled YARA and rules
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.VERSION }}'
+          $stamp = '${{ steps.version.outputs.BUILD_STAMP }}'
+          $zipName = '${{ steps.version.outputs.ZIP_NAME }}'
           $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\release'
           $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version"
-          $zipPath = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version.zip"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "package\$zipName"
           & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
             -BuildOutputDir $buildOutputDir `
             -PackageDir $packageDir `
             -ZipPath $zipPath `
-            -Version $version
+            -Version $version `
+            -BuildStamp $stamp
           if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
 
-      - name: Upload AIO Helpdesk release ZIP artifact
+      # P0 gates on the packaged output: ZIP layout/naming/SHA256SUMS/
+      # embedded-manifest assertions, then the packaged exe's own
+      # headless /selftest (version, logs writable, tools/rules,
+      # i18n EN/VN parity, hover catalog). Runner is admin with UAC
+      # off, so requireAdministrator does not prompt here.
+      - name: P0 gate - verify ZIP and run packaged /selftest
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "package\${{ steps.version.outputs.ZIP_NAME }}"
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\verify-package.ps1') -ZipPath $zipPath -Version $version -Stamped
+          if ($LASTEXITCODE -ne 0) { throw 'Package verification gate failed.' }
+          $exe = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_$version\AIO_Helpdesk_$version.exe"
+          # WinExe (GUI subsystem): PowerShell does not wait for it or
+          # set $LASTEXITCODE reliably - Start-Process -Wait -PassThru
+          # is the documented way to get the real exit code.
+          $proc = Start-Process -FilePath $exe -ArgumentList '/selftest' -Wait -PassThru -NoNewWindow
+          if ($proc.ExitCode -ne 0) { throw "Packaged /selftest failed with exit code $($proc.ExitCode) (see logs\selftest.log in the package folder)." }
+
+      # Artifact name = ZIP name without .zip (GitHub appends .zip when
+      # downloading the artifact), so the downloaded file is uniquely
+      # stamped too and never overwrites a previous build download.
+      - name: Upload AIO Helpdesk CI ZIP artifact (build-stamped)
         uses: actions/upload-artifact@v4
         with:
-          name: AIO_Helpdesk_${{ steps.version.outputs.VERSION }}
-          path: package/AIO_Helpdesk_${{ steps.version.outputs.VERSION }}.zip
+          name: ${{ steps.version.outputs.ARTIFACT_NAME }}
+          path: package/${{ steps.version.outputs.ZIP_NAME }}
           if-no-files-found: error

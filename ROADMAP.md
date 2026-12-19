@@ -164,6 +164,8 @@ Nothing above is implemented by being listed here; each item lands in its own ow
 
 - [x] **(10) Final total review + aesthetics polish — implemented locally 2026-12-19, pending CI + Windows screenshot smoke test, NOT done/released** — static audit (csproj/catch/escaping/i18n/YAML/PowerShell), sidebar scrolling fix, logical tab order, module accents + semantic severity tokens, body fonts ≥10 pt, EN/VN tab keys, `docs/DESIGN_SYSTEM.md`. Verification matrix in CHECKPOINT §1x. Suggested commit: `Preview_1.0.3_Final review UI polish aesthetics`.
 
+- [x] **(12) Enhance P0–P3 — verification gates/selftest, lazy panels, unit tests, signing/installer/auto-update readiness, PDF library, CIS/GPU/UX-i18n, cloud readiness hardening + repo hygiene — implemented locally 2026-12-19, pending owner commit/push + CI + Windows smoke, NOT done/released** — final checkpoint, verification matrix, remaining Wait/blockers and ordered commit list in `CHECKPOINT.md` §1aj. Cloud server/RBAC/script-push remain WAITING (design: `docs/cloud/README.md`).
+
 - [x] **(11) Utilities batch — PDF Tools / Screenshot / File Compression — implemented locally 2026-12-19, pending CI + Windows smoke test, NOT done/released** — new Utilities tab (amber, one sub-tab per feature): dependency-free PDF info/images-to-PDF/extract-JPEGs (merge/split/rotate/reorder/password/metadata/PDF-compression WAITING on pinned PDFsharp 6.2.4-MIT vs 6.5-AGPL decision, WAITING_LIST §1.11); screenshot full/window/region + annotate/pixelate/undo/clipboard/save/history/opt-in hotkey; batch image compression Light/Balanced/Strong with before/after % (WebP unsupported honestly). Suggested commit: `Preview_1.0.3_Utilities pdf screenshot compression`.
 
 ---

@@ -36,7 +36,9 @@ namespace Optimizer {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                 | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
             this.DoubleBuffered = true;
-            this.MinimumSize = new Size(46, 22);
+            // DPI audit (P2): track paints at Draw.S(40x20), so the
+            // minimum must scale too or it clips at 200% DPI.
+            this.MinimumSize = new Size(Draw.SI(46), Draw.SI(22));
             this.Cursor = Cursors.Hand;
         }
 

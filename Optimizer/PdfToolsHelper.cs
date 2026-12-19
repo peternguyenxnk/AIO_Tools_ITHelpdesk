@@ -10,30 +10,17 @@ namespace Optimizer {
     /// <summary>
     /// Dependency-free PDF tools (Utilities batch, v1.0.3 Preview).
     ///
-    /// Library decision (evidence-based, recorded in WAITING_LIST 1.11 /
-    /// ROADMAP section 7): NO new PDF dependency in this batch.
-    /// - CI does run "nuget restore" (build.yml / ci.yaml) and
-    ///   packages.config exists (Newtonsoft.Json 13.0.4), so a NuGet add is
-    ///   mechanically possible.
-    /// - BUT PDFsharp licensing changed: versions up to 6.2.4 are MIT;
-    ///   6.5.0+ is dual AGPL-3.0 / commercial and requires a license call
-    ///   in code. Pinning the last MIT build (6.2.4, netstandard2.0 core /
-    ///   net462 GDI flavour) into this old-style packages.config net48
-    ///   project, plus embedding/packaging its DLL(s) + license (release
-    ///   ZIP currently ships only exe+config+YARA+rules; Newtonsoft is
-    ///   embedded as a resource), cannot be verified without a CI run and
-    ///   a Windows smoke test, and the AGPL trap on any future "update
-    ///   packages" is a real owner/legal risk. This also matches the R2
-    ///   decision in PdfExportHelper: prefer no PDF dependency until the
-    ///   owner approves one.
-    /// - Therefore this helper implements only what can be done honestly
-    ///   with the PDF file format itself (ISO 32000 structure) and
-    ///   System.Drawing: file info, images-to-PDF (JPEG embedded losslessly
-    ///   as a DCTDecode image XObject; other formats re-encoded to JPEG by
-    ///   GDI+ first), and extraction of embedded JPEG (DCTDecode) streams.
-    ///   Merge / split / rotate / reorder / password / metadata editing /
-    ///   PDF compression are WAITING on the pinned-library decision; the UI
-    ///   says so instead of faking them.
+    /// Library decision (P1 batch, docs/PDF_LIBRARY_DECISION.md):
+    /// PDFsharp-GDI 6.2.4 is now pinned (last MIT release; 6.5.0+ is
+    /// AGPL/commercial and must never be used without owner legal
+    /// review) and merge / extract / split / rotate / reorder /
+    /// compress / password live in PdfLibraryHelper. This helper keeps
+    /// the dependency-free subset that needs no library: file info,
+    /// images-to-PDF (JPEG embedded losslessly as a DCTDecode image
+    /// XObject; other formats re-encoded to JPEG by GDI+ first), and
+    /// extraction of embedded JPEG (DCTDecode) streams. Metadata
+    /// editing and non-JPEG image extraction remain WAITING
+    /// (WAITING_LIST 1.11).
     ///
     /// Parsing limits (stated in the UI): info/metadata/page-count use a
     /// plain-text scan of uncompressed dictionaries. PDFs that hide objects

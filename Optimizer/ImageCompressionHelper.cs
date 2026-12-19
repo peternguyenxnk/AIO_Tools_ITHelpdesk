@@ -32,7 +32,6 @@ namespace Optimizer {
     /// inside a PDF cannot be recompressed honestly (WAITING_LIST 1.11).
     /// </summary>
     internal static class ImageCompressionHelper {
-        internal enum Level { Light, Balanced, Strong }
 
         internal sealed class ItemResult {
             public string SourcePath;
@@ -44,39 +43,23 @@ namespace Optimizer {
 
             public string SavedText
             {
-                get
-                {
-                    if (Status != "OK" || BeforeBytes <= 0) return "-";
-                    double pct = 100.0 * (BeforeBytes - AfterBytes) / BeforeBytes;
-                    return pct.ToString("0.0", CultureInfo.InvariantCulture) + "%";
-                }
+                get { return ImageCompressionLevels.SavedText(Status, BeforeBytes, AfterBytes); }
             }
         }
 
-        internal static int QualityFor(Level level)
+        internal static int QualityFor(ImageCompressionLevel level)
         {
-            if (level == Level.Light) return 92;
-            if (level == Level.Balanced) return 80;
-            return 62;
+            return ImageCompressionLevels.QualityFor(level);
         }
 
-        internal static int MaxSideFor(Level level)
+        internal static int MaxSideFor(ImageCompressionLevel level)
         {
-            if (level == Level.Light) return 0; // keep dimensions
-            if (level == Level.Balanced) return 2560;
-            return 1600;
+            return ImageCompressionLevels.MaxSideFor(level);
         }
 
-        internal static string DescribeLevel(Level level)
+        internal static string DescribeLevel(ImageCompressionLevel level)
         {
-            if (level == Level.Light)
-                return "Light - JPEG quality 92, original size kept. " +
-                    "Smallest saving, near-identical look. Best for evidence/screenshots with text.";
-            if (level == Level.Balanced)
-                return "Balanced - JPEG quality 80, longest side max 2560 px. " +
-                    "Good saving for photos and report attachments.";
-            return "Strong - JPEG quality 62, longest side max 1600 px. " +
-                "Smallest file; fine detail and small text can soften. Check before sending as evidence.";
+            return ImageCompressionLevels.DescribeLevel(level);
         }
 
         /// <summary>True when GDI+ on this machine really has the encoder.</summary>
@@ -97,15 +80,12 @@ namespace Optimizer {
 
         internal static bool IsSupportedInput(string path)
         {
-            string ext = (Path.GetExtension(path) ?? string.Empty).ToLowerInvariant();
-            return ext == ".jpg" || ext == ".jpeg" || ext == ".png" ||
-                   ext == ".bmp" || ext == ".gif" || ext == ".tif" || ext == ".tiff";
+            return ImageCompressionLevels.IsSupportedInput(path);
         }
 
         internal static bool IsWebP(string path)
         {
-            return string.Equals(Path.GetExtension(path), ".webp",
-                StringComparison.OrdinalIgnoreCase);
+            return ImageCompressionLevels.IsWebP(path);
         }
 
         /// <summary>
@@ -115,7 +95,7 @@ namespace Optimizer {
         /// source file.
         /// </summary>
         internal static List<ItemResult> CompressBatch(
-            IList<string> sources, string outputFolder, Level level,
+            IList<string> sources, string outputFolder, ImageCompressionLevel level,
             CancellationToken token, Action<ItemResult> onItem)
         {
             List<ItemResult> results = new List<ItemResult>();
@@ -141,7 +121,7 @@ namespace Optimizer {
             return results;
         }
 
-        static ItemResult CompressOne(string source, string outputFolder, Level level)
+        static ItemResult CompressOne(string source, string outputFolder, ImageCompressionLevel level)
         {
             ItemResult item = new ItemResult { SourcePath = source, Status = "ERROR" };
             try

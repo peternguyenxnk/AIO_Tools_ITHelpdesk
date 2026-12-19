@@ -6,7 +6,7 @@ namespace Optimizer {
     /// Semantic color tokens modelled after the Windows 11 (Fluent) design language.
     /// </summary>
     /// <summary>Sidebar/panel feature families, in navigation order (Overview first).</summary>
-    public enum ModuleKind { Overview, Hardening, Security, Monitoring, Utilities, Reporting }
+    public enum ModuleKind { Overview, Hardening, Security, Monitoring, Utilities, Reporting, System }
 
     public sealed class Palette {
         internal static readonly Color DefaultAccent = Color.FromArgb(56, 189, 248);
@@ -57,6 +57,7 @@ namespace Optimizer {
                 case ModuleKind.Monitoring: raw = Color.FromArgb(52, 211, 153); break;  // emerald
                 case ModuleKind.Utilities: raw = Color.FromArgb(251, 191, 36); break;   // amber
                 case ModuleKind.Reporting: raw = Color.FromArgb(244, 114, 182); break;  // pink
+                case ModuleKind.System: raw = Color.FromArgb(148, 163, 184); break;     // slate
                 default: raw = Accent; break;                                            // Overview = user accent
             }
             return ColorMath.EnsureContrast(raw, Layer1, 3.0, IsDark ? Color.White : Color.Black);

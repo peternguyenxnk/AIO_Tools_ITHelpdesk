@@ -133,11 +133,11 @@ namespace Optimizer {
             _toolTip.SetToolTip(control, vn ? vietnamese : english);
         }
 
-        ImageCompressionHelper.Level CurrentLevel()
+        ImageCompressionLevel CurrentLevel()
         {
-            if (_levelCombo.SelectedIndex == 0) return ImageCompressionHelper.Level.Light;
-            if (_levelCombo.SelectedIndex == 2) return ImageCompressionHelper.Level.Strong;
-            return ImageCompressionHelper.Level.Balanced;
+            if (_levelCombo.SelectedIndex == 0) return ImageCompressionLevel.Light;
+            if (_levelCombo.SelectedIndex == 2) return ImageCompressionLevel.Strong;
+            return ImageCompressionLevel.Balanced;
         }
 
         void RefreshLevelInfo()
@@ -274,7 +274,7 @@ namespace Optimizer {
                 return;
             }
             List<string> queue = new List<string>(_queue);
-            ImageCompressionHelper.Level level = CurrentLevel();
+            ImageCompressionLevel level = CurrentLevel();
             _cts = new CancellationTokenSource();
             SetBusy(true);
             _status.Text = "Compressing " + queue.Count + " image(s) at " + level + "...";

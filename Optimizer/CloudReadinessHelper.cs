@@ -25,12 +25,21 @@ namespace Optimizer {
     ///   Verified scripts are never executed by this build.
     /// Server components (fleet sync service, RBAC, script push, alert
     /// forwarding, central audit) remain WAITING - see CLOUD_ROADMAP.md.
+    /// P3 hardening: pure rules live in CloudReadinessCore (unit-tested
+    /// via Optimizer.Tests); this class keeps IO + audit + AppLog.
+    /// AppLog category 'cloud' records decisions only (enabled /
+    /// endpointConfigured / verdict code) - never the endpoint value,
+    /// group label, script path, or thumbprints.
     /// </summary>
     internal static class CloudReadinessHelper {
         internal sealed class CloudSettings {
             [JsonProperty("enabled")] public bool Enabled { get; set; }
-            [JsonProperty("endpoint")] public string Endpoint { get; set; } = string.Empty;
-            [JsonProperty("deviceGroup")] public string DeviceGroup { get; set; } = string.Empty;
+            // No invented default endpoint: empty until the owner
+            // configures a real, approved server (P3 rule).
+            [JsonProperty("endpoint")] public string Endpoint { get; set; } =
+                CloudReadinessCore.DefaultEndpoint;
+            [JsonProperty("deviceGroup")] public string DeviceGroup { get; set; } =
+                CloudReadinessCore.DefaultDeviceGroup;
             [JsonProperty("note")] public string Note { get; set; } =
                 "Readiness only: this build never sends data to the endpoint.";
         }
@@ -46,6 +55,8 @@ namespace Optimizer {
             public string ActualSha256 { get; set; } = "-";
             public string SignerThumbprint { get; set; } = "-";
             public string Verdict { get; set; } = string.Empty;
+            public string VerdictCode { get; set; } =
+                CloudReadinessCore.VerdictManifestInvalid;
 
             public string Describe()
             {
@@ -86,6 +97,27 @@ namespace Optimizer {
                     {
                         if (loaded.Endpoint == null) loaded.Endpoint = string.Empty;
                         if (loaded.DeviceGroup == null) loaded.DeviceGroup = string.Empty;
+                        // Fail closed: a hand-edited/corrupt settings
+                        // file must never leave the readiness flag ON
+                        // with an invalid endpoint.
+                        string error = CloudReadinessCore.ValidateSettings(
+                            loaded.Enabled, loaded.Endpoint, loaded.DeviceGroup);
+                        if (error != null)
+                        {
+                            AppLog.Warn("cloud",
+                                "stored cloud settings invalid; readiness flag forced OFF (no network call)");
+                            loaded.Enabled = false;
+                            if (CloudReadinessCore.ValidateHttpsEndpoint(
+                                    loaded.Endpoint.Trim()) != null &&
+                                loaded.Endpoint.Trim().Length > 0)
+                                loaded.Endpoint = string.Empty;
+                        }
+                        else
+                        {
+                            loaded.Endpoint =
+                                CloudReadinessCore.NormalizeEndpoint(loaded.Endpoint);
+                            loaded.DeviceGroup = loaded.DeviceGroup.Trim();
+                        }
                         return loaded;
                     }
                 }
@@ -93,8 +125,15 @@ namespace Optimizer {
             catch (Exception ex)
             {
                 Logger.LogError("CloudReadinessHelper.LoadSettings", ex.Message, ex.StackTrace);
+                AppLog.Warn("cloud",
+                    "cloud settings unreadable; defaults applied (disabled, no endpoint)");
             }
-            return new CloudSettings { Enabled = false, Endpoint = string.Empty };
+            return new CloudSettings
+            {
+                Enabled = CloudReadinessCore.DefaultEnabled,
+                Endpoint = CloudReadinessCore.DefaultEndpoint,
+                DeviceGroup = CloudReadinessCore.DefaultDeviceGroup
+            };
         }
 
         /// <summary>
@@ -105,11 +144,15 @@ namespace Optimizer {
         {
             if (settings == null) return "No settings to save.";
             string endpoint = (settings.Endpoint ?? string.Empty).Trim();
-            if (settings.Enabled || endpoint.Length > 0)
+            string error = CloudReadinessCore.ValidateSettings(
+                settings.Enabled, endpoint, settings.DeviceGroup);
+            if (error != null)
             {
-                string error = ValidateHttpsEndpoint(endpoint);
-                if (error != null) return error;
+                AppLog.Warn("cloud",
+                    "cloud settings rejected by validation (nothing saved, no network call)");
+                return error;
             }
+            endpoint = CloudReadinessCore.NormalizeEndpoint(endpoint);
             settings.Endpoint = endpoint;
             settings.DeviceGroup = (settings.DeviceGroup ?? string.Empty).Trim();
             try
@@ -125,6 +168,11 @@ namespace Optimizer {
                     "enabled=" + (settings.Enabled ? "yes" : "no") +
                     " endpointConfigured=" + (endpoint.Length > 0 ? "yes" : "no") +
                     " (local save only, no network call)");
+                AppLog.Info("cloud",
+                    "cloud settings saved locally enabled=" +
+                    (settings.Enabled ? "yes" : "no") +
+                    " endpointConfigured=" + (endpoint.Length > 0 ? "yes" : "no") +
+                    " (no network call)");
                 return null;
             }
             catch (Exception ex)
@@ -134,27 +182,14 @@ namespace Optimizer {
         }
 
         /// <summary>
-        /// HTTPS-only endpoint validation. Rejects http, embedded
-        /// credentials, fragments, and non-absolute URIs. This is syntax
-        /// validation only; reachability/trust of a future server is a
-        /// separate design (TLS pinning, auth, RBAC) in CLOUD_ROADMAP.md.
+        /// HTTPS-only endpoint validation, delegated to the pure
+        /// CloudReadinessCore (unit-tested): rejects http, embedded
+        /// credentials, query/fragment, placeholder example domains
+        /// and loopback hosts. Syntax only, no network call.
         /// </summary>
         internal static string ValidateHttpsEndpoint(string endpoint)
         {
-            if (string.IsNullOrWhiteSpace(endpoint))
-                return "Endpoint is empty. Leave it empty and disabled, or enter an https:// URL.";
-            Uri uri;
-            if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out uri))
-                return "Endpoint is not a valid absolute URL.";
-            if (!uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
-                return "Endpoint must use https:// (plain http is refused).";
-            if (uri.Host.Length == 0)
-                return "Endpoint has no host.";
-            if (!string.IsNullOrEmpty(uri.UserInfo))
-                return "Endpoint must not contain embedded credentials (user:pass@).";
-            if (!string.IsNullOrEmpty(uri.Fragment))
-                return "Endpoint must not contain a #fragment.";
-            return null;
+            return CloudReadinessCore.ValidateHttpsEndpoint(endpoint);
         }
 
         // ---- local payload previews (schemas in docs/cloud/) ----
@@ -163,8 +198,8 @@ namespace Optimizer {
         {
             JObject payload = new JObject
             {
-                ["schema"] = "aio.fleet-inventory",
-                ["schemaVersion"] = 1,
+                ["schema"] = CloudReadinessCore.FleetInventorySchema,
+                ["schemaVersion"] = CloudReadinessCore.PayloadSchemaVersion,
                 ["generatedUtc"] = UtcNow(),
                 ["device"] = new JObject
                 {
@@ -187,8 +222,8 @@ namespace Optimizer {
         {
             JObject payload = new JObject
             {
-                ["schema"] = "aio.alert",
-                ["schemaVersion"] = 1,
+                ["schema"] = CloudReadinessCore.AlertSchema,
+                ["schemaVersion"] = CloudReadinessCore.PayloadSchemaVersion,
                 ["generatedUtc"] = UtcNow(),
                 ["device"] = new JObject { ["machineName"] = Environment.MachineName },
                 ["alert"] = new JObject
@@ -207,8 +242,8 @@ namespace Optimizer {
             List<AuditChainEntry> recent = AuditChainHelper.LoadRecent(1);
             JObject payload = new JObject
             {
-                ["schema"] = "aio.audit",
-                ["schemaVersion"] = 1,
+                ["schema"] = CloudReadinessCore.AuditSchema,
+                ["schemaVersion"] = CloudReadinessCore.PayloadSchemaVersion,
                 ["generatedUtc"] = UtcNow(),
                 ["device"] = new JObject { ["machineName"] = Environment.MachineName },
                 ["audit"] = recent.Count > 0
@@ -260,6 +295,21 @@ namespace Optimizer {
                 result.ExpectedSha256 = Text(manifest, "sha256", string.Empty)
                     .Trim().ToLowerInvariant();
                 string manifestThumbprint = Text(manifest, "signerThumbprint", string.Empty);
+                string manifestError = CloudReadinessCore.ValidateScriptManifest(
+                    Text(manifest, "name", string.Empty),
+                    Text(manifest, "version", string.Empty),
+                    result.ExpectedSha256,
+                    Text(manifest, "scriptFile", string.Empty),
+                    Path.GetFileName(scriptPath));
+                if (manifestError != null)
+                {
+                    result.VerdictCode = CloudReadinessCore.VerdictManifestInvalid;
+                    result.Verdict = "FAIL - invalid manifest: " + manifestError +
+                        " Do not run the script.";
+                    AppLog.Warn("cloud",
+                        "script package verification verdict=" + result.VerdictCode);
+                    return result;
+                }
 
                 DriverInstallHelper.AuthenticodeResult auth =
                     DriverInstallHelper.VerifyAuthenticode(scriptPath);
@@ -270,10 +320,11 @@ namespace Optimizer {
                     string.Equals(result.ExpectedSha256, result.ActualSha256,
                         StringComparison.OrdinalIgnoreCase);
 
-                string pinned = NormalizeThumbprint(pinnedThumbprint);
-                result.SignerPinnedMatch = pinned.Length > 0 &&
-                    string.Equals(pinned, NormalizeThumbprint(auth.SignerThumbprint),
-                        StringComparison.OrdinalIgnoreCase);
+                result.SignerPinnedMatch = CloudReadinessCore.ThumbprintsMatch(
+                    pinnedThumbprint, auth.SignerThumbprint);
+                result.VerdictCode = CloudReadinessCore.EvaluateScriptTrust(
+                    result.HashMatches, result.AuthenticodeTrusted,
+                    result.SignerPinnedMatch);
 
                 if (!result.HashMatches)
                 {
@@ -306,6 +357,12 @@ namespace Optimizer {
                     (result.HashMatches ? "yes" : "no") + " trusted=" +
                     (result.AuthenticodeTrusted ? "yes" : "no") + " pinned=" +
                     (result.SignerPinnedMatch ? "yes" : "no"));
+                AppLog.Info("cloud",
+                    "script package verification verdict=" + result.VerdictCode +
+                    " hashMatch=" + (result.HashMatches ? "yes" : "no") +
+                    " trusted=" + (result.AuthenticodeTrusted ? "yes" : "no") +
+                    " pinned=" + (result.SignerPinnedMatch ? "yes" : "no") +
+                    " (local only, script not executed)");
                 return result;
             }
             catch (Exception ex)
@@ -323,16 +380,6 @@ namespace Optimizer {
             return value.Length == 0 ? fallback : value;
         }
 
-        static string NormalizeThumbprint(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-            StringBuilder sb = new StringBuilder();
-            foreach (char c in value)
-            {
-                if (Uri.IsHexDigit(c)) sb.Append(char.ToUpperInvariant(c));
-            }
-            return sb.ToString();
-        }
 
         static string UtcNow()
         {

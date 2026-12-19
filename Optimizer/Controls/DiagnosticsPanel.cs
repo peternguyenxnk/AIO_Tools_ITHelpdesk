@@ -23,6 +23,7 @@ namespace Optimizer {
     public sealed class DiagnosticsPanel : UserControl, IThemeable {
         MoonTabs _tabs;
         PanelUi.BufferedListView _lvResults;
+        Label _resultsEmptyLbl;
         TextBox _log;
         Label _status;
         FluentButton _cancelBtn;
@@ -84,7 +85,9 @@ namespace Optimizer {
             _lvResults = PanelUi.ListView(
                 new[] { "Category", "Test", "Status", "Metric", "Detail" },
                 new[] { 110, 220, 90, 210, 560 });
-            root.Controls.Add(_lvResults, 0, 3);
+            root.Controls.Add(PanelUi.HostWithEmptyState(_lvResults,
+                "No diagnostic results yet.\nRun Quick Profile above, or pick a classified test tab (GPU, Disk, Network…).\nChưa có kết quả chẩn đoán - hãy chạy Quick Profile hoặc chọn một tab kiểm tra ở trên.",
+                out _resultsEmptyLbl), 0, 3);
 
             TableLayoutPanel logArea = PanelUi.Rows(56, 28);
             _log = PanelUi.LogBox(
@@ -199,8 +202,9 @@ namespace Optimizer {
             TabPage page = new TabPage("5 · GPU & 2D Render");
             TableLayoutPanel root = PanelUi.Rows(52, 40, 0);
             Label gpuGuide = PanelUi.Label(
-                "GPU inventory reads name/driver/reported AdapterRAM from Win32_VideoController " +
-                "(AdapterRAM is uint32 and can under-report above ~4 GiB - see result detail). " +
+                "GPU inventory reads name/driver from Win32_VideoController plus accurate dedicated/shared " +
+                "graphics memory from DXGI 1.1 (AdapterRAM is uint32 and can under-report above ~4 GiB). " +
+                "GPU temperature/fan/utilization stay N/A - DXGI exposes none and they are never estimated. " +
                 "The render check is a bounded offscreen GDI+ 2D drawing smoke test, explicitly NOT a GPU stress/compute test.",
                 9.5f, Typography.Weight.Regular, true);
             gpuGuide.AutoSize = false;
@@ -629,6 +633,8 @@ namespace Optimizer {
                 }
             }
             finally { _lvResults.EndUpdate(); }
+            if (_resultsEmptyLbl != null)
+                _resultsEmptyLbl.Visible = _lvResults.Items.Count == 0;
             if (_lvResults.Items.Count > 0)
                 _lvResults.EnsureVisible(_lvResults.Items.Count - 1);
         }
@@ -637,6 +643,7 @@ namespace Optimizer {
         {
             _results.Clear();
             _lvResults.Items.Clear();
+            if (_resultsEmptyLbl != null) _resultsEmptyLbl.Visible = true;
             _status.Text = "Results cleared.";
         }
 

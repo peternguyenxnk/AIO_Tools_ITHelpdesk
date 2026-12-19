@@ -95,71 +95,11 @@ namespace Optimizer {
         /// </summary>
         internal static string Redact(string text, ReportRedactionOptions options)
         {
-            if (string.IsNullOrEmpty(text) || options == null) return text ?? string.Empty;
-            string result = text;
-
-            if (options.MaskWifi)
-            {
-                // Labeled Wi-Fi values first (SSID / password / WPA key).
-                result = Regex.Replace(result,
-                    @"(?i)\b(SSID|Wi-?Fi\s+password|WPA\s*key|key\s+content)\b(\s*[:=]\s*)\S+",
-                    "$1$2[Wi-Fi redacted]");
-                // Generic password assignments anywhere in the report.
-                result = Regex.Replace(result,
-                    @"(?i)\b(password|passwd|pwd)\b(\s*[:=]\s*)\S+",
-                    "$1$2[redacted]");
-            }
-
-            if (options.MaskSerials)
-            {
-                result = Regex.Replace(result,
-                    @"(?i)\b(serial(?:\s+number)?|S/N|service\s+tag)\b(\s*[:=]\s*)[A-Za-z0-9][A-Za-z0-9\-]*",
-                    "$1$2[serial redacted]");
-            }
-
-            if (options.MaskUsernames)
-            {
-                // Profile paths: C:\Users\<name>\ and /home/<name>/
-                result = Regex.Replace(result,
-                    @"(?i)([A-Za-z]:\\Users\\)[^\\/\s""<>]+",
-                    "$1[user redacted]");
-                result = Regex.Replace(result,
-                    @"(?i)(/home/)[^/\s""<>]+",
-                    "$1[user redacted]");
-                // DOMAIN\user operator form only: not preceded/followed by a
-                // path separator, so tools\\yara64.exe and registry paths stay.
-                result = Regex.Replace(result,
-                    @"(?<![\\\\/:A-Za-z0-9_\-\.])[A-Za-z0-9_\-\.]+\\[A-Za-z0-9_\-]+(?![\\\\A-Za-z0-9_\-\.])",
-                    "[user redacted]");
-                // The current account name as a standalone word.
-                string userName = Environment.UserName;
-                if (!string.IsNullOrWhiteSpace(userName) && userName.Length >= 2)
-                {
-                    result = Regex.Replace(result,
-                        @"\b" + Regex.Escape(userName) + @"\b",
-                        "[user redacted]", RegexOptions.IgnoreCase);
-                }
-            }
-
-            if (options.MaskIpAddresses)
-            {
-                // IPv4 (also covers HOSTS entries and DNS server lists).
-                result = Regex.Replace(result,
-                    @"\b(?:\d{1,3}\.){3}\d{1,3}\b",
-                    "[IP redacted]");
-                // IPv6 full form and ::-compressed form.
-                result = Regex.Replace(result,
-                    @"\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b",
-                    "[IP redacted]");
-                result = Regex.Replace(result,
-                    @"\b[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4})*::[0-9A-Fa-f:]*\b",
-                    "[IP redacted]");
-                result = Regex.Replace(result,
-                    @"(?<![0-9A-Fa-f:])::[0-9A-Fa-f][0-9A-Fa-f:]*",
-                    "[IP redacted]");
-            }
-
-            return result;
+            if (options == null) return text ?? string.Empty;
+            return ReportRedactionText.Redact(text,
+                options.MaskIpAddresses, options.MaskUsernames,
+                options.MaskWifi, options.MaskSerials,
+                options.MaskUsernames ? Environment.UserName : null);
         }
     }
 }

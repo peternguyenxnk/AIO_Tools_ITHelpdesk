@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -22,7 +22,7 @@ namespace Optimizer {
         readonly Dictionary<Control, Func<int, int>> _optMeasure = new Dictionary<Control, Func<int, int>>();
         OptionsSection _optGeneral, _optAppearance, _optLanguage, _optUpdates, _optTrouble, _optAbout;
         CardPanel _optAccentCard, _optLangCard, _optUpdateCard, _optTroubleCard, _optAboutCard;
-        FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint, _optAppName, _optVersion;
+        FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint, _optAppName, _optVersion, _optUpdateHint;
         AccentSwatches _optSwatches;
         ToggleCard _dpiAwarenessToggle;
         FluentButton _btnOpenLogs;
@@ -72,7 +72,13 @@ namespace Optimizer {
             _optAppName = NewLabel(_optUpdateCard, 10.5f, Typography.Weight.Semibold, LabelTone.Primary);
             _optAppName.Text = Constants.APP_NAME;
             _optVersion = NewLabel(_optUpdateCard, 9f, Typography.Weight.Regular, LabelTone.Secondary);
+            _optUpdateHint = NewLabel(_optUpdateCard, 9f, Typography.Weight.Regular, LabelTone.Secondary);
             Reparent(btnUpdate, _optUpdateCard);
+            // Beginner hover EN/VN lives in the FeatureDescriptions
+            // catalog ("Check for update" / "Update on launch"); attach
+            // explicitly too so it works before the catalog walk.
+            FeatureDescriptions.AttachTip(btnUpdate,
+                "Checks GitHub for the latest release. Downloading needs your Yes click, lands as a ZIP in Downloads with SHA-256 verification when published, and is never installed automatically.");
             _optMeasure[_optUpdateCard] = LayoutOptionsUpdate;
 
             // Troubleshooting
@@ -186,7 +192,13 @@ namespace Optimizer {
             _optAccentTitle.Text = T("optAccent", "Accent color");
             _optAccentHint.Text = T("optAccentHint", "Pick a preset or fine-tune it on the color wheel.");
             _optLangHint.Text = T("optLangHint", "Changes apply instantly across the app.");
-            _optVersion.Text = string.Format(T("optVersion", "Version {0}"), Program.GetCurrentVersionTostring());
+            // Assembly version X.Y.Z (matches version.txt / published
+            // exe name), not the legacy "1.2" display value.
+            _optVersion.Text = string.Format(T("optVersion", "Version {0}"),
+                UpdateService.CurrentVersion() ?? Program.GetCurrentVersionTostring());
+            if (_optUpdateHint != null)
+                _optUpdateHint.Text = T("optUpdateHint",
+                    "Opt-in only: nothing downloads or installs automatically. A confirmed download is a ZIP in Downloads, SHA-256 verified when the release publishes SHA256SUMS.txt.");
             if (_btnOpenLogs != null) _btnOpenLogs.Text = T("optOpenLogs", "Open logs folder");
             foreach (OptionsAction a in _optActions) a.Desc.Text = T(a.DescKey, a.DescFallback);
             LayoutOptionsTab();
@@ -330,7 +342,10 @@ namespace Optimizer {
             Place(_optAppName, pad, ty, textW, th);
             Place(_optVersion, pad, ty + th + Draw.SI(2), textW, vh);
             Place(btnUpdate, w - pad - bw, pad + (rowH - bh) / 2, bw, bh);
-            return pad + rowH + pad;
+            int hintH = _optUpdateHint == null ? 0 : WrapHeight(_optUpdateHint, _optUpdateHint.Text, inner);
+            if (_optUpdateHint != null)
+                Place(_optUpdateHint, pad, pad + rowH + Draw.SI(6), inner, hintH);
+            return pad + rowH + (hintH > 0 ? Draw.SI(6) + hintH : 0) + pad;
         }
 
         int LayoutOptionsTrouble(int w)

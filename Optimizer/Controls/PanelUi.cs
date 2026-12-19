@@ -22,11 +22,17 @@ namespace Optimizer {
 
         internal static FluentButton Button(string text, int width, ButtonKind kind, Action onClick)
         {
+            // DPI 192 / long-label audit (P2): never let the requested
+            // width truncate the caption - widen to the measured text
+            // (semibold 10pt + padding) when it needs more room. The
+            // toolbar FlowLayoutPanel wraps, so a wider button is safe.
+            int needed = TextRenderer.MeasureText(text ?? string.Empty,
+                Typography.Get(10f, Typography.Weight.Semibold)).Width + Draw.SI(28);
             FluentButton btn = new FluentButton
             {
                 Text = text,
                 Kind = kind,
-                Width = Draw.SI(width),
+                Width = Math.Max(Draw.SI(width), needed),
                 Height = Draw.SI(34),
                 Font = Typography.Get(10f, Typography.Weight.Semibold),
                 Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4))
@@ -78,6 +84,16 @@ namespace Optimizer {
             head.Margin = new Padding(0);
             Label sub = Label(subtitle, 10f, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
+            // DPI/truncation audit (P2): header rows are fixed-height;
+            // dock + ellipsis keeps long titles/subtitles inside the
+            // card at 200% scaling instead of overflowing silently.
+            foreach (Label headerLabel in new[] { chip, head, sub })
+            {
+                headerLabel.Dock = DockStyle.Fill;
+                headerLabel.AutoSize = false;
+                headerLabel.AutoEllipsis = true;
+                headerLabel.TextAlign = ContentAlignment.MiddleLeft;
+            }
 
             root.Controls.Add(chip, 0, 0);
             root.Controls.Add(head, 0, 1);
@@ -183,6 +199,39 @@ namespace Optimizer {
         }
 
         /// <summary>Semantic status coloring shared by every Phase 2 list.</summary>
+        /// <summary>
+        /// Centered empty-state overlay for list panels (P2): shown when a
+        /// filter/search/run produced zero rows, so an empty list never
+        /// looks like a broken panel. Caller hosts it over the ListView
+        /// (same parent, BringToFront) and toggles Visible by row count.
+        /// Beginner wording: say what is empty and what to do next.
+        /// </summary>
+        internal static Label EmptyState(string text)
+        {
+            return new Label
+            {
+                Text = text ?? string.Empty,
+                Dock = DockStyle.Fill,
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Font = Typography.Get(10.5f, Typography.Weight.Regular),
+                Tag = "secondary",
+                Padding = new Padding(Draw.SI(24))
+            };
+        }
+
+        /// <summary>Wrap a list + its empty-state overlay in one host panel.</summary>
+        internal static Panel HostWithEmptyState(Control list, string emptyText,
+            out Label emptyLabel)
+        {
+            emptyLabel = EmptyState(emptyText);
+            Panel host = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            host.Controls.Add(list);
+            host.Controls.Add(emptyLabel);
+            emptyLabel.BringToFront();
+            return host;
+        }
+
         internal static Color StatusColor(string text, Palette p)
         {
             if (string.IsNullOrEmpty(text)) return p.TextPrimary;
