@@ -401,6 +401,23 @@ namespace Optimizer {
             }
         }
 
+        // Single-section snapshots for lightweight exports (CMDB record):
+        // same collectors as the full report, without collecting the rest.
+        internal static SecurityPosture CollectSecurityPostureSnapshot()
+        {
+            return CollectSecurityPosture();
+        }
+
+        internal static List<SoftwareItem> CollectSoftwareSnapshot()
+        {
+            return CollectSoftware();
+        }
+
+        internal static List<HotfixItem> CollectHotfixesSnapshot()
+        {
+            return CollectHotfixes();
+        }
+
         // ---------------------------------------------------------- software
 
         static List<SoftwareItem> CollectSoftware()
