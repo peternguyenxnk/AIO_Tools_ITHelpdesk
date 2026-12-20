@@ -241,6 +241,9 @@
     <Compile Include="Controls\CommandPalette.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Controls\ShortcutsHelpForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="FileHashHelper.cs" />
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="QuickReportHelper.cs" />

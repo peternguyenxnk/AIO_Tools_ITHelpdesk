@@ -4287,6 +4287,13 @@ namespace Optimizer {
                 ShowCommandPalette();
                 return true;
             }
+            // Ctrl+/ opens the display-only keyboard shortcuts help.
+            // No other handler uses OemQuestion, so nothing conflicts.
+            if (keyData == (Keys.Control | Keys.OemQuestion))
+            {
+                ShowShortcutsHelp();
+                return true;
+            }
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
@@ -4345,12 +4352,29 @@ namespace Optimizer {
                 "compress image resize nen anh giam dung luong");
             AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
                 "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
+            entries.Add(new CommandPaletteEntry {
+                Title = I18n.T("Keyboard shortcuts"),
+                Detail = "Ctrl + /",
+                Keywords = "keyboard shortcuts help hotkeys phim tat ban phim tro giup",
+                Go = () => ShowShortcutsHelp()
+            });
             using (CommandPaletteForm palette = new CommandPaletteForm(entries))
             {
                 int maxWidth = ClientSize.Width - Draw.SI(40);
                 if (maxWidth > Draw.SI(320) && palette.Width > maxWidth)
                     palette.Width = maxWidth;
                 palette.ShowDialog(this);
+            }
+        }
+
+        void ShowShortcutsHelp()
+        {
+            using (ShortcutsHelpForm help = new ShortcutsHelpForm())
+            {
+                int maxWidth = ClientSize.Width - Draw.SI(40);
+                if (maxWidth > Draw.SI(360) && help.Width > maxWidth)
+                    help.Width = maxWidth;
+                help.ShowDialog(this);
             }
         }
 
