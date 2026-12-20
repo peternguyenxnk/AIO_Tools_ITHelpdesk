@@ -212,6 +212,10 @@ namespace Optimizer {
                 SafeSetTabText(playbooksTab, Translate("playbooksTab"));
             if (utilitiesTab != null)
                 SafeSetTabText(utilitiesTab, Translate("utilitiesTab"));
+            if (portableAppsTab != null)
+                SafeSetTabText(portableAppsTab, Translate("portableAppsTab"));
+            if (_portableAppsPanel != null)
+                _portableAppsPanel.RefreshLanguage();
         }
     }
 }

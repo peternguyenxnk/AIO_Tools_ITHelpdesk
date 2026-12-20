@@ -223,6 +223,10 @@
     <Compile Include="Controls\UtilitiesPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\PortableAppsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="PortableAppsCatalog.cs" />
     <Compile Include="Controls\PdfToolsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
