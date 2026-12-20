@@ -127,8 +127,13 @@ namespace Optimizer {
             }
         }
 
+        // Approved 10-group navigation: sidebar entries ARE the
+        // groups, so module headers would only repeat group names.
+        public bool ShowGroupHeaders { get; set; } = true;
+
         bool StartsNewGroup(int index)
         {
+            if (!ShowGroupHeaders) return false;
             if (index < 0 || index >= _items.Count) return false;
             if (index == 0) return true;
             return ModuleFor(_items[index]) != ModuleFor(_items[index - 1]);

@@ -1,8 +1,12 @@
 # AIO Tools IT Helpdesk 1.0.2 Preview — Feature Table
 
 Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger Secure Erase, Winget, printer/Windows Update troubleshooters, BSOD analysis, BitLocker status and a Quick Report. OCR and ticketing are intentionally not included.
-The application has **25 workspaces**: 24 visible by default, plus Advanced shown
-only with `/unsafe`. English is the default language; Vietnamese and Simplified
+The sidebar has **10 groups**: Overview, Apps, Utilities & Files,
+Network, Hardware & Diagnostics, Devices & Driver, Security, History &
+Recovery, Reports and Options. Existing workspaces live unchanged as
+sub-tabs inside their group (Advanced inside Security, only with
+`/unsafe`); no feature was removed. Every group has one About tab first
+(leftmost), never auto-opened. English is the default language; Vietnamese and Simplified
 Chinese have full UI coverage, and other languages use documented English fallback
 for code-built panels.
 
@@ -95,8 +99,8 @@ phuong.nguyenxnk@gmail.com · WhatsApp/Telegram: 0968677889
 - Every About tab has a larger search box with match count and
   next/previous navigation, clickable full reference URLs (CIS,
   Microsoft Learn and NIST references on CIS-related pages), and
-  About is shown first when a workspace is opened, then the last
-  sub-tab is remembered for the session.
+  About is first (leftmost) in every group and never auto-opened;
+  the functional tab is the landing tab.
 - Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;

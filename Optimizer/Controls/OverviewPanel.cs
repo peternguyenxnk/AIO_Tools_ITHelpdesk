@@ -204,10 +204,23 @@ namespace Optimizer {
                 "Health score: starts at 100 and subtracts only for probed problems (shutdowns, nearly-full system drive, disk SMART/health, battery wear, driver errors, RAM pressure, high temperature, disabled TPM). Anything the hardware does not expose is listed as not counted, never guessed.",
                 "Điểm sức khỏe: bắt đầu từ 100 và chỉ trừ khi có bằng chứng đo được (tắt máy bất ngờ, ổ hệ thống gần đầy, SMART/sức khỏe ổ đĩa, chai pin, lỗi driver, RAM quá tải, nhiệt độ cao, TPM bị tắt). Phần cứng không cung cấp thông tin sẽ ghi là không tính, không đoán.");
             _scoreCard.Cursor = Cursors.Hand;
-            _scoreCard.Click += (sender, e) => MessageBox.Show(
-                L("Score starts at 100 and subtracts only for measured problems. Unavailable readings are not counted, never guessed.",
-                  "Điểm bắt đầu từ 100 và chỉ trừ khi có vấn đề đo được. Thông tin không đọc được sẽ không tính, không đoán."),
-                L("Health score", "Điểm sức khỏe"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _scoreCard.Click += (sender, e) =>
+            {
+                string body = L(
+                    "Score starts at 100 and subtracts only for measured problems. Unavailable readings are not counted, never guessed.",
+                    "Điểm bắt đầu từ 100 và chỉ trừ khi có vấn đề đo được. Thông tin không đọc được sẽ không tính, không đoán.");
+                if (_snapshot != null && _snapshot.Deductions.Count > 0)
+                {
+                    body += "\r\n\r\n" + L("Deductions:", "Khoản trừ điểm:");
+                    foreach (OverviewHealthHelper.Deduction d in _snapshot.Deductions)
+                        body += "\r\n-" + d.Points + "  " +
+                            (Vn ? d.TitleVn : d.TitleEn) + " - " +
+                            (Vn ? d.DetailVn : d.DetailEn);
+                }
+                MessageBox.Show(body,
+                    L("Health score", "Điểm sức khỏe"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
             _healthGrid = Grid();
             _healthCards = new OverviewCard[6];
             for (int i = 0; i < _healthCards.Length; i++)
@@ -1098,6 +1111,13 @@ namespace Optimizer {
                   "  ·  bắt đầu 100, chỉ trừ vấn đề đo được"),
                 lines.ToArray(), notText);
             _lastScore = s.Score;
+            _subtitleLabel.Text = L(
+                "Machine health at a glance - score, live load and what needs attention.",
+                "Sức khỏe máy trong một màn hình - điểm, tải trực tiếp và việc cần chú ý.") +
+                (s.Deductions.Count > 0
+                    ? "  ·  " + s.Deductions.Count +
+                      L(" item(s) need attention", " mục cần chú ý")
+                    : L("  ·  no probed issues", "  ·  không có vấn đề đo được"));
         }
 
 
@@ -1223,7 +1243,13 @@ namespace Optimizer {
                     (w.UndoableCount >= 0
                         ? w.UndoableCount + L(" undoable tweak change(s).",
                               " thay đổi tweak có thể hoàn tác.")
-                        : L("Undo history unknown.", "Không rõ lịch sử hoàn tác.")),
+                        : L("Undo history unknown.", "Không rõ lịch sử hoàn tác.")) +
+                    (w.RecentHas
+                        ? L(" Recent: ", " Gần đây: ") + w.RecentTitle +
+                          " · " + w.RecentLocal.ToString(
+                              "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "."
+                        : L(" No recorded activity yet.",
+                            " Chưa có hoạt động ghi nhận.")),
                     sev == 1 ? "WARN" : "PASS", sev, null);
             }
 

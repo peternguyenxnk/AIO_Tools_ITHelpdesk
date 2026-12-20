@@ -174,7 +174,7 @@ namespace Optimizer {
             };
             trayDiskActivity.Click += (s, e) =>
             {
-                tabCollection.SelectedTab = diskActivityTab;
+                SelectWorkspacePage(diskActivityTab);
                 RestoreWindow();
             };
             launcherMenu.Items.Insert(launcherMenu.Items.IndexOf(trayUnlocker) + 1, trayDiskActivity);

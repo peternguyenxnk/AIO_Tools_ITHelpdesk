@@ -96,21 +96,29 @@ Logs are written to `<exe folder>\logs\`, with `%APPDATA%\AIO_Helpdesk\logs` as 
 
 Use **Options → Troubleshooting → Open logs folder** for `app.log`, `startup-trace.log` and `crash.log`.
 
-## 🧭 25 Workspaces
+## 🧭 10 Groups
 
-The interface is organized into **25 workspaces** (24 visible by default, plus the
-Advanced workspace shown only with `/unsafe`). Related tools are grouped with subtabs
-instead of spreading every function across the sidebar.
+The sidebar shows **10 groups** in this order: Overview, Apps,
+Utilities & Files, Network, Hardware & Diagnostics, Devices & Driver,
+Security, History & Recovery, Reports and Options. Existing workspaces
+live unchanged as sub-tabs inside their group; no feature was removed.
+Advanced appears inside Security only with `/unsafe`. Every group has
+one About tab first (leftmost) that is never auto-opened; the functional
+tab is the landing tab. Option A tabs wrap to a second row with full
+labels instead of ellipsis.
 
-| Area | Workspaces |
+| Group | Sub-tabs |
 |---|---|
-| **Overview** | Overview |
-| **System & hardening** | General · Advanced (`/unsafe`) · Execution Control · CIS Benchmark · History & Recovery · Browser & Account Security |
-| **Security & audit** | YARA Scanner · Secure Erase |
-| **Network & hardware** | Network (Toolbox \| Monitor \| Hosts) · Folder Activity · Hardware (Inventory \| Diagnostics) · Devices & Drivers |
-| **Apps & maintenance** | Apps · Apps & Startup · Cleaner · File Handles · Registry · Integrator · Software & License · Playbooks |
-| **Reporting & config** | Reports, Alerts & Audit · Cloud Readiness |
-| **Utilities & tools** | Utilities · Options |
+| **Overview** | Rich health dashboard: score with deductions, identity, live load, charts, recent activity and shortcuts |
+| **Apps** | Download/Winget · Installed & Startup · Microsoft 365 · Software & License · Portable Apps (official links only) |
+| **Utilities & Files** | Cleanup · File Unlock · Secure Erase (warning strip) · PDF basic · File Compressor · Copy Queue · ISO · Hex · USB history · Screenshot · Hash · File Recovery/Search · Registry · Integrator |
+| **Network** | Toolbox · Monitor · Hosts |
+| **Hardware & Diagnostics** | Inventory · Diagnostics (incl. Useful Commands and Error Catalog) · Disk Health · Folder Activity |
+| **Devices & Driver** | Devices/drivers · Printer |
+| **Security** | General · Advanced (`/unsafe`) · Execution/App Install Control · CIS · Browser & Account · YARA · Playbooks |
+| **History & Recovery** | System & Scan History · Restore & Undo |
+| **Reports** | Reports & Dispatch · Alerts & Audit · Monitoring · Cloud Readiness |
+| **Options** | Application settings |
 
 ## 📋 Feature Table
 

@@ -10,7 +10,14 @@ approved Option A layout with no redesign, and ships EN/VI/zh-Hans
 text, an About section in its workspace's single About tab, and
 Ctrl+K deep entries.
 
-## Printer & Print Spooler — Devices & Drivers / Printer
+Navigation uses the approved 10-group sidebar: Overview, Apps,
+Utilities & Files, Network, Hardware & Diagnostics, Devices & Driver,
+Security, History & Recovery, Reports and Options. Printer lives in
+Devices & Driver, Microsoft 365 in Apps, App Install Control in
+Security (Execution Control), and Monitoring plus Cloud Readiness in
+Reports. About is first in every group and never auto-opened.
+
+## Printer & Print Spooler — Devices & Driver / Printer
 
 - WMI inventory: printers (default, status, jobs, driver, port,
   location), selected printer's queue, Print Spooler state.
@@ -38,7 +45,7 @@ Ctrl+K deep entries.
 - Mail sign-in checklist; stored passwords are never read or shown.
   Shortcuts: Credential Manager, Mail Profiles, Office Repair.
 
-## App Install Control — Execution Control / App Install
+## App Install Control — Security / Execution Control / App Install
 
 - Diagnose edition/account, UAC, MSI, Store, winget, MSIX, Windows
   Update and AppLocker policy state.
@@ -54,7 +61,7 @@ Ctrl+K deep entries.
 - A local administrator can undo all of this and install anyway;
   daily users must be standard accounts.
 
-## Central Monitoring / Grafana — Reports, Alerts & Audit / Monitoring
+## Central Monitoring / Grafana — Reports / Monitoring
 
 - Manual inventory send to your own monitoring server: hostname,
   group, logged-on user, masked IP addresses, manufacturer/model,
@@ -77,3 +84,19 @@ Ctrl+K deep entries.
   the payload. Delete Configuration removes the saved endpoint,
   Grafana URL and token. Sends time out after 30 seconds and
   report rejection/unreachable/timeout honestly.
+
+## Browser Quick Inspection — Security / Browser
+
+- Lazy sub-tab: history domains, downloads, extension count,
+  startup/search hijack checks, cookie metadata counts by host
+  (third-party-like estimate, expiry, Secure/HttpOnly/persistent).
+- Selective per-host cookie deletion: browser closed, database
+  backed up first, confirmed; the user is signed out of that host.
+- URL heuristic checker (HTTPS, shortlinks, IP hosts, punycode,
+  brand look-alikes) with local allow/block domain policy. Not a
+  reputation service; LOW is not a safety guarantee.
+- Bookmark HTML export, import preview (new/duplicate/unsafe counts)
+  and confirmed merge into Chrome/Edge with backup first.
+- Hard boundary: saved passwords are never extracted or restored;
+  cookie values and session tokens are never read, shown, exported
+  or logged. Metadata only.

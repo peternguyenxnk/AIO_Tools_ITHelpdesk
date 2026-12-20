@@ -2,6 +2,25 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Navigation now uses the approved 10-group sidebar: Overview (rich
+  health dashboard), Apps, Utilities & Files, Network, Hardware &
+  Diagnostics, Devices & Driver, Security, History & Recovery, Reports
+  and Options. Existing workspaces move unchanged into group sub-tabs
+  (Registry/Integrator into Utilities & Files, Folder Activity into
+  Hardware & Diagnostics, Cloud Readiness into Reports, and General /
+  Advanced (`/unsafe`) / Execution Control / CIS / Browser & Account /
+  YARA / Playbooks into Security); no feature was removed. About is
+  first in every group and never auto-opened, Option A tabs wrap with
+  full labels, and Ctrl+K deep links land on the grouped sub-tabs.
+- **Browser Quick Inspection** (Security / Browser, lazy sub-tab):
+  history domains, downloads, extension count, startup/search hijack
+  checks, cookie metadata counts by host (third-party-like estimate,
+  expiry, Secure/HttpOnly/persistent flags) with selective per-host
+  deletion (browser closed, backup first, confirmed), URL heuristic
+  checker with local allow/block domain policy, and bookmark
+  export/import preview with confirmed merge for Chrome/Edge. Saved
+  passwords are never extracted or restored; cookie values and
+  session tokens are never read, shown, exported or logged.
 - Removed the portable version entirely: no portable ZIP, marker file or beside-exe data mode; app data always uses ProgramData, so CI artifacts carry one standard ZIP only. Portable Apps remains an official-links-only catalog. Diagnostics command library is now named Useful Commands (Lệnh hữu ích / 实用命令), with an Overview shortcut and Ctrl+K keywords.
 
 Phase B/C feature merge, in order. Each panel is a lazy sub-tab inside
@@ -302,14 +321,15 @@ Release package: `AIO_Helpdesk_Tools_1.0.1.zip` containing
 - Every About tab has a larger search box with match count and
   next/previous navigation, clickable full reference URLs (CIS,
   Microsoft Learn and NIST references on CIS-related pages), and
-  About is shown first when a workspace is opened, then the last
-  sub-tab is remembered for the session.
+  About is first (leftmost) in every group and never auto-opened;
+  the functional tab is the landing tab and the last sub-tab is
+  remembered for the session.
 - Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;
   Ctrl+K deep links route to the grouped sub-tabs.
-- Portable Apps keeps only UniKey and 7-Zip (Windows) as offline
-  copies; every other entry links to its official page. Duplicate
+- Portable Apps is an official-links-only catalog (including UniKey
+  and 7-Zip); nothing is bundled or downloaded by the app. Duplicate
   About tabs are removed.
 - YARA Forge Core rules are bundled in the package (pinned version,
   SHA-256 verified at packaging) so scanning works offline; the

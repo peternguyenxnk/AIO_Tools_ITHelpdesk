@@ -179,6 +179,10 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="BrowserAccountPostureHelper.cs" />
+    <Compile Include="BrowserQuickInspectionHelper.cs" />
+    <Compile Include="Controls\BrowserQuickInspectionPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="BitLockerStatusHelper.cs" />
     <Compile Include="CertificateExpiryHelper.cs" />
     <Compile Include="Controls\SecureErasePanel.cs">

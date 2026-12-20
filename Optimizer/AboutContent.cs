@@ -91,9 +91,15 @@ namespace Optimizer {
             // sections of every constituent workspace, in order.
             string[] constituents = null;
             if (workspaceName == "cleanupFilesHostTab")
-                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab", "utilitiesTab", "recoveryTab" };
+                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab", "utilitiesTab", "recoveryTab", "registryFixerTab", "integratorTab" };
             else if (workspaceName == "appsHostTab")
                 constituents = new[] { "appsTab", "modernAppsTab", "softwareLicenseTab", "portableAppsTab", "microsoft365Tab" };
+            else if (workspaceName == "securityHostTab")
+                constituents = new[] { "universalTab", "advancedTab", "executionControlTab", "cisBenchmarkTab", "browserAccountTab", "yaraScannerTab", "playbooksTab" };
+            else if (workspaceName == "indiciumTab")
+                constituents = new[] { "indiciumTab", "diskActivityTab" };
+            else if (workspaceName == "applicationConfigTab")
+                constituents = new[] { "applicationConfigTab", "cloudTab" };
             if (constituents != null)
             {
                 var all = new List<AboutSection>();

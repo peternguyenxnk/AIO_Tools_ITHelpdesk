@@ -2001,6 +2001,11 @@ namespace Optimizer {
             // Secure Erase/License/Utilities/Portable tabs were
             // created), before About injection.
             SafeInit("InitSuppC", InitSuppC);
+            // Approved 10-group navigation: group remaining
+            // workspaces into Security / Utilities & Files /
+            // Hardware & Diagnostics / Reports hosts. After SuppC
+            // so every sub-tab exists; before navigation + About.
+            SafeInit("CombineTenGroups", CombineTenGroups);
             SafeInit("SetupNavigation", SetupNavigation);
             // About tab in every workspace (standing rule): appended
             // beside existing sub-tabs, or content wrapped so About
@@ -2042,7 +2047,7 @@ namespace Optimizer {
 
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Unsupported)
             {
-                tabCollection.TabPages.Remove(universalTab);
+                RemoveWorkspacePage(universalTab);
                 RemoveInstalledAppsSubTab();
             }
 
@@ -2155,7 +2160,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(integratorTab);
+                RemoveWorkspacePage(integratorTab);
             }
 
             // APPS DOWNLOADER
@@ -2215,7 +2220,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(advancedTab);
+                RemoveWorkspacePage(advancedTab);
             }
 
             Program._MainForm = this;
@@ -4040,8 +4045,8 @@ namespace Optimizer {
 
         void SelectTab(TabPage page)
         {
-            if (page != null && tabCollection.TabPages.Contains(page))
-                tabCollection.SelectedTab = page;
+            // Pages may live inside a 10-group host strip.
+            SelectWorkspacePage(page);
         }
 
         // TabPage.Text/Image setters call TabPage.UpdateParent(), which
@@ -4070,9 +4075,11 @@ namespace Optimizer {
                     page.Text = text;
                     return;
                 }
-                int index = tabCollection.TabPages.IndexOf(page);
-                if (page.Parent != tabCollection || index < 0 ||
-                    !tabCollection.Controls.Contains(page))
+                TabControl parent = page.Parent as TabControl;
+                int index = parent == null ? -1
+                    : parent.TabPages.IndexOf(page);
+                if (parent == null || index < 0 ||
+                    !parent.Controls.Contains(page))
                 {
                     AppLog.Warn("tabs", "SafeSetTabText skipped detached page " +
                         page.Name + " parent=" +
@@ -4167,23 +4174,20 @@ namespace Optimizer {
         // advancedTab is expected only in UNSAFE_MODE.
         void VerifyNavigationComplete()
         {
+            // Approved 10-group navigation: exactly ten sidebar
+            // groups (Advanced lives inside Security, /unsafe only).
             string[] expected =
             {
-                "overviewTab", "universalTab", "advancedTab",
-                "executionControlTab", "cisBenchmarkTab", "restoreUndoTab",
-                "browserAccountTab", "yaraScannerTab",
-                "pingerTab", "diskActivityTab", "indiciumTab",
-                "deviceDriverTab", "appsHostTab", "cleanupFilesHostTab",
-                "registryFixerTab", "integratorTab", "playbooksTab",
-                "applicationConfigTab", "cloudTab",
-                "optionsTab"
+                "overviewTab", "appsHostTab", "cleanupFilesHostTab",
+                "pingerTab", "indiciumTab", "deviceDriverTab",
+                "securityHostTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab"
             };
             List<string> present = new List<string>();
             foreach (TabPage page in tabCollection.TabPages) present.Add(page.Name);
             List<string> missing = new List<string>();
             foreach (string name in expected)
             {
-                if (name == "advancedTab" && !Program.UNSAFE_MODE) continue;
                 if (!present.Contains(name)) missing.Add(name);
             }
             sidebarNav.RefreshItems();
@@ -4209,42 +4213,42 @@ namespace Optimizer {
             {
                 case "overviewTab":
                     return ModuleKind.Overview;
+                case "appsHostTab":
+                case "appsTab":
+                case "modernAppsTab":
+                case "softwareLicenseTab":
+                case "portableAppsTab":
+                    return ModuleKind.Maintenance;
+                case "cleanupFilesHostTab":
+                case "cleanerTab":
+                case "fileHandlesTab":
+                case "secureEraseTab":
+                case "registryFixerTab":
+                case "integratorTab":
+                case "utilitiesTab":
+                    return ModuleKind.Utilities;
+                case "pingerTab":
+                case "indiciumTab":
+                case "diskActivityTab":
+                case "deviceDriverTab":
+                    return ModuleKind.Monitoring;
+                case "securityHostTab":
                 case "universalTab":
                 case "advancedTab":
                 case "executionControlTab":
                 case "cisBenchmarkTab":
-                case "restoreUndoTab":
                 case "browserAccountTab":
-                    return ModuleKind.Hardening;
                 case "yaraScannerTab":
-                case "secureEraseTab":
-                    return ModuleKind.Security;
-                case "pingerTab":
-                case "diskActivityTab":
-                case "indiciumTab":
-                case "deviceDriverTab":
-                    return ModuleKind.Monitoring;
-                case "appsHostTab":
-                case "cleanupFilesHostTab":
-                case "appsTab":
-                case "modernAppsTab":
-                case "cleanerTab":
-                case "fileHandlesTab":
-                case "registryFixerTab":
-                case "integratorTab":
-                case "softwareLicenseTab":
                 case "playbooksTab":
-                    return ModuleKind.Maintenance;
+                    return ModuleKind.Security;
+                case "restoreUndoTab":
+                    return ModuleKind.Hardening;
                 case "applicationConfigTab":
                 case "cloudTab":
                     return ModuleKind.Reporting;
-                case "utilitiesTab":
-                case "portableAppsTab":
                 case "optionsTab":
                     return ModuleKind.Utilities;
                 default:
-                    // Unknown/future page: last group, never an
-                    // orphan header inside another group.
                     return ModuleKind.Utilities;
             }
         }
@@ -4257,26 +4261,11 @@ namespace Optimizer {
         {
             string[] order =
             {
-                "overviewTab",
-                "universalTab", "advancedTab", "executionControlTab",
-                "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
-                "yaraScannerTab",
-                "pingerTab", "diskActivityTab",
-                "indiciumTab", "deviceDriverTab",
-                // APPS (Download/Winget, Installed/Startup, License,
-                // Portable link catalog) and UTILITIES & FILES
-                // (Cleanup, File Unlock, Secure Erase, utility
-                // tools, File Recovery, File Search) are grouped
-                // hosts; their constituent pages are sub-tabs.
-                "appsHostTab", "cleanupFilesHostTab",
-                "registryFixerTab", "integratorTab",
-                "playbooksTab",
-                // REPORTING & CONFIG: merged Reports, Alerts &
-                // Audit host (applicationConfigTab) + Cloud.
-                "applicationConfigTab", "cloudTab",
-                // Options last (utility tools live in Cleanup &
-                // Files now, so no separate Utilities entry).
-                "optionsTab"
+                // Approved 10 groups, sample order.
+                "overviewTab", "appsHostTab", "cleanupFilesHostTab",
+                "pingerTab", "indiciumTab", "deviceDriverTab",
+                "securityHostTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab"
             };
             List<TabPage> current = new List<TabPage>();
             foreach (TabPage page in tabCollection.TabPages) current.Add(page);
@@ -4366,6 +4355,7 @@ namespace Optimizer {
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
                 case "cleanupFilesHostTab": return "cleanup files utilities tools secure erase recovery recycle bin pdf compressor copy queue iso hex usb don dep tep tien ich cong cu xoa an toan khoi phuc thung rac 工具 清理 文件";
                 case "appsHostTab": return "apps winget installed startup software license portable official links microsoft 365 office outlook teams ung dung ban quyen danh muc link 应用";
+                case "securityHostTab": return "security general advanced execution control cis browser account yara playbooks hardening bao mat chung nang cao kiem soat thuc thi trinh duyet tai khoan huong dan 安全 通用 高级";
                 default: return string.Empty;
             }
         }
@@ -4400,7 +4390,7 @@ namespace Optimizer {
             if (modernAppsTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Export Installed Software List"),
-                    Detail = I18n.T("Apps & Startup"),
+                    Detail = NavL3("Apps / Installed & Startup", "Ứng dụng / Đã cài & Khởi động", "应用 / 已安装与启动"),
                     Keywords = "installed software export csv html xml excel group note xuat danh sach phan mem nhom ghi chu",
                     Go = () =>
                     {
@@ -4412,7 +4402,7 @@ namespace Optimizer {
             if (deviceDriverTab != null && tabCollection.TabPages.Contains(deviceDriverTab))
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Driver Backup & Restore"),
-                    Detail = I18n.T("Devices & Drivers"),
+                    Detail = NavL3("Devices & Driver", "Thiết bị & Driver", "设备与驱动"),
                     Keywords = "driver backup restore export pnputil inf sao luu khoi phuc driver",
                     Go = () =>
                     {
@@ -4427,7 +4417,7 @@ namespace Optimizer {
             if (softwareLicenseTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Windows activation"),
-                    Detail = I18n.T("Software & License"),
+                    Detail = NavL3("Apps / License", "Ứng dụng / Giấy phép", "应用 / 许可证"),
                     Keywords = "windows activation license channel edition kms mak oem retail kich hoat ban quyen",
                     Go = () => SelectWorkspacePage(softwareLicenseTab)
                 });
@@ -4533,6 +4523,11 @@ namespace Optimizer {
                     "certificate expiry ssl tls chung chi het han",
                     () => { SelectWorkspacePage(browserAccountTab);
                             _browserAccountPanel.SelectSecuritySubTab(true); });
+                add("Browser Quick Inspection", "Kiểm tra nhanh trình duyệt", "浏览器快速检查",
+                    NavL3("Security / Browser", "Bảo mật / Trình duyệt", "安全 / 浏览器"),
+                    "browser quick inspection history domains downloads cookies startup search hijack bookmark url kiem tra nhanh trinh duyet lich su tai xuong chiem trang khoi dong",
+                    () => { SelectWorkspacePage(browserAccountTab);
+                            _browserAccountPanel.SelectQuickInspectionTab(); });
                 add("BitLocker", "BitLocker", "BitLocker",
                     NavL3("Browser & Account Security", "Bảo mật trình duyệt & tài khoản", "浏览器与账户安全"),
                     "bitlocker encryption recovery key ma hoa o dia",
@@ -4568,23 +4563,66 @@ namespace Optimizer {
             }
             if (_diskHealthSubTab != null)
                 add("Disk Health", "Sức khỏe ổ cứng", "磁盘健康",
-                    NavL3("Hardware", "Phần cứng", "硬件"),
+                    NavL3("Hardware & Diagnostics", "Phần cứng & Chẩn đoán", "硬件与诊断"),
                     "disk health smart ssd hdd wear suc khoe o cung",
                     () => SelectWorkspacePage(_diskHealthSubTab));
             add("Quick Report", "Báo cáo nhanh", "快速报告",
-                NavL3("Reports, Alerts & Audit", "Báo cáo, Cảnh báo & Kiểm toán", "报告、警报与审计"),
+                NavL3("Reports", "Báo cáo", "报告"),
                 "quick report export bao cao nhanh xuat",
                 () => ShowReportsDispatchSubTab());
             add("CMDB Export (CSV/JSON)", "Xuất CMDB (CSV/JSON)", "CMDB 导出 (CSV/JSON)",
-                NavL3("Reports, Alerts & Audit", "Báo cáo, Cảnh báo & Kiểm toán", "报告、警报与审计"),
+                NavL3("Reports", "Báo cáo", "报告"),
                 "cmdb export csv json asset inventory xuat kiem ke tai san",
                 () => ShowReportsDispatchSubTab());
             add("Diagnostic Bundle / Snapshots", "Gói chẩn đoán / Ảnh chụp", "诊断包 / 快照",
-                NavL3("Reports, Alerts & Audit", "Báo cáo, Cảnh báo & Kiểm toán", "报告、警报与审计"),
+                NavL3("Reports", "Báo cáo", "报告"),
                 "diagnostic bundle snapshot support package goi chan doan anh chup",
                 () => { ShowAlertsAuditSubTab();
                         if (_alertsAuditPanel != null)
                             _alertsAuditPanel.SelectDiagnosticsSnapshots(); });
+            string security = NavL3("Security", "Bảo mật", "安全");
+            if (universalTab != null)
+                add("General Tweaks", "Tinh chỉnh chung", "通用调整", security,
+                    "general tweaks privacy performance tinh chinh chung cai dat",
+                    () => SelectWorkspacePage(universalTab));
+            if (advancedTab != null && Program.UNSAFE_MODE)
+                add("Advanced Tweaks", "Tinh chỉnh nâng cao", "高级调整", security,
+                    "advanced server policy nang cao may chu",
+                    () => SelectWorkspacePage(advancedTab));
+            if (executionControlTab != null)
+                add("Execution Control", "Kiểm soát thực thi", "执行控制", security,
+                    "execution control block script lolbin app install kiem soat thuc thi",
+                    () => SelectWorkspacePage(executionControlTab));
+            if (cisBenchmarkTab != null)
+                add("CIS Benchmark", "CIS Benchmark", "CIS 基准", security,
+                    "cis benchmark hardening score chuan bao mat",
+                    () => SelectWorkspacePage(cisBenchmarkTab));
+            if (yaraScannerTab != null)
+                add("YARA Scanner", "Quét YARA", "YARA 扫描", security,
+                    "yara malware virus scan quet virus ma doc",
+                    () => SelectWorkspacePage(yaraScannerTab));
+            if (playbooksTab != null)
+                add("Playbooks", "Hướng dẫn xử lý", "操作手册", security,
+                    "playbooks guide incident huong dan xu ly su co",
+                    () => SelectWorkspacePage(playbooksTab));
+            if (registryFixerTab != null)
+                add("Registry Fixer", "Sửa Registry", "注册表修复", cleanup,
+                    "registry fix repair sua registry",
+                    () => SelectWorkspacePage(registryFixerTab));
+            if (integratorTab != null)
+                add("Integrator", "Tích hợp Explorer", "资源管理器集成", cleanup,
+                    "integrator context menu take ownership menu chuot phai",
+                    () => SelectWorkspacePage(integratorTab));
+            if (diskActivityTab != null)
+                add("Folder Activity", "Hoạt động thư mục", "文件夹活动",
+                    NavL3("Hardware & Diagnostics", "Phần cứng & Chẩn đoán", "硬件与诊断"),
+                    "folder disk activity usage thu muc o dia dung luong",
+                    () => SelectWorkspacePage(diskActivityTab));
+            if (cloudTab != null)
+                add("Cloud Readiness", "Sẵn sàng đám mây", "云就绪",
+                    NavL3("Reports", "Báo cáo", "报告"),
+                    "cloud readiness dam may",
+                    () => SelectWorkspacePage(cloudTab));
             if (optionsTab != null)
                 add("Export / Import Settings", "Xuất / nhập cài đặt", "导出 / 导入设置",
                     NavL3("Options", "Tùy chọn", "选项"),
@@ -4598,6 +4636,7 @@ namespace Optimizer {
             // launch (owner: restore the menu as before). This does
             // not change sidebar/tab order in any way.
             sidebarNav.Visible = true;
+            sidebarNav.ShowGroupHeaders = false;
             sidebarNav.Collapsed = false;
             sidebarNav.Width = Draw.SI(240);
             sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Home);
@@ -4640,6 +4679,7 @@ namespace Optimizer {
             // fallbacks if grouping ever fails).
             sidebarNav.SetGlyph(_cleanupFilesHostTab, SidebarNav.Glyph.Broom);
             sidebarNav.SetGlyph(_appsHostTab, SidebarNav.Glyph.Apps);
+            sidebarNav.SetGlyph(_securityHostTab, SidebarNav.Glyph.Eye);
 
             // Feature-family accents (Palette.ModuleColor) + logical navigation order:
             // Overview -> Hardening -> Security -> Monitoring -> Maintenance -> Reporting -> Utilities (Options last).
@@ -4863,7 +4903,10 @@ namespace Optimizer {
             lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
             if (_generalFilterBox != null)
             {
-                bool showFilter = selected == universalTab;
+                bool showFilter = selected == universalTab ||
+                    (selected == _securityHostTab &&
+                     InnerTabsOf(_securityHostTab) != null &&
+                     InnerTabsOf(_securityHostTab).SelectedTab == universalTab);
                 _generalFilterBox.Visible = showFilter;
                 if (showFilter)
                 {
@@ -7124,7 +7167,7 @@ namespace Optimizer {
 
         private void executionControlItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = executionControlTab;
+            SelectWorkspacePage(executionControlTab);
             RestoreWindow();
         }
 
@@ -7250,7 +7293,7 @@ namespace Optimizer {
 
         private void trayRegistry_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = registryFixerTab;
+            SelectWorkspacePage(registryFixerTab);
             RestoreWindow();
         }
 

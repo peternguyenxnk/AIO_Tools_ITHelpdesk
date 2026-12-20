@@ -18,9 +18,15 @@ namespace Optimizer {
     ///    recovery key values only via explicit confirmed masked dialog.
     ///  5 Certificates — read-only certificate expiry inventory for the
     ///    CurrentUser/LocalMachine stores; private keys never accessed.
+    ///  6 Quick Inspection — lazy history domains/downloads/startup-search
+    ///    hijack checks, cookie metadata counts and selective deletion,
+    ///    URL heuristics with local allow/block policy, bookmark
+    ///    export/import preview. Saved passwords are never extracted or
+    ///    restored; cookie values/session tokens are never read.
     /// UI only: collection/parsing lives in BrowserAccountPostureHelper,
     /// BitLockerStatusHelper and CertificateExpiryHelper.
-    /// Profiles are never modified; cookies/passwords/history are never read.
+    /// Quick Inspection copies databases read-only; its only writes are
+    /// confirmed, backup-first cookie deletion and bookmark merge.
     /// </summary>
     public sealed class BrowserAccountSecurityPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
@@ -88,8 +94,9 @@ namespace Optimizer {
 
             TabPage bitLockerPage = _bitLockerPage = BuildBitLockerTab();
             TabPage certPage = _certPage = BuildCertificatesTab();
+            TabPage quickPage = _quickPage = BuildQuickInspectionTab();
             _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab(),
-                bitLockerPage, certPage);
+                bitLockerPage, certPage, quickPage);
             _tabs.SelectedIndexChanged += (s, e) =>
             {
                 // Page references, not indices: the workspace About
@@ -108,6 +115,17 @@ namespace Optimizer {
                 {
                     _certLoadedOnce = true;
                     RefreshCertificates();
+                }
+                // Quick Inspection is constructed lazily on first
+                // open; profile databases are only copied then.
+                if (_tabs.SelectedTab == quickPage && !_quickLoadedOnce)
+                {
+                    _quickLoadedOnce = true;
+                    quickPage.Controls.Clear();
+                    BrowserQuickInspectionPanel panel =
+                        new BrowserQuickInspectionPanel();
+                    panel.Dock = DockStyle.Fill;
+                    quickPage.Controls.Add(panel);
                 }
             };
             root.Controls.Add(_tabs, 0, 1);
@@ -147,11 +165,34 @@ namespace Optimizer {
         // (page references, About injection shifts indices).
         TabPage _bitLockerPage;
         TabPage _certPage;
+        TabPage _quickPage;
+        bool _quickLoadedOnce;
+        internal void SelectQuickInspectionTab()
+        {
+            if (_tabs != null && _quickPage != null &&
+                _tabs.TabPages.Contains(_quickPage))
+                _tabs.SelectedTab = _quickPage;
+        }
         internal void SelectSecuritySubTab(bool certificates)
         {
             TabPage page = certificates ? _certPage : _bitLockerPage;
             if (_tabs != null && page != null && _tabs.TabPages.Contains(page))
                 _tabs.SelectedTab = page;
+        }
+
+        TabPage BuildQuickInspectionTab()
+        {
+            TabPage page = new TabPage(AboutContent.Pick(
+                "6 · Quick Inspection", "6 · Kiểm tra nhanh",
+                "6 · 快速检查"));
+            Label placeholder = new Label {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Text = AboutContent.Pick("Loading...",
+                    "Đang tải...", "正在加载...")
+            };
+            page.Controls.Add(placeholder);
+            return page;
         }
 
         TabPage BuildBrowsersTab()
@@ -164,7 +205,7 @@ namespace Optimizer {
                 "never read. LOW = nothing broad observed, REVIEW = check it, HIGH-ATTENTION = broad access " +
                 "plus sensitive permissions. Many legitimate tools (ad blockers, password managers) score REVIEW.",
                 "Extension Chrome/Edge được đọc từ manifest.json trong thư mục Extensions của từng profile; Firefox từ " +
-                "extensions.json. Không thay đổi gì và không bao giờ đọc cookie, mật khẩu, lịch sử. LOW = không thấy quyền " +
+                "extensions.json. Không bao giờ trích xuất mật khẩu đã lưu; không bao giờ đọc giá trị cookie. LOW = không thấy quyền " +
                 "rộng, REVIEW = cần kiểm tra, HIGH-ATTENTION = truy cập rộng kèm quyền nhạy cảm. Nhiều công cụ hợp lệ " +
                 "(chặn quảng cáo, quản lý mật khẩu) cũng bị REVIEW.")), 0, 0);
 

@@ -828,7 +828,7 @@ Thứ tự thực tế khi hỏng: hoàn tác thay đổi đã ghi cuối; nếu
             };
             map["browserAccountTab"] = new[] {
                 S("About Browser & Account Security", "Giới thiệu Bảo mật Trình duyệt & Tài khoản", "关于浏览器与帐户安全",
-@"This workspace is a read-only posture check in four tabs: Browsers & Extensions, Accounts & Sign-in, Guidance, and BitLocker. It audits and explains; it does not modify browser profiles, and it never reads cookies, passwords or history. Badges are review prompts, not accusations and never malware verdicts.
+@"This workspace is a posture check in six tabs: Browsers & Extensions, Accounts & Sign-in, Guidance, BitLocker, Certificates and Quick Inspection. Saved passwords are never extracted or restored, and cookie values/session tokens are never read; Quick Inspection uses cookie metadata counts only. Badges are review prompts, not accusations and never malware verdicts.
 
 Why browsers and accounts together: most account takeovers today do not break encryption; they steal a session cookie, trick a user with a malicious extension, reuse a leaked password, or bypass a missing second factor. The browser is where work happens, and the account is the key to it, so a helpdesk checks both.
 
@@ -838,7 +838,7 @@ How to use it:
 • Anything the app cannot verify locally is labelled not verifiable, never guessed. Cloud MFA status is the main example.
 
 This supports ISO/IEC 27001:2022 Annex A 5.15/5.17 (access control and authentication information), 8.7 (malware), 8.9 (configuration) and 8.13/8.24 where BitLocker recovery keys are concerned.",
-@"Khu vực này là kiểm tra tư thế chỉ đọc trong bốn tab: Trình duyệt & Extension, Tài khoản & Đăng nhập, Hướng dẫn, và BitLocker. Nó kiểm toán và giải thích; nó không sửa profile trình duyệt, và không bao giờ đọc cookie, mật khẩu hay lịch sử. Huy hiệu là nhắc xem xét, không phải cáo buộc và không bao giờ là phán quyết mã độc.
+@"Khu vực này là kiểm tra tư thế trong sáu tab: Trình duyệt & Extension, Tài khoản & Đăng nhập, Hướng dẫn, BitLocker, Chứng chỉ và Kiểm tra nhanh. Không bao giờ trích xuất hay khôi phục mật khẩu đã lưu, và không bao giờ đọc giá trị cookie/token phiên; Kiểm tra nhanh chỉ dùng đếm metadata cookie. Huy hiệu là nhắc xem xét, không phải cáo buộc và không bao giờ là phán quyết mã độc.
 
 Vì sao trình duyệt và tài khoản cùng nhau: hầu hết chiếm tài khoản ngày nay không phá mã hóa; chúng trộm cookie phiên, lừa người dùng bằng extension độc, dùng lại mật khẩu rò rỉ, hoặc vượt qua yếu tố thứ hai còn thiếu. Trình duyệt là nơi công việc diễn ra, và tài khoản là chìa khóa, nên helpdesk kiểm tra cả hai.
 
@@ -848,7 +848,7 @@ Cách dùng:
 • Mọi thứ ứng dụng không xác minh cục bộ được ghi không xác minh được, không bao giờ đoán. Trạng thái MFA đám mây là ví dụ chính.
 
 Việc này hỗ trợ ISO/IEC 27001:2022 Phụ lục A 5.15/5.17 (kiểm soát truy cập và thông tin xác thực), 8.7 (mã độc), 8.9 (cấu hình) và 8.13/8.24 nơi liên quan recovery key BitLocker.",
-@"此工作区是四个选项卡的只读态势检查：浏览器与扩展、帐户与登录、指导和 BitLocker。它审计和解释；不修改浏览器配置文件，永不读取 cookie、密码或历史。徽章是审查提示，不是控诉，也永不是恶意软件判定。
+@"此工作区是六个选项卡的态势检查：浏览器与扩展、帐户与登录、指导、BitLocker、证书和快速检查。永不提取或恢复已保存密码，永不读取 cookie 值/会话令牌；快速检查仅使用 cookie 元数据计数。徽章是审查提示，不是控诉，也永不是恶意软件判定。
 
 为何浏览器和帐户在一起：今天大多数帐户接管不破解加密；它们窃取会话 cookie、用恶意扩展欺骗用户、重用泄露密码，或绕过缺失的第二因素。浏览器是工作发生的地方，帐户是其钥匙，因此服务台两者都查。
 
@@ -967,6 +967,40 @@ Sao lưu recovery password từng ổ riêng khỏi máy: tài khoản Microsoft
 • “查看恢复密钥”仅在明确确认和管理员权限后显示所选卷的恢复密码，在 30 秒后自清除并关闭的遮罩对话框中。应用永不复制或记录它。任何看到或复制该密钥的人都能解锁卷，因此确保无人观看或共享屏幕，永不将密钥放入工单、邮件或聊天。
 
 将每卷恢复密码与电脑分开备份：Microsoft 帐户、工作电脑的 Active Directory 或 Entra ID 托管，或打印/USB 分开存放。重新密钥或主板/TPM 更换后重新检查。退役或转让电脑：见安全擦除 Purge/Destroy，因为移除密钥保护器仅当密钥的每个副本都被销毁时才是加密擦除。"),
+                S("6 · Browser Quick Inspection", "6 · Kiểm tra nhanh trình duyệt", "6 · 浏览器快速检查",
+@"Quick Inspection is lazy: it is built and reads profile data only when opened. Databases are copied to a temp folder and the copies are opened read-only, so a running browser is not locked and the live profile is not modified by inspection.
+
+What it shows: history URL/visit counts and top domains (full history URLs stay out of the list), recent downloads with source domain, extension count, startup pages/homepage and default search provider, and cookie metadata by host: counts, Secure/HttpOnly/persistent flags, expired count, latest expiry, and a third-party-like estimate (cookie domain never seen in history domains; a heuristic, not proof of tracking).
+
+Hijack checks flag startup/search URLs that are plain HTTP, IP hosts, shortlinks, punycode or brand look-alikes, and unusual search providers. Confirm with the user before changing anything; many legitimate company portals and search tools look unusual.
+
+URL checker: paste a URL for heuristic scoring (HTTPS, shortlink, IP host, @ trick, many subdomains, high-abuse TLD, brand-in-wrong-domain, long URL, odd port) plus your local allow/block domain policy. It is not a reputation service and LOW is not a safety guarantee.
+
+Writes, both confirmed and backup-first with the browser closed: delete cookies for one selected host (you are signed out of that host), and merge previewed bookmarks into Chrome/Edge. Bookmark export writes standard HTML; import preview counts new/duplicate/unsafe items before anything changes.
+
+Hard boundary: saved passwords are never extracted, restored, listed or queried. Cookie values and session tokens are never selected, displayed, exported or logged; only host/expiry/flag metadata is counted. This follows ISO/IEC 27001:2022 Annex A 5.17/8.5 (authentication information), 8.7 (malware) and 8.9 (configuration).",
+@"Kiểm tra nhanh là lazy: chỉ dựng và đọc dữ liệu profile khi mở. Cơ sở dữ liệu được sao chép sang thư mục tạm và bản sao mở chỉ đọc, nên trình duyệt đang chạy không bị khóa và profile thật không bị sửa khi kiểm tra.
+
+Nó hiện: số URL/lượt thăm lịch sử và tên miền hàng đầu (URL lịch sử đầy đủ không vào danh sách), tải xuống gần đây kèm tên miền nguồn, số extension, trang khởi động/trang chủ và nhà cung cấp tìm kiếm mặc định, và metadata cookie theo host: số lượng, cờ Secure/HttpOnly/bền, số hết hạn, hạn muộn nhất, và ước lượng giống bên thứ ba (tên miền cookie chưa từng thấy trong tên miền lịch sử; heuristic, không phải bằng chứng theo dõi).
+
+Kiểm tra chiếm trang gắn cờ URL khởi động/tìm kiếm là HTTP thường, host IP, link rút gọn, punycode hoặc giả mạo thương hiệu, và nhà cung cấp tìm kiếm lạ. Xác nhận với người dùng trước khi thay đổi; nhiều cổng công ty và công cụ tìm kiếm hợp lệ trông lạ.
+
+Kiểm tra URL: dán URL để chấm heuristic (HTTPS, link rút gọn, host IP, mẹo @, nhiều subdomain, TLD lạm dụng cao, thương hiệu trong tên miền sai, URL dài, cổng lạ) cộng chính sách cho phép/chặn tên miền cục bộ. Nó không phải dịch vụ uy tín và LOW không đảm bảo an toàn.
+
+Ghi, cả hai đều xác nhận và sao lưu trước khi đóng trình duyệt: xóa cookie của một host đã chọn (bạn bị đăng xuất khỏi host đó), và gộp bookmark đã xem trước vào Chrome/Edge. Xuất bookmark ghi HTML chuẩn; xem trước nhập đếm mục mới/trùng/không an toàn trước khi thay đổi.
+
+Ranh giới cứng: mật khẩu đã lưu không bao giờ bị trích xuất, khôi phục, liệt kê hay truy vấn. Giá trị cookie và token phiên không bao giờ bị chọn, hiện, xuất hay ghi log; chỉ metadata host/hạn/cờ được đếm. Điều này theo ISO/IEC 27001:2022 Phụ lục A 5.17/8.5 (thông tin xác thực), 8.7 (mã độc) và 8.9 (cấu hình).",
+@"快速检查是懒加载：仅在打开时构建并读取配置文件数据。数据库复制到临时文件夹，副本只读打开，因此运行中的浏览器不被锁定，检查不修改真实配置文件。
+
+它显示：历史 URL/访问计数和热门域名（完整历史 URL 不进入列表）、带来源域名的最近下载、扩展数量、启动页/主页和默认搜索引擎，以及按主机的 cookie 元数据：计数、Secure/HttpOnly/持久标志、过期计数、最晚过期，以及疑似第三方估计（cookie 域名从未出现在历史域名中；启发式，不是跟踪证明）。
+
+劫持检查标记纯 HTTP、IP 主机、短链接、punycode 或品牌仿冒的启动/搜索 URL，以及异常搜索引擎。更改前与用户确认；许多合法公司门户和搜索工具看起来异常。
+
+URL 检查器：粘贴 URL 进行启发式评分（HTTPS、短链接、IP 主机、@ 技巧、许多子域名、高滥用 TLD、错误域名中的品牌、长 URL、异常端口）加你的本地允许/阻止域名策略。它不是信誉服务，LOW 不是安全保证。
+
+写入，两者都需确认、关闭浏览器并先备份：删除一个所选主机的 cookie（你将退出该主机），以及将已预览书签合并到 Chrome/Edge。书签导出写入标准 HTML；导入预览在更改前计数新增/重复/不安全项。
+
+硬边界：已保存密码永不被提取、恢复、列出或查询。Cookie 值和会话令牌永不被选择、显示、导出或记录；仅计数主机/过期/标志元数据。这遵循 ISO/IEC 27001:2022 附录 A 5.17/8.5（身份验证信息）、8.7（恶意软件）和 8.9（配置）。"),
                 S("Theory: credential stores, sessions and disk encryption", "Lý thuyết: kho thông tin xác thực, phiên và mã hóa đĩa", "理论：凭据存储、会话与磁盘加密",
 @"Browsers store passwords, cookies and session tokens in profile databases, protected by the operating system user account and, on Windows, DPAPI (Data Protection API) encryption tied to that user. That protection stops another user or a copied profile folder being read casually; it does not stop malware or a malicious extension running as the signed-in user, which is why extension hygiene and not running unknown programs matter more than the store's encryption.
 

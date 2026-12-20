@@ -156,6 +156,7 @@ namespace Optimizer {
         TabPage _cleanupFilesHostTab;
         TabPage _recoveryTab;
         TabPage _appsHostTab;
+        TabPage _securityHostTab;
         Label _secureEraseWarning;
 
         static string NavL3(string en, string vi, string zh)
@@ -177,13 +178,11 @@ namespace Optimizer {
 
         TabControl MainTabControl()
         {
-            TabPage[] known = { softwareLicenseTab, portableAppsTab, utilitiesTab };
-            foreach (TabPage page in known)
-            {
-                TabControl tabs = page == null ? null : page.Parent as TabControl;
-                if (tabs != null) return tabs;
-            }
-            return null;
+            // Always the sidebar strip. Known constituent pages move
+            // into inner strips during grouping, so deriving the main
+            // strip from their Parent would return an inner strip on
+            // the second grouping pass (10-group navigation).
+            return tabCollection;
         }
 
         static TabPage FindMainPage(TabControl main, string[] names,
@@ -275,6 +274,119 @@ namespace Optimizer {
                 !apps.Contains(_microsoft365Tab)) apps.Add(_microsoft365Tab);
             _appsHostTab = CombineGroup(main, "appsHostTab",
                 NavL3("Apps", "Ứng dụng", "应用"), apps, null);
+        }
+
+
+        // ---- Approved 10-group navigation (HTML sample, Option A) ----
+        // Sidebar shows exactly ten groups: Overview | Apps |
+        // Utilities & Files | Network | Hardware & Diagnostics |
+        // Devices & Driver | Security | History & Recovery |
+        // Reports | Options. Existing workspace pages move unchanged
+        // into group hosts / inner strips; no feature is removed.
+        // Runs after SuppC (all sub-tabs exist), before
+        // SetupNavigation and About injection.
+        static TabControl InnerTabsOf(TabPage host)
+        {
+            if (host == null) return null;
+            foreach (Control child in host.Controls)
+            {
+                TabControl tabs = child as TabControl;
+                if (tabs != null && tabs.TabPages.Count > 0) return tabs;
+            }
+            return null;
+        }
+
+        void MovePageToGroup(TabPage host, TabPage page, string deepLink)
+        {
+            TabControl inner = InnerTabsOf(host);
+            if (inner == null || page == null || inner.TabPages.Contains(page))
+                return;
+            TabPage was = inner.SelectedTab;
+            inner.TabPages.Add(page);
+            if (was != null && inner.TabPages.Contains(was))
+                inner.SelectedTab = was;
+            TabPage captured = page;
+            Action go = () => SelectWorkspacePage(captured);
+            CommandPaletteForm.RegisterDeepLink(captured.Name, go);
+            if (!string.IsNullOrEmpty(deepLink))
+                CommandPaletteForm.RegisterDeepLink(deepLink, go);
+        }
+
+        void CombineTenGroups()
+        {
+            if (_securityHostTab != null) return;
+            TabControl main = MainTabControl();
+            if (main == null) main = tabCollection;
+
+            // Utilities & Files also owns Registry + Integrator.
+            MovePageToGroup(_cleanupFilesHostTab, registryFixerTab, "registry");
+            MovePageToGroup(_cleanupFilesHostTab, integratorTab, "integrator");
+
+            // Hardware & Diagnostics also owns Folder Activity.
+            if (_hardwareTabs != null && diskActivityTab != null &&
+                !_hardwareTabs.TabPages.Contains(diskActivityTab))
+            {
+                TabPage was = _hardwareTabs.SelectedTab;
+                _hardwareTabs.TabPages.Add(diskActivityTab);
+                if (was != null) _hardwareTabs.SelectedTab = was;
+                CommandPaletteForm.RegisterDeepLink("diskActivityTab",
+                    () => SelectWorkspacePage(diskActivityTab));
+                CommandPaletteForm.RegisterDeepLink("folder activity",
+                    () => SelectWorkspacePage(diskActivityTab));
+            }
+
+            // Reports also owns Cloud Readiness (Monitoring already
+            // lives in the same inner strip).
+            MovePageToGroup(applicationConfigTab, cloudTab, "cloud readiness");
+
+            // Security host: General tweaks, Advanced (/unsafe only,
+            // present only then), Execution/App Install Control, CIS,
+            // Browser & Account, YARA, Playbooks.
+            List<TabPage> security = new List<TabPage>();
+            TabPage[] securityPages =
+            {
+                universalTab, advancedTab, executionControlTab,
+                cisBenchmarkTab, browserAccountTab, yaraScannerTab,
+                playbooksTab
+            };
+            foreach (TabPage page in securityPages)
+                if (page != null && page.Parent == main &&
+                    !security.Contains(page))
+                    security.Add(page);
+            _securityHostTab = CombineGroup(main, "securityHostTab",
+                NavL3("Security", "Bảo mật", "安全"), security, null);
+
+            TabControl securityInner = InnerTabsOf(_securityHostTab);
+            if (securityInner != null)
+                securityInner.SelectedIndexChanged += (s2, e2) =>
+                    UpdatePageTitle();
+            RefreshTenGroupTitles();
+            AppLog.Info("tabs", "10-group navigation combined; mainTabs=" +
+                tabCollection.TabPages.Count);
+        }
+
+        void RefreshTenGroupTitles()
+        {
+            if (_securityHostTab != null)
+                SafeSetTabText(_securityHostTab,
+                    NavL3("Security", "Bảo mật", "安全"));
+            if (indiciumTab != null)
+                SafeSetTabText(indiciumTab, NavL3(
+                    "Hardware & Diagnostics", "Phần cứng & Chẩn đoán",
+                    "硬件与诊断"));
+            if (pingerTab != null)
+                SafeSetTabText(pingerTab,
+                    NavL3("Network", "Mạng", "网络"));
+            if (deviceDriverTab != null)
+                SafeSetTabText(deviceDriverTab, NavL3(
+                    "Devices & Driver", "Thiết bị & Driver", "设备与驱动"));
+            if (restoreUndoTab != null)
+                SafeSetTabText(restoreUndoTab, NavL3(
+                    "History & Recovery", "Lịch sử & Khôi phục",
+                    "历史与恢复"));
+            if (applicationConfigTab != null)
+                SafeSetTabText(applicationConfigTab,
+                    NavL3("Reports", "Báo cáo", "报告"));
         }
 
         TabPage CombineGroup(TabControl main, string hostName, string hostText,
@@ -637,7 +749,7 @@ namespace Optimizer {
                 entries.Add(new CommandPaletteEntry {
                     Title = NavL3("Printer & Print Spooler",
                         "Máy in & Print Spooler", "打印机与打印后台处理程序"),
-                    Detail = NavL3("Devices & Drivers / Printer",
+                    Detail = NavL3("Devices & Driver / Printer",
                         "Thiết bị & Driver / Máy in", "设备与驱动 / 打印机"),
                     Keywords = "printer spooler print queue default test page cancel jobs network may in hang doi in mac dinh trang test huy job 打印机 打印队列",
                     Go = () => ShowPrinterSubTab()
@@ -645,7 +757,7 @@ namespace Optimizer {
                 entries.Add(new CommandPaletteEntry {
                     Title = NavL3("Restart Print Spooler",
                         "Khởi động lại Print Spooler", "重启打印后台处理程序"),
-                    Detail = NavL3("Devices & Drivers / Printer",
+                    Detail = NavL3("Devices & Driver / Printer",
                         "Thiết bị & Driver / Máy in", "设备与驱动 / 打印机"),
                     Keywords = "restart spooler stuck queue may in ket khoi dong lai spooler",
                     Go = () => ShowPrinterSubTab()
@@ -692,9 +804,9 @@ namespace Optimizer {
                 entries.Add(new CommandPaletteEntry {
                     Title = NavL3("App Install Control",
                         "Kiểm soát cài ứng dụng", "应用安装控制"),
-                    Detail = NavL3("Execution Control / App Install",
-                        "Kiểm soát thực thi / Cài đặt",
-                        "执行控制 / 应用安装"),
+                    Detail = NavL3("Security / App Install",
+                        "Bảo mật / Kiểm soát cài đặt",
+                        "安全 / 应用安装控制"),
                     Keywords = "app install control block msi store winget msix appx applocker policy chan cai dat ung dung",
                     Go = () => ShowAppInstallSubTab()
                 });
@@ -702,9 +814,9 @@ namespace Optimizer {
                     Title = NavL3("Export AppLocker Audit Policy",
                         "Xuất policy AppLocker Audit",
                         "导出 AppLocker 审核策略"),
-                    Detail = NavL3("Execution Control / App Install",
-                        "Kiểm soát thực thi / Cài đặt",
-                        "执行控制 / 应用安装"),
+                    Detail = NavL3("Security / App Install",
+                        "Bảo mật / Kiểm soát cài đặt",
+                        "安全 / 应用安装控制"),
                     Keywords = "applocker auditonly export policy xml xuat policy",
                     Go = () => ShowAppInstallSubTab()
                 });
@@ -716,9 +828,9 @@ namespace Optimizer {
                         "Giám sát tập trung / Grafana",
                         "集中监控 / Grafana"),
                     Detail = NavL3(
-                        "Reports, Alerts & Audit / Monitoring",
-                        "Báo cáo, Cảnh báo & Kiểm toán / Giám sát",
-                        "报告、警报与审计 / 监控"),
+                        "Reports / Monitoring",
+                        "Báo cáo / Giám sát",
+                        "报告 / 监控"),
                     Keywords = "monitoring grafana central inventory https endpoint token send payload preview giam sat tap trung gui thong tin may 监控 清单 发送",
                     Go = () => ShowMonitoringSubTab()
                 });
@@ -727,9 +839,9 @@ namespace Optimizer {
                         "Xem trước dữ liệu giám sát",
                         "预览监控数据"),
                     Detail = NavL3(
-                        "Reports, Alerts & Audit / Monitoring",
-                        "Báo cáo, Cảnh báo & Kiểm toán / Giám sát",
-                        "报告、警报与审计 / 监控"),
+                        "Reports / Monitoring",
+                        "Báo cáo / Giám sát",
+                        "报告 / 监控"),
                     Keywords = "monitoring payload preview json privacy masked serial ip xem truoc du lieu gui 监控 预览",
                     Go = () => ShowMonitoringSubTab()
                 });
@@ -788,6 +900,7 @@ namespace Optimizer {
                 SafeSetTabText(_cleanupFilesHostTab, NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"));
             if (_appsHostTab != null)
                 SafeSetTabText(_appsHostTab, NavL3("Apps", "Ứng dụng", "应用"));
+            RefreshTenGroupTitles();
             if (_secureEraseWarning != null)
                 _secureEraseWarning.Text = SecureEraseWarningText();
             if (_recoveryTab != null)

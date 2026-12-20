@@ -86,6 +86,8 @@ namespace Optimizer.CoreTests {
                 Run("FileCompressor estimate before run", TestCompressorEstimate);
                 Run("FileCompressor parallel batch unique outputs", TestCompressorParallel);
                 Run("Navigation grouping and Ctrl+K text rules", TestNavigationTextRules);
+                Run("Approved 10-group navigation mapping", TestTenGroupNavigation);
+                Run("Browser Quick Inspection safety and heuristics", TestBrowserQuickInspection);
                 Run("UI Variant A short tab names, no ellipsis", TestUiShortTabs);
                 Run("UI compact banner description not red", TestUiBanner);
                 Run("Startup MoonTabs resize no feedback loop", TestMoonTabsResizeStable);
@@ -1240,7 +1242,7 @@ namespace Optimizer.CoreTests {
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 True(seen.Add(entry.Id), "unique catalog id " + entry.Id);
         }
-    
+
         static void TestPortableLinksOnly()
         {
             True(PortableAppsCatalog.Entries.Length >= 15, "catalog size");
@@ -1860,6 +1862,224 @@ namespace Optimizer.CoreTests {
                 "Useful Commands tab visible");
             Contains(diagnostics, "Useful Commands",
                 "Useful Commands EN tab");
+        }
+
+        static void TestTenGroupNavigation()
+        {
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.cs"));
+            string sidebar = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "SidebarNav.cs"));
+
+            // Exactly ten sidebar groups, approved sample order.
+            string[] groups = { "overviewTab", "appsHostTab",
+                "cleanupFilesHostTab", "pingerTab", "indiciumTab",
+                "deviceDriverTab", "securityHostTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab" };
+            int orderAt = main.IndexOf("Approved 10 groups, sample order",
+                StringComparison.Ordinal);
+            True(orderAt >= 0, "10-group order present");
+            int cursor = orderAt;
+            foreach (string group in groups)
+            {
+                int at = main.IndexOf("\"" + group + "\"", cursor,
+                    StringComparison.Ordinal);
+                True(at > cursor, "group order contains " + group);
+                cursor = at;
+            }
+            Contains(main, "ShowGroupHeaders = false",
+                "sidebar entries are the groups, no module headers");
+            Contains(sidebar, "ShowGroupHeaders",
+                "sidebar header switch exists");
+
+            // Grouping runs after SuppC, before navigation + About.
+            int supp = main.IndexOf("SafeInit(\"InitSuppC\"",
+                StringComparison.Ordinal);
+            int ten = main.IndexOf("SafeInit(\"CombineTenGroups\"",
+                StringComparison.Ordinal);
+            int setup = main.IndexOf("SafeInit(\"SetupNavigation\"",
+                StringComparison.Ordinal);
+            int aboutAt = main.IndexOf("SafeInit(\"InitAboutTabs\"",
+                StringComparison.Ordinal);
+            True(supp >= 0 && ten > supp && setup > ten &&
+                 aboutAt > setup,
+                "10-group pass order SuppC -> groups -> nav -> About");
+
+            // Inventory mapping: every moved workspace has a home.
+            foreach (string moved in new[] {
+                "MovePageToGroup(_cleanupFilesHostTab, registryFixerTab",
+                "MovePageToGroup(_cleanupFilesHostTab, integratorTab",
+                "MovePageToGroup(applicationConfigTab, cloudTab",
+                "_hardwareTabs.TabPages.Add(diskActivityTab)",
+                "universalTab, advancedTab, executionControlTab",
+                "cisBenchmarkTab, browserAccountTab, yaraScannerTab",
+                "playbooksTab" })
+                Contains(modern, moved, "inventory mapping " + moved);
+
+            // Group titles EN/VI/zh-Hans, short, no ellipsis.
+            foreach (string title in new[] {
+                "Hardware & Diagnostics", "Phần cứng & Chẩn đoán",
+                "硬件与诊断", "Devices & Driver", "Thiết bị & Driver",
+                "设备与驱动", "Security", "Bảo mật", "安全",
+                "History & Recovery", "Lịch sử & Khôi phục", "历史与恢复",
+                "Reports", "Báo cáo", "报告", "Network", "Mạng", "网络" })
+            {
+                Contains(modern, title, "group title " + title);
+                True(title.Length <= 24 && !title.Contains("...") &&
+                     !title.Contains("\u2026"),
+                    "group title short, no ellipsis: " + title);
+            }
+
+            // About constituents merge into one About per host.
+            foreach (string host in new[] { "securityHostTab",
+                "cleanupFilesHostTab", "indiciumTab",
+                "applicationConfigTab" })
+                Contains(about, "\"" + host + "\"",
+                    "about constituents for " + host);
+            Contains(about, "\"registryFixerTab\", \"integratorTab\"",
+                "registry/integrator about merged");
+            Contains(about, "\"diskActivityTab\"",
+                "folder activity about merged");
+            Contains(about, "\"cloudTab\"", "cloud about merged");
+
+            // Ctrl+K deep entries for moved pages + nested removal.
+            foreach (string entry in new[] { "General Tweaks",
+                "Advanced Tweaks", "Execution Control", "CIS Benchmark",
+                "YARA Scanner", "Playbooks", "Registry Fixer",
+                "Integrator", "Folder Activity", "Cloud Readiness" })
+                Contains(main, entry, "Ctrl+K entry " + entry);
+            foreach (string removal in new[] {
+                "RemoveWorkspacePage(universalTab)",
+                "RemoveWorkspacePage(integratorTab)",
+                "RemoveWorkspacePage(advancedTab)" })
+                Contains(main, removal, "nested removal " + removal);
+            Contains(modern, "return tabCollection;",
+                "main strip is always the sidebar strip");
+            Contains(modern, "securityInner.SelectedIndexChanged",
+                "security inner selection refreshes title/filter");
+        }
+
+        static void TestBrowserQuickInspection()
+        {
+            // URL heuristics: HTTPS clean, HTTP/shortlink/IP/brand flagged.
+            UrlVerdict clean = BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://www.google.com/search?q=test", null);
+            Equal("LOW", clean.Level, "https known domain low");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "http://example.com/login", null).Score >= 30,
+                "plain http flagged");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://bit.ly/abc123", null).Score >= 30,
+                "shortlink flagged");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://192.168.1.50/login", null).Score >= 30,
+                "ip host flagged");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://paypal-secure.example.xyz/login", null)
+                    .Score >= 60,
+                "brand look-alike high attention");
+            Equal("HIGH-ATTENTION", BrowserQuickInspectionHelper
+                .EvaluateUrl("javascript:alert(1)", null).Level,
+                "non-http scheme rejected");
+
+            // Local allow/block policy wins over heuristics.
+            UrlPolicy policy = new UrlPolicy();
+            policy.Block.Add("evil.example.com");
+            policy.Allow.Add("intranet.example.com");
+            Equal("BLOCKED", BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://login.evil.example.com/", policy).Level,
+                "block policy matches subdomain");
+            Equal("ALLOWED", BrowserQuickInspectionHelper.EvaluateUrl(
+                "http://intranet.example.com/", policy).Level,
+                "allow policy matches subdomain");
+            Equal("example.com", BrowserQuickInspectionHelper
+                .NormalizeDomain("https://www.example.com/path"),
+                "normalize domain from url");
+            Equal("example.com.vn", BrowserQuickInspectionHelper
+                .RegistrableDomain("login.example.com.vn"),
+                "registrable domain com.vn");
+
+            // Bookmark export escapes and drops unsafe schemes;
+            // import preview dedupes without changing anything.
+            List<BookmarkItem> items = new List<BookmarkItem> {
+                new BookmarkItem { Title = "A <b>", Url =
+                    "https://example.com/?a=1&b=2" },
+                new BookmarkItem { Title = "Bad", Url =
+                    "javascript:alert(1)" }
+            };
+            string html = BrowserQuickInspectionHelper
+                .ExportBookmarksHtml(items);
+            Contains(html, "https://example.com/?a=1&amp;b=2",
+                "bookmark export escapes url");
+            NotContains(html, "javascript:",
+                "bookmark export drops unsafe scheme");
+            string file = Path.Combine(root, "bookmarks.html");
+            File.WriteAllText(file, html);
+            List<BookmarkItem> parsed = BrowserQuickInspectionHelper
+                .ParseBookmarkFile(file);
+            Equal(1, parsed.Count, "bookmark html parse count");
+
+            // Hard safety boundary in source: metadata columns only,
+            // never password tables or cookie values/tokens.
+            string helper = RepoFile(Path.Combine(
+                "Optimizer", "BrowserQuickInspectionHelper.cs"));
+            foreach (string forbidden in new[] {
+                "encrypted_value", "FROM logins", "moz_logins",
+                "password_value", "SELECT value", "value FROM cookies",
+                "value FROM moz_cookies" })
+                NotContains(helper, forbidden,
+                    "never reads secrets: " + forbidden);
+            Contains(helper, "host_key, expires_utc, is_secure",
+                "chromium cookie metadata only");
+            Contains(helper, "host, expiry, isSecure, isHttpOnly",
+                "firefox cookie metadata only");
+            Contains(helper, "IsBrowserRunning(profile)",
+                "writes require browser closed");
+            Contains(helper, "BackupFile(dbPath, profile)",
+                "cookie delete backs up first");
+            string panel = RepoFile(Path.Combine(
+                "Optimizer", "Controls",
+                "BrowserQuickInspectionPanel.cs"));
+            Contains(panel, "Confirm cookie deletion",
+                "cookie delete confirms");
+            Contains(panel, "Import preview",
+                "bookmark import preview");
+            string browserPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls",
+                "BrowserAccountSecurityPanel.cs"));
+            Contains(browserPanel, "_quickLoadedOnce",
+                "quick inspection lazy");
+            Contains(browserPanel, "SelectQuickInspectionTab",
+                "ctrl+k target exists");
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            Contains(main, "Browser Quick Inspection",
+                "ctrl+k entry registered");
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.Hardening.cs"));
+            Contains(about, "Browser Quick Inspection",
+                "about section EN");
+            Contains(about, "Kiểm tra nhanh trình duyệt",
+                "about section VI");
+            Contains(about, "浏览器快速检查", "about section zh-Hans");
+            string csproj = RepoFile(Path.Combine(
+                "Optimizer", "Optimizer.csproj"));
+            foreach (string fileName in new[] {
+                "BrowserQuickInspectionHelper.cs",
+                "Controls\\BrowserQuickInspectionPanel.cs" })
+            {
+                string needle = "Compile Include=\"" + fileName + "\"";
+                int first = csproj.IndexOf(needle,
+                    StringComparison.Ordinal);
+                True(first >= 0, "csproj has " + fileName);
+                True(csproj.IndexOf(needle, first + 1,
+                    StringComparison.Ordinal) < 0,
+                    "csproj unique " + fileName);
+            }
         }
 
         static void TestUiShortTabs()
