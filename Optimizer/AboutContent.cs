@@ -87,13 +87,13 @@ namespace Optimizer {
                 AddPhaseC(map);
                 _map = map;
             }
-            // Combined navigation hosts (issues 8-10) show the About
+            // Approved 10-group hosts show the About
             // sections of every constituent workspace, in order.
             string[] constituents = null;
             if (workspaceName == "cleanupFilesHostTab")
                 constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab", "utilitiesTab", "recoveryTab", "registryFixerTab", "integratorTab" };
             else if (workspaceName == "appsHostTab")
-                constituents = new[] { "appsTab", "modernAppsTab", "softwareLicenseTab", "portableAppsTab", "microsoft365Tab" };
+                constituents = new[] { "appsTab", "modernAppsTab", "microsoft365Tab", "softwareLicenseTab", "portableAppsTab" };
             else if (workspaceName == "securityHostTab")
                 constituents = new[] { "universalTab", "advancedTab", "executionControlTab", "cisBenchmarkTab", "browserAccountTab", "yaraScannerTab", "playbooksTab" };
             else if (workspaceName == "indiciumTab")

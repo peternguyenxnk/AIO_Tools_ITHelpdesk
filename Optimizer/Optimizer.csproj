@@ -236,6 +236,10 @@
     <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="SystemDashboardHelper.cs" />
     <Compile Include="YaraScannerHelper.cs" />
+    <Compile Include="UrlFileCheckHelper.cs" />
+    <Compile Include="Controls\UrlFileCheckPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="YaraQuarantineHelper.cs" />
     <Compile Include="YaraRulePackHelper.cs" />
     <Compile Include="ScheduledYaraScanHelper.cs" />

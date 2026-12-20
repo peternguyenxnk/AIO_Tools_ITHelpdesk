@@ -88,6 +88,7 @@ namespace Optimizer.CoreTests {
                 Run("Navigation grouping and Ctrl+K text rules", TestNavigationTextRules);
                 Run("Approved 10-group navigation mapping", TestTenGroupNavigation);
                 Run("Browser Quick Inspection safety and heuristics", TestBrowserQuickInspection);
+                Run("URL/File Check offline and About audit", TestUrlFileCheckAndAboutAudit);
                 Run("UI Variant A short tab names, no ellipsis", TestUiShortTabs);
                 Run("UI compact banner description not red", TestUiBanner);
                 Run("Startup MoonTabs resize no feedback loop", TestMoonTabsResizeStable);
@@ -2131,6 +2132,72 @@ namespace Optimizer.CoreTests {
                     if (label != null && label.AutoEllipsis)
                         throw new Exception("description must not ellipsis");
                 }
+            }
+        }
+
+        static void TestUrlFileCheckAndAboutAudit()
+        {
+            Equal("bad.example.com", UrlFileCheckHelper.ParseHostLine("0.0.0.0 bad.example.com"), "hostfile parse");
+            True(UrlFileCheckHelper.ParseHostLine("# comment") == null, "hostfile comment");
+            True(UrlFileCheckHelper.ParseHostLine("127.0.0.1 localhost") == null, "hostfile localhost skipped");
+            string vt = UrlFileCheckHelper.VirusTotalSearchUrl("abc def");
+            True(vt.StartsWith("https://www.virustotal.com/gui/search/") && vt.Contains("abc%20def"), "VT manual link");
+            Equal("PE executable (MZ)", UrlFileCheckHelper.DetectType(new byte[] { 0x4D, 0x5A, 0x90, 0 }), "magic PE");
+            Equal("PDF document", UrlFileCheckHelper.DetectType(new byte[] { 0x25, 0x50, 0x44, 0x46 }), "magic PDF");
+            True(UrlFileCheckHelper.IsExecutableExtension(".exe") && !UrlFileCheckHelper.IsExecutableExtension(".pdf"), "exec ext");
+            string disguised = Path.Combine(root, "invoice.pdf.exe");
+            File.WriteAllBytes(disguised, new byte[] { 0x4D, 0x5A, 1, 2, 3 });
+            var r = UrlFileCheckHelper.CheckFile(disguised, false, false);
+            True(r.Score >= 30 && r.Findings.Count > 0, "double-extension disguise flagged");
+            string clean = Path.Combine(root, "note.txt");
+            File.WriteAllText(clean, "hello");
+            var r2 = UrlFileCheckHelper.CheckFile(clean, false, false);
+            Equal(64, r2.Sha256.Length, "hash computed");
+            bool honest = false;
+            foreach (string f in r2.Findings) if (f.Contains("not a guarantee")) honest = true;
+            True(honest || r2.Score > 0, "honest not-guarantee");
+            string helper = RepoFile(Path.Combine("Optimizer", "UrlFileCheckHelper.cs"));
+            NotContains(helper, "virustotal.com/api", "no VT API");
+            NotContains(helper, "x-apikey", "no VT key");
+            Contains(helper, "DisableRemediation", "Defender no auto-remediate");
+            string yaraPanel = RepoFile(Path.Combine("Optimizer", "Controls", "YaraScannerPanel.cs"));
+            Contains(yaraPanel, "SelectUrlFileCheckTab", "lazy URL/File tab");
+            string main = RepoFile(Path.Combine("Optimizer", "Forms", "MainForm.cs"));
+            Contains(main, "URL / File Check (offline)", "Ctrl+K URL/File");
+            string[] groups = { "overviewTab", "appsHostTab", "cleanupFilesHostTab", "pingerTab",
+                "indiciumTab", "deviceDriverTab", "securityHostTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab" };
+            foreach (string g in groups)
+            {
+                var sections = AboutContent.For(g);
+                True(sections != null && sections.Length >= 3, "About sections " + g);
+                foreach (var sec in sections)
+                {
+                    True(!string.IsNullOrEmpty(sec.TitleEn) && !string.IsNullOrEmpty(sec.TitleVi)
+                        && !string.IsNullOrEmpty(sec.TitleZh), "About titles EN/VI/zh " + g);
+                    True(!string.IsNullOrEmpty(sec.BodyEn) && !string.IsNullOrEmpty(sec.BodyVi)
+                        && !string.IsNullOrEmpty(sec.BodyZh), "About bodies EN/VI/zh " + g);
+                }
+            }
+            string hardening = RepoFile(Path.Combine("Optimizer", "AboutContent.Hardening.cs"));
+            Contains(hardening, "6 · URL / File Check", "URL/File About");
+            Contains(hardening, "6 · Browser Quick Inspection", "Browser About");
+            Contains(hardening, "5 · Certificates", "Certificates About numbered");
+            NotContains(hardening, "The five tabs follow", "YARA count current");
+            string allAbout = hardening
+                + RepoFile(Path.Combine("Optimizer", "AboutContent.Maintenance.cs"))
+                + RepoFile(Path.Combine("Optimizer", "AboutContent.PhaseB.cs"))
+                + RepoFile(Path.Combine("Optimizer", "AboutContent.PhaseC.cs"));
+            NotContains(allAbout, "Reports, Alerts & Audit", "About group names current");
+            NotContains(allAbout, "Devices & Drivers", "About device group current");
+            Contains(allAbout, "no visual editor", "PDF basic-only About");
+            Contains(allAbout, "HTTPS is required", "Monitoring HTTPS About");
+            foreach (string nested in new[] { "CopyQueuePanel.cs", "DiskHealthPanel.cs",
+                "FileCompressorPanel.cs", "HardwareTestPanel.cs", "UsbHistoryPanel.cs" })
+            {
+                string src = RepoFile(Path.Combine("Optimizer", "Controls", nested));
+                Contains(src, "About first", "nested About first " + nested);
+                Contains(src, "SelectedTab", "nested landing functional " + nested);
             }
         }
 }

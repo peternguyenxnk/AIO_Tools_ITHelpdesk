@@ -4598,6 +4598,11 @@ namespace Optimizer {
                     "cis benchmark hardening score chuan bao mat",
                     () => SelectWorkspacePage(cisBenchmarkTab));
             if (yaraScannerTab != null)
+                add("URL / File Check (offline)", "Kiểm tra URL / Tệp (offline)", "URL / 文件检查（离线）", security,
+                    "url file check offline virus defender yara hash signature blocklist virustotal kiem tra url tep virus chu ky danh sach chan",
+                    () => { SelectWorkspacePage(yaraScannerTab);
+                            if (_yaraScannerPanel != null)
+                                _yaraScannerPanel.SelectUrlFileCheckTab(); });
                 add("YARA Scanner", "Quét YARA", "YARA 扫描", security,
                     "yara malware virus scan quet virus ma doc",
                     () => SelectWorkspacePage(yaraScannerTab));

@@ -738,7 +738,7 @@ Giới hạn: thay đổi trước tính năng này, thay đổi trong Windows S
 
 限制：此功能存在前的更改、在 Windows 设置、组策略、其他工具中或由更新做的更改未记录在此，无法在此撤销。目录开关仅列出供手动审查，永不被全局恢复自动翻转，因为自动重新启用远程桌面或共享不安全。对于未记录的损坏，使用系统还原点或直接修复设置。"),
                 S("System Restore Points: one-click safety net", "Điểm khôi phục hệ thống: lưới an toàn một cú bấm", "系统还原点：一键安全网",
-@"Create Restore Point is one click: preflight first reads whether System Protection is on for the system drive, Group Policy (DisableSR/DisableConfig), the VSS and shadow-copy provider services, free disk space, shadow-storage used/allocated/max, and the creation-frequency window. The point is named for you with date and time (edit the name if you like), and success is verified by a new sequence number appearing - if Windows skips creation inside its frequency window or policy blocks it, that failure is reported honestly, never as success. If protection is off, you are offered Enable System Protection with an allocation choice; this app never disables protection and refuses to shrink an existing allocation because shrinking can delete points. The same workspace is one click away from Devices & Drivers > System Health & Admin Tools (first admin button) and from Ctrl+K.
+@"Create Restore Point is one click: preflight first reads whether System Protection is on for the system drive, Group Policy (DisableSR/DisableConfig), the VSS and shadow-copy provider services, free disk space, shadow-storage used/allocated/max, and the creation-frequency window. The point is named for you with date and time (edit the name if you like), and success is verified by a new sequence number appearing - if Windows skips creation inside its frequency window or policy blocks it, that failure is reported honestly, never as success. If protection is off, you are offered Enable System Protection with an allocation choice; this app never disables protection and refuses to shrink an existing allocation because shrinking can delete points. The same workspace is one click away from Devices & Driver > System Health & Admin Tools (first admin button) and from Ctrl+K.
 
 Theory: System Restore uses Volume Shadow Copy (VSS) snapshots of system files, registry and drivers. It does not back up documents and is not a substitute for a data backup; shadow storage is capped by its allocation, so old points disappear as new ones arrive.",
 @"Tạo điểm khôi phục chỉ một cú bấm: kiểm tra trước đọc System Protection có bật cho ổ hệ thống không, Group Policy (DisableSR/DisableConfig), dịch vụ VSS và nhà cung cấp shadow copy, dung lượng đĩa trống, shadow storage đã dùng/đã cấp/tối đa, và cửa sổ tần suất tạo điểm. Điểm được đặt tên sẵn kèm ngày giờ (bạn sửa tên nếu muốn), và thành công được xác minh bằng sequence number mới xuất hiện - nếu Windows bỏ qua việc tạo trong cửa sổ tần suất hoặc policy chặn, thất bại đó được báo trung thực, không bao giờ báo là thành công. Nếu protection đang tắt, bạn được đề nghị Bật System Protection với lựa chọn dung lượng cấp; ứng dụng này không bao giờ tắt protection và từ chối giảm dung lượng hiện có vì giảm có thể xóa điểm. Cùng khu vực này cách một cú bấm từ Thiết bị & Driver > Sức khỏe hệ thống & Công cụ quản trị (nút quản trị đầu tiên) và từ Ctrl+K.
@@ -1001,6 +1001,10 @@ URL 检查器：粘贴 URL 进行启发式评分（HTTPS、短链接、IP 主机
 写入，两者都需确认、关闭浏览器并先备份：删除一个所选主机的 cookie（你将退出该主机），以及将已预览书签合并到 Chrome/Edge。书签导出写入标准 HTML；导入预览在更改前计数新增/重复/不安全项。
 
 硬边界：已保存密码永不被提取、恢复、列出或查询。Cookie 值和会话令牌永不被选择、显示、导出或记录；仅计数主机/过期/标志元数据。这遵循 ISO/IEC 27001:2022 附录 A 5.17/8.5（身份验证信息）、8.7（恶意软件）和 8.9（配置）。"),
+                S("5 · Certificates (read-only)", "5 · Chứng chỉ (chỉ đọc)", "5 · 证书（只读）",
+@"The Certificates tab lists CurrentUser and LocalMachine certificates soonest-expiry first, highlighting expired and 30/60/90-day windows for VPN, Wi-Fi and code-signing renewal planning. It is read-only and never reads, shows or exports private keys. Expired root/CA entries are common; removal is an IT trust decision in certmgr, not here.",
+@"Tab Chứng chỉ liệt kê chứng chỉ CurrentUser và LocalMachine, hết hạn sớm nhất ở trên, tô màu đã hết hạn và mốc 30/60/90 ngày để lên kế hoạch gia hạn VPN, Wi-Fi, ký số. Chỉ đọc, không bao giờ đọc, hiện hay xuất khóa riêng. Chứng chỉ root/CA hết hạn là bình thường; gỡ bỏ là quyết định tin cậy của IT trong certmgr, không phải tại đây.",
+@"证书选项卡按到期先后列出 CurrentUser 和 LocalMachine 证书，高亮已过期及 30/60/90 天窗口，以便规划 VPN、Wi-Fi 和代码签名续订。它是只读的，永远不会读取、显示或导出私钥。过期的根/CA 条目很常见；删除是 IT 在 certmgr 中的信任决策，不在此处。"),
                 S("Theory: credential stores, sessions and disk encryption", "Lý thuyết: kho thông tin xác thực, phiên và mã hóa đĩa", "理论：凭据存储、会话与磁盘加密",
 @"Browsers store passwords, cookies and session tokens in profile databases, protected by the operating system user account and, on Windows, DPAPI (Data Protection API) encryption tied to that user. That protection stops another user or a copied profile folder being read casually; it does not stop malware or a malicious extension running as the signed-in user, which is why extension hygiene and not running unknown programs matter more than the store's encryption.
 
@@ -1023,10 +1027,6 @@ Chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.24 (mật mã), 8.10/7.10 (xử lý 
 BitLocker 使用 AES 加密（128 位或 256 位，现代 Windows 上 XTS 模式），卷主密钥受密钥保护器保护：TPM（主板芯片，仅当启动测量看起来未被篡改时释放密钥）、可选 PIN 和 48 位恢复密码。加密保护静止数据，关机或移除驱动器时。它不保护正在运行、解锁、已登录的电脑免受恶意软件或拿走唤醒电脑的窃贼。这就是屏幕锁定、Hello/PIN 和旅行时关机（不只是睡眠）完善图景的原因。
 
 标准：ISO/IEC 27001:2022 附录 A 8.24（密码学）、8.10/7.10（介质处理与处置，关联安全擦除）、5.17/8.5（身份验证）、8.7（恶意软件）。"),
-                S("Certificate expiry (read-only)", "Chứng chỉ sắp hết hạn (chỉ đọc)", "证书到期（只读）",
-@"The Certificates tab lists CurrentUser and LocalMachine certificates soonest-expiry first, highlighting expired and 30/60/90-day windows for VPN, Wi-Fi and code-signing renewal planning. It is read-only and never reads, shows or exports private keys. Expired root/CA entries are common; removal is an IT trust decision in certmgr, not here.",
-@"Tab Chứng chỉ liệt kê chứng chỉ CurrentUser và LocalMachine, hết hạn sớm nhất ở trên, tô màu đã hết hạn và mốc 30/60/90 ngày để lên kế hoạch gia hạn VPN, Wi-Fi, ký số. Chỉ đọc, không bao giờ đọc, hiện hay xuất khóa riêng. Chứng chỉ root/CA hết hạn là bình thường; gỡ bỏ là quyết định tin cậy của IT trong certmgr, không phải tại đây.",
-@"证书选项卡按到期先后列出 CurrentUser 和 LocalMachine 证书，高亮已过期及 30/60/90 天窗口，以便规划 VPN、Wi-Fi 和代码签名续订。它是只读的，永远不会读取、显示或导出私钥。过期的根/CA 条目很常见；删除是 IT 在 certmgr 中的信任决策，不在此处。"),
             };
             map["yaraScannerTab"] = new[] {
                 S("About YARA Scanner (Threat Triage)", "Giới thiệu Quét YARA (Phân loại mối đe dọa)", "关于 YARA 扫描器（威胁分诊）",
@@ -1037,7 +1037,7 @@ Set expectations correctly:
 • No match on a completed scan is not a guarantee of safety. An incomplete, cancelled or timed-out scan is not clean at all; the verdict says Incomplete and you must rescan.
 • YARA complements, and does not replace, Defender/antivirus, patching, execution control and backups. Think of it as a targeted second opinion and evidence collector for a ticket.
 
-The five tabs follow the workflow: 1 Scan Targets, 2 Rules & Engine, 3 Findings & Report, 4 Quarantine, 5 Rule Pack & Weekly Scan. Start at tab 2 once to confirm the engine and rules exist, then scan from tab 1.",
+The six tabs follow the workflow: 1 Scan Targets, 2 Rules & Engine, 3 Findings & Report, 4 Quarantine, 5 Rule Pack & Weekly Scan, 6 URL / File Check. Start at tab 2 once to confirm the engine and rules exist, then scan from tab 1.",
 @"YARA là công cụ khớp mẫu nhà nghiên cứu bảo mật dùng mô tả họ mã độc: quy tắc nói 'file hoặc bộ nhớ tiến trình chứa chuỗi, mẫu byte hoặc điều kiện này là đáng chú ý'. Khu vực này chạy engine yara64.exe chính thức với quy tắc bạn chọn, chống thư mục, file, mục tiêu nhanh hoặc tiến trình đang chạy, và giúp phân loại kết quả khớp: điều tra, cách ly, báo cáo.
 
 Đặt kỳ vọng đúng:
@@ -1045,7 +1045,7 @@ The five tabs follow the workflow: 1 Scan Targets, 2 Rules & Engine, 3 Findings 
 • Không khớp trên lần quét hoàn tất không đảm bảo an toàn. Quét chưa hoàn tất, hủy hoặc hết thời gian không sạch chút nào; kết luận ghi Chưa hoàn tất và bạn phải quét lại.
 • YARA bổ sung, không thay, Defender/antivirus, vá lỗi, kiểm soát thực thi và sao lưu. Coi nó là ý kiến thứ hai có mục tiêu và thu thập bằng chứng cho ticket.
 
-Năm tab theo quy trình: 1 Mục tiêu quét, 2 Quy tắc & Engine, 3 Phát hiện & Báo cáo, 4 Cách ly, 5 Gói quy tắc & Quét hàng tuần. Bắt đầu tab 2 một lần xác nhận engine và quy tắc tồn tại, rồi quét từ tab 1.",
+Sáu tab theo quy trình: 1 Mục tiêu quét, 2 Quy tắc & Engine, 3 Phát hiện & Báo cáo, 4 Cách ly, 5 Gói quy tắc & Quét hàng tuần, 6 Kiểm tra URL / Tệp. Bắt đầu tab 2 một lần xác nhận engine và quy tắc tồn tại, rồi quét từ tab 1.",
 @"YARA 是安全研究人员用来描述恶意软件家族的模式匹配工具：规则说“包含这些字符串、字节模式或条件的文件或进程内存值得关注”。此工作区用你选择的规则运行官方 yara64.exe 引擎，针对文件夹、文件、快速目标或正在运行的进程，并帮助你分诊匹配：调查、隔离、报告。
 
 正确设定预期：
@@ -1053,7 +1053,7 @@ Năm tab theo quy trình: 1 Mục tiêu quét, 2 Quy tắc & Engine, 3 Phát hi�
 • 完成扫描无匹配不保证安全。未完成、取消或超时的扫描根本不干净；判定为未完成，你必须重新扫描。
 • YARA 补充而不替代 Defender/杀毒、补丁、执行控制和备份。把它看作有针对性的第二意见和工单证据收集器。
 
-五个选项卡遵循流程：1 扫描目标、2 规则与引擎、3 发现与报告、4 隔离、5 规则包与每周扫描。先在选项卡 2 确认引擎和规则存在，然后从选项卡 1 扫描。"),
+六个选项卡遵循流程：1 扫描目标、2 规则与引擎、3 发现与报告、4 隔离、5 规则包与每周扫描、6 URL / 文件检查。先在选项卡 2 确认引擎和规则存在，然后从选项卡 1 扫描。"),
                 S("1 · Scan Targets", "1 · Mục tiêu quét", "1 · 扫描目标",
 @"Choose what to scan: type or browse to a folder or file, then Scan Selected Target; use a quick target (Downloads, Temp, Startup) which starts immediately; or double-click a running process to scan its memory. Scan options include skipping files larger than a set size; skipped files are reported as notes, never silently treated as clean.
 
@@ -1179,6 +1179,22 @@ Quét hàng tuần theo lịch tạo tác vụ Windows Task Scheduler quét thư
 • 仅从可信来源导入包，并检查来源和许可证确认。规则包是类代码输入：坏规则导致隔离业务文件的误报，或错过真实恶意软件的盲点。
 
 每周计划扫描创建 Windows 任务计划程序任务，在选定日期和时间用 rules\\ 中的规则扫描下载和启动文件夹。它仅在用户登录时运行、不存储密码、不唤醒电脑，因此选择电脑通常开启并登录的时间。创建、移除和检查状态管理它；确切 schtasks 命令显示以透明。之后将应用保留在其文件夹中，或重新创建任务。审查计划结果；无人阅读的每周扫描是表演，不是控制。"),
+                S("6 · URL / File Check (offline)", "6 · Kiểm tra URL / Tệp (offline)", "6 · URL / 文件检查（离线）",
+@"Paste a URL or drop a file for an offline second opinion. URL checks are heuristics: brand spoofing, punycode look-alikes, shortlinks hiding the target, IP-address hosts, plain HTTP, @ tricks, many subdomains and high-abuse TLDs, plus your local allow/block domain policy and an optional cached public blocklist (URLhaus hostfile, updated only when you click, over HTTPS). File checks compute SHA-256/SHA-1/MD5, detect the real type from magic bytes, flag disguises (executable content with a document extension, double extensions, right-to-left override names, shortcuts, disk images), read Mark-of-the-Web, verify Authenticode trust and signer, scan with the bundled YARA rules, and run a targeted Microsoft Defender scan with remediation disabled so nothing is auto-removed.
+
+VirusTotal is a manual web search link only: this app has no VirusTotal API key and uploads nothing. Clicking opens your browser with the hash or URL as the search term; on that site you decide whether to search or upload, and never upload customer or sensitive files without approval - a hash lookup shares far less.
+
+Honest limits: heuristics and blocklists miss new phishing domains, YARA only finds described patterns, Defender only finds known/detected threats, and a trusted signature proves who signed a file, not that it is safe or wanted. No signal found is not a guarantee of safety. Do not open a suspicious file to test it; escalate with the hash, source and this result. Standards: ISO/IEC 27001:2022 Annex A 8.7 (malware), 8.9 (configuration), 5.17/8.5 (authentication, for phishing), and NIST SP 800-83 phishing guidance in spirit.",
+@"Dán URL hoặc thả tệp để có ý kiến thứ hai offline. Kiểm tra URL là heuristic: giả mạo thương hiệu, punycode giống thật, link rút gọn giấu đích, host địa chỉ IP, HTTP thường, mẹo @, nhiều subdomain và TLD lạm dụng cao, cộng chính sách cho phép/chặn tên miền cục bộ và blocklist công khai lưu tùy chọn (hostfile URLhaus, chỉ cập nhật khi bạn bấm, qua HTTPS). Kiểm tra tệp tính SHA-256/SHA-1/MD5, nhận diện loại thật từ magic bytes, gắn cờ ngụy trang (nội dung chương trình với đuôi tài liệu, đuôi kép, tên đảo phải-trái, shortcut, ảnh đĩa), đọc Mark-of-the-Web, xác minh tin cậy Authenticode và người ký, quét bằng quy tắc YARA đi kèm, và chạy quét Microsoft Defender có mục tiêu với remediation tắt để không tự gỡ gì.
+
+VirusTotal chỉ là link tìm kiếm web thủ công: ứng dụng này không có khóa API VirusTotal và không tải lên gì. Bấm mở trình duyệt với hash hoặc URL làm từ khóa; trên trang đó bạn quyết định tìm hay tải lên, và không bao giờ tải tệp khách hàng hay nhạy cảm không phê duyệt - tra hash chia sẻ ít hơn nhiều.
+
+Giới hạn trung thực: heuristic và blocklist bỏ sót tên miền phishing mới, YARA chỉ tìm mẫu đã mô tả, Defender chỉ tìm mối đe dọa đã biết/phát hiện, và chữ ký đáng tin chứng minh ai ký tệp, không chứng minh nó an toàn hay mong muốn. Không thấy tín hiệu không đảm bảo an toàn. Đừng mở tệp đáng ngờ để thử; chuyển cấp kèm hash, nguồn và kết quả này. Chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.7 (mã độc), 8.9 (cấu hình), 5.17/8.5 (xác thực, cho phishing), và tinh thần hướng dẫn phishing NIST SP 800-83.",
+@"粘贴 URL 或拖放文件，获得离线第二意见。URL 检查是启发式：品牌仿冒、punycode 仿冒、隐藏目标的短链接、IP 地址主机、明文 HTTP、@ 技巧、许多子域名和高滥用 TLD，加你的本地允许/阻止域名策略和可选缓存公共阻止列表（URLhaus hostfile，仅在你点击时通过 HTTPS 更新）。文件检查计算 SHA-256/SHA-1/MD5、从魔术字节检测真实类型、标记伪装（文档扩展名的可执行内容、双扩展名、从右到左覆盖名称、快捷方式、磁盘镜像）、读取 Mark-of-the-Web、验证 Authenticode 信任和签名者、用捆绑 YARA 规则扫描，并运行禁用修复的 Defender 定向扫描，以免自动移除任何内容。
+
+VirusTotal 仅是手动网页搜索链接：此应用没有 VirusTotal API 密钥，不上传任何内容。点击会在浏览器中以哈希或 URL 为搜索词打开；在该站点由你决定搜索还是上传，未经批准永不上传客户或敏感文件——哈希查询共享少得多。
+
+诚实限制：启发式和阻止列表会漏掉新钓鱼域名，YARA 仅找到已描述模式，Defender 仅找到已知/检测到的威胁，受信任签名证明谁签了文件，不证明它安全或被需要。未发现信号不保证安全。不要打开可疑文件测试；带哈希、来源和此结果上报。标准：ISO/IEC 27001:2022 附录 A 8.7（恶意软件）、8.9（配置）、5.17/8.5（身份验证，针对钓鱼），以及 NIST SP 800-83 钓鱼指导精神。"),
                 S("Theory: signatures, heuristics and false positives", "Lý thuyết: chữ ký, heuristic và dương tính giả", "理论：签名、启发式与误报",
 @"YARA rules are mostly signature and pattern based: known strings, byte sequences, file structure conditions, sometimes with metadata about author and family. That makes them fast, explainable and shareable, and also brittle: packing, encryption, recompiling or changing a string can evade a rule, and a broad string can match innocent files.
 

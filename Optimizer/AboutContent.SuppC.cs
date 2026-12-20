@@ -2,7 +2,7 @@ namespace Optimizer {
     /// <summary>About sections for supplementary batch C. These are
     /// appended to the existing workspace About content by
     /// AboutContent.For (modernAppsTab -> Apps & Startup, pingerTab -> Network
-    /// host, cleanerTab -> Cleanup &amp; Files host), so each
+    /// host, cleanerTab -> Utilities &amp; Files host), so each
     /// workspace still has exactly one global About tab.</summary>
     internal static partial class AboutContent {
         internal static AboutSection[] SuppCSectionsFor(string workspaceName)

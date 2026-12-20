@@ -11,9 +11,9 @@ namespace Optimizer {
         internal static void AddPhaseC(Dictionary<string, AboutSection[]> map)
         {
             Append(map, "applicationConfigTab", new[] {
-                S("Central Monitoring / Grafana (Reports, Alerts & Audit)",
-                  "Giám sát tập trung / Grafana (Báo cáo, Cảnh báo & Kiểm toán)",
-                  "集中监控 / Grafana（报告、警报与审计）",
+                S("Central Monitoring / Grafana (Reports)",
+                  "Giám sát tập trung / Grafana (Báo cáo)",
+                  "集中监控 / Grafana（报告）",
 @"What it does: after you configure it, this tab collects this machine's inventory - hostname, group, logged-on user, masked IP addresses, manufacturer/model, masked BIOS serial, OS version/build, CPU/RAM/disks (masked serials)/GPU, installed software, Windows/Office license status with only the last 5 characters of product keys, disk volumes, uptime, pending-reboot and Print Spooler state - and POSTs it as JSON to the ingestion API of your own monitoring server, which stores it for Grafana dashboards. It is the reporting half of the helpdesk loop: the fleet view in Grafana shows which machines exist, what they run and which licenses are not activated.
 
 Safety rules, by design: no server address is built into the app (the endpoint starts blank; IT gives you the address and token). HTTPS is required - plain HTTP is rejected, including localhost, because it would send the inventory and the API token unencrypted; URLs with embedded passwords are refused too. Monitoring is off by default and sending is manual only: there is no automatic or scheduled sending in this version, and every send asks for confirmation first. Preview Payload shows the exact JSON that will leave this PC - serial numbers are masked to their last 4 characters and IP addresses to their first three octets inside the payload itself, so the preview is not a redacted copy of something fuller. The API token is stored encrypted with DPAPI for your Windows user, is never shown on screen, never written to logs or the audit chain, and is not part of the payload. Delete Configuration removes the saved endpoint, Grafana URL and token from this PC. A send times out after 30 seconds and failures say honestly what happened (rejected, unreachable, timeout) instead of claiming success.

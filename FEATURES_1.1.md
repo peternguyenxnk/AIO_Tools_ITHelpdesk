@@ -100,3 +100,15 @@ Reports. About is first in every group and never auto-opened.
 - Hard boundary: saved passwords are never extracted or restored;
   cookie values and session tokens are never read, shown, exported
   or logged. Metadata only.
+
+## URL / File Check (offline) — Security / YARA
+
+- Paste a URL: brand-spoof, punycode, shortlink, IP-host, HTTP,
+  @-trick, subdomain and TLD heuristics, local allow/block policy,
+  optional cached URLhaus hostfile blocklist (manual HTTPS update).
+- Drop a file: SHA-256/SHA-1/MD5, magic-byte type, disguise checks
+  (double extension, executable-as-document, RTLO names, shortcuts,
+  disk images), Mark-of-the-Web, Authenticode trust/signer, bundled
+  YARA scan, targeted Defender scan with remediation disabled.
+- VirusTotal is a manual web search link only — no API key, no
+  upload by the app. No signal found is not a guarantee of safety.

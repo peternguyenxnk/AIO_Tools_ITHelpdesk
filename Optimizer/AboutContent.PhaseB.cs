@@ -12,7 +12,7 @@ namespace Optimizer {
         internal static void AddPhaseB(Dictionary<string, AboutSection[]> map)
         {
             Append(map, "deviceDriverTab", new[] {
-                S("Printer & Print Spooler (Devices & Drivers)",
+                S("Printer & Print Spooler (Devices & Driver)",
                   "Máy in & Print Spooler (Thiết bị & Driver)",
                   "打印机与打印后台处理程序（设备与驱动）",
 @"What it shows: every printer Windows knows, with default flag, status (idle, printing, offline, paper/toner errors), queued job count, driver, port and location, plus the selected printer's job queue (document, owner, status, size, submitted time) and the Print Spooler service state. Data comes from WMI (Win32_Printer / Win32_PrintJob), the same source Windows itself reports, loaded only when you first open the tab or press Refresh.
@@ -52,7 +52,7 @@ Lý thuyết: Click-to-Run là trình cài/cập nhật dạng streaming của M
 原理：Click-to-Run 是 Microsoft 为 Office 提供的流式安装/更新程序，按更新频道（Current、Monthly Enterprise、Semi-Annual）发布——频道和版本解释了大多数“缺功能”报告。Outlook 将邮箱缓存在 OST 文件中以便离线工作；过大的 OST 是常见变慢原因，但删除它会强制全部重新下载，因此本标签仅报告大小。缓存用于避免重新下载地址簿、附件和文档状态；重命名而非删除使重置可逆，同时强制干净重建。新 Outlook 将签名、规则和账户保存在云配置文件中，因此本地为空会如实报告，而不是当作备份成功。")
             });
             Append(map, "executionControlTab", new[] {
-                S("App Install Control (Execution Control)",
+                S("App Install Control (Security / Execution Control)",
                   "Kiểm soát cài ứng dụng (Kiểm soát thực thi)",
                   "应用安装控制（执行控制）",
 @"What it shows, read-only: Windows edition and whether this app runs as administrator, UAC state, and the real machine policy state for each install door - Windows Installer (DisableMSI), Microsoft Store (RemoveWindowsStore), winget/App Installer (EnableAppInstaller), packaged MSIX/AppX for non-admins (BlockNonAdminUserInstall), Windows Update policy and services, and AppLocker collections with their enforcement mode. Windows Update is diagnose-and-open only in this version: this tab never blocks updates, because a forgotten block misses security patches.
