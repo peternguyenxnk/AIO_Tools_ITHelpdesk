@@ -32,11 +32,11 @@ namespace Optimizer {
                         "{0}.{1}.{2}", v.Major, v.Minor, Math.Max(0, v.Build));
             }
             catch { }
-            return "1.0.1";
+            return "1.0.2";
         }
 
         // Build stamp shown next to the version: exe file write time
-        // (UTC), so the owner can tell two 1.0.1 downloads apart.
+        // (UTC), so the owner can tell two downloads of the same version apart.
         internal static string GetBuildStampString()
         {
             try
