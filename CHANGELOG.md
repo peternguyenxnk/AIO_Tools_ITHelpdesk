@@ -1,5 +1,91 @@
 # 📜 Changelog
 
+## [1.0.2] — Preview
+
+Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger
+Secure Erase, new IT support tools and a portable package option. The full
+ISO-oriented HTML report is unchanged; a one-page Quick Report is added beside
+it. OCR and ticketing are intentionally not included.
+
+Release packages: `AIO_Helpdesk_Tools_1.0.2.zip` and
+`AIO_Helpdesk_Tools_1.0.2_portable.zip`, containing
+`AIO_Helpdesk_Tools_1.0.2.exe`. Full detail:
+[FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
+[RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
+
+### PDF Tools
+
+- Merge PDFs and page tools: extract by range, split, delete, rotate
+  (90/180/270) and reorder pages; edit metadata; drag-and-drop support.
+- Password protection (AES-256 open/owner passwords, print/copy/modify/annotate
+  permissions) and unlock with a known password; a wrong password is an honest
+  error with no output file.
+- Watermark, page numbers and header/footer with `{page}`/`{pages}` placeholders.
+- Strong compression with embedded JPEG recompression (Balanced/Strong/Maximum,
+  optional target size); before/after sizes and recompressed/skipped counts are
+  reported honestly. Non-JPEG images are skipped and counted.
+- Writing/markup: text box (Vietnamese supported), highlight area,
+  underline/strikethrough, shapes, sticky notes and a signature image stamp
+  (not a cryptographic signature).
+- Originals are never overwritten, output is verified before success is
+  reported, operations are cancellable, and password errors are explicit.
+- PDFsharp-GDI 6.2.4 (MIT) is pinned; its DLLs and license ship in the package.
+  No OCR and no true in-place text editing; highlight is area-based.
+
+### Secure Erase
+
+- Completed NIST SP 800-88 Clear: alternate data streams, sparse/compressed/EFS
+  files, locked-file reporting, long paths and reparse-point handling, with
+  pre-erase warnings (Shadow Copy, cloud-sync folders, SSD limitations).
+- Optional full read-back verification and hash-chained audit records with
+  chain verification; guidance wording follows NIST SP 800-88 Rev. 2.
+- Guided Purge for eligible secondary drives behind `/unsafe`, administrator
+  rights and typed confirmation, with hard blocks and no override for
+  system/boot/pagefile/crash-dump/dynamic/virtual/removable and other unsafe
+  targets. The app does not execute destructive purge commands itself;
+  BitLocker crypto-erase is a guided, attested flow.
+- Destroy remains a physical/vendor process, with decision guidance, a
+  checklist and attested records (serial required).
+
+### Productivity and IT support tools
+
+- Ctrl+K command palette across workspaces and tools (EN/VN keywords,
+  diacritics-insensitive).
+- File hash tool (SHA-256/SHA-1/MD5 with expected-hash verification) and a
+  duplicate-file finder that reports reclaimable space and never auto-deletes.
+- One-click diagnostic bundle (ZIP with HTML summary, redacted, with a
+  section preview before generating) and before/after state snapshots with a
+  diff view and HTML/TXT export.
+- Winget integration in Apps: availability check, package search, upgrade
+  list, install/upgrade only after confirmation listing exact package IDs,
+  and company standard-list import/export (JSON) with per-item results.
+- Printer and Windows Update troubleshooters with read-only checks first and
+  confirmed, rollback-friendly fixes.
+- BSOD minidump analysis: crash-dump list with bugcheck explanation and an
+  exportable summary; no root cause is claimed.
+- BitLocker status (read-only): protection state, encryption percentage,
+  protector types and backup reminders. The recovery key value is never shown
+  by default, logged or exported; viewing requires administrator rights and
+  strong confirmation, is masked, and auto-closes.
+
+### Reports and packaging
+
+- Export Quick Report: one-page offline HTML with a verdict banner, health
+  score, KPI cards, top risks/actions and a copy-paste summary block,
+  respecting redaction settings. The full ISO-oriented HTML report is unchanged.
+- Portable ZIP option: with `portable.txt` beside the executable, settings and
+  data are kept in a `Data\` folder beside it; the normal package is unchanged.
+- Solution renamed to `AIO_Tools_Helpdesk.sln`; internal project, namespace and
+  settings identifiers are unchanged.
+
+### Notes
+
+- Release ZIPs are **unsigned**, so SmartScreen may warn on first run. Verify
+  `SHA256SUMS.txt` and use *More info → Run anyway* only for a download obtained
+  from this repository's Releases page.
+- Scheduled tasks registered by the 1.0.1 executable point at the old exe
+  name/path; re-register them from the 1.0.2 executable.
+
 ## [1.0.1] — Initial feature release
 
 Version **1.0.1** is the first release of AIO Tools IT Helpdesk in this

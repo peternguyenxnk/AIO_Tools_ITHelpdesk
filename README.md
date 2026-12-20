@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/peternguyenxnk/AIO_Tools_ITHelpdesk/actions"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-blue?style=for-the-badge" alt="CI: GitHub Actions"></a>
-  <img src="https://img.shields.io/badge/Version-1.0.1-green?style=for-the-badge" alt="Version 1.0.1">
+  <img src="https://img.shields.io/badge/Version-1.0.2%20Preview-orange?style=for-the-badge" alt="Version 1.0.2 Preview">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-0078D6?style=for-the-badge" alt="Windows 10, 11 and Server">
   <img src="https://img.shields.io/badge/.NET%20Framework-4.8-purple?style=for-the-badge" alt=".NET Framework 4.8">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-green?style=for-the-badge" alt="License: GPL-3.0"></a>
@@ -30,11 +30,13 @@
 </p>
 
 > [!NOTE]
-> **Version 1.0.1** is the first release of AIO Tools IT Helpdesk in this repository.
-> The release package is `AIO_Helpdesk_Tools_1.0.1.zip` with
-> `AIO_Helpdesk_Tools_1.0.1.exe` inside. See
-> [RELEASE_NOTES_1.0.1.md](RELEASE_NOTES_1.0.1.md) and
-> [FEATURES_1.0.1.md](FEATURES_1.0.1.md).
+> **Version 1.0.2 Preview** adds expanded PDF tools, stronger Secure Erase,
+> Winget, printer/Windows Update troubleshooters, BSOD analysis, BitLocker
+> status, a Quick Report and a portable package option. Release packages are
+> `AIO_Helpdesk_Tools_1.0.2.zip` and `AIO_Helpdesk_Tools_1.0.2_portable.zip`,
+> with `AIO_Helpdesk_Tools_1.0.2.exe` inside. See
+> [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md) and
+> [FEATURES_1.0.2.md](FEATURES_1.0.2.md).
 
 ---
 
@@ -66,10 +68,10 @@
 
 ### Release ZIP
 
-1. Download `AIO_Helpdesk_Tools_1.0.1.zip` from GitHub Releases.
+1. Download `AIO_Helpdesk_Tools_1.0.2.zip` from GitHub Releases.
 2. Extract the whole ZIP to a stable folder, for example `C:\Tools\AIO_Helpdesk_Tools\`. Do not run from inside the ZIP.
-3. Keep `AIO_Helpdesk_Tools_1.0.1.exe`, `AIO_Helpdesk_Tools_1.0.1.exe.config`, `tools\` and `rules\` together.
-4. Verify `SHA256SUMS.txt`, then run `AIO_Helpdesk_Tools_1.0.1.exe` and approve the UAC prompt.
+3. Keep `AIO_Helpdesk_Tools_1.0.2.exe`, `AIO_Helpdesk_Tools_1.0.2.exe.config`, the PDF library DLLs beside the executable, `tools\` and `rules\` together. A portable package (`AIO_Helpdesk_Tools_1.0.2_portable.zip`) is also available; it keeps settings and data in a `Data\` folder beside the executable.
+4. Verify `SHA256SUMS.txt`, then run `AIO_Helpdesk_Tools_1.0.2.exe` and approve the UAC prompt.
 5. Pick the UI language on first launch; English is pre-selected.
 
 Logs are written to `<exe folder>\logs\`, with `%APPDATA%\AIO_Helpdesk\logs` as fallback.
@@ -83,13 +85,15 @@ Logs are written to `<exe folder>\logs\`, with `%APPDATA%\AIO_Helpdesk\logs` as 
 
 | Path | Purpose |
 |---|---|
-| `AIO_Helpdesk_Tools_1.0.1.exe` | Application |
-| `AIO_Helpdesk_Tools_1.0.1.exe.config` | .NET configuration; its name must follow the executable |
+| `AIO_Helpdesk_Tools_1.0.2.exe` | Application |
+| `AIO_Helpdesk_Tools_1.0.2.exe.config` | .NET configuration; its name must follow the executable |
 | `tools/yara64.exe` | Pinned YARA engine, verified during packaging |
 | `rules/` | Bundled YARA rules, including the Windows baseline |
 | `config.example.js` | Example report-dispatch configuration |
 | `SHA256SUMS.txt` | SHA-256 values for packaged files |
+| `PdfSharp*.dll` and dependency DLLs | PDF library (PDFsharp-GDI 6.2.4, MIT) beside the executable |
 | `LICENSES/YARA-COPYING.txt` | YARA license |
+| `LICENSES/PDFSHARP-MIT.txt` | PDFsharp license |
 
 Use **Options → Troubleshooting → Open logs folder** for `app.log`, `startup-trace.log` and `crash.log`.
 
@@ -119,24 +123,24 @@ instead of spreading every function across the sidebar.
 | Execution Control | Script, interpreter and LOLBin blocking | Block script extensions and living-off-the-land binaries with live status and an inspector for block data | Available; wrong blocks can break admin scripts, unblock path provided |
 | CIS Benchmark | CIS scoring profiles | 19 probed controls scored with Windows 11 (default) or Windows 10 profile, expected-vs-actual detail, blind-tick risk notes, per-item apply and restore | Partial; probed subset, not the complete CIS Benchmark |
 | History & Recovery | History, undo and restore points | System and scan history, tweak undo, Global Restore Defaults, restore-point creation with preflight diagnostics | Available; restore success only on a verified new sequence number |
-| Browser & Account Security | Browser and account posture | Read-only Chrome/Edge/Firefox extension audit, local account/administrator review, password and lockout policy, MFA guidance | Available read-only; cloud MFA and Hello/PIN cannot be verified locally |
+| Browser & Account Security | Browser, account and BitLocker posture | Read-only Chrome/Edge/Firefox extension audit, local account/administrator review, password and lockout policy, MFA guidance, BitLocker status (protection state, encryption %, protector types) | Available read-only; cloud MFA and Hello/PIN cannot be verified locally; recovery key value is never shown by default, logged or exported |
 | YARA Scanner | YARA triage | File, folder, Downloads, Temp, Startup and process scans; bundled hash-verified engine and baseline rules; rule packs with digest check, compile validation, enable/disable and rollback; manual quarantine; scheduled scans | Available; green No match only after a completed scan and never a guarantee of safety; matches never auto-delete |
-| Secure Erase | NIST SP 800-88 Clear | File/folder overwrite and non-system free-space wipe with typed confirmation and completion certificates | Partial; Clear only, Purge/Destroy are guidance only |
+| Secure Erase | NIST SP 800-88 Clear, guided Purge, Destroy records | File/folder overwrite (ADS, sparse/compressed/EFS, locked files, long paths) and non-system free-space wipe with typed confirmation, optional full read-back verification and hash-chained records; guided BitLocker crypto-erase Purge for eligible secondary drives; Destroy decision guidance, checklist and attested records | Clear implemented; Purge is a guided, attested flow behind `/unsafe` with hard blocks — the app executes no destructive purge commands; Destroy is a physical/vendor process |
 | Network | Toolbox, Monitor and Hosts | Adapters, connections, listening ports, ARP, DNS cache/lookup, Wi-Fi analysis, LAN scan, traceroute, port check, ping, DNS switcher, Wake-on-LAN, HOSTS editor with backup | Available; resets and HOSTS edits confirm first |
 | Folder Activity | Disk and folder activity | Disk activity and usage view for finding busy or growing locations | Available read-only |
 | Hardware | Inventory and Diagnostics | Hardware inventory, partition and SMART data where exposed, Quick/Full/Stress diagnostic profiles, GPU/peripheral information | Available; GPU/sensor values are N/A where Windows exposes no documented interface |
 | Devices & Drivers | Devices, drivers and Wi-Fi | PnP device health, driver backup/install/remove assistance with Authenticode check, Wi-Fi profile export/import including encrypted export | Available; removal confirms first, no bundled vendor drivers |
-| Apps | App downloader | Curated application install links and actions | Available; network required, verify publisher before installing |
+| Apps | App downloader and Winget | Curated application install links and actions, plus Winget search, upgrade list and confirmed install/upgrade with exact package IDs and standard-list import/export | Available; network required, verify publisher before installing; Winget is never auto-installed |
 | Apps & Startup | Installed apps, uninstall and startup | Windows-style installed-app list from registry/AppX data, uninstall, startup entries enable/disable | Available; uninstall confirms first |
 | Cleaner | Category cleanup | Analyze before cleaning, per-category selection with guidance and live selected count | Available; review selection before deleting |
 | File Handles | Locking-process finder | Find which process locks a file and release the handle | Available; forcing unlock can corrupt open files |
 | Registry | Registry repair | Targeted registry fixes for common Windows component problems | Available; restore point advised |
 | Integrator | Explorer integration | Context-menu integration such as Take Ownership and Open CMD here | Available; reversible |
 | Software & License | License status and License Commands | Windows/Office license status, software inventory, 24 curated copy-only command cards with validated Product Key/KMS host/port/last-5 substitution | Available copy-only; commands are never auto-run; Office `ospp.vbs` commands apply to supported volume-licensed Office, not every Microsoft 365 install |
-| Playbooks | 13 guided playbooks | Step-by-step help for common incidents, starting with read-only checks, then confirmed changes with restore point, verification and rollback notes | Available; guidance, not silent auto-fix |
-| Reports, Alerts & Audit | Reports, dispatch, alerts and audit | Offline HTML report in the app language with Computer Health Report, ISO/IEC 27001 mapping aid, risk register, asset inventory, change diff, redaction, SHA-256 digest, dispatch to Teams/Slack/Discord/Telegram/SMTP, threshold alerts, hash-chained audit log, scheduled reports | Available; mapping aid, not ISO certification; secrets protected with DPAPI |
+| Playbooks | 13 guided playbooks, troubleshooters, BSOD analysis | Step-by-step help for common incidents, starting with read-only checks, then confirmed changes with restore point, verification and rollback notes; printer and Windows Update troubleshooters; BSOD minidump list with bugcheck explanation | Available; guidance, not silent auto-fix; no crash root cause is claimed |
+| Reports, Alerts & Audit | Reports, Quick Report, diagnostics, snapshots, dispatch, alerts and audit | Offline HTML report in the app language with Computer Health Report, ISO/IEC 27001 mapping aid, risk register, asset inventory, change diff, redaction, SHA-256 digest, dispatch to Teams/Slack/Discord/Telegram/SMTP, threshold alerts, hash-chained audit log, scheduled reports; one-page Quick Report; redacted diagnostic bundle; before/after snapshots with diff | Available; mapping aid, not ISO certification; secrets protected with DPAPI |
 | Cloud Readiness | Cloud readiness checks | Local readiness settings, payload schemas and signed-script verification | Not deployed; no server, fleet management, RBAC, remote control or script push |
-| Utilities | Screenshot, PDF and image tools | Screenshot with annotation, dependency-free PDF subset, batch image compression | Partial PDF subset; merge/split/password work is not faked |
+| Utilities | Screenshot, PDF, image, hash and duplicate tools; Ctrl+K palette | Screenshot with annotation; PDF merge, page tools, metadata, password protection/unlock, watermark, page numbers, strong compression and markup; batch image compression; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K command palette | Available; no OCR, no true in-place PDF text editing, highlight is area-based; duplicates are never auto-deleted |
 | Options | Application settings | Language, light/dark theme and accent, app settings, logs folder access | Available; English default, Vietnamese and Simplified Chinese full UI, other languages use documented English fallback for code-built panels |
 
 ## 🛡️ Safety by Design
@@ -150,8 +154,8 @@ instead of spreading every function across the sidebar.
   Windows' 24-hour rule is not reported as created; unavailable sensors stay N/A.
 - **Secrets stay local.** Dispatch secrets and the optional license-key vault use DPAPI.
   Logs redact secret-looking values and never contain report bodies, passwords or tokens.
-- **Honest partials.** Cloud is not deployed, CIS is a probed subset, Secure Erase implements
-  NIST SP 800-88 Clear, and the HTML report is an evidence/mapping aid — not ISO certification.
+- **Honest partials.** Cloud is not deployed, CIS is a probed subset, Secure Erase implements NIST SP 800-88 Clear with guided Purge and Destroy
+  records, and the HTML report is an evidence/mapping aid — not ISO certification.
 
 See [SECURITY.md](SECURITY.md) for secret handling and disclosure guidance.
 
@@ -178,14 +182,14 @@ Details: [docs/YARA_BEST_PRACTICE.md](docs/YARA_BEST_PRACTICE.md).
 
 ```powershell
 # Advanced / Windows Server features
-AIO_Helpdesk_Tools_1.0.1.exe /unsafe
+AIO_Helpdesk_Tools_1.0.2.exe /unsafe
 
 # Apply a JSON configuration template
-AIO_Helpdesk_Tools_1.0.1.exe /config=templates\template-windows11.json
+AIO_Helpdesk_Tools_1.0.2.exe /config=templates\template-windows11.json
 
 # Silent report / YARA scan
-AIO_Helpdesk_Tools_1.0.1.exe /sendreport
-AIO_Helpdesk_Tools_1.0.1.exe /yarascan
+AIO_Helpdesk_Tools_1.0.2.exe /sendreport
+AIO_Helpdesk_Tools_1.0.2.exe /yarascan
 ```
 
 See [AUTOMATION.md](AUTOMATION.md) for switches, schemas and exit codes.
@@ -199,12 +203,12 @@ msbuild .\AIO_Tools_Helpdesk.sln /t:Rebuild /m /p:Configuration=Release '/p:Plat
 
 | Artifact | Name |
 |---|---|
-| Published executable | `AIO_Helpdesk_Tools_1.0.1.exe` |
-| Published configuration | `AIO_Helpdesk_Tools_1.0.1.exe.config` |
-| CI ZIP | `AIO_Helpdesk_Tools_1.0.1_b<YYYYMMDD.HHmm>.<run>.zip` |
-| GitHub Release ZIP | `AIO_Helpdesk_Tools_1.0.1.zip` |
+| Published executable | `AIO_Helpdesk_Tools_1.0.2.exe` |
+| Published configuration | `AIO_Helpdesk_Tools_1.0.2.exe.config` |
+| CI ZIP | `AIO_Helpdesk_Tools_1.0.2_b<YYYYMMDD.HHmm>.<run>.zip` |
+| GitHub Release ZIP | `AIO_Helpdesk_Tools_1.0.2.zip` |
 
-`version.txt` is the version source of truth and contains `1.0.1`. Internal legacy
+`version.txt` is the version source of truth and contains `1.0.2`. Internal legacy
 identifiers such as the `Optimizer` project/namespace and settings folder are retained
 deliberately so settings, logs and execution-control blocks continue to work; they are
 not the product name.
@@ -215,8 +219,8 @@ not the product name.
 |---|---|
 | Code signing | Release ZIPs are unsigned, so SmartScreen may warn on first run; verify `SHA256SUMS.txt` |
 | CIS Benchmark | 19-control probed subset with Windows 11/Windows 10 profiles; not the complete CIS Benchmark |
-| Secure Erase | NIST SP 800-88 Clear only; Purge and Destroy are guidance only |
-| PDF Tools | Dependency-free subset; not a complete PDF editor |
+| Secure Erase | Clear implemented; Purge is guided/attested only (no destructive commands executed by the app); Destroy is a physical/vendor process |
+| PDF Tools | No OCR and no true in-place text editing; highlight is area-based; strong compression depends on embedded JPEG images |
 | GPU and sensors | Honest N/A where Windows exposes no documented interface |
 | Cloud | Readiness and design only; no cloud server, fleet management, RBAC, remote control or script push |
 | License keys | Full key only when OA3 firmware exposes it; installed keys are partial by design |
@@ -229,6 +233,8 @@ not the product name.
 
 | Document | Purpose |
 |---|---|
+| [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md) | Release notes for version 1.0.2 Preview |
+| [FEATURES_1.0.2.md](FEATURES_1.0.2.md) | Full feature table for version 1.0.2 Preview |
 | [RELEASE_NOTES_1.0.1.md](RELEASE_NOTES_1.0.1.md) | Release notes for version 1.0.1 |
 | [FEATURES_1.0.1.md](FEATURES_1.0.1.md) | Full feature table for version 1.0.1 |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
@@ -249,7 +255,7 @@ See [LICENSE](LICENSE). Bundled YARA remains under its own license.
 
 ## 🇻🇳 Tóm tắt tiếng Việt
 
-**AIO Tools IT Helpdesk 1.0.1** là bộ công cụ Windows cho kỹ thuật viên IT Helpdesk, Desktop Support
+**AIO Tools IT Helpdesk 1.0.2 Preview** là bộ công cụ Windows cho kỹ thuật viên IT Helpdesk, Desktop Support
 và SysAdmin: chẩn đoán máy, tăng cường bảo mật, kiểm soát thực thi, quét YARA, khôi phục/hoàn tác,
 xử lý sự cố theo playbook và xuất báo cáo kiểm toán.
 
@@ -259,7 +265,7 @@ xử lý sự cố theo playbook và xuất báo cáo kiểm toán.
 - License Commands chỉ copy lệnh để người dùng tự dán vào CMD/PowerShell; ứng dụng không tự chạy lệnh bản quyền.
 - Báo cáo HTML theo ngôn ngữ ứng dụng; tiếng Anh và tiếng Việt đầy đủ, ngôn ngữ khác dùng tiếng Anh dự phòng đã ghi rõ.
 - Cloud **chưa triển khai**; không có điều khiển từ xa, RMM hay EDR.
-- Gói phát hành: `AIO_Helpdesk_Tools_1.0.1.zip`, chạy `AIO_Helpdesk_Tools_1.0.1.exe` với quyền Administrator.
+- Gói phát hành: `AIO_Helpdesk_Tools_1.0.2.zip`, chạy `AIO_Helpdesk_Tools_1.0.2.exe` với quyền Administrator.
 
 <div align="center">
 
