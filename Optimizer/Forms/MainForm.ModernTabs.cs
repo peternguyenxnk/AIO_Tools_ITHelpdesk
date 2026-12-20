@@ -285,17 +285,6 @@ namespace Optimizer {
         // into group hosts / inner strips; no feature is removed.
         // Runs after SuppC (all sub-tabs exist), before
         // SetupNavigation and About injection.
-        static TabControl InnerTabsOf(TabPage host)
-        {
-            if (host == null) return null;
-            foreach (Control child in host.Controls)
-            {
-                TabControl tabs = child as TabControl;
-                if (tabs != null && tabs.TabPages.Count > 0) return tabs;
-            }
-            return null;
-        }
-
         void MovePageToGroup(TabPage host, TabPage page, string deepLink)
         {
             TabControl inner = InnerTabsOf(host);
