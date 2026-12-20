@@ -809,7 +809,7 @@ namespace Optimizer.CoreTests {
             Equal(2, lines.Length, "17 bytes = 2 lines");
             True(lines[0].StartsWith("00000100  4D 5A 90 00"),
                 "offset and first bytes");
-            Contains(lines[0], "|MZ..AB~.|", "ascii gutter printable only");
+            Contains(lines[0], "|MZ..AB~........|", "ascii gutter printable only");
             True(lines[1].StartsWith("00000110  FF"), "second line offset");
             Equal(string.Empty, TinyToolsHelper.FormatHexPage(new byte[0], 0),
                 "empty page");
