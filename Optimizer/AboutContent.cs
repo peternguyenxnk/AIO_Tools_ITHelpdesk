@@ -99,11 +99,19 @@ namespace Optimizer {
                     AboutSection[] part;
                     if (_map.TryGetValue(key, out part) && part != null)
                         all.AddRange(part);
+                    AboutSection[] supp = SuppCSectionsFor(key);
+                    if (supp != null) all.AddRange(supp);
                 }
                 return all.Count > 0 ? all.ToArray() : null;
             }
             AboutSection[] sections;
-            return _map.TryGetValue(workspaceName, out sections) ? sections : null;
+            bool found = _map.TryGetValue(workspaceName, out sections);
+            AboutSection[] extra = SuppCSectionsFor(workspaceName);
+            if (extra == null) return found ? sections : null;
+            var merged = new List<AboutSection>();
+            if (found && sections != null) merged.AddRange(sections);
+            merged.AddRange(extra);
+            return merged.ToArray();
         }
     }
 }
