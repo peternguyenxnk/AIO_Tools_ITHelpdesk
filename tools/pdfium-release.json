@@ -1,0 +1,12 @@
+{
+  "name": "PDFium",
+  "version": "161.0.8206",
+  "architecture": "win-x64",
+  "asset": "bblanchon.pdfium.win32.161.0.8206.nupkg",
+  "url": "https://api.nuget.org/v3-flatcontainer/bblanchon.pdfium.win32/161.0.8206/bblanchon.pdfium.win32.161.0.8206.nupkg",
+  "sha256": "8d933401192a82ea7d26400f0db38d8c18e73022112c5f11bd22aa3d67c0131c",
+  "dllPathInPackage": "runtimes/win-x64/native/pdfium.dll",
+  "dllSha256": "6cf559f7cfc9b780802a2416494b3b3043f67be8e09b08037a3b35e6a7002f8b",
+  "license": "BSD-3-Clause AND Apache-2.0 (see LICENSES/PDFIUM-LICENSES.txt)",
+  "source": "https://www.nuget.org/packages/bblanchon.PDFium.Win32/161.0.8206"
+}
