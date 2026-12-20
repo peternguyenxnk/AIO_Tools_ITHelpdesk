@@ -93,9 +93,9 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(
                 L3("APPS", "ỨNG DỤNG", "应用"),
                 L3("Portable Apps", "Ứng dụng di động", "便携应用"),
-                L3("Official links only: nothing is bundled, downloaded, copied or run by this app. Each button opens the vendor's official page and you decide what to install.",
-                   "Chỉ có link chính thức: ứng dụng không kèm sẵn, không tải, không copy và không chạy bất cứ thứ gì. Mỗi nút mở trang chính thức của hãng và bạn quyết định cài gì.",
-                   "仅官方链接：本应用不随附、不下载、不复制、不运行任何东西。每个按钮打开厂商官方页面，由您决定安装什么。"),
+                L3("Official links only. Hover a card for details.",
+                   "Chỉ link chính thức. Rê chuột lên thẻ để xem chi tiết.",
+                   "仅官方链接。将鼠标悬停在卡片上查看详情。"),
                 ModuleKind.Maintenance), 0, 0);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
@@ -230,30 +230,10 @@ namespace Optimizer {
                 else if (++col >= _columns) { col = 0; row++; }
             }
             _cardTable.RowCount = row + 1;
-            // Equal-height cards per row (approved balanced sample):
-            // row height = tallest card measured at column width.
-            if (_cardTable.Width > Draw.SI(200))
-            {
-                int colW = _cardTable.Width / Math.Max(1, _columns);
-                for (int r = 0; r < _cardTable.RowCount; r++)
-                {
-                    int maxH = 0;
-                    foreach (Control c in _cardTable.Controls)
-                    {
-                        if (_cardTable.GetRow(c) != r) continue;
-                        if (c == _winHeader || c == _macHeader) continue;
-                        int h = c.GetPreferredSize(new Size(colW, 0)).Height;
-                        if (h > maxH) maxH = h;
-                    }
-                    if (maxH > 0)
-                    {
-                        while (_cardTable.RowStyles.Count <= r)
-                            _cardTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                        _cardTable.RowStyles[r] =
-                            new RowStyle(SizeType.Absolute, maxH);
-                    }
-                }
-            }
+            // Rows stay AutoSize: every card has the same short
+            // structure and minimum height, so cards in a row are
+            // equal without forcing an absolute row height that
+            // clipped buttons under the next row.
             _cardTable.ResumeLayout(true);
             if (_scroll != null) _scroll.AutoScrollPosition = new Point(0, 0);
         }
@@ -269,6 +249,7 @@ namespace Optimizer {
         {
             Palette p = ThemeManager.Current;
             CardSurface card = new CardSurface(entry.Warning);
+            card.MinimumSize = new Size(0, Draw.SI(148));
             TableLayoutPanel layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -315,7 +296,7 @@ namespace Optimizer {
                 Margin = new Padding(0, 0, Draw.SI(10), Draw.SI(4))
             };
             titleRow.Controls.Add(icon);
-            Label title = PanelUi.Label(entry.Name + "  " + entry.Version,
+            Label title = PanelUi.Label(entry.Name,
                 10.5f, Typography.Weight.Semibold, false);
             title.Margin = new Padding(0, Draw.SI(2), Draw.SI(10), Draw.SI(2));
             titleRow.Controls.Add(title);
@@ -323,29 +304,30 @@ namespace Optimizer {
             text.Controls.Add(titleRow, 0, 0);
             text.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
+            // Short card (approved sample): name, platform/group,
+            // source and button only. Long descriptions and
+            // warnings move to the hover tooltip and the Apps
+            // About tab so the grid stays clean and balanced.
             List<Label> wrapLabels = new List<Label>();
+            wrapLabels.Add(title);
             Label meta = WrapLabel(
-                entry.SizeText + "  •  " + L(entry.License) + "  •  " +
-                L("Official source:") + " " + entry.SourceName,
+                (entry.Platform == PortableAppsCatalog.Platform.Mac
+                    ? "macOS" : "Windows") + "  \u00b7  " +
+                GroupOf(entry) + "  \u00b7  " + entry.SourceName,
                 9f, true);
             wrapLabels.Add(meta);
             text.Controls.Add(meta, 0, 1);
             text.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            Label desc = WrapLabel(DescOf(entry), 9.5f, false);
-            wrapLabels.Add(desc);
-            text.Controls.Add(desc, 0, 2);
-            text.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            if (!string.IsNullOrEmpty(entry.Note))
-            {
-                Label note = WrapLabel(NoteOf(entry), 9f, true);
-                if (entry.Warning) { note.ForeColor = p.Danger; _warningNotes.Add(note); }
-                note.Tag = entry.Warning ? "danger" : "secondary";
-                wrapLabels.Add(note);
-                text.Controls.Add(note, 0, 3);
-                text.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            }
+            string tip = entry.Name +
+                (string.IsNullOrEmpty(entry.Version)
+                    ? "" : " " + entry.Version) + "\r\n" +
+                DescOf(entry) +
+                (string.IsNullOrEmpty(entry.Note)
+                    ? "" : "\r\n" + NoteOf(entry));
+            _toolTip.SetToolTip(card, tip);
+            _toolTip.SetToolTip(title, tip);
+            _toolTip.SetToolTip(icon, tip);
+            _toolTip.SetToolTip(meta, tip);
             layout.Controls.Add(text, 0, 0);
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
@@ -388,6 +370,19 @@ namespace Optimizer {
             };
             _cards[entry.Id] = card;
             return card;
+        }
+
+        static string GroupOf(PortableAppsCatalog.Entry entry)
+        {
+            string hay = ((entry.Id ?? "") + " " + (entry.Keywords ?? "") +
+                " " + (entry.Name ?? "")).ToLowerInvariant();
+            if (hay.Contains("ultraviewer") || hay.Contains("remote"))
+                return L3("Remote", "Từ xa", "远程");
+            if (hay.Contains("unikey") || hay.Contains("evkey") ||
+                hay.Contains("pinyin") || hay.Contains("rime") ||
+                hay.Contains("input") || hay.Contains("bo go"))
+                return L3("Input", "Bộ gõ", "输入法");
+            return L3("Tools", "Công cụ", "工具");
         }
 
         Label Badge(PortableAppsCatalog.Entry entry)

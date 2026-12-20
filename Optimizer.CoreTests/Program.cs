@@ -1932,6 +1932,11 @@ namespace Optimizer.CoreTests {
                 "Optimizer", "Controls", "PortableAppsPanel.cs"));
             Contains(portable, "Draw.SI(1240) ? 3", "Portable 3 columns");
             Contains(portable, "MatchesChip", "Portable filter chips");
+            Contains(portable, "Short card (approved sample)",
+                "Portable short cards, details on hover");
+            True(portable.IndexOf("Label desc = WrapLabel",
+                StringComparison.Ordinal) < 0,
+                "Portable cards carry no long description");
             Contains(main, "OpenHelpdeskQuickTools",
                 "main Quick Tools wired");
             Contains(main, "IT Quick Tools & Support Bundle",

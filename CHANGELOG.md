@@ -6,7 +6,8 @@
   health dashboard), Apps, Utilities & Files, Network, Hardware &
   Diagnostics, Devices & Driver, Security, History & Recovery, Reports,
   Options, and main About last (below Options). Portable Apps uses the
-  approved balanced card grid (filter chips, search, 3/2/1 equal cards,
+  approved balanced card grid (filter chips, search, 3/2/1 equal short
+  cards - name, platform/group, source, button; details on hover,
   official links only); Overview opens straight into the dashboard with
   one compact header; main About is an ISO-style vertical document
   (contents, numbered chapters, one feature per line). The sidebar now mirrors the approved tab
