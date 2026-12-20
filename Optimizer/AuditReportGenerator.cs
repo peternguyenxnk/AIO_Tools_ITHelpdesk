@@ -415,7 +415,7 @@ namespace Optimizer {
                     risk.Rating + "|" + risk.Title);
             foreach (CisBenchmarkHelper.CisControl control in data.Cis)
                 c.AppendLine("CIS=" + control.CisId + "|" +
-                    (control.IsCompliant ? "PASS" : "FAIL") + "|" +
+                    control.StatusText + "|" +
                     control.CurrentValueText);
             c.AppendLine("SOFTWARE_TOTAL=" + data.SoftwareTotal);
             foreach (SoftwareItem item in data.Software)

@@ -257,7 +257,9 @@ namespace Optimizer {
             _categoryTabs.TabPages.AddRange(new[] { _extTab, _intTab, _lolTab });
             _categoryTabs.SelectedIndexChanged += (s, e) =>
             {
-                bool isExt = _categoryTabs.SelectedIndex == 0;
+                // Page reference, not index: the workspace About tab
+                // is injected first into this strip, shifting indices.
+                bool isExt = _categoryTabs.SelectedTab == _extTab;
                 _actionLabel.Enabled = isExt;
                 _actionSelect.Enabled = isExt;
                 _hkcuMode.Enabled = isExt;
@@ -782,21 +784,24 @@ namespace Optimizer {
 
         DoubleBufferedListView GetActiveTable(out List<RuleItem> rules, out bool isExtension)
         {
-            switch (_categoryTabs.SelectedIndex)
+            // Page references, not indices: About sits first in
+            // this strip. About (and Extensions) fall through to
+            // the extensions table for the inspector.
+            if (_categoryTabs.SelectedTab == _intTab)
             {
-                case 1:
-                    rules = _intRules;
-                    isExtension = false;
-                    return _intTable;
-                case 2:
-                    rules = _lolRules;
-                    isExtension = false;
-                    return _lolTable;
-                default:
-                    rules = _extRules;
-                    isExtension = true;
-                    return _extTable;
+                rules = _intRules;
+                isExtension = false;
+                return _intTable;
             }
+            if (_categoryTabs.SelectedTab == _lolTab)
+            {
+                rules = _lolRules;
+                isExtension = false;
+                return _lolTable;
+            }
+            rules = _extRules;
+            isExtension = true;
+            return _extTable;
         }
 
         void UpdateInspectorForCurrentSelection()

@@ -139,7 +139,9 @@ namespace Optimizer {
         static bool IsLegacy(Font f)
         {
             string name = f.FontFamily.Name;
-            return name == "Segoe UI" || name == "Segoe UI Semibold";
+            return name == "Segoe UI" || name == "Segoe UI Semibold"
+                || name == "Microsoft Sans Serif" || name == "Tahoma"
+                || name == "Arial" || name == "Calibri" || name == "Verdana";
         }
 
         static bool IsModern(Font f)

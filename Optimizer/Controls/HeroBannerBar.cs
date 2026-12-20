@@ -141,7 +141,11 @@ namespace Optimizer {
                 case "integratorTab": return vn ? "Shell & Phông chữ" : "Shell & Fonts";
                 case "fileHandlesTab": return vn ? "Mở khóa tệp" : "File Unlocker";
                 case "appsTab": return vn ? "Cài ứng dụng" : "App Installer";
-                case "modernAppsTab": return vn ? "UWP & Khởi động" : "UWP & Startup";
+                case "appsHostTab": return vn ? "Cài đặt, Portable & Bản quyền" : "Apps, Portable & License";
+                case "portableAppsTab": return vn ? "Ứng dụng Portable" : "Portable Apps";
+                case "modernAppsTab": return vn ? "UWP, Startup & Autoruns" : "UWP, Startup & Autoruns";
+                case "cleanupFilesHostTab": return vn ? "Dọn dẹp, Mở khóa & Khôi phục tệp" : "Cleanup, Unlocker & Recovery";
+                case "diagnosticsTab": return vn ? "Chẩn đoán & Lệnh sự cố" : "Diagnostics & Useful Commands";
                 case "registryFixerTab": return vn ? "Sửa Registry" : "Registry Fixes";
                 default: return p.Text ?? p.Name;
             }

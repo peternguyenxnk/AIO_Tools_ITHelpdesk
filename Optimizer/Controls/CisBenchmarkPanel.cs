@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace Optimizer {
     /// <summary>
     /// Detailed CIS checklist (v1.0.3 Batch 2): extends the existing
-    /// 19-control probe/apply/restore engine in CisBenchmarkHelper (no
+    /// 31-control probe/apply/restore engine in CisBenchmarkHelper (no
     /// duplicate engine). Adds per-item category/level/expected-vs-actual,
     /// PASS/FAIL/N/A badges, transparent equal-weight score with stated
     /// methodology, plain-language meaning + blind-tick risk in the app language only,
@@ -16,12 +16,16 @@ namespace Optimizer {
     /// with confirmation (risky items individually, never bulk), bulk
     /// apply limited to the safe Level 1 / Low-risk subset, restore-point
     /// prompt and audit entries via TweakUndoHelper (Batch 1).
-    /// This is a 19-control subset, not the full CIS Benchmark for any
+    /// This is a 31-control subset, not the full CIS Benchmark for any
     /// Windows version. The scoring profile (Windows 11 by default,
     /// Windows 10 selectable and persisted) decides which subset
-    /// controls are counted: Windows 11 counts all 19, Windows 10
-    /// counts 18 and shows the Windows Copilot control as not counted
-    /// (N/A, excluded from the score). Scored/not-scored status is not
+    /// controls are counted: Windows 11 counts all 31, Windows 10
+    /// counts 30 and shows the Windows Copilot control as not counted
+    /// (N/A, excluded from the score). Two controls (Guest account,
+    /// Credential Guard) are read-only WMI status checks: scored like
+    /// the rest, never applied or restored by this tab; their
+    /// remediation guidance is shown instead of an apply confirmation.
+    /// Scored/not-scored status is not
     /// recorded in the app data and is labelled as such instead of
     /// being invented. All descriptions, hovers, profile/risk/impact
     /// text and apply/undo dialogs follow the app language only
@@ -303,8 +307,9 @@ namespace Optimizer {
             _table.Columns.Add(L("Weight", "Trọng số"), Draw.SI(70));
             _table.Columns.Add(L("What it means — select a row for detail + blind-tick risk",
                                  "Ý nghĩa — chọn một hàng để xem chi tiết + rủi ro tick mù"), Draw.SI(280));
-            _table.Resize += (s, e) => StretchLastColumn(_table);
-            _table.HandleCreated += (s, e) => StretchLastColumn(_table);
+            _table.Tag = new[] { Draw.SI(100), Draw.SI(44), Draw.SI(66), Draw.SI(64), Draw.SI(130), Draw.SI(270), Draw.SI(110), Draw.SI(120), Draw.SI(70), Draw.SI(280) };
+            _table.Resize += (s, e) => PanelUi.FitColumns(_table);
+            _table.HandleCreated += (s, e) => PanelUi.FitColumns(_table);
 
             _table.DrawColumnHeader += Table_DrawColumnHeader;
             _table.DrawItem += (s, e) => { };
@@ -360,14 +365,6 @@ namespace Optimizer {
             return btn;
         }
 
-        static void StretchLastColumn(ListView lv)
-        {
-            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
-            if (last > Draw.SI(120)) lv.Columns[lv.Columns.Count - 1].Width = last;
-        }
 
         void Table_ItemChecked(object sender, ItemCheckedEventArgs e)
         {
@@ -706,6 +703,11 @@ namespace Optimizer {
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (c.IsReadOnly)
+            {
+                ShowReadOnlyGuidance(c);
+                return;
+            }
             var detail = CisBenchmarkHelper.GetDetail(c);
             bool risky = CisBenchmarkHelper.IsRisky(c);
             string warn = (risky
@@ -774,6 +776,11 @@ namespace Optimizer {
                     "CIS Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (c.IsReadOnly)
+            {
+                ShowReadOnlyGuidance(c);
+                return;
+            }
             var detail = CisBenchmarkHelper.GetDetail(c);
             string warn = L("Restore only this item to its Windows default?\n\n",
                             "Chỉ khôi phục mục này về mặc định Windows?\n\n") +
@@ -813,6 +820,28 @@ namespace Optimizer {
                 L("CIS Item Restore", "Khôi phục mục CIS"), MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
+        // Read-only status checks (Guest account, Credential Guard):
+        // Apply/Restore show the manual remediation path and change
+        // nothing, instead of a confirmation that cannot be honored.
+        void ShowReadOnlyGuidance(CisBenchmarkHelper.CisControl c)
+        {
+            var detail = CisBenchmarkHelper.GetDetail(c);
+            string remediation = detail.Remediation(Vn);
+            FluentMessageBox.Show(this,
+                L("CIS " + c.CisId + " is a read-only status check, so this app does not apply or restore it and nothing was changed.\n\n",
+                  "CIS " + c.CisId + " là kiểm tra trạng thái chỉ đọc, nên ứng dụng không áp dụng/khôi phục mục này và không có gì bị thay đổi.\n\n") +
+                CisBenchmarkHelper.TitleText(c, Vn) + "\n" +
+                L("Status: ", "Trạng thái: ") + c.StatusText +
+                L("   Expected: ", "   Kỳ vọng: ") + CisBenchmarkHelper.ExpectedValueText(c, Vn) +
+                L("   Actual: ", "   Thực tế: ") + (c.CurrentValueText ?? "-") + "\n\n" +
+                L("What it means: ", "Ý nghĩa: ") + detail.Meaning(Vn) + "\n\n" +
+                L("What may break: ", "Có thể hỏng gì: ") + detail.BreakRisk(Vn) +
+                (string.IsNullOrEmpty(remediation) ? string.Empty
+                    : "\n\n" + L("Remediation: ", "Cách khắc phục: ") + remediation),
+                L("Read-Only Status Check", "Kiểm tra trạng thái chỉ đọc"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         void ApplyCheckedControls()
         {
             var selected = _controls.Where(c => c.CisId != null && _checkedIds.Contains(c.CisId)).ToList();
@@ -840,9 +869,10 @@ namespace Optimizer {
                       "Không mục đã chọn nào thuộc tập con an toàn để áp dụng hàng loạt (Cấp 1 + rủi ro Thấp), nên không có gì được áp dụng.\n\n" +
                       "Cảnh báo tick mù - các mục đã chọn này cần xem xét riêng:\n- ") +
                     string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" +
-                        CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn))) +
-                    L("\n\nSelect one, read its meaning + what may break below, then use 'Apply Item'.",
-                      "\n\nHãy chọn một mục, đọc ý nghĩa + phần có thể hỏng gì ở dưới, rồi dùng 'Áp dụng mục'."),
+                        CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn) +
+                        (h.IsReadOnly ? L(" [read-only status]", " [trạng thái chỉ đọc]") : string.Empty))) +
+                    L("\n\nSelect one, read its meaning + what may break below, then use 'Apply Item' (read-only items show remediation guidance instead).",
+                      "\n\nHãy chọn một mục, đọc ý nghĩa + phần có thể hỏng gì ở dưới, rồi dùng 'Áp dụng mục' (mục chỉ đọc sẽ hiển thị hướng dẫn khắc phục)."),
                     L("Bulk Apply Blocked For Risky Items", "Chặn áp dụng hàng loạt mục rủi ro"),
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -860,7 +890,8 @@ namespace Optimizer {
                       "\n\n{0} mục rủi ro đã chọn sẽ bị BỎ QUA khi áp dụng hàng loạt (không bao giờ tick mù):\n- {1}" +
                       "\nHãy áp dụng từng mục bằng 'Áp dụng mục' sau khi đọc phần có thể hỏng gì."),
                     risky.Count, string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" +
-                        CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn))));
+                        CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn) +
+                        (h.IsReadOnly ? L(" [read-only status]", " [trạng thái chỉ đọc]") : string.Empty))));
             }
             if (FluentMessageBox.Show(this, confirm,
                     L("Apply Checked Safe CIS Items", "Áp dụng mục CIS an toàn đã chọn"),
@@ -894,21 +925,31 @@ namespace Optimizer {
 
         void RestoreAllDefaults()
         {
-            int counted = CisBenchmarkHelper.CountForProfile(_controls, _profile);
-            int notCounted = _controls.Count - counted;
-            string scope = notCounted > 0
-                ? string.Format(CultureInfo.InvariantCulture,
-                    L("This restores the {0} setting(s) counted in the {1} profile. " +
-                      "{2} catalog setting(s) not counted in this profile are left untouched; switch profile to restore them.\n\n",
-                      "Thao tác này khôi phục {0} cài đặt được tính trong hồ sơ {1}. " +
-                      "{2} cài đặt trong danh mục không tính trong hồ sơ này được giữ nguyên; hãy đổi hồ sơ để khôi phục chúng.\n\n"),
-                    counted, CisBenchmarkHelper.ProfileName(_profile), notCounted)
-                : string.Empty;
+            int countedInProfile = CisBenchmarkHelper.CountForProfile(_controls, _profile);
+            // Read-only status checks are counted in the score but are
+            // never restored (restoring them would mean re-enabling
+            // Guest / turning off Credential Guard), so the restore
+            // denominator excludes them and says so.
+            int readOnly = _controls.Count(c => c.AppliesTo(_profile) && c.IsReadOnly);
+            int counted = countedInProfile - readOnly;
+            int notCounted = _controls.Count - countedInProfile;
+            string scope = string.Empty;
+            if (notCounted > 0)
+                scope += string.Format(CultureInfo.InvariantCulture,
+                    L("{0} catalog setting(s) not counted in this profile are left untouched; switch profile to restore them. ",
+                      "{0} cài đặt trong danh mục không tính trong hồ sơ này được giữ nguyên; hãy đổi hồ sơ để khôi phục chúng. "),
+                    notCounted);
+            if (readOnly > 0)
+                scope += string.Format(CultureInfo.InvariantCulture,
+                    L("{0} read-only status check(s) counted in this profile are left untouched (nothing to restore). ",
+                      "{0} kiểm tra trạng thái chỉ đọc được tính trong hồ sơ này được giữ nguyên (không có gì để khôi phục). "),
+                    readOnly);
+            if (scope.Length > 0) scope += "\n\n";
             if (FluentMessageBox.Show(this,
-                L("Restore all CIS Benchmark settings counted in the " +
+                L("Restore all restorable CIS Benchmark settings counted in the " +
                   CisBenchmarkHelper.ProfileName(_profile) +
                   " profile back to Windows default values?\n\n",
-                  "Khôi phục mọi cài đặt CIS Benchmark được tính trong hồ sơ " +
+                  "Khôi phục mọi cài đặt CIS Benchmark có thể khôi phục được tính trong hồ sơ " +
                   CisBenchmarkHelper.ProfileName(_profile) +
                   " về giá trị mặc định Windows?\n\n") + scope +
                 L("Use this if a hardening setting caused an app, printer, or legacy share issue. " +
@@ -924,7 +965,7 @@ namespace Optimizer {
             int restored = 0;
             foreach (var c in _controls)
             {
-                if (c.ExcludedByProfile) continue;
+                if (c.ExcludedByProfile || c.IsReadOnly) continue;
                 string err;
                 if (CisBenchmarkHelper.RestoreControlDefault(c, out err)) restored++;
             }
@@ -936,8 +977,8 @@ namespace Optimizer {
             RescanLiveCompliance();
             FluentMessageBox.Show(this,
                 string.Format(CultureInfo.InvariantCulture,
-                    L("Restored {0} of {1} counted setting(s) to Windows defaults. A reboot is recommended.",
-                      "Đã khôi phục {0} trong {1} cài đặt được tính về mặc định Windows. Khuyên khởi động lại."),
+                    L("Restored {0} of {1} restorable counted setting(s) to Windows defaults. A reboot is recommended.",
+                      "Đã khôi phục {0} trong {1} cài đặt được tính có thể khôi phục về mặc định Windows. Khuyên khởi động lại."),
                     restored, counted),
                 L("Restore Defaults Complete", "Khôi phục mặc định hoàn tất"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -989,16 +1030,30 @@ namespace Optimizer {
                 CisBenchmarkHelper.IsRisky(c) ? Color.FromArgb(248, 113, 113) : p.TextPrimary, CisBenchmarkHelper.IsRisky(c));
             AppendLine(L("Impact note: ", "Ghi chú tác động: ") +
                 CisBenchmarkHelper.ImpactText(c, Vn), p.TextSecondary, false);
-            AppendLine(L("Registry / Service: ", "Registry / Dịch vụ: ") + c.RegistryDisplayPath +
-                L("   |   Apply: 'Apply Item' (confirmation",
-                  "   |   Áp dụng: 'Áp dụng mục' (xác nhận") +
-                (CisBenchmarkHelper.IsRisky(c)
-                    ? L(", risky: individual only, never bulk",
-                        ", rủi ro: chỉ riêng từng mục, không bao giờ hàng loạt")
-                    : string.Empty) +
-                L(")   |   Undo: 'Restore Item' (Windows default).",
-                  ")   |   Hoàn tác: 'Khôi phục mục' (mặc định Windows)."),
-                p.TextSecondary, false);
+            string remediation = detail.Remediation(Vn);
+            if (!string.IsNullOrEmpty(remediation))
+                AppendLine(L("Remediation: ", "Cách khắc phục: ") + remediation,
+                    p.TextPrimary, false);
+            if (c.IsReadOnly)
+            {
+                AppendLine(L("Probe: ", "Nguồn kiểm tra: ") + c.RegistryDisplayPath +
+                    L("   |   Apply: read-only status - no in-app change; use the remediation above.   |   Undo: not applicable.",
+                      "   |   Áp dụng: trạng thái chỉ đọc - ứng dụng không thay đổi; hãy dùng cách khắc phục ở trên.   |   Hoàn tác: không áp dụng."),
+                    p.TextSecondary, false);
+            }
+            else
+            {
+                AppendLine(L("Registry / Service: ", "Registry / Dịch vụ: ") + c.RegistryDisplayPath +
+                    L("   |   Apply: 'Apply Item' (confirmation",
+                      "   |   Áp dụng: 'Áp dụng mục' (xác nhận") +
+                    (CisBenchmarkHelper.IsRisky(c)
+                        ? L(", risky: individual only, never bulk",
+                            ", rủi ro: chỉ riêng từng mục, không bao giờ hàng loạt")
+                        : string.Empty) +
+                    L(")   |   Undo: 'Restore Item' (Windows default).",
+                      ")   |   Hoàn tác: 'Khôi phục mục' (mặc định Windows)."),
+                    p.TextSecondary, false);
+            }
         }
 
         void AppendLine(string text, Color color, bool bold)

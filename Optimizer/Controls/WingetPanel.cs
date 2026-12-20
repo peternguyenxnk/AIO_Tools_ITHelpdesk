@@ -18,7 +18,13 @@ namespace Optimizer {
     /// winget arguments here never contain credentials).
     /// Layout uses PanelUi rows/toolbars (wrapping flow, measured buttons,
     /// ellipsized status with tooltip) so text cannot overlap or clip at
-    /// 100/125/150% DPI or in a narrow window.
+    /// 100/125/150% DPI or in a narrow window. There is deliberately no
+    /// PanelUi.Header banner: the Apps workspace already titles this view
+    /// (mode buttons), so the status line below is the single
+    /// title/status banner. The host places this panel with explicit
+    /// bounds below its mode row, so Dock stays None - Dock=Fill here
+    /// fought the host's manual Place() and the panel covered the
+    /// workspace title/mode buttons on every layout pass.
     /// </summary>
     internal sealed class WingetPanel : UserControl {
         static string L(string en, string vn) { return I18n.Pick(en, vn); }
@@ -38,7 +44,6 @@ namespace Optimizer {
         readonly FluentButton _checkBtn, _upgradesBtn, _installBtn, _upgradeBtn, _cancelBtn;
         readonly FluentButton _searchBtn, _selectAllBtn, _clearBtn;
         readonly FluentButton _importBtn, _exportBtn, _installStandardBtn;
-        readonly Panel _header;
 
         string _exe;
         string _version;
@@ -51,31 +56,47 @@ namespace Optimizer {
 
         internal WingetPanel()
         {
-            Dock = DockStyle.Fill;
+            // Host-owned bounds (see class summary): never Dock=Fill.
+            Dock = DockStyle.None;
+            Anchor = AnchorStyles.Top | AnchorStyles.Left;
             Margin = Padding.Empty;
             Padding = Padding.Empty;
+            // Height floor the host honours (scrolling the workspace
+            // instead) so the fixed log row + wrapping toolbars can
+            // never squeeze the list/status out of the panel. Width
+            // floor stays 0: a narrow window must shrink, not clip.
+            MinimumSize = new Size(0, Draw.SI(520));
 
-            TableLayoutPanel root = PanelUi.Rows(74, 30, 12, 42, 42, 0, 42, 150);
+            // Rows: 0 status banner, 1 progress, 2 main toolbar,
+            // 3 search toolbar, 4 list (percent), 5 list toolbar,
+            // 6 log. (The old row 0 was the redundant PanelUi.Header;
+            // every row below it shifted up one.)
+            TableLayoutPanel root = PanelUi.Rows(30, 12, 42, 42, 0, 42, 150);
             root.Padding = new Padding(Draw.SI(4), 0, Draw.SI(4), 0);
+            // Toolbar rows grow when their wrapping flow wraps in a
+            // narrow window (fixed 42px rows clipped/overlapped the
+            // list); the list row absorbs the difference.
+            foreach (int row in new[] { 2, 3, 5 })
+                if (row < root.RowStyles.Count)
+                    root.RowStyles[row].SizeType = SizeType.AutoSize;
             Controls.Add(root);
 
-            _header = PanelUi.Header(
-                L("APPS", "ỨNG DỤNG"),
-                "Winget",
-                L("Search, install and upgrade packages with Windows Package Manager. Nothing installs without your confirmation.",
-                  "Tìm, cài và nâng cấp gói bằng Windows Package Manager. Không có gì được cài khi chưa có xác nhận của bạn."));
-            root.Controls.Add(_header, 0, 0);
-
+            // Single title/status banner. AutoSize lets the AutoSize
+            // row measure the real font height (a fixed 30px row
+            // clipped the text at high DPI); Dock=Fill still bounds
+            // it to the column and AutoEllipsis + tooltip carry the
+            // full text when the window is narrow.
             _status = new Label
             {
                 Dock = DockStyle.Fill,
-                AutoSize = false,
+                AutoSize = true,
                 AutoEllipsis = true,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Font = Typography.Get(10f, Typography.Weight.Semibold),
-                Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(2))
+                Font = Typography.Get(11f, Typography.Weight.Semibold),
+                Margin = new Padding(Draw.SI(2), Draw.SI(4), 0, Draw.SI(4))
             };
-            root.Controls.Add(_status, 0, 1);
+            _status.MinimumSize = new Size(0, _status.Font.Height + Draw.SI(8));
+            root.Controls.Add(_status, 0, 0);
 
             _progress = new MoonProgress
             {
@@ -85,7 +106,7 @@ namespace Optimizer {
                 Value = 0,
                 Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(2))
             };
-            root.Controls.Add(_progress, 0, 2);
+            root.Controls.Add(_progress, 0, 1);
 
             FlowLayoutPanel mainBar = PanelUi.Toolbar();
             _checkBtn = PanelUi.Button(string.Empty, 130, ButtonKind.Standard,
@@ -100,7 +121,7 @@ namespace Optimizer {
             _cancelBtn.Enabled = false;
             mainBar.Controls.AddRange(new Control[]
                 { _checkBtn, _upgradesBtn, _installBtn, _upgradeBtn, _cancelBtn });
-            root.Controls.Add(mainBar, 0, 3);
+            root.Controls.Add(mainBar, 0, 2);
 
             FlowLayoutPanel searchBar = PanelUi.Toolbar();
             _searchCaption = PanelUi.Label(string.Empty, 10f, Typography.Weight.Semibold, false);
@@ -121,7 +142,7 @@ namespace Optimizer {
             _searchBtn = PanelUi.Button(string.Empty, 100, ButtonKind.Standard,
                 () => { var t = SearchAsync(); });
             searchBar.Controls.AddRange(new Control[] { _searchCaption, _searchBox, _searchBtn });
-            root.Controls.Add(searchBar, 0, 4);
+            root.Controls.Add(searchBar, 0, 3);
 
             _list = PanelUi.ListView(
                 new[] { "Package", "Id", "Version", "Available", "Source", "Result" },
@@ -138,7 +159,7 @@ namespace Optimizer {
                     e.SuppressKeyPress = true;
                 }
             };
-            root.Controls.Add(_list, 0, 5);
+            root.Controls.Add(_list, 0, 4);
 
             FlowLayoutPanel listBar = PanelUi.Toolbar();
             _selectAllBtn = PanelUi.Button(string.Empty, 100, ButtonKind.Standard,
@@ -152,20 +173,22 @@ namespace Optimizer {
             _installStandardBtn.Enabled = false;
             listBar.Controls.AddRange(new Control[]
                 { _selectAllBtn, _clearBtn, _importBtn, _exportBtn, _installStandardBtn });
-            root.Controls.Add(listBar, 0, 6);
+            root.Controls.Add(listBar, 0, 5);
 
             _log = PanelUi.LogBox(string.Empty);
             _log.Margin = new Padding(0, Draw.SI(4), 0, 0);
-            root.Controls.Add(_log, 0, 7);
+            root.Controls.Add(_log, 0, 6);
 
             Resize += (s, e) =>
             {
                 // Keep the search box inside a narrow window; the wrapping
                 // toolbar moves the Search button to the next row instead
                 // of letting controls overlap.
-                int w = Math.Max(Draw.SI(140),
-                    Math.Min(Draw.SI(320), ClientSize.Width - Draw.SI(180)));
+                int reserve = _searchCaption.Width + _searchBtn.Width + Draw.SI(40);
+                int w = Math.Max(Draw.SI(110),
+                    Math.Min(Draw.SI(320), ClientSize.Width - reserve));
                 if (_searchBox.Width != w) _searchBox.Width = w;
+                FitColumns();
                 PanelUi.AuditGeometry(this, "WingetPanel");
             };
             ThemeManager.ThemeChanged += (s, e) =>
@@ -174,8 +197,10 @@ namespace Optimizer {
             };
 
             RefreshLanguage();
-            SetStatus(L("Winget has not been checked yet. Press \"Check winget\".",
-                        "Chưa kiểm tra winget. Hãy bấm \"Kiểm tra winget\"."));
+            // Carries the dropped header subtitle's one safety fact
+            // until the first availability check replaces it.
+            SetStatus(L("Winget has not been checked yet. Press \"Check winget\". Nothing installs without your confirmation.",
+                        "Chưa kiểm tra winget. Hãy bấm \"Kiểm tra winget\". Không có gì được cài khi chưa có xác nhận của bạn."));
             PanelUi.ApplyTheme(this, ThemeManager.Current);
         }
 
@@ -218,6 +243,29 @@ namespace Optimizer {
             Size size = PanelUi.MeasuredButtonSize(text, btn.Font, minWidth, 34);
             btn.Width = size.Width;
             btn.Height = size.Height;
+        }
+
+        // Keep every column inside the list at narrow widths/DPI:
+        // Package/Id/Result shrink proportionally (with minimums),
+        // the short Version/Available/Source columns stay readable.
+        void FitColumns()
+        {
+            if (_list.Columns.Count < 6 || _list.ClientSize.Width <= 0) return;
+            int avail = _list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Draw.SI(4);
+            if (avail <= 0) return;
+            int fixedW = Draw.SI(100 + 100 + 100);
+            int flex = Math.Max(Draw.SI(240), avail - fixedW);
+            int[] widths =
+            {
+                Math.Max(Draw.SI(120), flex * 38 / 100),
+                Math.Max(Draw.SI(100), flex * 34 / 100),
+                Draw.SI(100), Draw.SI(100), Draw.SI(100), 0
+            };
+            widths[5] = Math.Max(Draw.SI(80),
+                avail - widths[0] - widths[1] - fixedW);
+            for (int i = 0; i < widths.Length; i++)
+                if (_list.Columns[i].Width != widths[i])
+                    _list.Columns[i].Width = widths[i];
         }
 
         // ---------- status / log / busy ----------
@@ -511,7 +559,15 @@ namespace Optimizer {
                         })
                         {
                             Tag = p,
-                            ToolTipText = p.Name + "  (" + p.Id + ")"
+                            // Only fields winget actually returned:
+                            // no invented description for search rows.
+                            ToolTipText = p.Name + "\n" + p.Id
+                                + (string.IsNullOrEmpty(p.Version) ? string.Empty
+                                    : "\n" + L("Version: ", "Phiên bản: ") + p.Version)
+                                + (string.IsNullOrEmpty(p.Available) ? string.Empty
+                                    : "\n" + L("Available: ", "Bản mới: ") + p.Available)
+                                + (string.IsNullOrEmpty(p.Source) ? string.Empty
+                                    : "\n" + L("Source: ", "Nguồn: ") + p.Source)
                         };
                         _list.Items.Add(item);
                     }

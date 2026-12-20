@@ -16,7 +16,10 @@ namespace Optimizer {
     ///  3 Guidance — MFA/account posture recommendations in the app language only.
     ///  4 BitLocker — read-only volume/protection/key-protector-type status;
     ///    recovery key values only via explicit confirmed masked dialog.
-    /// UI only: all collection/parsing lives in BrowserAccountPostureHelper.
+    ///  5 Certificates — read-only certificate expiry inventory for the
+    ///    CurrentUser/LocalMachine stores; private keys never accessed.
+    /// UI only: collection/parsing lives in BrowserAccountPostureHelper,
+    /// BitLockerStatusHelper and CertificateExpiryHelper.
     /// Profiles are never modified; cookies/passwords/history are never read.
     /// </summary>
     public sealed class BrowserAccountSecurityPanel : UserControl, IThemeable {
@@ -47,6 +50,15 @@ namespace Optimizer {
         bool _bitLockerBusy;
         bool _bitLockerLoadedOnce;
 
+        PanelUi.BufferedListView _certList;
+        TextBox _certDetail;
+        TextBox _certSearchBox;
+        ComboBox _certFilterCombo;
+        FluentButton _certRefreshBtn;
+        CertificateExpiryResult _certResult;
+        bool _certBusy;
+        bool _certLoadedOnce;
+
         public BrowserAccountSecurityPanel()
         {
             DoubleBuffered = true;
@@ -74,16 +86,28 @@ namespace Optimizer {
                 I18n.T("Browser & Account Security"),
                 I18n.T("Read-only extension audit + local account/MFA posture. Badges are review prompts, not accusations.")), 0, 0);
 
+            TabPage bitLockerPage = BuildBitLockerTab();
+            TabPage certPage = BuildCertificatesTab();
             _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab(),
-                BuildBitLockerTab());
+                bitLockerPage, certPage);
             _tabs.SelectedIndexChanged += (s, e) =>
             {
+                // Page references, not indices: the workspace About
+                // tab is injected first into this strip, shifting
+                // indices.
                 // BitLocker WMI can be slow / need elevation: collect lazily
                 // the first time its tab is opened, never at panel startup.
-                if (_tabs.SelectedIndex == 3 && !_bitLockerLoadedOnce)
+                if (_tabs.SelectedTab == bitLockerPage && !_bitLockerLoadedOnce)
                 {
                     _bitLockerLoadedOnce = true;
                     RefreshBitLocker();
+                }
+                // Certificate stores are read lazily too: the LocalMachine
+                // Root store alone can hold hundreds of certificates.
+                if (_tabs.SelectedTab == certPage && !_certLoadedOnce)
+                {
+                    _certLoadedOnce = true;
+                    RefreshCertificates();
                 }
             };
             root.Controls.Add(_tabs, 0, 1);
@@ -102,6 +126,7 @@ namespace Optimizer {
                 AutoSize = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Tag = "secondary",
+                ForeColor = ThemeManager.Current.TextSecondary,
                 TextAlign = ContentAlignment.TopLeft,
                 Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4))
             };
@@ -615,6 +640,282 @@ namespace Optimizer {
             }
         }
 
+
+        TabPage BuildCertificatesTab()
+        {
+            TabPage page = new TabPage(I18n.T("5 · Certificates"));
+            TableLayoutPanel root = PanelUi.Rows(64, 42, 0, 140);
+            root.Controls.Add(Explain(L(
+                "Read-only certificate expiry list from the CurrentUser and LocalMachine stores " +
+                "(My/Personal, Root, CA/Intermediate, TrustedPublisher, TrustedPeople), soonest expiry first. " +
+                "Rows are highlighted when expired or expiring within 30/60/90 days. Nothing is added, " +
+                "removed or changed, and private keys are never read, shown or exported.",
+                "Danh sách chứng chỉ sắp hết hạn, chỉ đọc, từ kho CurrentUser và LocalMachine " +
+                "(My/Personal, Root, CA/Intermediate, TrustedPublisher, TrustedPeople), hết hạn sớm nhất ở trên. " +
+                "Dòng được tô màu khi đã hết hạn hoặc sắp hết hạn trong 30/60/90 ngày. Không thêm, xóa hay " +
+                "thay đổi gì, và khóa riêng không bao giờ bị đọc, hiển thị hay xuất ra.")), 0, 0);
+
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            _certRefreshBtn = PanelUi.Button(I18n.T("Refresh certificates (read-only)"),
+                250, ButtonKind.Primary, RefreshCertificates);
+            Hover(_certRefreshBtn,
+                "Re-reads the certificate stores (read-only). Private keys are never accessed.",
+                "Đọc lại các kho chứng chỉ (chỉ đọc). Không bao giờ truy cập khóa riêng.");
+            bar.Controls.Add(_certRefreshBtn);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Search:"), 9.5f, Typography.Weight.Regular, true));
+            _certSearchBox = new TextBox {
+                Width = Draw.SI(220),
+                Font = Typography.Get(10f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4))
+            };
+            _certSearchBox.TextChanged += (s, e) => ApplyCertificateFilter();
+            bar.Controls.Add(_certSearchBox);
+            bar.Controls.Add(PanelUi.Label(I18n.T("Expiry:"), 9.5f, Typography.Weight.Regular, true));
+            _certFilterCombo = PanelUi.Combo(new[] {
+                I18n.T("All certificates"),
+                I18n.T("Needs attention (expired or ≤90 days)"),
+                I18n.T("Expired"),
+                I18n.T("Expires in ≤30 days"),
+                I18n.T("Expires in ≤60 days"),
+                I18n.T("Expires in ≤90 days"),
+                I18n.T("Not yet valid")
+            }, 0, 280);
+            _certFilterCombo.SelectedIndexChanged += (s, e) => ApplyCertificateFilter();
+            bar.Controls.Add(_certFilterCombo);
+            root.Controls.Add(bar, 0, 1);
+
+            _certList = PanelUi.ListView(
+                new[] { I18n.T("State"), I18n.T("Subject"), I18n.T("Issuer"),
+                    I18n.T("Store"), I18n.T("Expires"), I18n.T("Days left"),
+                    I18n.T("Thumbprint") },
+                new[] { 120, 300, 260, 230, 120, 90, 150 });
+            _certList.SelectedIndexChanged += (s, e) => ShowSelectedCertificate();
+            // Second DrawSubItem handler (runs after PanelUi's): tints
+            // expired / expiring rows so warnings are visible at a glance
+            // without changing the shared list renderer.
+            _certList.DrawSubItem += CertListDrawSubItem;
+            root.Controls.Add(_certList, 0, 2);
+
+            _certDetail = PanelUi.LogBox(L(
+                "Open this tab or press Refresh certificates to collect (read-only).",
+                "Mở tab này hoặc bấm Làm mới chứng chỉ để thu thập (chỉ đọc)."));
+            root.Controls.Add(_certDetail, 0, 3);
+            page.Controls.Add(root);
+            return page;
+        }
+
+        static string CertStateText(CertificateExpiryState state)
+        {
+            switch (state)
+            {
+                case CertificateExpiryState.Expired: return I18n.T("Expired");
+                case CertificateExpiryState.Within30Days: return I18n.T("≤30 days");
+                case CertificateExpiryState.Within60Days: return I18n.T("≤60 days");
+                case CertificateExpiryState.Within90Days: return I18n.T("≤90 days");
+                case CertificateExpiryState.NotYetValid: return I18n.T("Not yet valid");
+                default: return I18n.T("OK");
+            }
+        }
+
+        void CertListDrawSubItem(object sender, DrawListViewSubItemEventArgs e)
+        {
+            CertificateInfo cert = e.Item.Tag as CertificateInfo;
+            if (cert == null || e.Item.Selected) return;
+            Palette p = ThemeManager.Current;
+            Color tint;
+            Color fg = p.TextPrimary;
+            switch (cert.State)
+            {
+                case CertificateExpiryState.Expired:
+                    tint = Color.FromArgb(56, p.Danger); fg = p.Danger; break;
+                case CertificateExpiryState.Within30Days:
+                    tint = Color.FromArgb(64, p.Warning); fg = p.Warning; break;
+                case CertificateExpiryState.Within60Days:
+                    tint = Color.FromArgb(38, p.Warning); break;
+                case CertificateExpiryState.Within90Days:
+                    tint = Color.FromArgb(34, p.Info); break;
+                case CertificateExpiryState.NotYetValid:
+                    tint = Color.FromArgb(22, p.Info); break;
+                default:
+                    return; // OK rows keep the standard rendering.
+            }
+            // PanelUi already painted the alternating row background and
+            // text; repaint with an opaque-enough tint over the same
+            // bounds, then redraw the text in the warning color.
+            Color baseBg = e.ItemIndex % 2 == 0 ? p.Layer1 : p.WindowBg;
+            using (SolidBrush b = new SolidBrush(baseBg))
+                e.Graphics.FillRectangle(b, e.Bounds);
+            using (SolidBrush b = new SolidBrush(tint))
+                e.Graphics.FillRectangle(b, e.Bounds);
+            Rectangle r = new Rectangle(e.Bounds.X + Draw.SI(8), e.Bounds.Y,
+                Math.Max(0, e.Bounds.Width - Draw.SI(10)), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text,
+                Typography.Get(10f, e.ColumnIndex == 0
+                    ? Typography.Weight.Semibold : Typography.Weight.Regular),
+                r, fg,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.NoPrefix);
+        }
+
+        void RefreshCertificates()
+        {
+            if (_certBusy) return;
+            _certBusy = true;
+            _certRefreshBtn.Enabled = false;
+            SetStatus(L("Collecting certificates (read-only)…",
+                "Đang thu thập chứng chỉ (chỉ đọc)…"));
+            Task.Run(() =>
+            {
+                CertificateExpiryResult result = null;
+                string error = null;
+                try { result = CertificateExpiryHelper.Collect(); }
+                catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
+                PanelUi.Ui(this, () =>
+                {
+                    _certBusy = false;
+                    if (IsDisposed) return;
+                    _certRefreshBtn.Enabled = true;
+                    if (error != null)
+                    {
+                        _certDetail.Text = L("Certificates N/A: ",
+                            "Chứng chỉ không khả dụng: ") + error;
+                        SetStatus(_certDetail.Text);
+                        return;
+                    }
+                    _certResult = result;
+                    ApplyCertificateFilter();
+                    int expired = 0, attention = 0;
+                    foreach (CertificateInfo cert in result.Certificates)
+                    {
+                        if (cert.State == CertificateExpiryState.Expired) expired++;
+                        if (CertificateExpiryHelper.NeedsAttention(cert.State)) attention++;
+                    }
+                    SetStatus(L("Certificates: ", "Chứng chỉ: ") +
+                        result.Certificates.Count +
+                        L(" collected ", " đã thu thập ") +
+                        result.CollectedAt.ToString("HH:mm:ss") + " · " +
+                        expired + L(" expired", " đã hết hạn") + " · " +
+                        attention + L(" expired or expiring within 90 days", " đã/sắp hết hạn trong 90 ngày") +
+                        (result.StoresFailed > 0
+                            ? " · " + result.StoresFailed +
+                              L(" store(s) N/A (see detail).", " kho không khả dụng (xem chi tiết).")
+                            : "."));
+                });
+            });
+        }
+
+        bool CertMatchesFilter(CertificateInfo cert)
+        {
+            int filter = _certFilterCombo == null ? 0 : _certFilterCombo.SelectedIndex;
+            switch (filter)
+            {
+                case 1: return CertificateExpiryHelper.NeedsAttention(cert.State);
+                case 2: return cert.State == CertificateExpiryState.Expired;
+                case 3: return cert.State == CertificateExpiryState.Within30Days;
+                case 4: return cert.State == CertificateExpiryState.Within60Days;
+                case 5: return cert.State == CertificateExpiryState.Within90Days;
+                case 6: return cert.State == CertificateExpiryState.NotYetValid;
+                default: return true;
+            }
+        }
+
+        void ApplyCertificateFilter()
+        {
+            if (_certList == null) return;
+            string search = _certSearchBox == null ? string.Empty
+                : (_certSearchBox.Text ?? string.Empty).Trim();
+            int shown = 0;
+            _certList.BeginUpdate();
+            try
+            {
+                _certList.Items.Clear();
+                if (_certResult != null)
+                {
+                    foreach (CertificateInfo cert in _certResult.Certificates)
+                    {
+                        if (!CertMatchesFilter(cert)) continue;
+                        if (search.Length > 0 &&
+                            (cert.Subject + " " + cert.SubjectSimpleName + " " +
+                             cert.Issuer + " " + cert.IssuerSimpleName + " " +
+                             cert.FriendlyName + " " + cert.Thumbprint + " " +
+                             cert.StoreDisplay)
+                                .IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0)
+                            continue;
+                        ListViewItem item = new ListViewItem(CertStateText(cert.State));
+                        item.SubItems.Add(cert.SubjectSimpleName.Length > 0
+                            ? cert.SubjectSimpleName : cert.Subject);
+                        item.SubItems.Add(cert.IssuerSimpleName.Length > 0
+                            ? cert.IssuerSimpleName : cert.Issuer);
+                        item.SubItems.Add(cert.StoreDisplay);
+                        item.SubItems.Add(cert.NotAfter.ToString("yyyy-MM-dd"));
+                        item.SubItems.Add(cert.DaysLeft.ToString());
+                        item.SubItems.Add(cert.ThumbprintPrefix);
+                        item.Tag = cert;
+                        _certList.Items.Add(item);
+                        shown++;
+                    }
+                }
+            }
+            finally { _certList.EndUpdate(); }
+            if (_certResult == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(L("Showing ", "Đang hiển thị ") + shown + " / " +
+                _certResult.Certificates.Count +
+                L(" certificate(s), soonest expiry first. Select one for full details.",
+                  " chứng chỉ, hết hạn sớm nhất ở trên. Chọn một chứng chỉ để xem chi tiết."));
+            if (_certResult.Notes.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine(L("Store notes (honest N/A — these stores could not be read):",
+                    "Ghi chú kho (không khả dụng — không đọc được các kho này):"));
+                foreach (string note in _certResult.Notes)
+                    sb.AppendLine("- " + note);
+            }
+            sb.AppendLine();
+            sb.Append(CertGuidanceText());
+            _certDetail.Text = sb.ToString();
+        }
+
+        void ShowSelectedCertificate()
+        {
+            if (_certList.SelectedItems.Count == 0) return;
+            CertificateInfo cert = _certList.SelectedItems[0].Tag as CertificateInfo;
+            if (cert == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(CertStateText(cert.State) + " · " +
+                (cert.SubjectSimpleName.Length > 0 ? cert.SubjectSimpleName : cert.Subject));
+            sb.AppendLine(I18n.T("Subject") + ": " + cert.Subject);
+            sb.AppendLine(I18n.T("Issuer") + ": " + cert.Issuer);
+            if (cert.FriendlyName.Length > 0)
+                sb.AppendLine(I18n.T("Friendly name") + ": " + cert.FriendlyName);
+            sb.AppendLine(I18n.T("Store") + ": " + cert.StoreDisplay);
+            sb.AppendLine(I18n.T("Valid from") + ": " +
+                cert.NotBefore.ToString("yyyy-MM-dd HH:mm") + " · " +
+                I18n.T("Expires") + ": " + cert.NotAfter.ToString("yyyy-MM-dd HH:mm") +
+                " · " + I18n.T("Days left") + ": " + cert.DaysLeft);
+            // Thumbprint/serial are public identifiers, not key material.
+            sb.AppendLine(I18n.T("Thumbprint") + ": " + cert.Thumbprint);
+            if (cert.SerialNumber.Length > 0)
+                sb.AppendLine(I18n.T("Serial number") + ": " + cert.SerialNumber);
+            sb.AppendLine();
+            sb.Append(CertGuidanceText());
+            _certDetail.Text = sb.ToString();
+        }
+
+        static string CertGuidanceText()
+        {
+            return L(
+                "Guidance: renew expiring My (Personal) certificates through your CA/IT process before the " +
+                "expiry date (VPN, Wi-Fi and code-signing break when they lapse). Expired Root/CA entries are " +
+                "common and usually harmless — do not delete trust-store certificates just because they expired; " +
+                "removal is a deliberate trust decision for IT, done in certmgr, not here. This tab is read-only " +
+                "and never accesses private keys.",
+                "Hướng dẫn: gia hạn chứng chỉ My (Personal) sắp hết hạn qua quy trình CA/IT trước ngày hết hạn " +
+                "(VPN, Wi-Fi và ký số sẽ hỏng khi hết hạn). Chứng chỉ Root/CA đã hết hạn là bình thường và thường " +
+                "vô hại — đừng xóa chứng chỉ kho tin cậy chỉ vì hết hạn; việc gỡ bỏ là quyết định tin cậy của IT, " +
+                "thực hiện trong certmgr, không phải tại đây. Tab này chỉ đọc và không bao giờ truy cập khóa riêng.");
+        }
 
         void RefreshAll()
         {

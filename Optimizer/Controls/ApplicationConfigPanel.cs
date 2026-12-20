@@ -33,6 +33,13 @@ namespace Optimizer {
         FluentButton _exportHtmlBtn;
         FluentButton _exportPdfBtn;
         FluentButton _exportQuickBtn;
+        FluentButton _exportCmdbBtn;
+        Label _cmdbFormatLabel;
+        MoonRadio _cmdbCsvRadio;
+        MoonRadio _cmdbJsonRadio;
+        FlowLayoutPanel _cmdbFormatFlow;
+        TableLayoutPanel _rootGrid;
+        FlowLayoutPanel _actionFlow;
         FluentButton _sendSelectedBtn;
         FluentButton _reloadBtn;
         FluentButton _saveBtn;
@@ -128,6 +135,7 @@ namespace Optimizer {
         readonly List<TextBox> _allInputs = new List<TextBox>();
         readonly List<TextBox> _secretInputs = new List<TextBox>();
         readonly List<CheckBox> _allChecks = new List<CheckBox>();
+        readonly List<MoonRadio> _allRadios = new List<MoonRadio>();
         readonly List<FluentButton> _allButtons = new List<FluentButton>();
         readonly List<Label> _badgeLabels = new List<Label>();
 
@@ -166,6 +174,7 @@ namespace Optimizer {
                 RowCount = 3,
                 Padding = new Padding(Draw.SI(12))
             };
+            _rootGrid = root;
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(212)));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
@@ -291,12 +300,42 @@ namespace Optimizer {
                 WrapContents = true,
                 Padding = new Padding(0, Draw.SI(4), 0, 0)
             };
+            _actionFlow = actionFlow;
+            // The dispatch card height follows the wrapped toolbar
+            // (see AdjustDispatchHeight), so wrapped rows are never
+            // clipped at narrow widths or high DPI.
+            actionFlow.SizeChanged += (s, e) => AdjustDispatchHeight();
 
             _saveBtn = MakeButton("Save config.js", ButtonKind.Primary, 130, () => SaveToConfigJs());
             _reloadBtn = MakeButton("Reload config.js", ButtonKind.Standard, 130, () => ReloadFromConfigJs(true));
             _exportHtmlBtn = MakeButton("Export & View HTML", ButtonKind.Standard, 155, () => ExportAndPreviewReport());
             _exportPdfBtn = MakeButton("Export PDF (print)", ButtonKind.Standard, 160, () => ExportPdfGuidance());
             _exportQuickBtn = MakeButton(I18n.T("Export Quick Report"), ButtonKind.Standard, 170, () => ExportQuickReport());
+            _exportCmdbBtn = MakeButton(I18n.T("Export CMDB"), ButtonKind.Standard, 140, () => ExportCmdbRecord());
+            _exportCmdbBtn.Margin = new Padding(0);
+
+            // Explicit CMDB format choice beside the export button:
+            // label + CSV/JSON radios + button travel as one measured,
+            // auto-sized group, so the selector can never be split from
+            // the button or overlap neighbours when the toolbar wraps.
+            // CSV/JSON are format names and stay untranslated.
+            _cmdbFormatLabel = MakeLabel(I18n.T("CMDB format:"), false);
+            _cmdbFormatLabel.Margin = new Padding(0, Draw.SI(8), Draw.SI(6), 0);
+            _cmdbCsvRadio = MakeRadio("CSV", true);
+            _cmdbJsonRadio = MakeRadio("JSON", false);
+            _cmdbFormatFlow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4)),
+                Padding = new Padding(0)
+            };
+            _cmdbFormatFlow.Controls.AddRange(new Control[]
+            {
+                _cmdbFormatLabel, _cmdbCsvRadio, _cmdbJsonRadio, _exportCmdbBtn
+            });
             _sendSelectedBtn = MakeButton("Send Audit Report", ButtonKind.Primary, 155, () => SendToSelectedChannelsAsync());
 
             _revealSecretsChk = MakeCheck("Show tokens/passwords", false);
@@ -305,7 +344,7 @@ namespace Optimizer {
 
             actionFlow.Controls.AddRange(new Control[]
             {
-                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _exportQuickBtn, _sendSelectedBtn, _revealSecretsChk
+                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _exportQuickBtn, _cmdbFormatFlow, _sendSelectedBtn, _revealSecretsChk
             });
             grid.Controls.Add(actionFlow, 0, 3);
             grid.SetColumnSpan(actionFlow, 4);
@@ -730,6 +769,38 @@ namespace Optimizer {
             return chk;
         }
 
+        MoonRadio MakeRadio(string text, bool defaultChecked)
+        {
+            MoonRadio radio = new MoonRadio
+            {
+                Text = text,
+                AutoSize = true,
+                Checked = defaultChecked,
+                Font = Typography.Get(10.2f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(7), Draw.SI(8), 0)
+            };
+            _allRadios.Add(radio);
+            return radio;
+        }
+
+        // Grow/shrink the dispatch card to the wrapped action toolbar:
+        // fixed rows (34+40+46) + measured toolbar height + card
+        // padding, never below the original card height. Recomputed on
+        // every toolbar resize (window width, DPI, language switch);
+        // setting the row height re-fires SizeChanged with the same
+        // width, which recomputes the same height and stops.
+        void AdjustDispatchHeight()
+        {
+            if (_rootGrid == null || _actionFlow == null) return;
+            if (_actionFlow.Width <= 0) return;
+            int toolbarHeight = _actionFlow.GetPreferredSize(
+                new Size(_actionFlow.Width, 0)).Height;
+            int needed = Draw.SI(34 + 40 + 46 + 16) + toolbarHeight + Draw.SI(4);
+            if (needed < Draw.SI(212)) needed = Draw.SI(212);
+            if (Math.Abs(_rootGrid.RowStyles[0].Height - needed) > 1)
+                _rootGrid.RowStyles[0].Height = needed;
+        }
+
         FluentButton MakeButton(string text, ButtonKind kind, int width, Action onClick)
         {
             Font font = Typography.Get(10f, Typography.Weight.Semibold);
@@ -1093,6 +1164,59 @@ namespace Optimizer {
             }
         }
 
+        // CMDB export: one flat asset record beside the HTML/Quick
+        // reports, which are unchanged. The format is chosen with the
+        // CSV/JSON radios beside the button; the selection drives the
+        // save dialog filter, default extension and file name, and both
+        // formats carry the same underlying record. Redaction follows
+        // the Privacy toggles, like the other exports.
+        async void ExportCmdbRecord()
+        {
+            bool json = _cmdbJsonRadio != null && _cmdbJsonRadio.Checked;
+            string extension = json ? ".json" : ".csv";
+            string fileName;
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Title = I18n.T("Export CMDB (CSV/JSON)"),
+                Filter = json ? "JSON (*.json)|*.json" : "CSV (*.csv)|*.csv",
+                DefaultExt = json ? "json" : "csv",
+                AddExtension = true,
+                FileName = "Cmdb_" + Environment.MachineName + "_" +
+                    DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + extension
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                // Keep content and extension in the selected format even
+                // if a different extension was typed by hand.
+                fileName = Path.ChangeExtension(dialog.FileName, extension);
+            }
+            SetBusy(true);
+            try
+            {
+                CmdbExportHelper.CmdbExportResult result = await CmdbExportHelper
+                    .BuildAndSaveAsync(fileName, json, ReportProgress());
+                AppendLog("[OK] Generated CMDB " + (result.Json ? "JSON" : "CSV") +
+                    " record: " + result.FilePath + " | Asset: " +
+                    result.AssetIdShort + " | Redaction: " + result.RedactionSummary);
+                FluentMessageBox.Show(this,
+                    I18n.T("CMDB record saved to:") + "\n" + result.FilePath,
+                    I18n.T("Export CMDB (CSV/JSON)"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERROR] CMDB export failed: " + ex.Message);
+                FluentMessageBox.Show(this,
+                    I18n.T("CMDB export failed:") + "\n" + ex.Message,
+                    I18n.T("Export CMDB (CSV/JSON)"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
         // R2 PDF export (WAITING_LIST 1.10): guidance, no PDF library.
         // Generates the same print-ready HTML report, opens it in the
         // browser, and shows exact Microsoft Print to PDF steps.
@@ -1444,6 +1568,10 @@ namespace Optimizer {
             {
                 btn.Enabled = !busy;
             }
+            foreach (MoonRadio radio in _allRadios)
+            {
+                radio.Enabled = !busy;
+            }
         }
 
         void AppendLog(string line)
@@ -1483,6 +1611,15 @@ namespace Optimizer {
             foreach (CheckBox chk in _allChecks)
             {
                 chk.ForeColor = palette.TextPrimary;
+            }
+
+            if (_cmdbFormatFlow != null)
+            {
+                _cmdbFormatFlow.BackColor = palette.Layer1;
+            }
+            foreach (MoonRadio radio in _allRadios)
+            {
+                radio.ApplyTheme(palette);
             }
 
             foreach (TextBox tb in _allInputs)

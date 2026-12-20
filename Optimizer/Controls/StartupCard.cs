@@ -33,6 +33,7 @@ namespace Optimizer {
 
         readonly StartupItem _item;
         readonly string _badge;
+        readonly string _impactText;
         bool _checked;
         bool _hover;
         int _hot = HitNone;
@@ -50,10 +51,12 @@ namespace Optimizer {
         {
             _item = item;
             _badge = BadgeText(item);
+            try { _impactText = StartupHelper.ImpactText(StartupHelper.EstimateImpact(item)); }
+            catch { _impactText = string.Empty; }
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                 | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             TabStop = true;
-            Height = Draw.SI(64);
+            Height = Draw.SI(84);
             Margin = new Padding(0);
         }
 
@@ -220,7 +223,8 @@ namespace Optimizer {
             }
             if (_textRect.Contains(PointToClient(Cursor.Position)))
             {
-                return _missing ? MissingText + Environment.NewLine + _item.FileLocation : _item.FileLocation;
+                return (_missing ? MissingText + Environment.NewLine + _item.FileLocation : _item.FileLocation) +
+                       (_impactText.Length > 0 ? Environment.NewLine + _impactText : string.Empty);
             }
             return null;
         }
@@ -410,7 +414,7 @@ namespace Optimizer {
             int nameH = TextRenderer.MeasureText(g, "Ag", nameFont, Size.Empty, TextFormatFlags.NoPadding).Height;
             int detailH = TextRenderer.MeasureText(g, "Ag", detailFont, Size.Empty, TextFormatFlags.NoPadding).Height;
             int gap = Draw.SI(2);
-            int top = (Height - nameH - gap - detailH) / 2;
+            int top = (Height - nameH - gap - detailH * 2 - gap) / 2;
 
             const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine
                 | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
@@ -456,6 +460,13 @@ namespace Optimizer {
                 detailRect = new Rectangle(detailRect.Left + tw, detailRect.Top, Math.Max(0, detailRect.Width - tw), detailRect.Height);
             }
             TextRenderer.DrawText(g, _item.FileLocation, detailFont, detailRect, p.TextSecondary, fill, flags | TextFormatFlags.PathEllipsis);
+
+            if (_impactText.Length > 0)
+            {
+                Rectangle impactRect = new Rectangle(_textRect.Left, detailRect.Bottom + gap,
+                    _textRect.Width, detailH);
+                TextRenderer.DrawText(g, _impactText, detailFont, impactRect, p.TextSecondary, fill, flags);
+            }
         }
 
         void PaintBadge(Graphics g, Palette p)

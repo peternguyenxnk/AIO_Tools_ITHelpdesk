@@ -7,7 +7,10 @@ namespace Optimizer {
     /// Hardware host (owner merge, 2026-12-19): the former standalone
     /// Hardware Diagnostics tab lives inside the Hardware tab as a
     /// subtab, so the sidebar shows ONE "Hardware" entry
-    /// (nav 30 -> 29) with subtabs "Inventory" | "Diagnostics".
+    /// (nav 30 -> 29) with subtabs "Inventory" | "Diagnostics" |
+    /// "Disk Health" (the central About tab is injected first,
+    /// before all three, and Inventory stays the default; see
+    /// MainForm.AboutTabs.cs).
     ///
     /// Architecture (host wrapper, no feature rewrite, same pattern
     /// as MainForm.AppsStartup.cs):
@@ -35,7 +38,8 @@ namespace Optimizer {
     ///   Inventory subtab (and the tray Hardware item); Diagnostics
     ///   stays reachable in the host. There is no disable gate for
     ///   Diagnostics today; the host leaves the sidebar only when
-    ///   both subtabs are gone.
+    ///   every functional subtab is gone - About alone does not
+    ///   keep it.
     /// - Deep links (menu Tools, tray, Overview widget, playbook
     ///   step, HardwarePanel Storage buttons) open the host on the
     ///   correct subtab via ShowHardwareInventorySubTab /
@@ -44,7 +48,9 @@ namespace Optimizer {
     public sealed partial class MainForm {
         MoonTabs _hardwareTabs;
         TabPage _hardwareInventorySubTab;
+        TabPage _diskHealthSubTab;
         HardwarePanel _hardwarePanel;
+        DiskHealthPanel _diskHealthPanel;
         bool _hardwareHostReady;
 
         void InitHardwareHost()
@@ -112,6 +118,19 @@ namespace Optimizer {
             // Parent is null here, so this Text set cannot throw.
             diagnosticsTab.Text = HardwareDiagnosticsSubTabText();
             _hardwareTabs.TabPages.Add(diagnosticsTab);
+
+            // Disk Health subtab (read-only wear/health, own panel).
+            _diskHealthPanel = new DiskHealthPanel { Dock = DockStyle.Fill };
+            _diskHealthSubTab = new TabPage
+            {
+                Name = "diskHealthSubTab",
+                AutoScroll = false,
+                Padding = new Padding(0),
+                BackColor = ThemeManager.Current.WindowBg
+            };
+            _diskHealthSubTab.Text = DiskHealthSubTabText();
+            _diskHealthSubTab.Controls.Add(_diskHealthPanel);
+            _hardwareTabs.TabPages.Add(_diskHealthSubTab);
             _hardwareTabs.SelectedIndex = 0;
             _hardwareTabs.SelectedIndexChanged += (s, e) =>
             {
@@ -139,6 +158,14 @@ namespace Optimizer {
                 IsVietnameseUi() ? "Kiểm kê" : "Inventory");
         }
 
+        string DiskHealthSubTabText()
+        {
+            return IsVietnameseUi() ? "Sức khỏe ổ cứng"
+                : OptionsHelper.CurrentOptions != null &&
+                  OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN
+                    ? "磁盘健康" : "Disk Health";
+        }
+
         string HardwareDiagnosticsSubTabText()
         {
             return SoftwareText("hardwareDiagnosticsSubTab",
@@ -160,6 +187,9 @@ namespace Optimizer {
                 _hardwareInventorySubTab.Text = HardwareInventorySubTabText();
             if (_hardwareTabs.TabPages.Contains(diagnosticsTab))
                 diagnosticsTab.Text = HardwareDiagnosticsSubTabText();
+            if (_diskHealthSubTab != null &&
+                _hardwareTabs.TabPages.Contains(_diskHealthSubTab))
+                _diskHealthSubTab.Text = DiskHealthSubTabText();
             if (_hardwareTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_hardwareTabs);
             UpdatePageTitle();
@@ -183,7 +213,10 @@ namespace Optimizer {
 
         void RemoveHardwareHostIfEmpty()
         {
-            if (_hardwareTabs.TabPages.Count == 0 &&
+            // About is first in the strip: it neither keeps the
+            // host alive on its own nor is a valid fallback
+            // selection (SelectedIndex = 0 would land on About).
+            if (NonAboutTabCount(_hardwareTabs) == 0 &&
                 tabCollection.TabPages.Contains(indiciumTab))
             {
                 tabCollection.TabPages.Remove(indiciumTab);
@@ -191,9 +224,12 @@ namespace Optimizer {
             }
             else if (_hardwareTabs.TabPages.Count > 0)
             {
-                // Keep a valid subtab selected after a removal.
+                // Keep a valid functional subtab selected.
                 if (_hardwareTabs.SelectedIndex < 0)
-                    _hardwareTabs.SelectedIndex = 0;
+                {
+                    TabPage first = FirstNonAboutPage(_hardwareTabs);
+                    if (first != null) _hardwareTabs.SelectedTab = first;
+                }
                 FixTabHeaderWidth(_hardwareTabs);
             }
         }

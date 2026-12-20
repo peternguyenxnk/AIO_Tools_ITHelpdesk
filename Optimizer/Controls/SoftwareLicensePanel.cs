@@ -44,6 +44,7 @@ namespace Optimizer {
         TextBox _softwareDetail;
         List<InstalledSoftwareItem> _software = new List<InstalledSoftwareItem>();
 
+        Label _activationSummary;
         PanelUi.BufferedListView _licenseList;
         TextBox _licenseDetail;
         List<LicenseInfoItem> _licenses = new List<LicenseInfoItem>();
@@ -364,13 +365,14 @@ namespace Optimizer {
                 "What it does: copies the selected shown key to clipboard.\nCaution: clipboard is readable by other apps; clear it after use.",
                 "Sao chép khóa đã chọn vào clipboard; hãy xóa clipboard sau khi dùng.");
             bar.Controls.AddRange(new Control[] { revealBtn, copyBtn });
-            root.Controls.Add(bar, 0, 1);
+            root.Controls.Add(BuildActivationCard(), 0, 1);
+            root.Controls.Add(bar, 0, 2);
 
             _licenseList = PanelUi.ListView(
                 new[] { I18n.T("Product"), I18n.T("Status"), I18n.T("Key (own machine)") },
                 new[] { 360, 220, 360 });
             _licenseList.SelectedIndexChanged += (s, e) => UpdateLicenseDetail();
-            root.Controls.Add(_licenseList, 0, 2);
+            root.Controls.Add(_licenseList, 0, 3);
 
             _licenseDetail = PanelUi.LogBox(L(
                 "Select a license row. Admin commands are on the '3 · License Commands' " +
@@ -379,11 +381,181 @@ namespace Optimizer {
                 "Chọn một dòng bản quyền. Lệnh quản trị ở tab con '3 · Lệnh bản quyền': " +
                 "nhấp một dòng lệnh để sao chép (chỉ sao chép, không bao giờ tự chạy), " +
                 "rồi dán vào CMD/PowerShell nâng quyền của bạn."));
-            root.Controls.Add(_licenseDetail, 0, 3);
+            root.Controls.Add(_licenseDetail, 0, 4);
 
-            root.Controls.Add(BuildVaultSection(), 0, 4);
+            root.Controls.Add(BuildVaultSection(), 0, 5);
             page.Controls.Add(root);
             return page;
+        }
+
+
+        // Windows activation summary card: edition, license channel,
+        // status, masked partial key and grace/evaluation end, read
+        // from the documented SoftwareLicensingProduct WMI class.
+        // Legitimate status reporting only - no key is installed,
+        // changed or bypassed here, and the full installed key is
+        // never shown (Windows only exposes the last five characters).
+        Control BuildActivationCard()
+        {
+            TableLayoutPanel box = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(6)),
+                Padding = new Padding(0)
+            };
+            box.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            box.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            box.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            box.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            Label title = PanelUi.Label(I18n.T("Windows activation"),
+                Typography.SectionPt, Typography.Weight.Semibold, false);
+            title.Margin = new Padding(0, 0, 0, Draw.SI(2));
+            box.Controls.Add(title, 0, 0);
+
+            _activationSummary = Explain(L(
+                "Reading Windows activation status...",
+                "Đang đọc trạng thái kích hoạt Windows..."));
+            box.Controls.Add(_activationSummary, 0, 1);
+
+            FlowLayoutPanel bar = PanelUi.Toolbar();
+            FluentButton refresh = PanelUi.Button(
+                I18n.T("Refresh Activation"), 190, ButtonKind.Standard,
+                RefreshAll);
+            Hover(refresh,
+                "Re-reads edition, channel, status and masked partial key (read-only).",
+                "Đọc lại phiên bản, kênh, trạng thái và khóa một phần đã che (chỉ đọc).");
+            FluentButton settings = PanelUi.Button(
+                I18n.T("Open Activation Settings"), 230, ButtonKind.Standard,
+                () => OpenExternal("ms-settings:activation"));
+            Hover(settings,
+                "Opens Settings > System > Activation, the authoritative place to " +
+                "activate or troubleshoot with a legitimate key or digital license.",
+                "Mở Settings > System > Activation, nơi chính thức để kích hoạt hoặc xử lý sự cố bằng khóa hợp lệ hay giấy phép số.");
+            FluentButton help = PanelUi.Button(
+                I18n.T("Microsoft Activation Help"), 240, ButtonKind.Standard,
+                () => OpenExternal(
+                    "https://support.microsoft.com/en-in/help/12440/windows-10-activate"));
+            Hover(help,
+                "Opens the official Microsoft support article about activating Windows.",
+                "Mở bài hỗ trợ chính thức của Microsoft về kích hoạt Windows.");
+            bar.Controls.AddRange(new Control[] { refresh, settings, help });
+            box.Controls.Add(bar, 0, 2);
+            return box;
+        }
+
+        void OpenExternal(string target)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(
+                    new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = target,
+                        UseShellExecute = true
+                    });
+            }
+            catch (Exception ex)
+            {
+                SetStatus(L("Could not open: ", "Không mở được: ") + ex.Message);
+            }
+        }
+
+        static string ActivationStatusLabel(int code)
+        {
+            switch (code)
+            {
+                case 0: return AboutContent.Pick("Not activated (unlicensed)",
+                    "Chưa kích hoạt (chưa có giấy phép)", "未激活（无许可证）");
+                case 1: return AboutContent.Pick("Activated (licensed)",
+                    "Đã kích hoạt (có giấy phép)", "已激活（有许可证）");
+                case 2: return AboutContent.Pick("Initial grace period",
+                    "Thời gian ân hạn ban đầu", "初始宽限期");
+                case 3: return AboutContent.Pick("Additional grace period",
+                    "Thời gian ân hạn bổ sung", "附加宽限期");
+                case 4: return AboutContent.Pick("Non-genuine grace period",
+                    "Ân hạn không chính hãng", "非正版宽限期");
+                case 5: return AboutContent.Pick("Notification (action needed)",
+                    "Thông báo (cần xử lý)", "通知（需要处理）");
+                case 6: return AboutContent.Pick("Extended grace period",
+                    "Ân hạn mở rộng", "延长宽限期");
+                default: return AboutContent.Pick("Unknown",
+                    "Không rõ", "未知") + " (" + code + ")";
+            }
+        }
+
+        void RenderActivation(WindowsActivationInfo info)
+        {
+            if (_activationSummary == null || info == null) return;
+            if (info.Error.Length > 0 && info.StatusCode < 0)
+            {
+                _activationSummary.Text =
+                    AboutContent.Pick(
+                        "Activation status is not available from Windows licensing (",
+                        "Không đọc được trạng thái kích hoạt từ dịch vụ bản quyền Windows (",
+                        "无法从 Windows 许可服务读取激活状态（") +
+                    info.Error + "). " +
+                    AboutContent.Pick(
+                        "Check Settings > System > Activation for the authoritative state.",
+                        "Xem Settings > System > Activation để biết trạng thái chính thức.",
+                        "请查看“设置 > 系统 > 激活”以获取权威状态。") +
+                    (info.Edition.Length > 0
+                        ? "\n" + AboutContent.Pick("Edition: ", "Phiên bản: ", "版本：") +
+                          info.Edition
+                        : string.Empty);
+                return;
+            }
+            string text =
+                AboutContent.Pick("Edition: ", "Phiên bản: ", "版本：") +
+                (info.Edition.Length > 0 ? info.Edition
+                    : info.ProductName.Length > 0 ? info.ProductName : "N/A") +
+                "\n" +
+                AboutContent.Pick("Status: ", "Trạng thái: ", "状态：") +
+                ActivationStatusLabel(info.StatusCode) +
+                "   ·   " +
+                AboutContent.Pick("Channel: ", "Kênh: ", "渠道：") +
+                (info.Channel.Length > 0 ? info.Channel : "Unknown") +
+                "\n" +
+                AboutContent.Pick("Installed key (masked): ",
+                    "Khóa đang cài (đã che): ", "已安装密钥（已掩码）：") +
+                (info.MaskedKey.Length > 0 ? info.MaskedKey
+                    : AboutContent.Pick(
+                        "not reported (digital license may have no key)",
+                        "không được báo (giấy phép số có thể không có khóa)",
+                        "未报告（数字许可证可能没有密钥）"));
+            if (info.GraceMinutes > 0 &&
+                (info.StatusCode != 1 || info.Channel.Contains("KMS")))
+            {
+                // Unlicensed/grace: time left to activate. Licensed
+                // volume KMS client: time until it must renew with
+                // the organization KMS host again.
+                long days = (info.GraceMinutes + 1439) / 1440;
+                text += "\n" + (info.StatusCode == 1
+                    ? AboutContent.Pick(
+                        "KMS renewal remaining: about ",
+                        "Thời gian gia hạn KMS còn lại: khoảng ",
+                        "KMS 续订剩余时间：约 ")
+                    : AboutContent.Pick(
+                        "Grace time remaining: about ",
+                        "Thời gian ân hạn còn lại: khoảng ",
+                        "剩余宽限时间：约 ")) + days +
+                    AboutContent.Pick(" day(s).", " ngày.", " 天。") +
+                    (info.StatusCode == 1
+                        ? string.Empty
+                        : AboutContent.Pick(
+                            " Activate with a legitimate key or digital license " +
+                            "before it runs out.",
+                            " Hãy kích hoạt bằng khóa hợp lệ hoặc giấy phép số " +
+                            "trước khi hết hạn.",
+                            " 请在到期前用合法密钥或数字许可证激活。"));
+            }
+            if (info.EvaluationEnd.Length > 0)
+                text += "\n" + AboutContent.Pick(
+                    "Evaluation ends: ", "Bản dùng thử kết thúc: ", "评估版结束：") +
+                    info.EvaluationEnd;
+            _activationSummary.Text = text;
         }
 
         // Optional owner-entered full-key vault (DPAPI CurrentUser).
@@ -1074,16 +1246,28 @@ namespace Optimizer {
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(0, 0, 0, Draw.SI(6)),
-                Padding = new Padding(Draw.SI(12), Draw.SI(8), Draw.SI(12), Draw.SI(8)),
+                Margin = new Padding(0, 0, 0, Draw.SI(10)),
+                Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(12)),
                 AccessibleName = nameText
             };
+            panel.Paint += (s, e) =>
+            {
+                Palette p = ThemeManager.Current;
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                RectangleF r = new RectangleF(0.5f, 0.5f, Math.Max(2, panel.Width - 1.5f), Math.Max(2, panel.Height - 1.5f));
+                using (System.Drawing.Drawing2D.GraphicsPath path = Draw.RoundedRect(r, Draw.S(10)))
+                using (Pen borderPen = new Pen(p.Stroke, 1f))
+                {
+                    e.Graphics.DrawPath(borderPen, path);
+                }
+            };
+
             TableLayoutPanel grid = new TableLayoutPanel
             {
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 5,
+                ColumnCount = 4,
                 RowCount = 5,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
@@ -1092,114 +1276,111 @@ namespace Optimizer {
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             for (int i = 0; i < 5; i++)
                 grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            // Title + [Copy] beside it + status/risk badges.
+            // Row 0: Title (left) + Status badge + Risk badge + [Details] (right)
             Label name = PanelUi.Label(
                 nameText + (def.Template.Length == 0 ? "  (/" + def.Option + ")" : string.Empty),
                 Typography.LabelPt, Typography.Weight.Semibold, false);
-            name.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            ThemeManager.SetRole(name, TextRole.Primary);
+            name.Anchor = AnchorStyles.Left;
             name.AutoSize = true;
-            name.Margin = new Padding(0, Draw.SI(4), Draw.SI(8), Draw.SI(4));
+            name.Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(2));
             grid.Controls.Add(name, 0, 0);
 
             CommandRowUi ui = new CommandRowUi { Def = def, Card = panel };
-            FluentButton copyBtn = PanelUi.Button(
-                L("Copy", "Sao chép"), 92, ButtonKind.Standard,
-                () => OnCopyCommand(ui));
-            copyBtn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            copyBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
-            copyBtn.AccessibleName = L("Copy command: ", "Sao chép lệnh: ") + nameText;
-            ui.CopyButton = copyBtn;
-            grid.Controls.Add(copyBtn, 1, 0);
-
-            // Collapsible detail: hidden by default so 24 cards stay
-            // compact; the full Purpose/When/Result/Admin/Risk/Undo
-            // text is one click (or one hover) away, never all-red
-            // body text filling the screen.
-            FluentButton detailsBtn = PanelUi.Button(
-                L("Details", "Chi tiết"), 92, ButtonKind.Subtle,
-                () => ToggleCommandDetail(ui));
-            detailsBtn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            detailsBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(4));
-            detailsBtn.AccessibleName =
-                L("Details: ", "Chi tiết: ") + nameText;
-            ui.DetailsButton = detailsBtn;
-            grid.Controls.Add(detailsBtn, 2, 0);
 
             Label statusBadge = new Label
             {
                 Text = StatusText(def),
                 AutoSize = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                Anchor = AnchorStyles.Left,
                 Font = Typography.Get(Typography.DescPt, Typography.Weight.Semibold),
                 Padding = new Padding(Draw.SI(8), Draw.SI(2), Draw.SI(8), Draw.SI(2)),
-                Margin = new Padding(0, Draw.SI(4), Draw.SI(6), Draw.SI(4)),
+                Margin = new Padding(0, Draw.SI(2), Draw.SI(6), Draw.SI(2)),
                 Tag = "status:" + def.Status
             };
-            grid.Controls.Add(statusBadge, 3, 0);
+            grid.Controls.Add(statusBadge, 1, 0);
 
             Label badge = new Label
             {
                 Text = def.Risk,
                 AutoSize = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left,
-                Font = Typography.Get(Typography.DescPt, Typography.Weight.Semibold),
+                Anchor = AnchorStyles.Left,
+                Font = Typography.GetMono(8.5f, FontStyle.Bold),
                 Padding = new Padding(Draw.SI(8), Draw.SI(2), Draw.SI(8), Draw.SI(2)),
-                Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4)),
+                Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(2)),
                 Tag = "risk:" + def.Risk
             };
-            grid.Controls.Add(badge, 4, 0);
+            grid.Controls.Add(badge, 2, 0);
 
-            // One-line purpose visible; body text is dark/muted
-            // (TextSecondary via Tag), never red - only the risk
-            // badge carries the risk color.
+            FluentButton detailsBtn = PanelUi.Button(
+                L("Details", "Chi tiết"), 88, ButtonKind.Subtle,
+                () => ToggleCommandDetail(ui));
+            detailsBtn.Anchor = AnchorStyles.Right;
+            detailsBtn.Margin = new Padding(0, 0, 0, Draw.SI(2));
+            detailsBtn.AccessibleName = L("Details: ", "Chi tiết: ") + nameText;
+            ui.DetailsButton = detailsBtn;
+            grid.Controls.Add(detailsBtn, 3, 0);
+
+            // Row 1: Clean muted one-line description
             Label desc = Explain(OneLinePurpose(def));
+            ThemeManager.SetRole(desc, TextRole.Secondary);
             desc.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             desc.AutoSize = true;
             desc.AutoEllipsis = true;
-            desc.Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(6));
+            desc.Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(8));
             grid.Controls.Add(desc, 0, 1);
-            grid.SetColumnSpan(desc, 5);
+            grid.SetColumnSpan(desc, 4);
 
-            Label detail = Explain(DetailText(def));
-            detail.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            detail.AutoSize = true;
-            detail.Visible = false;
-            detail.Margin = new Padding(0, Draw.SI(2), 0, Draw.SI(6));
-            ui.Detail = detail;
-            grid.Controls.Add(detail, 0, 3);
-            grid.SetColumnSpan(detail, 5);
-
-            // Selectable read-only command box with live
-            // substitution; the owner can also select + Ctrl+C.
+            // Row 2: Monospace Command Box + [Copy] button right beside it!
             TextBox commandBox = new TextBox
             {
                 ReadOnly = true,
                 Multiline = false,
                 WordWrap = false,
                 TabStop = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-                Font = Typography.GetMono(Typography.DescPt),
-                Margin = new Padding(0, 0, 0, Draw.SI(4)),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                Font = Typography.GetMono(9.5f),
+                Margin = new Padding(0, Draw.SI(2), Draw.SI(10), Draw.SI(2)),
                 AccessibleName = L("Command: ", "Lệnh: ") + nameText
             };
             ui.CommandBox = commandBox;
             grid.Controls.Add(commandBox, 0, 2);
-            grid.SetColumnSpan(commandBox, 5);
+            grid.SetColumnSpan(commandBox, 3);
 
-            // Why Copy is disabled (visible + hover), muted text.
+            FluentButton copyBtn = PanelUi.Button(
+                L("Copy", "Sao chép"), 96, ButtonKind.Primary,
+                () => OnCopyCommand(ui));
+            copyBtn.Anchor = AnchorStyles.Right;
+            copyBtn.Margin = new Padding(0, 0, 0, Draw.SI(2));
+            copyBtn.AccessibleName = L("Copy command: ", "Sao chép lệnh: ") + nameText;
+            ui.CopyButton = copyBtn;
+            grid.Controls.Add(copyBtn, 3, 2);
+
+            // Row 3: Collapsible full details
+            Label detail = Explain(DetailText(def));
+            ThemeManager.SetRole(detail, TextRole.Secondary);
+            detail.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            detail.AutoSize = true;
+            detail.Visible = false;
+            detail.Margin = new Padding(0, Draw.SI(8), 0, Draw.SI(4));
+            ui.Detail = detail;
+            grid.Controls.Add(detail, 0, 3);
+            grid.SetColumnSpan(detail, 4);
+
+            // Row 4: Validation note when Copy is disabled
             Label reason = PanelUi.Label(string.Empty, Typography.DescPt,
                 Typography.Weight.Regular, true);
+            ThemeManager.SetRole(reason, TextRole.Secondary);
             reason.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             reason.AutoSize = true;
-            reason.Margin = new Padding(0, 0, 0, Draw.SI(2));
+            reason.Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(2));
             reason.Visible = false;
             ui.Reason = reason;
             grid.Controls.Add(reason, 0, 4);
-            grid.SetColumnSpan(reason, 5);
+            grid.SetColumnSpan(reason, 4);
 
             _riskBadges.Add(badge);
             _statusBadges.Add(statusBadge);
@@ -1474,11 +1655,12 @@ namespace Optimizer {
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 5,
+                RowCount = 6,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
@@ -1582,6 +1764,8 @@ namespace Optimizer {
                     SoftwareLicenseHelper.CollectInstalledSoftware();
                 List<LicenseInfoItem> licenses =
                     SoftwareLicenseHelper.CollectLicenseInfo();
+                WindowsActivationInfo activation =
+                    TinyToolsHelper.CollectWindowsActivation();
                 PanelUi.Ui(this, () =>
                 {
                     _busy = false;
@@ -1589,6 +1773,7 @@ namespace Optimizer {
                     _software = software;
                     _licenses = licenses;
                     RenderSoftware();
+                    RenderActivation(activation);
                     RenderLicense();
                     RenderUnused();
                     SetStatus(software.Count + " program(s), " + licenses.Count +
@@ -1608,37 +1793,64 @@ namespace Optimizer {
             // Command rows: alternating card background + risk badge
             // chips (PanelUi.ApplyTheme flattens Panel/Label colors,
             // so re-apply these after it, light and dark alike).
+            // Command cards: uniform elevated card surface (Layer1) + soft pastel semantic chips
             for (int i = 0; i < _commandRowPanels.Count; i++)
-                _commandRowPanels[i].BackColor =
-                    i % 2 == 0 ? palette.Layer1 : palette.WindowBg;
+            {
+                Panel cardPanel = _commandRowPanels[i];
+                cardPanel.BackColor = palette.Layer1;
+                foreach (Control child in cardPanel.Controls)
+                {
+                    if (child is TableLayoutPanel) child.BackColor = palette.Layer1;
+                }
+                cardPanel.Invalidate();
+            }
             foreach (Label badge in _riskBadges)
             {
                 string risk = badge.Tag as string ?? string.Empty;
-                Color chip = risk.EndsWith("HIGH-ATTENTION", StringComparison.Ordinal)
-                    ? palette.Danger
-                    : risk.EndsWith("REVIEW", StringComparison.Ordinal)
-                        ? palette.Warning
-                        : palette.Success;
-                badge.BackColor = chip;
-                // Contrast text on the chip in both themes.
-                double luminance = 0.299 * chip.R + 0.587 * chip.G + 0.114 * chip.B;
-                badge.ForeColor = luminance > 150 ? Color.Black : Color.White;
-                Typography.Pin(badge, Typography.DescPt, Typography.Weight.Semibold);
+                bool isHigh = risk.EndsWith("HIGH-ATTENTION", StringComparison.Ordinal);
+                bool isMed = risk.EndsWith("REVIEW", StringComparison.Ordinal);
+                Color bg, fg;
+                if (palette.IsDark)
+                {
+                    bg = isHigh ? Color.FromArgb(49, 23, 32) : (isMed ? Color.FromArgb(46, 35, 18) : Color.FromArgb(16, 43, 34));
+                    fg = isHigh ? palette.Danger : (isMed ? palette.Warning : palette.Success);
+                }
+                else
+                {
+                    bg = isHigh ? Color.FromArgb(254, 226, 226) : (isMed ? Color.FromArgb(254, 243, 199) : Color.FromArgb(220, 252, 231));
+                    fg = isHigh ? Color.FromArgb(153, 27, 27) : (isMed ? Color.FromArgb(146, 64, 14) : Color.FromArgb(22, 101, 52));
+                }
+                badge.BackColor = bg;
+                badge.ForeColor = fg;
+                badge.Font = Typography.GetMono(8.5f, FontStyle.Bold);
             }
-            // Verification status chips: Verified = success,
-            // Conditional = warning, Deprecated = danger.
             foreach (Label badge in _statusBadges)
             {
                 string status = badge.Tag as string ?? string.Empty;
-                Color chip = status.EndsWith("Deprecated", StringComparison.Ordinal)
-                    ? palette.Danger
-                    : status.EndsWith("Conditional", StringComparison.Ordinal)
-                        ? palette.Warning
-                        : palette.Success;
-                badge.BackColor = chip;
-                double luminance = 0.299 * chip.R + 0.587 * chip.G + 0.114 * chip.B;
-                badge.ForeColor = luminance > 150 ? Color.Black : Color.White;
+                bool isDep = status.EndsWith("Deprecated", StringComparison.Ordinal);
+                bool isCond = status.EndsWith("Conditional", StringComparison.Ordinal);
+                Color bg, fg;
+                if (palette.IsDark)
+                {
+                    bg = isDep ? Color.FromArgb(49, 23, 32) : (isCond ? Color.FromArgb(46, 35, 18) : Color.FromArgb(19, 37, 58));
+                    fg = isDep ? palette.Danger : (isCond ? palette.Warning : palette.ToggleOnText);
+                }
+                else
+                {
+                    bg = isDep ? Color.FromArgb(254, 226, 226) : (isCond ? Color.FromArgb(254, 243, 199) : Color.FromArgb(239, 246, 255));
+                    fg = isDep ? Color.FromArgb(153, 27, 27) : (isCond ? Color.FromArgb(146, 64, 14) : Color.FromArgb(37, 99, 235));
+                }
+                badge.BackColor = bg;
+                badge.ForeColor = fg;
                 Typography.Pin(badge, Typography.DescPt, Typography.Weight.Semibold);
+            }
+            foreach (CommandRowUi ui in _commandRows)
+            {
+                if (ui.CommandBox != null)
+                {
+                    ui.CommandBox.BackColor = palette.InputFill;
+                    ui.CommandBox.ForeColor = palette.TextPrimary;
+                }
             }
             // Card body/detail/reason text stays dark/muted in
             // both themes - never red; only badges carry color.
