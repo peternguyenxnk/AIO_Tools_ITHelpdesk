@@ -67,7 +67,7 @@ namespace Optimizer {
                 I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
-                BuildGpuTab(), BuildPeripheralsTab());
+                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -289,6 +289,14 @@ namespace Optimizer {
                 9f, Typography.Weight.Regular, true);
             root.Controls.Add(_peripheralStatus, 0, 5);
             page.Controls.Add(root);
+            return page;
+        }
+
+        TabPage BuildHardwareTestTab()
+        {
+            TabPage page = new TabPage(I18n.T("7 · Hardware Test"));
+            HardwareTestPanel panel = new HardwareTestPanel();
+            page.Controls.Add(panel);
             return page;
         }
 
