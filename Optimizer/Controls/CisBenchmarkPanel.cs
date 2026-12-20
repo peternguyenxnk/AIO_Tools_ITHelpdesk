@@ -898,7 +898,7 @@ namespace Optimizer {
                       "\nHãy áp dụng từng mục bằng 'Áp dụng mục' sau khi đọc phần có thể hỏng gì."),
                     risky.Count, string.Join("\n- ", risky.Select(h => h.CisId + " [" + h.Level + "/" +
                         CisBenchmarkHelper.RiskText(h, Vn) + "] " + CisBenchmarkHelper.TitleText(h, Vn) +
-                        (h.IsReadOnly ? L(" [read-only status]", " [trạng thái chỉ đọc]") : string.Empty)))));
+                        (h.IsReadOnly ? L(" [read-only status]", " [trạng thái chỉ đọc]") : string.Empty))));
             }
             if (FluentMessageBox.Show(this, confirm,
                     L("Apply Checked Safe CIS Items", "Áp dụng mục CIS an toàn đã chọn"),
