@@ -625,6 +625,8 @@ namespace Optimizer {
             { "Quick report saved to:", new string[] { "Đã lưu báo cáo nhanh vào:", "快速报告已保存到：" } },
             { "Quick report failed:", new string[] { "Báo cáo nhanh thất bại:", "快速报告失败：" } },
             { "Export CMDB (CSV/JSON)", new string[] { "Xuất CMDB (CSV/JSON)", "导出 CMDB (CSV/JSON)" } },
+            { "Export CMDB", new string[] { "Xuất CMDB", "导出 CMDB" } },
+            { "CMDB format:", new string[] { "Định dạng CMDB:", "CMDB 格式：" } },
             { "CMDB record saved to:", new string[] { "Đã lưu bản ghi CMDB vào:", "CMDB 记录已保存到：" } },
             { "CMDB export failed:", new string[] { "Xuất CMDB thất bại:", "CMDB 导出失败：" } },
             { "Export TXT…", new string[] { "Xuất TXT…", "导出 TXT…" } },
