@@ -1,6 +1,6 @@
 # AIO Tools IT Helpdesk 1.0.2 Preview — Feature Table
 
-Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger Secure Erase, Winget, printer/Windows Update troubleshooters, BSOD analysis, BitLocker status, a Quick Report and a portable package option. OCR and ticketing are intentionally not included.
+Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger Secure Erase, Winget, printer/Windows Update troubleshooters, BSOD analysis, BitLocker status and a Quick Report. OCR and ticketing are intentionally not included.
 The application has **25 workspaces**: 24 visible by default, plus Advanced shown
 only with `/unsafe`. English is the default language; Vietnamese and Simplified
 Chinese have full UI coverage, and other languages use documented English fallback
@@ -45,7 +45,7 @@ for code-built panels.
 | Theme | Light modern theme by default, dark theme and accent in Options | Available |
 | Logs | Run logs beside the executable with AppData fallback | Available; secret-looking values redacted |
 | Silent automation | JSON template apply, silent report and silent YARA scan switches | Available; see AUTOMATION.md |
-| Packaging | `AIO_Helpdesk_Tools_1.0.2.exe`, `AIO_Helpdesk_Tools_1.0.2.zip` and `AIO_Helpdesk_Tools_1.0.2_portable.zip`, bundled YARA engine and rules, PDF library DLLs and licenses, SHA-256 sums | Unsigned; verify `SHA256SUMS.txt`; portable keeps data in `Data\` beside the executable |
+| Packaging | `AIO_Helpdesk_Tools_1.0.2.exe` in `AIO_Helpdesk_Tools_1.0.2.zip`, bundled YARA engine and rules, PDF library DLLs and licenses, SHA-256 sums | Unsigned; verify `SHA256SUMS.txt` |
 
 ## Known limitations
 

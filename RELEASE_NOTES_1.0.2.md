@@ -17,7 +17,7 @@
 Welcome to **AIO Tools IT Helpdesk 1.0.2 Preview**. This preview builds on 1.0.1
 with expanded PDF tools, stronger Secure Erase, Winget, printer and Windows
 Update troubleshooters, BSOD analysis, BitLocker status, a one-page Quick
-Report beside the unchanged full HTML report, and a portable package option.
+Report beside the unchanged full HTML report.
 OCR and ticketing are intentionally not included.
 
 ## ✨ What's new since 1.0.1
@@ -32,7 +32,6 @@ OCR and ticketing are intentionally not included.
 | 🖨️ | **Troubleshooters + BSOD** | Printer and Windows Update checks/fixes, minidump bugcheck explanations |
 | 🔐 | **BitLocker status** | Read-only protection state and protector types; recovery key never shown by default |
 | 📋 | **Quick Report** | One-page offline HTML verdict, KPIs, top risks/actions, copy-paste summary |
-| 💼 | **Portable ZIP** | Settings and data kept in `Data\` beside the executable |
 
 Full feature table: [FEATURES_1.0.2.md](FEATURES_1.0.2.md). Version history:
 [CHANGELOG.md](CHANGELOG.md).
@@ -45,15 +44,14 @@ Full feature table: [FEATURES_1.0.2.md](FEATURES_1.0.2.md). Version history:
 
 ## 📦 Installation
 
-1. Download `AIO_Helpdesk_Tools_1.0.2.zip` (or
-   `AIO_Helpdesk_Tools_1.0.2_portable.zip`) from GitHub Releases.
+1. Download `AIO_Helpdesk_Tools_1.0.2.zip` from GitHub Releases.
 2. Extract the whole ZIP to a stable folder, for example `C:\Tools\AIO_Helpdesk_Tools\`. Do not run from inside the ZIP.
 3. Keep `AIO_Helpdesk_Tools_1.0.2.exe`, `AIO_Helpdesk_Tools_1.0.2.exe.config`, the PDF library DLLs beside the executable, `tools\` and `rules\` together.
 4. Verify `SHA256SUMS.txt`, then run `AIO_Helpdesk_Tools_1.0.2.exe` and approve the UAC prompt.
 5. Pick the UI language on first launch; English is pre-selected.
 
 > [!WARNING]
-> Release ZIPs are **unsigned**, so SmartScreen may warn on first run.
+> The release ZIP is **unsigned**, so SmartScreen may warn on first run.
 > Verify `SHA256SUMS.txt` and use *More info → Run anyway* only for a download
 > obtained from this repository's Releases page.
 

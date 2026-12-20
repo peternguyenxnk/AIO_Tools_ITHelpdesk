@@ -3,12 +3,11 @@
 ## [1.0.2] — Preview
 
 Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger
-Secure Erase, new IT support tools and a portable package option. The full
+Secure Erase and new IT support tools. The full
 ISO-oriented HTML report is unchanged; a one-page Quick Report is added beside
 it. OCR and ticketing are intentionally not included.
 
-Release packages: `AIO_Helpdesk_Tools_1.0.2.zip` and
-`AIO_Helpdesk_Tools_1.0.2_portable.zip`, containing
+Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 `AIO_Helpdesk_Tools_1.0.2.exe`. Full detail:
 [FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
 [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
@@ -73,14 +72,12 @@ Release packages: `AIO_Helpdesk_Tools_1.0.2.zip` and
 - Export Quick Report: one-page offline HTML with a verdict banner, health
   score, KPI cards, top risks/actions and a copy-paste summary block,
   respecting redaction settings. The full ISO-oriented HTML report is unchanged.
-- Portable ZIP option: with `portable.txt` beside the executable, settings and
-  data are kept in a `Data\` folder beside it; the normal package is unchanged.
 - Solution renamed to `AIO_Tools_Helpdesk.sln`; internal project, namespace and
   settings identifiers are unchanged.
 
 ### Notes
 
-- Release ZIPs are **unsigned**, so SmartScreen may warn on first run. Verify
+- The release ZIP is **unsigned**, so SmartScreen may warn on first run. Verify
   `SHA256SUMS.txt` and use *More info → Run anyway* only for a download obtained
   from this repository's Releases page.
 - Scheduled tasks registered by the 1.0.1 executable point at the old exe

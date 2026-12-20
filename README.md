@@ -32,9 +32,8 @@
 > [!NOTE]
 > **Version 1.0.2 Preview** adds expanded PDF tools, stronger Secure Erase,
 > Winget, printer/Windows Update troubleshooters, BSOD analysis, BitLocker
-> status, a Quick Report and a portable package option. Release packages are
-> `AIO_Helpdesk_Tools_1.0.2.zip` and `AIO_Helpdesk_Tools_1.0.2_portable.zip`,
-> with `AIO_Helpdesk_Tools_1.0.2.exe` inside. See
+> status and a Quick Report. The release package is
+> `AIO_Helpdesk_Tools_1.0.2.zip`, with `AIO_Helpdesk_Tools_1.0.2.exe` inside. See
 > [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md) and
 > [FEATURES_1.0.2.md](FEATURES_1.0.2.md).
 
@@ -70,7 +69,7 @@
 
 1. Download `AIO_Helpdesk_Tools_1.0.2.zip` from GitHub Releases.
 2. Extract the whole ZIP to a stable folder, for example `C:\Tools\AIO_Helpdesk_Tools\`. Do not run from inside the ZIP.
-3. Keep `AIO_Helpdesk_Tools_1.0.2.exe`, `AIO_Helpdesk_Tools_1.0.2.exe.config`, the PDF library DLLs beside the executable, `tools\` and `rules\` together. A portable package (`AIO_Helpdesk_Tools_1.0.2_portable.zip`) is also available; it keeps settings and data in a `Data\` folder beside the executable.
+3. Keep `AIO_Helpdesk_Tools_1.0.2.exe`, `AIO_Helpdesk_Tools_1.0.2.exe.config`, the PDF library DLLs beside the executable, `tools\` and `rules\` together.
 4. Verify `SHA256SUMS.txt`, then run `AIO_Helpdesk_Tools_1.0.2.exe` and approve the UAC prompt.
 5. Pick the UI language on first launch; English is pre-selected.
 
