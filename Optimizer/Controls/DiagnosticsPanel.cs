@@ -75,7 +75,8 @@ namespace Optimizer {
                 I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
-                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab());
+                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab(),
+                BuildTroubleshootCommandsTab(), BuildErrorCatalogTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -336,6 +337,43 @@ namespace Optimizer {
             HardwareTestPanel panel = new HardwareTestPanel();
             page.Controls.Add(panel);
             return page;
+        }
+
+        TroubleshootPanel _commandsPanel;
+        TroubleshootPanel _errorsPanel;
+        TabPage _commandsPage;
+        TabPage _errorsPage;
+
+        TabPage BuildTroubleshootCommandsTab()
+        {
+            _commandsPage = new TabPage(AboutContent.Pick(
+                "8 · Troubleshoot Commands", "8 · Lệnh xử lý sự cố", "8 · 故障排查命令"));
+            _commandsPanel = new TroubleshootPanel(false);
+            _commandsPage.Controls.Add(_commandsPanel);
+            return _commandsPage;
+        }
+
+        TabPage BuildErrorCatalogTab()
+        {
+            _errorsPage = new TabPage(AboutContent.Pick(
+                "9 · Error Catalog", "9 · Thông báo lỗi & Khắc phục", "9 · 错误目录"));
+            _errorsPanel = new TroubleshootPanel(true);
+            _errorsPanel.RelatedCommandsRequested += query =>
+            {
+                if (_commandsPage != null) _tabs.SelectedTab = _commandsPage;
+                if (_commandsPanel != null) _commandsPanel.SetSearch(query);
+            };
+            _errorsPage.Controls.Add(_errorsPanel);
+            return _errorsPage;
+        }
+
+        // Ctrl+K deep link target.
+        internal void SelectTroubleshootTab(bool errors, string query)
+        {
+            TabPage page = errors ? _errorsPage : _commandsPage;
+            if (page != null && _tabs != null) _tabs.SelectedTab = page;
+            TroubleshootPanel panel = errors ? _errorsPanel : _commandsPanel;
+            if (panel != null && !string.IsNullOrEmpty(query)) panel.SetSearch(query);
         }
 
         void UpdatePeripheralStatus()
