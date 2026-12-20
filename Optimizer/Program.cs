@@ -213,6 +213,43 @@ namespace Optimizer {
                 return;
             }
 
+            // Copy Queue headless scheduled run: /copyqueue="<preset>"
+            // (or /copyqueue-selftest). Same placement as /sendreport:
+            // before the single-instance mutex and before any UI.
+            // Exit codes: 0 ok, 3 finished with errors, 2 invalid
+            // preset/job or unconfirmed dangerous mode, 1 failure.
+            if (switches.Length == 1 &&
+                (switches[0].Trim().StartsWith(CopyQueueHelper.HeadlessSwitch,
+                     StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(switches[0].Trim(), CopyQueueHelper.SelfTestSwitch,
+                     StringComparison.OrdinalIgnoreCase)))
+            {
+                SILENT_MODE = true;
+                if (!Utilities.IsCompatible())
+                {
+                    Environment.Exit(1);
+                    return;
+                }
+                CoreHelper.Deploy();
+                LoadSettings();
+                if (string.Equals(switches[0].Trim(),
+                        CopyQueueHelper.SelfTestSwitch,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    Environment.Exit(CopyQueueHelper.RunSelfTests());
+                    return;
+                }
+                string presetPath = switches[0].Trim()
+                    .Substring(CopyQueueHelper.HeadlessSwitch.Length)
+                    .Trim().Trim('"');
+                AppLog.Info("copyqueue", "headless run started");
+                int copyExitCode = CopyQueueHelper.RunHeadless(presetPath);
+                AppLog.Info("copyqueue",
+                    "headless run finished, exit=" + copyExitCode);
+                Environment.Exit(copyExitCode);
+                return;
+            }
+
             // Elevation FIRST, mutex second. Previously the non-elevated
             // parent held the mutex while spawning the elevated child; the
             // child could see "already running" and exit silently (and a

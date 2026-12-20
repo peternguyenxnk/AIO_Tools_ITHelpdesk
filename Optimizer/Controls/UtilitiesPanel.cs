@@ -19,11 +19,13 @@ namespace Optimizer {
         readonly ScreenshotPanel _screenshotPanel;
         readonly ImageCompressionPanel _compressionPanel;
         readonly FileHashPanel _hashPanel;
+        readonly CopyQueuePanel _copyQueuePanel;
         MoonTabs _tabs;
         TabPage _pdfPage;
         TabPage _shotPage;
         TabPage _compressPage;
         TabPage _hashPage;
+        TabPage _copyQueuePage;
 
         public UtilitiesPanel()
         {
@@ -35,6 +37,7 @@ namespace Optimizer {
             _screenshotPanel = new ScreenshotPanel();
             _compressionPanel = new ImageCompressionPanel();
             _hashPanel = new FileHashPanel();
+            _copyQueuePanel = new CopyQueuePanel();
 
             _pdfPage = new TabPage(I18n.T("PDF Tools"));
             _pdfPage.Controls.Add(_pdfPanel);
@@ -44,6 +47,8 @@ namespace Optimizer {
             _compressPage.Controls.Add(_compressionPanel);
             _hashPage = new TabPage(I18n.T("Hash & Duplicates"));
             _hashPage.Controls.Add(_hashPanel);
+            _copyQueuePage = new TabPage("Copy Queue");
+            _copyQueuePage.Controls.Add(_copyQueuePanel);
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header(
@@ -52,7 +57,7 @@ namespace Optimizer {
                 "Everyday helpdesk tools that work fully offline: PDF info and images-to-PDF, " +
                 "screenshot capture with annotation, and image compression. Originals are never overwritten.",
                 ModuleKind.Utilities), 0, 0);
-            _tabs = PanelUi.Tabs(_pdfPage, _shotPage, _compressPage, _hashPage);
+            _tabs = PanelUi.Tabs(_pdfPage, _shotPage, _compressPage, _hashPage, _copyQueuePage);
             root.Controls.Add(_tabs, 0, 1);
             Controls.Add(root);
             ApplyTheme(ThemeManager.Current);
@@ -66,6 +71,7 @@ namespace Optimizer {
             else if (key == "screenshot") _tabs.SelectedTab = _shotPage;
             else if (key == "compression") _tabs.SelectedTab = _compressPage;
             else if (key == "hash") _tabs.SelectedTab = _hashPage;
+            else if (key == "copyqueue") _tabs.SelectedTab = _copyQueuePage;
         }
 
         public void ApplyTheme(Palette palette)
@@ -75,6 +81,7 @@ namespace Optimizer {
             _screenshotPanel.ApplyTheme(palette);
             _compressionPanel.ApplyTheme(palette);
             _hashPanel.ApplyTheme(palette);
+            _copyQueuePanel.ApplyTheme(palette);
         }
     }
 }
