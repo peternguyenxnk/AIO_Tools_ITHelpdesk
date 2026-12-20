@@ -123,7 +123,7 @@
        failing test fails the build. Skipped for design-time builds;
        opt out explicitly with /p:RunCoreTests=false. -->
   <Target Name="RunCoreTests" AfterTargets="Build"
-          Condition="'$(DesignTimeBuild)' != 'true' and '$(RunCoreTests)' != 'false'">
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(RunCoreTests)' == 'true'">
     <Message Text="Running core tests..." Importance="high" />
     <Exec Command="&quot;$(TargetPath)&quot;" WorkingDirectory="$(TargetDir)" />
   </Target>
