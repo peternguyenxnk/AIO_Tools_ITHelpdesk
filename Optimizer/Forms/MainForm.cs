@@ -3912,6 +3912,11 @@ namespace Optimizer {
             ToolStripMenuItem tools = MenuItem("Tools", "Công cụ",
                 "Jump to a tool tab. Opening a tab changes nothing by itself.",
                 "Chuyển nhanh tới một tab công cụ. Mở tab tự nó không thay đổi gì.");
+            tools.DropDownItems.Add(MenuItem("IT Quick Tools & Support Bundle...", "Tiện ích Nhanh IT & Gói Hỗ trợ...",
+                "Opens safe IT Helpdesk Quick Tools: 1-Click Support Bundle (.zip), Print Spooler reset, DNS flush, Domain/GPO check & MS Teams cache cleanup.",
+                "Mở bộ tiện ích IT Helpdesk an toàn: Xuất Gói Hỗ trợ (.zip), sửa kẹt máy in (Spooler), làm mới DNS, kiểm tra Domain/GPO & dọn cache MS Teams.",
+                () => OpenHelpdeskQuickTools()));
+            tools.DropDownItems.Add(new ToolStripSeparator());
             tools.DropDownItems.Add(MenuItem("Cleaner", "Dọn dẹp",
                 "Opens Cleaner to preview and remove temporary/junk files.",
                 "Mở Dọn dẹp để xem trước và xóa file tạm/file rác.",
@@ -4345,12 +4350,38 @@ namespace Optimizer {
                 "compress image resize nen anh giam dung luong");
             AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
                 "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
+            entries.Add(new CommandPaletteEntry {
+                Title = IsVietnameseUi() ? "Tiện ích Nhanh IT & Xuất Gói Hỗ trợ (.zip)" : "IT Quick Tools & Support Bundle (.zip)",
+                Detail = IsVietnameseUi() ? "An toàn • IT Helpdesk" : "Safe • IT Helpdesk",
+                Keywords = "support bundle zip ticket spooler printer dns gpo domain teams cache repair ho tro may in",
+                Go = () => OpenHelpdeskQuickTools()
+            });
+            entries.Add(new CommandPaletteEntry {
+                Title = IsVietnameseUi() ? "Đổi giao diện Sáng / Tối" : "Toggle Light / Dark Theme",
+                Detail = IsVietnameseUi() ? "Giao diện" : "Appearance",
+                Keywords = "theme light dark sang toi giao dien",
+                Go = () => { if (_topThemeBtn != null) _topThemeBtn.PerformClick(); }
+            });
+            entries.Add(new CommandPaletteEntry {
+                Title = IsVietnameseUi() ? "Đổi ngôn ngữ VN / EN" : "Switch Language VN / EN",
+                Detail = IsVietnameseUi() ? "Ngôn ngữ" : "Language",
+                Keywords = "language vn en tieng viet english ngon ngu",
+                Go = () => { if (_topLangBtn != null) _topLangBtn.PerformClick(); }
+            });
             using (CommandPaletteForm palette = new CommandPaletteForm(entries))
             {
                 int maxWidth = ClientSize.Width - Draw.SI(40);
                 if (maxWidth > Draw.SI(320) && palette.Width > maxWidth)
                     palette.Width = maxWidth;
                 palette.ShowDialog(this);
+            }
+        }
+
+        void OpenHelpdeskQuickTools()
+        {
+            using (HelpdeskQuickToolsForm dlg = new HelpdeskQuickToolsForm())
+            {
+                dlg.ShowDialog(this);
             }
         }
 

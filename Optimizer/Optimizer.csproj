@@ -343,6 +343,8 @@
     <Compile Include="Forms\HostsEditorForm.Designer.cs">
       <DependentUpon>HostsEditorForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="HelpdeskRepairHelper.cs" />
+    <Compile Include="SupportBundleHelper.cs" />
     <Compile Include="HostsHelper.cs" />
     <Compile Include="IndiciumHelper.cs" />
     <Compile Include="Forms\InfoForm.cs">
@@ -353,6 +355,9 @@
     </Compile>
     <Compile Include="IntegratorHelper.cs" />
     <Compile Include="Controls\ListViewColumnSorter.cs" />
+    <Compile Include="Forms\HelpdeskQuickToolsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\MainForm.cs">
       <SubType>Form</SubType>
     </Compile>
