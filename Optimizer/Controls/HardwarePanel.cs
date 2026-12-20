@@ -41,6 +41,7 @@ namespace Optimizer {
             public readonly Dictionary<string, string> Summaries = new Dictionary<string, string>();
             public readonly List<PartitionInfo> Partitions = new List<PartitionInfo>();
             public string StorageSummary = string.Empty;
+            public BatteryHealthHelper.BatteryReport Battery;
         }
 
         /// <summary>Used/free stacked bar; amber under 15% free, red under 10%.</summary>
@@ -78,6 +79,7 @@ namespace Optimizer {
             new Dictionary<string, PanelUi.BufferedListView>();
         readonly Dictionary<string, Label> _summaries = new Dictionary<string, Label>();
         FlowLayoutPanel _cards;
+        TextBox _aboutBox;
         Label _storageSummary;
         Label _status;
         Inventory _last;
@@ -98,6 +100,8 @@ namespace Optimizer {
             bar.Controls.Add(PanelUi.Button(I18n.T("Refresh"), 120, ButtonKind.Primary, delegate { LoadAsync(); }));
             bar.Controls.Add(PanelUi.Button(I18n.T("Save Report..."), 140, ButtonKind.Standard, SaveReport));
             bar.Controls.Add(PanelUi.Button(I18n.T("Copy All"), 110, ButtonKind.Standard, CopyAll));
+            bar.Controls.Add(PanelUi.Button(I18n.T("Copy battery health summary"), 230, ButtonKind.Standard, CopyBatterySummary));
+            bar.Controls.Add(PanelUi.Button(I18n.T("Export battery health summary..."), 250, ButtonKind.Standard, ExportBatterySummary));
             root.Controls.Add(bar, 0, 1);
 
             List<TabPage> pages = new List<TabPage>();
@@ -124,6 +128,11 @@ namespace Optimizer {
                 }
                 pages.Add(page);
             }
+            TabPage aboutPage = new TabPage(I18n.T("About Hardware")) { Padding = new Padding(Draw.SI(6)) };
+            _aboutBox = PanelUi.LogBox(AboutText());
+            _aboutBox.Font = Typography.Get(10f, Typography.Weight.Regular);
+            aboutPage.Controls.Add(_aboutBox);
+            pages.Add(aboutPage);
             root.Controls.Add(PanelUi.Tabs(pages.ToArray()), 0, 2);
 
             _status = PanelUi.Label(I18n.T("Loading hardware inventory..."), 9.5f, Typography.Weight.Regular, true);
@@ -236,6 +245,7 @@ namespace Optimizer {
                         lv.EndUpdate();
                     }
                     _storageSummary.Text = data.StorageSummary;
+                    if (_aboutBox != null) _aboutBox.Text = AboutText();
                     RenderCards(data.Partitions);
                     _status.Text = "Updated " + DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
                         ". PASS = healthy, INFO = not exposed/neutral, WARN/FAIL need attention.";
@@ -684,18 +694,240 @@ namespace Optimizer {
             data.Summaries["Network & Devices"] = physical + " physical network adapter(s)";
         }
 
+        // About tab: what each Hardware sub-tab shows, plus the battery
+        // theory behind the Battery & Power numbers, in the UI language.
+        // Rebuilt on every Refresh so a language switch is picked up.
+        static string AboutText()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(I18n.T("About Hardware"));
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Hardware about: Overview shows the machine name, signed-in user, Windows edition/build, form factor, last boot time and uptime. CPU lists the processor, cores/threads, virtualization and DEP support and cache sizes. RAM lists each memory module (slot, capacity, type, speed) and commit charge, which is RAM plus pagefile, not physical RAM alone."));
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Hardware about: Storage shows physical disks (model, interface such as SATA or NVMe, capacity, firmware, serial, health), partitions with used/free space, and SSD temperature, wear and power-on hours when the disk exposes them. Graphics & Board shows the GPU, video memory, display mode, driver, motherboard and BIOS/UEFI. Network & Devices shows network adapters with MAC address and link speed, plus audio, keyboard and mouse devices. Sizes are GiB (1 GiB = 2^30 bytes) unless decimal GB is stated; PASS is healthy, INFO is neutral or not exposed, WARN/FAIL need attention."));
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Hardware about: Battery & Power is the detailed battery health report. It shows the battery name, manufacturer and chemistry, design capacity, current full-charge capacity, health and wear percent, cycle count, current charge percent and charge status. Copy battery health summary and Export battery health summary on the toolbar save the same information as plain text for a support ticket."));
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Hardware about: Battery theory. Design capacity is the energy the battery was built to hold when new, measured in milliwatt-hours (mWh). Full-charge capacity is the energy it can actually hold today after aging. Health percent = full-charge capacity divided by design capacity, times 100; wear percent is 100 minus health. At or above 80% health is normal service life, 60-79% means plan a replacement, and below 60% means replace soon, because runtime drops roughly in proportion to health."));
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Hardware about: A charge cycle is one full discharge and recharge worth of energy, which can be split over several partial charges; a higher cycle count generally means more wear, but capacity health is the deciding number. Chemistry describes the cell type, most commonly lithium-ion or lithium polymer in modern laptops. Current charge and charge status describe this moment only (charging, discharging, on AC power, fully charged) and say nothing about long-term health by themselves."));
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Hardware about: Battery data comes from read-only Windows Management Instrumentation (WMI): Win32_Battery plus the root\\WMI battery classes BatteryStaticData, BatteryFullChargedCapacity and BatteryCycleCount. Nothing on the machine is changed. N/A means the firmware does not expose that value, which is normal on desktops and virtual machines with no battery; no number is ever estimated. For the authoritative Windows report, run powercfg /batteryreport."));
+            return sb.ToString();
+        }
+
+        // Detailed battery health (design vs full-charge capacity, cycle
+        // count, health %, charge/status, chemistry/manufacturer) from
+        // BatteryHealthHelper. Values the firmware does not expose are
+        // shown as N/A; a desktop/VM without a battery is reported as such,
+        // never with invented numbers.
         static void CollectBattery(Inventory data)
         {
-            string summary = "No battery detected (desktop / VM)";
-            foreach (HardwareDiagnosticsHelper.DiagnosticResult r in HardwareDiagnosticsHelper.BatteryHealth())
+            BatteryHealthHelper.BatteryReport report = BatteryHealthHelper.Collect();
+            data.Battery = report;
+
+            if (!report.Present)
             {
-                Add(data, "Battery & Power", r.StatusText, r.TestName, r.Metric + " - " + r.Detail);
-                if (r.TestName == "Battery wear") summary = r.Metric;
+                string message = report.SystemBatteryPresent
+                    ? I18n.T("Battery present, but WMI exposes no battery data - values are N/A.")
+                    : I18n.T("No battery detected (desktop / VM) - battery health is N/A.");
+                Add(data, "Battery & Power", "INFO", I18n.T("Battery health"), message);
+                data.Summaries["Battery & Power"] = message;
+                return;
             }
-            Add(data, "Battery & Power", "INFO", "How to read wear",
-                "Health at or above 80% is normal service life; 60-79% plan a replacement; below 60% replace soon. " +
-                "Run powercfg /batteryreport for the authoritative report.");
+
+            string summary = string.Empty;
+            for (int i = 0; i < report.Batteries.Count; i++)
+            {
+                BatteryHealthHelper.BatteryInfo battery = report.Batteries[i];
+                string suffix = report.Batteries.Count > 1
+                    ? " #" + (i + 1).ToString(CultureInfo.InvariantCulture) : string.Empty;
+
+                AddBatteryRow(data, suffix, "Battery name", battery.Name);
+                AddBatteryRow(data, suffix, "Battery manufacturer", battery.Manufacturer);
+                AddBatteryRow(data, suffix, "Battery chemistry", battery.Chemistry);
+                AddBatteryRow(data, suffix, "Battery design capacity",
+                    battery.DesignCapacityMwh > 0 ? FormatMwh(battery.DesignCapacityMwh) : null);
+                AddBatteryRow(data, suffix, "Battery full-charge capacity",
+                    battery.FullChargeCapacityMwh > 0 ? FormatMwh(battery.FullChargeCapacityMwh) : null);
+
+                double health = battery.HealthPercent;
+                string healthText = health >= 0
+                    ? string.Format(CultureInfo.InvariantCulture,
+                        I18n.T("Battery health {0}% · wear {1}%"),
+                        health.ToString("0.0", CultureInfo.InvariantCulture),
+                        battery.WearPercent.ToString("0.0", CultureInfo.InvariantCulture))
+                    : null;
+                Add(data, "Battery & Power",
+                    health < 0 ? "INFO" : health >= 80 ? "PASS" : health >= 60 ? "WARN" : "FAIL",
+                    I18n.T("Battery health") + suffix,
+                    healthText ?? I18n.T("N/A (battery value not exposed by firmware/WMI)"));
+                if (i == 0)
+                    summary = healthText ?? I18n.T("N/A (battery value not exposed by firmware/WMI)");
+
+                AddBatteryRow(data, suffix, "Battery cycle count",
+                    battery.CycleCount > 0
+                        ? battery.CycleCount.ToString("N0", CultureInfo.InvariantCulture) : null);
+                Add(data, "Battery & Power",
+                    battery.ChargePercent < 0 ? "INFO" : battery.ChargePercent <= 15 ? "WARN" : "PASS",
+                    I18n.T("Battery current charge") + suffix,
+                    battery.ChargePercent >= 0
+                        ? battery.ChargePercent.ToString(CultureInfo.InvariantCulture) + "%"
+                        : I18n.T("N/A (battery value not exposed by firmware/WMI)"));
+                Add(data, "Battery & Power",
+                    battery.StatusCode < 0 ? "INFO" : string.Empty,
+                    I18n.T("Battery charge status") + suffix,
+                    BatteryStateText(battery.StatusCode));
+                AddBatteryRow(data, suffix, "Battery device status", battery.DeviceStatus);
+            }
+            Add(data, "Battery & Power", "INFO", I18n.T("Battery health: how to read"),
+                I18n.T("Battery health at or above 80% is normal service life; 60-79% plan a replacement; below 60% replace soon. Run powercfg /batteryreport for the authoritative report."));
             data.Summaries["Battery & Power"] = summary;
+        }
+
+        static void AddBatteryRow(Inventory data, string suffix, string labelKey, string value)
+        {
+            bool known = !string.IsNullOrWhiteSpace(value);
+            Add(data, "Battery & Power", known ? string.Empty : "INFO",
+                I18n.T(labelKey) + suffix,
+                known ? value.Trim() : I18n.T("N/A (battery value not exposed by firmware/WMI)"));
+        }
+
+        static string FormatMwh(long mwh)
+        {
+            return mwh.ToString("N0", CultureInfo.InvariantCulture) + " mWh";
+        }
+
+        // Win32_Battery BatteryStatus codes, localized with battery-prefixed
+        // I18n keys. Unknown codes are reported as not exposed, not guessed.
+        static string BatteryStateText(int statusCode)
+        {
+            switch (statusCode)
+            {
+                case 1: return I18n.T("Battery state: discharging (on battery)");
+                case 2: return I18n.T("Battery state: on AC power");
+                case 3: return I18n.T("Battery state: fully charged");
+                case 4: return I18n.T("Battery state: low");
+                case 5: return I18n.T("Battery state: critical");
+                case 6: return I18n.T("Battery state: charging");
+                case 7: return I18n.T("Battery state: charging (high)");
+                case 8: return I18n.T("Battery state: charging (low)");
+                case 9: return I18n.T("Battery state: charging (critical)");
+                case 11: return I18n.T("Battery state: partially charged");
+                default: return I18n.T("Battery state: not exposed");
+            }
+        }
+
+        // Plain-text battery summary shared by Copy and Export, in the
+        // current UI language. Mirrors the Battery & Power rows, including
+        // honest N/A lines when there is no battery or no exposed value.
+        string BuildBatterySummary()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine(I18n.T("Battery health report"));
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
+                I18n.T("Battery health report generated {0} on {1}"),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                Environment.MachineName));
+
+            BatteryHealthHelper.BatteryReport report = _last == null ? null : _last.Battery;
+            if (report == null || !report.Present)
+            {
+                sb.AppendLine(report != null && report.SystemBatteryPresent
+                    ? I18n.T("Battery present, but WMI exposes no battery data - values are N/A.")
+                    : I18n.T("No battery detected (desktop / VM) - battery health is N/A."));
+            }
+            else
+            {
+                for (int i = 0; i < report.Batteries.Count; i++)
+                {
+                    BatteryHealthHelper.BatteryInfo battery = report.Batteries[i];
+                    string suffix = report.Batteries.Count > 1
+                        ? " #" + (i + 1).ToString(CultureInfo.InvariantCulture) : string.Empty;
+                    sb.AppendLine();
+                    AppendBatteryLine(sb, suffix, "Battery name", battery.Name);
+                    AppendBatteryLine(sb, suffix, "Battery manufacturer", battery.Manufacturer);
+                    AppendBatteryLine(sb, suffix, "Battery chemistry", battery.Chemistry);
+                    AppendBatteryLine(sb, suffix, "Battery design capacity",
+                        battery.DesignCapacityMwh > 0 ? FormatMwh(battery.DesignCapacityMwh) : null);
+                    AppendBatteryLine(sb, suffix, "Battery full-charge capacity",
+                        battery.FullChargeCapacityMwh > 0 ? FormatMwh(battery.FullChargeCapacityMwh) : null);
+                    double health = battery.HealthPercent;
+                    AppendBatteryLine(sb, suffix, "Battery health", health >= 0
+                        ? string.Format(CultureInfo.InvariantCulture,
+                            I18n.T("Battery health {0}% · wear {1}%"),
+                            health.ToString("0.0", CultureInfo.InvariantCulture),
+                            battery.WearPercent.ToString("0.0", CultureInfo.InvariantCulture))
+                        : null);
+                    AppendBatteryLine(sb, suffix, "Battery cycle count",
+                        battery.CycleCount > 0
+                            ? battery.CycleCount.ToString("N0", CultureInfo.InvariantCulture) : null);
+                    AppendBatteryLine(sb, suffix, "Battery current charge",
+                        battery.ChargePercent >= 0
+                            ? battery.ChargePercent.ToString(CultureInfo.InvariantCulture) + "%" : null);
+                    AppendBatteryLine(sb, suffix, "Battery charge status",
+                        BatteryStateText(battery.StatusCode));
+                    AppendBatteryLine(sb, suffix, "Battery device status", battery.DeviceStatus);
+                }
+            }
+            sb.AppendLine();
+            sb.AppendLine(I18n.T("Battery health at or above 80% is normal service life; 60-79% plan a replacement; below 60% replace soon. Run powercfg /batteryreport for the authoritative report."));
+            sb.AppendLine(I18n.T("Battery data source: Win32_Battery and root\\WMI battery classes (read-only). N/A means the firmware does not expose the value; nothing is estimated."));
+            return sb.ToString();
+        }
+
+        static void AppendBatteryLine(StringBuilder sb, string suffix, string labelKey, string value)
+        {
+            sb.AppendLine(I18n.T(labelKey) + suffix + ": " +
+                (string.IsNullOrWhiteSpace(value)
+                    ? I18n.T("N/A (battery value not exposed by firmware/WMI)")
+                    : value.Trim()));
+        }
+
+        bool BatteryDataReady()
+        {
+            if (_last != null && _last.Battery != null) return true;
+            _status.Text = I18n.T("Battery health data is still loading - wait for the inventory, then try again.");
+            return false;
+        }
+
+        void CopyBatterySummary()
+        {
+            if (!BatteryDataReady()) return;
+            try
+            {
+                Clipboard.SetText(BuildBatterySummary());
+                _status.Text = I18n.T("Battery health summary copied to clipboard.");
+            }
+            catch (Exception ex)
+            {
+                _status.Text = I18n.T("Battery health summary copy failed: ") + ex.Message;
+            }
+        }
+
+        void ExportBatterySummary()
+        {
+            if (!BatteryDataReady()) return;
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "Text file (*.txt)|*.txt",
+                FileName = "battery-health-" + Environment.MachineName + ".txt"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    File.WriteAllText(dialog.FileName, BuildBatterySummary(), Encoding.UTF8);
+                    _status.Text = I18n.T("Battery health summary saved: ") + dialog.FileName;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this,
+                        I18n.T("Battery health summary export failed: ") + ex.Message,
+                        I18n.T("Battery health report"),
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         static long SafeLong(object value, long fallback)

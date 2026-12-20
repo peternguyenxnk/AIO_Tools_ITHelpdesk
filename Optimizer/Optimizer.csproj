@@ -142,6 +142,12 @@
     <Compile Include="Controls\YaraScannerPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\HardwareTestPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="TroubleshootCatalog.cs" />
+    <Compile Include="Controls\TroubleshootPanel.cs" />
+    <Compile Include="AboutContent.Troubleshoot.cs" />
     <Compile Include="Controls\DiagnosticsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -150,11 +156,14 @@
     </Compile>
     <Compile Include="TweakUndoHelper.cs" />
     <Compile Include="RestorePointHelper.cs" />
+    <Compile Include="SoftwareCatalogHelper.cs" />
+    <Compile Include="DriverBackupHelper.cs" />
     <Compile Include="Controls\BrowserAccountSecurityPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="BrowserAccountPostureHelper.cs" />
     <Compile Include="BitLockerStatusHelper.cs" />
+    <Compile Include="CertificateExpiryHelper.cs" />
     <Compile Include="Controls\SecureErasePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -164,11 +173,34 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="OverviewHealthHelper.cs" />
+    <Compile Include="DiskHealthHelper.cs" />
+    <Compile Include="Controls\DiskHealthPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="RecoveryDiskHelper.cs" />
+    <Compile Include="Controls\RecoveryDiskPanels.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\HardwarePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
+    <Compile Include="AboutContent.cs" />
+    <Compile Include="AboutContent.SuppC.cs" />
+    <Compile Include="SuppCHelpers.cs" />
+    <Compile Include="Controls\SuppCPanels.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\MainForm.SuppC.cs" />
+    <Compile Include="AboutReferences.cs" />
+    <Compile Include="AboutContent.Monitoring.cs" />
+    <Compile Include="AboutContent.Hardening.cs" />
+    <Compile Include="AboutContent.Maintenance.cs" />
+    <Compile Include="Controls\AboutPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\MainForm.AboutTabs.cs" />
     <Compile Include="ToggleCatalog.cs" />
     <Compile Include="ToggleStateReader.cs" />
     <Compile Include="Controls\ToggleCatalogPanel.cs" />
@@ -185,6 +217,7 @@
     <Compile Include="YaraRulePackHelper.cs" />
     <Compile Include="ScheduledYaraScanHelper.cs" />
     <Compile Include="HardwareDiagnosticsHelper.cs" />
+    <Compile Include="BatteryHealthHelper.cs" />
     <Compile Include="GpuPeripheralDiagnosticsHelper.cs" />
     <Compile Include="ScanHistoryStore.cs" />
     <Compile Include="AuditChainHelper.cs" />
@@ -199,9 +232,11 @@
     <Compile Include="PdfExportHelper.cs" />
     <Compile Include="PdfToolsHelper.cs" />
     <Compile Include="PdfEngine.cs" />
+    <Compile Include="PdfRenderEngine.cs" />
     <Compile Include="WingetHelper.cs" />
     <Compile Include="ScreenshotHelper.cs" />
     <Compile Include="ImageCompressionHelper.cs" />
+    <Compile Include="FileCompressorHelper.cs" />
     <Compile Include="Controls\NotificationAuditPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -223,8 +258,15 @@
     <Compile Include="Controls\UtilitiesPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\PortableAppsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="PortableAppsCatalog.cs" />
     <Compile Include="Controls\PdfToolsPanel.cs">
       <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\PdfVisualForm.cs">
+      <SubType>Form</SubType>
     </Compile>
     <Compile Include="Controls\WingetPanel.cs">
       <SubType>UserControl</SubType>
@@ -235,15 +277,39 @@
     <Compile Include="Controls\ImageCompressionPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\FileCompressorPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\FileHashPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\IsoToolsPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\HexViewerPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\CommandPalette.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Controls\ShortcutsHelpForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="FileHashHelper.cs" />
+    <Compile Include="TinyToolsHelper.cs" />
+    <Compile Include="UsbHistoryHelper.cs" />
+    <Compile Include="Controls\UsbHistoryPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="CopyQueueHelper.cs" />
+    <Compile Include="CopyQueueScheduleHelper.cs" />
+    <Compile Include="CopyQueueAboutContent.cs" />
+    <Compile Include="Controls\CopyQueuePanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="QuickReportHelper.cs" />
+    <Compile Include="CmdbExportHelper.cs" />
     <Compile Include="SystemReportCollectors.cs" />
     <Compile Include="SystemReportAssessment.cs" />
     <Compile Include="SystemReportHtmlRenderer.cs" />
@@ -446,6 +512,7 @@
     <Compile Include="OptimizeHelper.cs" />
     <Compile Include="I18n.cs" />
     <Compile Include="OptionsHelper.cs" />
+    <Compile Include="SettingsTransferHelper.cs" />
     <Compile Include="Theme\Palette.cs" />
     <Compile Include="Theme\ThemeManager.cs" />
     <Compile Include="Theme\GlyphTint.cs" />

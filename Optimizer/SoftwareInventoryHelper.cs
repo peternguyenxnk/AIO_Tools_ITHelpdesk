@@ -64,6 +64,7 @@ namespace Optimizer {
                         Source = SoftwareSource.Uwp,
                         Icon = app.Logo,
                         NoRemove = !app.IsRemovable,
+                        Scope = "User",
                         Uwp = app
                     };
                     string key = "UWP|" + (app.Name ?? entry.Name);
@@ -142,7 +143,13 @@ namespace Optimizer {
                                 Icon = LoadIcon(Str(key, "DisplayIcon"), iconCache),
                                 UninstallString = uninstallString,
                                 RegistryKeyPath = hive + "\\" + UninstallKeyPath + "\\" + subName,
-                                NoRemove = Int(key, "NoRemove") == 1
+                                NoRemove = Int(key, "NoRemove") == 1,
+                                Architecture = view == RegistryView.Registry32
+                                    ? "32-bit"
+                                    : Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit",
+                                Scope = hive == RegistryHive.LocalMachine ? "Machine" : "User",
+                                InstallLocation = Str(key, "InstallLocation"),
+                                Website = Str(key, "URLInfoAbout") ?? Str(key, "HelpLink")
                             };
                             seen.Add(dedupe, entry);
                             result.Add(entry);

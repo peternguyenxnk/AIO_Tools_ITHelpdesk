@@ -455,16 +455,20 @@ namespace Optimizer {
                 List<CisBenchmarkHelper.CisControl> controls = CisBenchmarkHelper.GetWindows11Controls();
                 CisBenchmarkHelper.ProbeAll(controls);
                 int pass = 0;
+                int applicable = 0;
                 foreach (CisBenchmarkHelper.CisControl c in controls)
                 {
+                    if (c.IsNotApplicable) continue;
+                    applicable++;
                     if (c.IsCompliant) pass++;
                 }
                 AddDistinct(inv.SecuritySummary, string.Format(CultureInfo.InvariantCulture,
-                    "CIS Windows 11 controls compliant: {0}/{1}", pass, controls.Count));
+                    "CIS Windows 11 controls compliant: {0}/{1} applicable (N/A excluded)",
+                    pass, applicable));
                 foreach (CisBenchmarkHelper.CisControl c in controls)
                 {
                     AddDistinct(inv.SecuritySummary,
-                        "CIS " + c.CisId + " " + c.Title + ": " + (c.IsCompliant ? "PASS" : "FAIL"));
+                        "CIS " + c.CisId + " " + c.Title + ": " + c.StatusText);
                 }
             }
             catch (Exception ex) { Warn(inv, "CIS probe failed", ex); }
