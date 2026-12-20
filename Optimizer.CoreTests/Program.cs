@@ -2147,11 +2147,11 @@ namespace Optimizer.CoreTests {
             True(UrlFileCheckHelper.IsExecutableExtension(".exe") && !UrlFileCheckHelper.IsExecutableExtension(".pdf"), "exec ext");
             string disguised = Path.Combine(root, "invoice.pdf.exe");
             File.WriteAllBytes(disguised, new byte[] { 0x4D, 0x5A, 1, 2, 3 });
-            var r = UrlFileCheckHelper.CheckFile(disguised, false, false);
+            var r = UrlFileCheckHelper.CheckFile(disguised, false, false, CancellationToken.None);
             True(r.Score >= 30 && r.Findings.Count > 0, "double-extension disguise flagged");
             string clean = Path.Combine(root, "note.txt");
             File.WriteAllText(clean, "hello");
-            var r2 = UrlFileCheckHelper.CheckFile(clean, false, false);
+            var r2 = UrlFileCheckHelper.CheckFile(clean, false, false, CancellationToken.None);
             Equal(64, r2.Sha256.Length, "hash computed");
             bool honest = false;
             foreach (string f in r2.Findings) if (f.Contains("not a guarantee")) honest = true;
