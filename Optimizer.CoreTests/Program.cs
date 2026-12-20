@@ -2138,8 +2138,8 @@ namespace Optimizer.CoreTests {
         static void TestUrlFileCheckAndAboutAudit()
         {
             Equal("bad.example.com", UrlFileCheckHelper.ParseHostLine("0.0.0.0 bad.example.com"), "hostfile parse");
-            True(UrlFileCheckHelper.ParseHostLine("# comment") == null, "hostfile comment");
-            True(UrlFileCheckHelper.ParseHostLine("127.0.0.1 localhost") == null, "hostfile localhost skipped");
+            True(UrlFileCheckHelper.ParseHostLine("# comment").Length == 0, "hostfile comment");
+            True(UrlFileCheckHelper.ParseHostLine("127.0.0.1 localhost").Length == 0, "hostfile localhost skipped");
             string vt = UrlFileCheckHelper.VirusTotalSearchUrl("abc def");
             True(vt.StartsWith("https://www.virustotal.com/gui/search/") && vt.Contains("abc%20def"), "VT manual link");
             Equal("PE executable (MZ)", UrlFileCheckHelper.DetectType(new byte[] { 0x4D, 0x5A, 0x90, 0 }), "magic PE");

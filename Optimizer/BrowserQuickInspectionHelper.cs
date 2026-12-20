@@ -642,7 +642,7 @@ namespace Optimizer {
                     !registrable.StartsWith(brand + ".",
                         StringComparison.Ordinal))
                 {
-                    v.Score += 35;
+                    v.Score += 40;
                     v.Reasons.Add("Brand name '" + brand +
                         "' inside a different domain");
                     break;
