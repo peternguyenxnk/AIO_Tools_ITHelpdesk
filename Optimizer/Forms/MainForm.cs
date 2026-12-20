@@ -8347,7 +8347,7 @@ namespace Optimizer {
                     return;
                 }
                 TabPage page = null;
-                else if (target == "yara") page = yaraScannerTab;
+                if (target == "yara") page = yaraScannerTab;
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
                 else if (target == "security") page = _securityHostTab ?? browserAccountTab; // Overview Security opens Security group
