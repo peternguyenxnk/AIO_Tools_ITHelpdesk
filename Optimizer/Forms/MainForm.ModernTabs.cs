@@ -210,24 +210,55 @@ namespace Optimizer {
 
         void CombineNavigationWorkspaces()
         {
-            if (_cleanupFilesHostTab != null && _appsHostTab != null) return;
             TabControl main = MainTabControl();
             if (main == null) return;
+            if (_cleanupFilesHostTab != null && _appsHostTab != null &&
+                main.TabPages.Contains(_cleanupFilesHostTab) &&
+                main.TabPages.Contains(_appsHostTab))
+            {
+                // Hosts formed but constituent pages stranded on
+                // the main strip (production screenshot): move
+                // them into their hosts, never leave orphans.
+                foreach (TabPage page in new[] { appsTab, modernAppsTab,
+                    softwareLicenseTab, portableAppsTab, _microsoft365Tab })
+                    if (page != null && main.TabPages.Contains(page))
+                        MovePageToGroup(_appsHostTab, page, null);
+                foreach (TabPage page in new[] { cleanerTab,
+                    fileHandlesTab, secureEraseTab, registryFixerTab,
+                    integratorTab })
+                    if (page != null && main.TabPages.Contains(page))
+                        MovePageToGroup(_cleanupFilesHostTab, page, null);
+                if (utilitiesTab != null &&
+                    main.TabPages.Contains(utilitiesTab))
+                    main.TabPages.Remove(utilitiesTab);
+                return;
+            }
+            // Repair path: hosts that exist but fell off the main
+            // strip go back on it (production menu screenshot).
+            if (_cleanupFilesHostTab != null &&
+                !main.TabPages.Contains(_cleanupFilesHostTab))
+                main.TabPages.Add(_cleanupFilesHostTab);
+            if (_appsHostTab != null &&
+                !main.TabPages.Contains(_appsHostTab))
+                main.TabPages.Add(_appsHostTab);
 
             // Issue 8: Cleanup + File handling + Secure Erase.
             List<TabPage> cleanup = new List<TabPage>();
             TabPage cleaner = FindMainPage(main,
                 new[] { "cleanerTab", "cleanupTab", "cleanTab" },
                 new[] { "clean" }, cleanup);
+            if (cleaner == null) cleaner = cleanerTab;
             if (cleaner != null) cleanup.Add(cleaner);
             TabPage files = FindMainPage(main,
                 new[] { "fileHandlesTab", "fileHandlingTab", "fileHandlerTab", "filesTab" },
                 new[] { "file", "handl" }, cleanup);
-            if (files != null) cleanup.Add(files);
+            if (files == null) files = fileHandlesTab;
+            if (files != null && !cleanup.Contains(files)) cleanup.Add(files);
             TabPage secure = FindMainPage(main,
                 new[] { "secureEraseTab", "secureErasePage", "eraserTab" },
                 new[] { "secure", "erase" }, cleanup);
-            if (secure != null) cleanup.Add(secure);
+            if (secure == null) secure = secureEraseTab;
+            if (secure != null && !cleanup.Contains(secure)) cleanup.Add(secure);
             // Utilities tools as visible Utilities & Files sub-tabs
             // (PDF basic, File Compressor, Copy Queue, ISO, Hex,
             // USB History, Screenshot, Hash) instead of a hidden
@@ -262,15 +293,13 @@ namespace Optimizer {
             List<TabPage> apps = new List<TabPage>();
             TabPage appsPage = FindMainPage(main,
                 new[] { "appsTab", "applicationsTab", "appTab" }, null, apps);
+            if (appsPage == null) appsPage = appsTab;
             if (appsPage != null) apps.Add(appsPage);
             // Installed Apps / Startup (Apps & Startup host) belongs
             // to the same Apps group, beside Download/Winget.
-            if (modernAppsTab != null && modernAppsTab.Parent == main &&
-                !apps.Contains(modernAppsTab)) apps.Add(modernAppsTab);
-            if (softwareLicenseTab != null && softwareLicenseTab.Parent == main &&
-                !apps.Contains(softwareLicenseTab)) apps.Add(softwareLicenseTab);
-            if (portableAppsTab != null && portableAppsTab.Parent == main &&
-                !apps.Contains(portableAppsTab)) apps.Add(portableAppsTab);
+            if (modernAppsTab != null && !apps.Contains(modernAppsTab)) apps.Add(modernAppsTab);
+            if (softwareLicenseTab != null && !apps.Contains(softwareLicenseTab)) apps.Add(softwareLicenseTab);
+            if (portableAppsTab != null && !apps.Contains(portableAppsTab)) apps.Add(portableAppsTab);
             // Microsoft 365 Repair (1.1) is an Apps sub-tab; its
             // lazy placeholder page was created by
             // InitPhaseBSubTabs and is not on the main strip.
@@ -308,9 +337,16 @@ namespace Optimizer {
 
         void CombineTenGroups()
         {
-            if (_securityHostTab != null) return;
             TabControl main = MainTabControl();
             if (main == null) main = tabCollection;
+            if (_securityHostTab != null &&
+                main.TabPages.Contains(_securityHostTab) &&
+                !main.TabPages.Contains(registryFixerTab) &&
+                !main.TabPages.Contains(integratorTab) &&
+                !main.TabPages.Contains(universalTab)) return;
+            if (_securityHostTab != null &&
+                !main.TabPages.Contains(_securityHostTab))
+                main.TabPages.Add(_securityHostTab);
 
             // Utilities & Files also owns Registry + Integrator.
             MovePageToGroup(_cleanupFilesHostTab, registryFixerTab, "registry");
@@ -344,11 +380,14 @@ namespace Optimizer {
                 playbooksTab
             };
             foreach (TabPage page in securityPages)
-                if (page != null && page.Parent == main &&
-                    !security.Contains(page))
+                if (page != null && !security.Contains(page))
                     security.Add(page);
-            _securityHostTab = CombineGroup(main, "securityHostTab",
-                NavL3("Security", "Bảo mật", "安全"), security, null);
+            if (_securityHostTab == null)
+                _securityHostTab = CombineGroup(main, "securityHostTab",
+                    NavL3("Security", "Bảo mật", "安全"), security, null);
+            else
+                foreach (TabPage page in security)
+                    MovePageToGroup(_securityHostTab, page, null);
 
             TabControl securityInner = InnerTabsOf(_securityHostTab);
             if (securityInner != null)

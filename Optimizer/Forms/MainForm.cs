@@ -4196,7 +4196,15 @@ namespace Optimizer {
             {
                 if (!present.Contains(name)) missing.Add(name);
             }
-            if (missing.Count > 0)
+            bool orphans = tabCollection.TabPages.Contains(registryFixerTab) ||
+                tabCollection.TabPages.Contains(integratorTab) ||
+                tabCollection.TabPages.Contains(universalTab) ||
+                tabCollection.TabPages.Contains(appsTab) ||
+                tabCollection.TabPages.Contains(modernAppsTab) ||
+                tabCollection.TabPages.Contains(softwareLicenseTab) ||
+                tabCollection.TabPages.Contains(portableAppsTab) ||
+                tabCollection.TabPages.Contains(cleanerTab);
+            if (missing.Count > 0 || orphans)
             {
                 // Repair, never just log: a group host that exists
                 // but fell off the main strip is re-attached; a host

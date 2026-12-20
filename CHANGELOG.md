@@ -2,6 +2,10 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Navigation repair: Security (with General) sits right after
+  Overview and Utilities & Files always forms; Registry and
+  Integrator move into Utilities & Files instead of staying
+  orphaned in the sidebar.
 - Renamed the Apps group to Software (Phần mềm / 软件) in the
   sidebar, page title, Ctrl+K paths and main About; sub-tabs and
   features are unchanged.
