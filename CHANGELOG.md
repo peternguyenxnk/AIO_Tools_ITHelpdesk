@@ -2,6 +2,12 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Overview: removed the Security shortcut button; the action cluster
+  (Administrator, Useful Commands, Restore Point, Quick Cleanup,
+  Refresh, Pause) now spreads horizontally across the full header
+  width in equal columns (3x2 on narrow windows) instead of bunching
+  into a fixed right-hand column.
+
 - Navigation now uses the approved 10-group sidebar: Overview (rich
   health dashboard), Apps, Utilities & Files, Network, Hardware &
   Diagnostics, Devices & Driver, Security, History & Recovery, Reports,

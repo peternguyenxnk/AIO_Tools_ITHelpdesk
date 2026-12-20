@@ -350,13 +350,16 @@ namespace Optimizer {
             titles.Controls.Add(_titleLabel, 0, 1);
             titles.Controls.Add(_subtitleLabel, 0, 2);
 
-            FlowLayoutPanel actions = new FlowLayoutPanel
+            // Screenshot-driven fix (owner 2026-12-20): the action
+            // cluster must spread horizontally across the full header
+            // width, not bunch into a fixed right-hand column. Equal
+            // percent columns, one row; narrow mode wraps to 3x2.
+            TableLayoutPanel actions = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
                 Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(8), Draw.SI(10), 0, 0)
+                Padding = new Padding(0, Draw.SI(6), 0, 0),
+                Name = "overview-actions-fullwidth"
             };
             _adminBadge = new Label
             {
@@ -384,15 +387,22 @@ namespace Optimizer {
             Hover(_pauseBtn,
                 "Pause freezes the live bars and charts. Resume re-baselines so rates never span the paused period.",
                 "Tạm dừng sẽ đóng băng thanh và biểu đồ trực tiếp. Tiếp tục sẽ lấy mốc mới để tốc độ không tính qua thời gian tạm dừng.");
-            actions.Controls.Add(_adminBadge);
-            // Overview supplements (approved): shortcuts only,
-            // existing layout/cards unchanged.
-            actions.Controls.Add(PanelUi.Button(L("Useful Commands", "Lệnh hữu ích"), 150, ButtonKind.Standard, () => Navigate("useful-commands")));
-            actions.Controls.Add(PanelUi.Button(L("Restore Point", "Điểm khôi phục"), 140, ButtonKind.Standard, () => Navigate("restore")));
-            actions.Controls.Add(PanelUi.Button(L("Security", "Bảo mật"), 110, ButtonKind.Standard, () => Navigate("security")));
-            actions.Controls.Add(_cleanupBtn);
-            actions.Controls.Add(_refreshBtn);
-            actions.Controls.Add(_pauseBtn);
+            // Security shortcut removed per owner: it did not
+            // navigate reliably and duplicated the sidebar group.
+            Control[] actionItems =
+            {
+                _adminBadge,
+                PanelUi.Button(L("Useful Commands", "Lệnh hữu ích"), 150, ButtonKind.Standard, () => Navigate("useful-commands")),
+                PanelUi.Button(L("Restore Point", "Điểm khôi phục"), 140, ButtonKind.Standard, () => Navigate("restore")),
+                _cleanupBtn, _refreshBtn, _pauseBtn
+            };
+            foreach (Control item in actionItems)
+            {
+                item.Dock = DockStyle.Fill;
+                item.Margin = new Padding(Draw.SI(4), Draw.SI(2), Draw.SI(4), Draw.SI(2));
+                actions.Controls.Add(item);
+            }
+            actions.Tag = actionItems;
 
             header.Tag = new Control[] { titles, actions };
             return header;
@@ -465,17 +475,22 @@ namespace Optimizer {
                 _header.ColumnStyles.Clear();
                 _header.RowStyles.Clear();
                 int headerH, summaryH, scoreHealthH, widgetsH, barsH, chartsH;
+                // Header is always two full-width rows: titles, then
+                // the action cluster spread across the whole width
+                // (owner screenshot: cluster bunched at right).
+                _header.ColumnCount = 1;
+                _header.RowCount = 2;
+                _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                _header.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+                _header.Controls.Add(headerParts[0], 0, 0);
+                _header.Controls.Add(headerParts[1], 0, 1);
+                FillGrid((TableLayoutPanel)headerParts[1],
+                    (Control[])headerParts[1].Tag, mode == 0 ? 3 : 6);
                 if (mode == 0)
                 {
-                    _header.ColumnCount = 1;
-                    _header.RowCount = 2;
-                    _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    _header.Controls.Add(headerParts[0], 0, 0);
-                    _header.Controls.Add(headerParts[1], 0, 1);
-                    // Titles + up to two wrapped action-button rows.
-                    headerH = 156;
+                    // Titles + two action rows (3 columns).
+                    headerH = 170;
                     FillGrid(_summaryGrid, _summaryCards, 2);
                     summaryH = 4 * 98;
                     FillScoreHealth(1);
@@ -490,16 +505,8 @@ namespace Optimizer {
                 }
                 else
                 {
-                    _header.ColumnCount = 2;
-                    _header.RowCount = 1;
-                    _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    _header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(560)));
-                    _header.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-                    _header.Controls.Add(headerParts[0], 0, 0);
-                    _header.Controls.Add(headerParts[1], 1, 0);
-                    // Room for titles plus a second wrapped action row
-                    // (measured buttons / VN labels at high DPI).
-                    headerH = 96;
+                    // Titles row + one full-width action row.
+                    headerH = 132;
                     if (mode == 2)
                     {
                         FillGrid(_summaryGrid, _summaryCards, 8);
@@ -563,9 +570,9 @@ namespace Optimizer {
 
         static int[] RowHeights(int mode)
         {
-            if (mode == 0) return new[] { 156, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
-            if (mode == 2) return new[] { 96, 118, 272, 158, 118, 248, 30 };
-            return new[] { 96, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
+            if (mode == 0) return new[] { 170, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
+            if (mode == 2) return new[] { 132, 118, 272, 158, 118, 248, 30 };
+            return new[] { 132, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
         }
 
         void FillScoreHealth(int columns)

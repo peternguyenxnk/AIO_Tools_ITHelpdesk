@@ -1950,12 +1950,16 @@ namespace Optimizer.CoreTests {
                 "approved sample selected tab");
             Contains(sidebar, "_expandedWidth = 225",
                 "approved sample sidebar width");
-            Contains(main, "Overview Security opens Security group",
-                "Overview Security button route");
             string overview = RepoFile(Path.Combine(
                 "Optimizer", "Controls", "OverviewPanel.cs"));
-            Contains(overview, "Navigate(\"security\")",
-                "Overview Security button wired");
+            // Owner 2026-12-20: Security shortcut removed; action
+            // cluster spreads full width (6 equal columns, 3 narrow).
+            True(!overview.Contains("Navigate(\"security\")"),
+                "Overview Security button removed");
+            Contains(overview, "overview-actions-fullwidth",
+                "Overview actions full width");
+            Contains(overview, "mode == 0 ? 3 : 6",
+                "Overview actions equal columns");
             Contains(main, "OpenHelpdeskQuickTools",
                 "main Quick Tools wired");
             Contains(main, "IT Quick Tools & Support Bundle",
