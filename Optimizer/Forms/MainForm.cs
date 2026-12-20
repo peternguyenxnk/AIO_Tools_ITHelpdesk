@@ -1167,7 +1167,7 @@ namespace Optimizer {
         {
             Control[] order =
             {
-                bpanel, lblPageTitle, sidebarNav, tpanel,
+                bpanel, _heroBanner, lblPageTitle, sidebarNav, tpanel,
                 _bottomStatusBar, _menuBar
             };
             int index = 0;
@@ -4437,7 +4437,226 @@ namespace Optimizer {
             lblPageTitle.Paint += LblPageTitle_Paint;
 
             InitGeneralQuickFilter();
+            InitHeroBannerAndHubs();
             UpdatePageTitle();
+        }
+
+        private HeroBannerBar _heroBanner;
+        private FluentButton _topThemeBtn;
+        private FluentButton _topLangBtn;
+
+        private void InitHeroBannerAndHubs()
+        {
+            ConfigureSidebarHubs();
+
+            if (_heroBanner == null)
+            {
+                _heroBanner = new HeroBannerBar();
+                _heroBanner.Attach(tabCollection);
+                if (_generalFilterBox != null)
+                {
+                    if (_generalFilterBox.Parent != null) _generalFilterBox.Parent.Controls.Remove(_generalFilterBox);
+                    _heroBanner.SetRightAccessory(_generalFilterBox);
+                }
+                Controls.Add(_heroBanner);
+                lblPageTitle.Visible = false;
+                ArrangeShellDockOrder();
+                _heroBanner.ApplyTheme(ThemeManager.Current);
+            }
+        }
+
+        private void ConfigureSidebarHubs()
+        {
+            List<SidebarNav.NavHub> hubs = new List<SidebarNav.NavHub>();
+            HashSet<TabPage> mapped = new HashSet<TabPage>();
+
+            Func<string, string, string, string, string, string, string, SidebarNav.Glyph, bool, TabPage[], SidebarNav.NavHub> addHub =
+                (id, gEn, gVn, tEn, tVn, dEn, dVn, glyph, pinned, pages) =>
+                {
+                    SidebarNav.NavHub h = new SidebarNav.NavHub
+                    {
+                        Id = id,
+                        GroupEn = gEn,
+                        GroupVn = gVn,
+                        TitleEn = tEn,
+                        TitleVn = tVn,
+                        DescEn = dEn,
+                        DescVn = dVn,
+                        Icon = glyph,
+                        PinnedBottom = pinned
+                    };
+                    if (pages != null)
+                    {
+                        foreach (TabPage p in pages)
+                        {
+                            if (p != null && tabCollection.TabPages.Contains(p) && !h.Pages.Contains(p))
+                            {
+                                h.Pages.Add(p);
+                                mapped.Add(p);
+                            }
+                        }
+                    }
+                    if (h.Pages.Count > 0) hubs.Add(h);
+                    return h;
+                };
+
+            // 1. HOME
+            addHub("overview", "HOME", "TỔNG QUAN", "Overview", "Tổng quan",
+                "Real-time system health, score & live telemetry.",
+                "Tổng quan sức khỏe hệ thống & thông số trực tiếp.",
+                SidebarNav.Glyph.Home, false, new[] { overviewTab });
+            addHub("playbooks", "HOME", "TỔNG QUAN", "Playbooks", "Kịch bản IT",
+                "1-click automated IT Helpdesk troubleshooting workflows.",
+                "Quy trình xử lý sự cố IT Helpdesk tự động 1-click.",
+                SidebarNav.Glyph.Book, false, new[] { playbooksTab });
+
+            // 2. SYSTEM & APPS
+            addHub("tweaks", "SYSTEM & APPS", "HỆ THỐNG & PHẦN MỀM", "System Tweaks", "Tinh chỉnh Windows",
+                "Windows performance, privacy, advanced tweaks, Registry fixes & Shell/Fonts.",
+                "Tối ưu hiệu năng, riêng tư, tinh chỉnh nâng cao, sửa Registry & Shell/Fonts.",
+                SidebarNav.Glyph.Sliders, false, new[] { universalTab, advancedTab, registryFixerTab, integratorTab });
+            addHub("apps", "SYSTEM & APPS", "HỆ THỐNG & PHẦN MỀM", "Apps & Software", "Ứng dụng & Bản quyền",
+                "Install common apps, remove UWP bloatware, manage Startup & audit Software Licenses.",
+                "Cài ứng dụng nhanh, gỡ UWP/Startup & kiểm kê bản quyền Windows/Office.",
+                SidebarNav.Glyph.Apps, false, new[] { appsTab, modernAppsTab, softwareLicenseTab });
+            addHub("recovery", "SYSTEM & APPS", "HỆ THỐNG & PHẦN MỀM", "Recovery & History", "Khôi phục & Lịch sử",
+                "Restore points, tweak undo snapshots & system/scan history timeline.",
+                "Điểm khôi phục hệ thống, hoàn tác tinh chỉnh & dòng thời gian lịch sử quét.",
+                SidebarNav.Glyph.History, false, new[] { restoreUndoTab });
+
+            // 3. SECURITY & COMPLIANCE
+            addHub("compliance", "SECURITY & COMPLIANCE", "BẢO MẬT & TUÂN THỦ", "Compliance & Policy", "Chuẩn CIS & Chính sách",
+                "CIS Windows 11 Benchmark, Execution Control & Browser/Account security posture.",
+                "Đánh giá chuẩn CIS Windows 11, kiểm soát thực thi & bảo mật trình duyệt/tài khoản.",
+                SidebarNav.Glyph.Checklist, false, new[] { cisBenchmarkTab, executionControlTab, browserAccountTab });
+            addHub("threats", "SECURITY & COMPLIANCE", "BẢO MẬT & TUÂN THỦ", "Threat & Privacy", "Quét YARA & Xóa an toàn",
+                "YARA malware rule scanner, quarantine & cryptographic Secure Erase.",
+                "Quét mã độc theo bộ luật YARA, cách ly tệp & xóa dữ liệu an toàn.",
+                SidebarNav.Glyph.Bug, false, new[] { yaraScannerTab, secureEraseTab });
+
+            // 4. DIAGNOSTICS
+            addHub("network", "DIAGNOSTICS", "CHẨN ĐOÁN MẠNG & PHẦN CỨNG", "Network", "Mạng & Kết nối",
+                "Live traffic monitor, adapters, DNS switcher, Hosts editor & LAN tools.",
+                "Giám sát mạng, adapter, đổi DNS, sửa tệp Hosts & công cụ mạng LAN.",
+                SidebarNav.Glyph.Network, false, new[] { pingerTab });
+            addHub("hardware", "DIAGNOSTICS", "CHẨN ĐOÁN MẠNG & PHẦN CỨNG", "Hardware & Disk", "Phần cứng & Ổ đĩa",
+                "Hardware sensors & peripherals, Devices & Drivers, and Folder Disk Activity.",
+                "Thông số phần cứng & ngoại vi, kiểm tra Driver & theo dõi hoạt động ổ đĩa.",
+                SidebarNav.Glyph.Chip, false, new[] { indiciumTab, deviceDriverTab, diskActivityTab });
+
+            // 5. MAINTENANCE & REPORTS
+            SidebarNav.NavHub maintHub = addHub("maint", "MAINTENANCE & REPORTS", "BẢO TRÌ, TIỆN ÍCH & BÁO CÁO", "Maintenance & Tools", "Dọn dẹp & Tiện ích",
+                "System Cleaner, File Unlocker & Utilities (PDF, Screenshot, Image Compression).",
+                "Dọn rác hệ thống, mở khóa tệp bị chiếm & tiện ích PDF, chụp màn hình, nén ảnh.",
+                SidebarNav.Glyph.Toolbox, false, new[] { cleanerTab, fileHandlesTab, utilitiesTab });
+            addHub("reports", "MAINTENANCE & REPORTS", "BẢO TRÌ, TIỆN ÍCH & BÁO CÁO", "Reports & Audit", "Báo cáo & Kiểm toán",
+                "Alerts & Audit chain, Health Reports & Cloud Readiness configuration.",
+                "Trung tâm cảnh báo, chuỗi kiểm toán ISO & cấu hình sẵn sàng Cloud.",
+                SidebarNav.Glyph.Send, false, new[] { applicationConfigTab, cloudTab });
+
+            // PINNED BOTTOM: Settings (Options)
+            addHub("settings", "APP SETTINGS", "CÀI ĐẶT ỨNG DỤNG", "Settings", "Cài đặt",
+                "Appearance (Light/Dark), Language (EN/VN), PerMonitorV2 DPI & app preferences.",
+                "Giao diện Sáng/Tối, Ngôn ngữ (EN/VN), độ nét DPI & tùy chọn ứng dụng.",
+                SidebarNav.Glyph.Options, true, new[] { optionsTab });
+
+            // Safety catch-all: ensure NO TabPage in tabCollection can ever be orphaned or lost
+            foreach (TabPage page in tabCollection.TabPages)
+            {
+                if (page != null && !mapped.Contains(page) && maintHub != null)
+                {
+                    maintHub.Pages.Add(page);
+                    mapped.Add(page);
+                }
+            }
+
+            sidebarNav.ConfigureHubs(hubs);
+        }
+
+        private void InitTopCornerControls()
+        {
+            if (_topThemeBtn != null) return;
+
+            _topThemeBtn = new FluentButton
+            {
+                Kind = ButtonKind.Standard,
+                Font = Typography.Get(9f, Typography.Weight.Semibold),
+                Height = Draw.SI(30),
+                Width = Draw.SI(116),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                TabStop = false
+            };
+            _topThemeBtn.Click += (s, e) =>
+            {
+                bool wantDark = OptionsHelper.CurrentOptions.ThemeMode != ThemeMode.Dark;
+                OptionsHelper.CurrentOptions.ThemeMode = wantDark ? ThemeMode.Dark : ThemeMode.Light;
+                if (themeModeToggle != null) themeModeToggle.ToggleChecked = wantDark;
+                RefreshTheme();
+                OptionsHelper.SaveSettings();
+                UpdateTopCornerControls();
+            };
+
+            _topLangBtn = new FluentButton
+            {
+                Kind = ButtonKind.Standard,
+                Font = Typography.GetMono(9f, FontStyle.Bold),
+                Height = Draw.SI(30),
+                Width = Draw.SI(48),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                TabStop = false
+            };
+            _topLangBtn.Click += (s, e) =>
+            {
+                bool wantVn = OptionsHelper.CurrentOptions.LanguageCode != LanguageCode.VN;
+                string target = wantVn ? Constants.VIETNAMESE : Constants.ENGLISH;
+                if (boxLang != null && boxLang.Items.Contains(target))
+                {
+                    boxLang.SelectedItem = target;
+                }
+                else
+                {
+                    OptionsHelper.CurrentOptions.LanguageCode = wantVn ? LanguageCode.VN : LanguageCode.EN;
+                    OptionsHelper.SaveSettings();
+                    Translate();
+                }
+                UpdateTopCornerControls();
+            };
+
+            tpanel.Controls.Add(_topThemeBtn);
+            tpanel.Controls.Add(_topLangBtn);
+            _topThemeBtn.BringToFront();
+            _topLangBtn.BringToFront();
+            tpanel.Resize += (s, e) => PositionTopCornerControls();
+            ThemeManager.ThemeChanged += (s, e) => UpdateTopCornerControls();
+
+            UpdateTopCornerControls();
+            PositionTopCornerControls();
+        }
+
+        private void PositionTopCornerControls()
+        {
+            if (_topThemeBtn == null || _topLangBtn == null || tpanel == null) return;
+            int padR = Draw.SI(16);
+            int gap = Draw.SI(8);
+            int y = Math.Max(Draw.SI(8), (tpanel.Height - _topThemeBtn.Height) / 2);
+            _topLangBtn.Location = new Point(Math.Max(Draw.SI(300), tpanel.Width - padR - _topLangBtn.Width), y);
+            _topThemeBtn.Location = new Point(Math.Max(Draw.SI(180), _topLangBtn.Left - gap - _topThemeBtn.Width), y);
+        }
+
+        private void UpdateTopCornerControls()
+        {
+            if (_topThemeBtn == null || _topThemeBtn.IsDisposed || _topLangBtn == null || _topLangBtn.IsDisposed) return;
+            bool isDark = OptionsHelper.CurrentOptions != null && OptionsHelper.CurrentOptions.ThemeMode == ThemeMode.Dark;
+            bool vn = IsVietnameseUi();
+            _topThemeBtn.Text = isDark
+                ? (vn ? "☾  Tối" : "☾  Dark")
+                : (vn ? "☀  Sáng" : "☀  Light");
+            _topLangBtn.Text = vn ? "VN" : "EN";
+            _topThemeBtn.ApplyTheme(ThemeManager.Current);
+            _topLangBtn.ApplyTheme(ThemeManager.Current);
+            PositionTopCornerControls();
+            if (sidebarNav != null && !sidebarNav.IsDisposed) sidebarNav.Invalidate();
+            if (_heroBanner != null && ! _heroBanner.IsDisposed) _heroBanner.Invalidate();
         }
 
         private int _titleIconInset;
@@ -4487,6 +4706,11 @@ namespace Optimizer {
         private void PositionGeneralQuickFilter()
         {
             if (_generalFilterBox == null) return;
+            if (_heroBanner != null && _generalFilterBox.Parent == _heroBanner)
+            {
+                _heroBanner.SetRightAccessory(_generalFilterBox);
+                return;
+            }
             int w = Math.Min(Draw.SI(230), Math.Max(Draw.SI(120), lblPageTitle.Width / 3));
             _generalFilterBox.Width = w;
             _generalFilterBox.Location = new Point(
@@ -4631,6 +4855,18 @@ namespace Optimizer {
             lblPageTitle.Text = selected != null ? selected.Text : string.Empty;
             Typography.Pin(lblPageTitle, Typography.TitlePt, Typography.Weight.Display);
             lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
+
+            bool isOverview = selected == overviewTab;
+            if (_heroBanner != null && !_heroBanner.IsDisposed)
+            {
+                _heroBanner.Visible = !isOverview && selected != null;
+                if (!isOverview && selected != null)
+                {
+                    SidebarNav.NavHub hub = sidebarNav.FindHubFor(selected);
+                    _heroBanner.SetContext(hub, selected);
+                }
+            }
+
             if (_generalFilterBox != null)
             {
                 bool showFilter = selected == universalTab;
@@ -4641,6 +4877,7 @@ namespace Optimizer {
                     RefreshGeneralFilterTheme();
                 }
             }
+            UpdateTopCornerControls();
             lblPageTitle.Invalidate();
         }
 
@@ -8090,6 +8327,7 @@ namespace Optimizer {
                 using (Pen sep = new Pen(ThemeManager.Current.Stroke, 1f))
                     e.Graphics.DrawLine(sep, 0, tpanel.Height - 1, tpanel.Width, tpanel.Height - 1);
             };
+            InitTopCornerControls();
 
             _bottomStatusBar = new BottomStatusBar();
             Controls.Add(_bottomStatusBar);
