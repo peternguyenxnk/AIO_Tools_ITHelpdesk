@@ -42,6 +42,7 @@ namespace Optimizer {
         FluentButton _shapeBtn;
         FluentButton _noteBtn;
         FluentButton _signatureBtn;
+        FluentButton _visualBtn;
         FluentButton _cancelBtn;
         CancellationTokenSource _cts;
         bool _busy;
@@ -81,7 +82,13 @@ namespace Optimizer {
                 "PDFs that need a password to open cannot be merged yet.",
                 "Gộp hai hoặc nhiều tệp PDF thành một PDF mới, theo thứ tự đã chọn. " +
                 "Tệp gốc không bị sửa và không ghi đè tệp đã có. PDF cần mật khẩu để mở chưa gộp được.");
-            bar1.Controls.AddRange(new Control[] { _infoBtn, _extractBtn, _mergeBtn });
+            _visualBtn = PanelUi.Button(I18n.T("Visual Editor..."), 170,
+                ButtonKind.Primary, PickVisualEditor);
+            Hover(_visualBtn,
+                "What it does: opens a PDF inside the app so you can see every page, drag thumbnails to reorder, rotate, delete, extract or split pages by sight, then save a new copy.\n" +
+                "Caution: the original is never modified and existing files are never overwritten. Password-protected PDFs ask for the password. Needs 64-bit Windows.",
+                "Mở PDF ngay trong app để xem từng trang, kéo hình thu nhỏ để sắp xếp, xoay, xóa, trích hoặc tách trang bằng mắt, rồi lưu bản sao mới. Tệp gốc không bị sửa, không ghi đè tệp đã có. PDF có mật khẩu sẽ hỏi mật khẩu. Cần Windows 64-bit.");
+            bar1.Controls.AddRange(new Control[] { _infoBtn, _extractBtn, _mergeBtn, _visualBtn });
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
@@ -289,6 +296,7 @@ namespace Optimizer {
             _shapeBtn.Enabled = !busy;
             _noteBtn.Enabled = !busy;
             _signatureBtn.Enabled = !busy;
+            _visualBtn.Enabled = !busy;
             _addImagesBtn.Enabled = !busy;
             _removeImageBtn.Enabled = !busy;
             _clearImagesBtn.Enabled = !busy;
@@ -700,6 +708,19 @@ namespace Optimizer {
                 return -1;
             }
             return meta.Pages;
+        }
+
+
+        void PickVisualEditor()
+        {
+            if (_busy) return;
+            string input = PickSinglePdf("Select a PDF to open in the visual editor");
+            if (input == null) return;
+            using (PdfVisualForm form = new PdfVisualForm(input))
+            {
+                form.ShowDialog(this);
+            }
+            _status.Text = I18n.T("Visual editor closed. Originals are never modified or overwritten.");
         }
 
         async void PickExtractPages()

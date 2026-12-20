@@ -166,10 +166,13 @@ namespace Optimizer {
             css.AppendLine(".bar{height:12px;background:rgba(148,163,184,.18);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}");
             css.AppendLine(".search{width:100%;max-width:420px;padding:8px 11px;border-radius:6px;border:1px solid var(--border);background:var(--card);color:var(--text);margin:8px 0}");
             css.AppendLine(".scorewrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.foot{color:var(--muted);font-size:12px;padding:8px 2px 24px}");
+            css.AppendLine(".verdict{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--border);border-left:6px solid var(--muted);border-radius:8px;padding:12px 14px;margin:12px 0;background:rgba(148,163,184,.08)}.verdict .dot{font-size:20px;line-height:1.2}.verdict strong{font-size:16px}.verdict p{margin:3px 0 0}.v-ok{border-left-color:var(--ok)}.v-ok .dot{color:var(--ok)}.v-warn{border-left-color:var(--warn)}.v-warn .dot{color:var(--warn)}.v-err{border-left-color:var(--err)}.v-err .dot{color:var(--err)}");
+            css.AppendLine(".ticket{white-space:pre-wrap;word-break:break-word;background:rgba(15,23,42,.65);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-family:Consolas,Menlo,monospace;font-size:12.5px;line-height:1.5;overflow:auto}.ticket:focus{outline:2px solid var(--accent);outline-offset:2px}");
             css.AppendLine(".health-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.health-grid h3{margin:10px 0 4px}.health table{font-size:12.2px;margin:4px 0 8px}.health th,.health td{padding:4px 7px}.health .plain{margin:6px 0;padding:6px 10px}");
             css.AppendLine("@media(max-width:900px){.health-grid{grid-template-columns:1fr}}");
             css.AppendLine("@media(max-width:820px){.shell{display:block}.nav{position:static;width:auto;height:auto}.main{padding:16px}}");
             css.AppendLine("@media print{body{background:#fff;color:#111;font-size:11.5px}.nav,.search{display:none!important}.shell{display:block}.main{max-width:none;padding:0}.sec{background:#fff;border:1px solid #bbb;page-break-before:always;page-break-inside:auto}.sec:first-of-type{page-break-before:auto}.kpi{background:#fff;border-color:#bbb}.plain{background:#eef6ff}th{background:#eee;color:#111}code{background:#f3f4f6}.badge{color:#111}table{font-size:10.5px}tr{page-break-inside:avoid}}");
+            css.AppendLine("@media print{.verdict{background:#fff;border-color:#bbb}.ticket{background:#f9fafb;border-color:#bbb;color:#111}}");
             // Computer Health Report: compact print layout that tries to
             // fit section 11 (I-X) on one printed page. Scoped to
             // .health only, so other sections print exactly as before.
@@ -237,6 +240,7 @@ namespace Optimizer {
             AssetInventory asset = data.Asset;
             sb.AppendLine("<section id=\"s0\" class=\"sec\">");
             sb.AppendLine(T(ctx, "<h2>0. Cover &amp; Executive Summary</h2>", "<h2>0. Trang bìa &amp; Tóm tắt điều hành</h2>"));
+            AppendVerdictBanner(sb, ctx);
             sb.AppendLine(T(ctx, "<p class=\"plain\"><strong>In plain language:</strong> ", "<p class=\"plain\"><strong>Nói dễ hiểu:</strong> ") +
                 T(ctx, "This page is the whole story in one screen - which computer this ", "Trang này là toàn bộ câu chuyện trong một màn hình - đây là máy tính nào, ") +
                 T(ctx, "is, how healthy its security looks overall, the biggest risks, ", "mức bảo mật tổng thể ra sao, rủi ro lớn nhất, ") +
@@ -267,6 +271,7 @@ namespace Optimizer {
             Kpi(sb, T(ctx, "Running services", "Dịch vụ đang chạy"), data.RunningServiceCount + T(ctx, " of ", " trên ") + data.ServiceTotal);
             Kpi(sb, T(ctx, "Listening endpoints", "Điểm cuối đang lắng nghe"), data.Listening.Count.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("</div>");
+            AppendTicketSummary(sb, ctx);
 
             sb.AppendLine("<table><tbody>");
             Kv(sb, T(ctx, "Organization / scope", "Tổ chức / phạm vi"), E(ctx.Organization));
@@ -336,13 +341,150 @@ namespace Optimizer {
                 sb.AppendLine("<ol>");
                 foreach (RiskItem risk in a.Risks.Take(5))
                 {
-                    sb.AppendFormat("<li><strong>{0}</strong> ({1}, effort {2}): {3}</li>\n",
+                    sb.AppendFormat(T(ctx,
+                        "<li><strong>{0}</strong> ({1}, effort {2}): {3}<br><span class=\"sub\">Owner: {4}; Due: {5}; Status: {6}</span></li>\n",
+                        "<li><strong>{0}</strong> ({1}, công sức {2}): {3}<br><span class=\"sub\">Người phụ trách: {4}; Hạn: {5}; Trạng thái: {6}</span></li>\n"),
                         E(risk.Title), E(BandText(ctx, risk.Band)), E(risk.Effort),
-                        E(risk.Recommendation));
+                        E(risk.Recommendation), E(OwnerText(ctx)),
+                        E(DueText(ctx, risk.Band)), E(StatusText(ctx)));
                 }
                 sb.AppendLine("</ol>");
             }
             sb.AppendLine("</section>");
+        }
+
+        // 30-second verdict: derived only from the existing score and
+        // risk bands. It sits above the score so the first screen
+        // answers "is this machine OK?" before the evidence tables.
+        static void AppendVerdictBanner(StringBuilder sb, ReportRenderContext ctx)
+        {
+            SystemReportAssessment a = ctx.Assessment;
+            int critical = a.Risks.Count(r => r.Band == "Critical");
+            int high = a.Risks.Count(r => r.Band == "High");
+            int medium = a.Risks.Count(r => r.Band == "Medium");
+            string cssClass;
+            string headline;
+            if (critical > 0 || a.Score.Score < 55)
+            {
+                cssClass = "v-err";
+                headline = T(ctx, "Action needed now", "Cần xử lý ngay");
+            }
+            else if (high > 0 || a.Score.Score < 75)
+            {
+                cssClass = "v-warn";
+                headline = T(ctx, "Needs attention", "Cần chú ý");
+            }
+            else
+            {
+                cssClass = "v-ok";
+                headline = T(ctx, "Looks healthy", "Trông ổn");
+            }
+            sb.AppendLine("<div class=\"verdict " + cssClass + "\" role=\"status\">" +
+                "<span class=\"dot\" aria-hidden=\"true\">&#9679;</span><div>");
+            sb.AppendFormat("<strong>{0}</strong>\n", E(headline));
+            sb.AppendFormat(T(ctx,
+                "<p>Score {0}/100 ({1}) - {2} critical, {3} high, {4} medium risk(s) from the collected evidence.</p>\n",
+                "<p>Điểm {0}/100 ({1}) - {2} rủi ro nghiêm trọng, {3} cao, {4} trung bình từ bằng chứng đã thu thập.</p>\n"),
+                a.Score.Score, E(a.Score.Grade), critical, high, medium);
+            if (a.Risks.Count > 0)
+            {
+                RiskItem first = a.Risks[0];
+                sb.AppendLine("<p>" + T(ctx, "Start with: ", "Bắt đầu với: ") +
+                    "<strong>" + E(first.Title) + "</strong> (" +
+                    E(BandText(ctx, first.Band)) + ", " + first.Rating + "/25) - " +
+                    T(ctx, "owner ", "người phụ trách ") + E(OwnerText(ctx)) +
+                    T(ctx, ", due ", ", hạn ") + E(DueText(ctx, first.Band)) + ".</p>");
+            }
+            else
+            {
+                sb.AppendLine(T(ctx,
+                    "<p>No risks were derived from the collected evidence. That is not a guarantee of safety - see Not Assessed controls and collector limits.</p>",
+                    "<p>Không suy ra rủi ro nào từ bằng chứng đã thu thập. Điều đó không bảo đảm an toàn - xem các kiểm soát Chưa đánh giá và giới hạn bộ thu thập.</p>"));
+            }
+            sb.AppendLine("</div></div>");
+        }
+
+        // Plain-text block the helpdesk can paste into any ticket
+        // system. Values reuse the same redacted/masked helpers as
+        // the cover table, and the whole block is HTML-escaped.
+        static void AppendTicketSummary(StringBuilder sb, ReportRenderContext ctx)
+        {
+            SystemReportAssessment a = ctx.Assessment;
+            AssetInventory asset = ctx.Data.Asset;
+            sb.AppendLine(T(ctx, "<h3>Ticket-ready summary</h3>",
+                "<h3>Tóm tắt sẵn sàng dán vào ticket</h3>"));
+            sb.AppendLine(T(ctx,
+                "<p class=\"sub\">Select the block below and copy it into your ticket system.</p>",
+                "<p class=\"sub\">Chọn khối bên dưới và sao chép vào hệ thống ticket của bạn.</p>"));
+            StringBuilder text = new StringBuilder();
+            text.AppendLine(T(ctx, "System report summary", "Tóm tắt báo cáo hệ thống"));
+            text.AppendLine(T(ctx, "Report: ", "Báo cáo: ") + ctx.ReportId +
+                " - " + ctx.GeneratedLocal.ToString(
+                    "yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture));
+            text.AppendLine(T(ctx, "Machine: ", "Máy: ") + ctx.HostName +
+                T(ctx, " (asset ", " (tài sản ") +
+                (asset == null ? T(ctx, "not collected", "chưa thu thập")
+                    : asset.AssetIdShort) + ")");
+            text.AppendLine(T(ctx, "Assigned user: ", "Người dùng được gán: ") +
+                MaskedAssignedUser(ctx));
+            text.AppendLine(T(ctx, "OS: ", "Hệ điều hành: ") + ctx.OsDetails +
+                " (" + ctx.Bitness + ")");
+            text.AppendLine(T(ctx, "Posture score: ", "Điểm tư thế: ") +
+                a.Score.Score + "/100 (" + a.Score.Grade + ")");
+            text.AppendLine(T(ctx, "Risks: ", "Rủi ro: ") +
+                a.Risks.Count(r => r.Band == "Critical") +
+                T(ctx, " critical, ", " nghiêm trọng, ") +
+                a.Risks.Count(r => r.Band == "High") +
+                T(ctx, " high, ", " cao, ") +
+                a.Risks.Count(r => r.Band == "Medium") +
+                T(ctx, " medium, ", " trung bình, ") +
+                a.Risks.Count(r => r.Band == "Low") +
+                T(ctx, " low", " thấp"));
+            text.AppendLine(T(ctx, "Top issues:", "Vấn đề hàng đầu:"));
+            if (a.Risks.Count == 0)
+                text.AppendLine(T(ctx,
+                    "- None derived from the collected evidence.",
+                    "- Không suy ra vấn đề nào từ bằng chứng đã thu thập."));
+            foreach (RiskItem risk in a.Risks.Take(3))
+                text.AppendLine("- [" + BandText(ctx, risk.Band) + " " +
+                    risk.Rating + "/25] " + risk.Title);
+            text.AppendLine(T(ctx, "Next actions:", "Hành động tiếp theo:"));
+            if (a.Risks.Count == 0)
+                text.AppendLine(T(ctx,
+                    "- Keep patching, keep backups tested, and re-run this report after changes.",
+                    "- Tiếp tục vá lỗi, kiểm tra sao lưu, và chạy lại báo cáo này sau thay đổi."));
+            foreach (RiskItem risk in a.Risks.Take(3))
+                text.AppendLine("- " + risk.Recommendation +
+                    " (" + T(ctx, "Owner: ", "Người phụ trách: ") + OwnerText(ctx) +
+                    T(ctx, "; Due: ", "; Hạn: ") + DueText(ctx, risk.Band) +
+                    T(ctx, "; Status: ", "; Trạng thái: ") + StatusText(ctx) + ")");
+            sb.AppendLine("<pre class=\"ticket\" tabindex=\"0\">" +
+                E(text.ToString().TrimEnd()) + "</pre>");
+        }
+
+        static string OwnerText(ReportRenderContext ctx)
+        {
+            return T(ctx, "IT Support", "Hỗ trợ IT");
+        }
+
+        static string StatusText(ReportRenderContext ctx)
+        {
+            return T(ctx, "Open", "Đang mở");
+        }
+
+        // Default due window by severity, counted from the report date.
+        static string DueText(ReportRenderContext ctx, string band)
+        {
+            int days;
+            if (band == "Critical") days = 1;
+            else if (band == "High") days = 7;
+            else if (band == "Medium") days = 30;
+            else days = 90;
+            string date = ctx.GeneratedLocal.Date.AddDays(days).ToString(
+                "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return date + T(ctx,
+                days == 1 ? " (within 1 day)" : " (within " + days + " days)",
+                " (trong " + days + " ngày)");
         }
 
         static string ScoreSvg(ReportRenderContext ctx, int score)
@@ -1011,7 +1153,9 @@ namespace Optimizer {
                 T(ctx, "Fix in this order: Critical first, then High, Medium, Low. ", "Sửa theo thứ tự: Nghiêm trọng trước, rồi Cao, Trung bình, Thấp. ") +
                 T(ctx, "Every item comes from a real finding in this report - ", "Mọi mục đều đến từ phát hiện thực trong báo cáo này - ") +
                 T(ctx, "nothing generic is padded in. Effort: Small = minutes, ", "không chèn nội dung chung chung. Công sức: Nhỏ = vài phút, ") +
-                T(ctx, "Medium = under a day, Large = project.</p>", "Trung bình = dưới một ngày, Lớn = dự án.</p>"));
+                T(ctx, "Medium = under a day, Large = project. ", "Trung bình = dưới một ngày, Lớn = dự án. ") +
+                T(ctx, "Owner, due date and status are sensible defaults to ", "Người phụ trách, hạn và trạng thái là mặc định hợp lý để ") +
+                T(ctx, "start from - adjust them to your team when you assign the work.</p>", "bắt đầu - hãy điều chỉnh theo nhóm của bạn khi giao việc.</p>"));
             if (ctx.Assessment.Risks.Count == 0)
             {
                 sb.AppendLine(T(ctx, "<p>No findings to remediate. Keep the weekly ", "<p>Không có phát hiện cần khắc phục. Hãy duy trì báo cáo hàng tuần ") +
@@ -1027,14 +1171,18 @@ namespace Optimizer {
                     if (inBand.Count == 0) continue;
                     sb.AppendFormat(T(ctx, "<h3>{0} priority ({1})</h3>\n", "<h3>Ưu tiên {0} ({1})</h3>\n"), BandText(ctx, band), inBand.Count);
                     sb.AppendLine(T(ctx, "<table><thead><tr><th>ID</th><th>Action</th>", "<table><thead><tr><th>ID</th><th>Hành động</th>") +
-                        T(ctx, "<th>Steps</th><th>Effort</th><th>Mapped control</th>", "<th>Các bước</th><th>Công sức</th><th>Kiểm soát ánh xạ</th>") +
+                        T(ctx, "<th>Steps</th><th>Effort</th><th>Owner</th><th>Due</th><th>Status</th>", "<th>Các bước</th><th>Công sức</th><th>Người phụ trách</th><th>Hạn</th><th>Trạng thái</th>") +
+                        T(ctx, "<th>Mapped control</th>", "<th>Kiểm soát ánh xạ</th>") +
                         "</tr></thead><tbody>");
                     foreach (RiskItem risk in inBand)
                     {
                         sb.AppendFormat("<tr><td>{0}</td><td><strong>{1}</strong></td>" +
-                            "<td>{2}</td><td>{3}</td><td class=\"sub\">{4}</td></tr>\n",
+                            "<td>{2}</td><td>{3}</td><td>{4}</td><td>{5}</td><td>{6}</td>" +
+                            "<td class=\"sub\">{7}</td></tr>\n",
                             E(risk.Id), E(risk.Title), E(risk.Recommendation),
-                            E(risk.Effort), E(risk.ControlMap));
+                            E(risk.Effort), E(OwnerText(ctx)),
+                            E(DueText(ctx, risk.Band)), E(StatusText(ctx)),
+                            E(risk.ControlMap));
                     }
                     sb.AppendLine("</tbody></table>");
                 }

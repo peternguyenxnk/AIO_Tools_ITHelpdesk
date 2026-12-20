@@ -1,0 +1,19 @@
+UniKey 4.6 RC2 (build 230919), 64-bit
+=====================================
+
+UniKey is a Vietnamese keyboard input method by Pham Kim Long.
+Official website (the only official source): https://www.unikey.org/
+
+UniKey is free of charge. The source code for the UniKey Vietnamese
+Input Method is distributed under the GNU General Public License
+(GPL). See https://www.unikey.org/en/ for details.
+
+This package bundles the unmodified official portable ZIP contents
+(UniKeyNT.exe, keymap.txt) in portable_apps/UniKey. The ZIP was
+downloaded from unikey.org during packaging and verified against the
+pinned SHA-256 in portable_apps/manifest.json; the UniKeyNT.exe
+digital signature was verified as valid during packaging. No changes
+were made to the bundled files.
+
+Warning: many look-alike "UniKey download" sites bundle malware.
+Only ever obtain UniKey from unikey.org.

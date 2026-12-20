@@ -352,6 +352,84 @@ namespace Optimizer {
         }
 
         /// <summary>
+        /// Visual editor save: writes the given 1-based pages of the
+        /// input, in the given order, applying each page's extra
+        /// clockwise rotation delta (0/90/180/270) on top of its stored
+        /// rotation. One pass, so reorder + delete + rotate combine
+        /// cleanly. The original is never modified and an existing
+        /// output is never overwritten (SaveVerified). A password is
+        /// used only to open the input; the output is not encrypted.
+        /// </summary>
+        internal static PageResult BuildVisualCopy(string inputPath,
+            string outputPath, IList<int> pagesOneBased,
+            IList<int> rotationDeltas, string password,
+            CancellationToken token, Action<string> progress)
+        {
+            PageResult result = new PageResult { OutputPath = outputPath };
+            try
+            {
+                string check = CheckInputOutput(inputPath, outputPath);
+                if (check != null) { result.Error = check; return result; }
+                if (pagesOneBased == null || pagesOneBased.Count == 0)
+                {
+                    result.Error = "No pages were selected.";
+                    return result;
+                }
+                using (PdfDocument input = string.IsNullOrEmpty(password)
+                    ? PdfReader.Open(inputPath, PdfDocumentOpenMode.Import)
+                    : PdfReader.Open(inputPath, password,
+                        PdfDocumentOpenMode.Import))
+                {
+                    using (PdfDocument output = new PdfDocument())
+                    {
+                        output.Info.Title = input.Info.Title;
+                        output.Info.Author = input.Info.Author;
+                        output.Info.Subject = input.Info.Subject;
+                        output.Info.Keywords = input.Info.Keywords;
+                        for (int i = 0; i < pagesOneBased.Count; i++)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            int pageNumber = pagesOneBased[i];
+                            if (pageNumber < 1 ||
+                                pageNumber > input.PageCount)
+                            {
+                                result.Error = "Page " + pageNumber +
+                                    " is outside 1-" + input.PageCount + ".";
+                                return result;
+                            }
+                            if (progress != null)
+                                progress("Saving page " + pageNumber +
+                                    " (" + (i + 1) + "/" +
+                                    pagesOneBased.Count + ")");
+                            PdfPage page = output.AddPage(
+                                input.Pages[pageNumber - 1]);
+                            int delta = rotationDeltas != null &&
+                                i < rotationDeltas.Count
+                                ? ((rotationDeltas[i] % 360) + 360) % 360
+                                : 0;
+                            if (delta != 0)
+                                page.Rotate = (page.Rotate + delta) % 360;
+                        }
+                        result.Error = SaveVerified(output, outputPath,
+                            pagesOneBased.Count);
+                        if (result.Error == null)
+                        {
+                            result.Pages = pagesOneBased.Count;
+                            result.OutputPaths.Add(outputPath);
+                        }
+                    }
+                }
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                result.Error = "Saving cancelled. No output file was created.";
+                return result;
+            }
+            catch (Exception ex) { result.Error = ex.Message; return result; }
+        }
+
+        /// <summary>
         /// Splits a PDF into several files in the output folder. Each
         /// comma-separated part of the expression becomes one file; an
         /// empty expression splits every page into its own file. Existing
