@@ -32,6 +32,7 @@ OCR and ticketing are intentionally not included.
 | 🖨️ | **Troubleshooters + BSOD** | Printer and Windows Update checks/fixes, minidump bugcheck explanations |
 | 🔐 | **BitLocker status** | Read-only protection state and protector types; recovery key never shown by default |
 | 📋 | **Quick Report** | One-page offline HTML verdict, KPIs, top risks/actions, copy-paste summary |
+| 🛠️ | **Troubleshoot Commands + Error Catalog** | Reviewed command library (copy, run with output, or PowerShell/CMD as administrator) and plain-language error fixes, easiest first |
 | 🧰 | **Supplementary tools** | Activation card, ISO mount/burn, hex viewer, software catalog export, driver backup preview, Autoruns-lite, Wi-Fi analyzer, fast file search, Recycle Bin/Shadow Copy recovery, disk benchmark/partitions, RAM guidance, official-link catalog |
 
 Full feature table: [FEATURES_1.0.2.md](FEATURES_1.0.2.md). Version history:

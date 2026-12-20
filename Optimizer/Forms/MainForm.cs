@@ -4333,6 +4333,7 @@ namespace Optimizer {
                 case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
                 case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
                 case "indiciumTab": return "hardware diagnostics smart cpu ram gpu disk benchmark partition memtest phan cung chan doan do toc do phan vung";
+                case "diagnosticsTab": return "diagnostics troubleshoot commands error catalog lenh xu ly su co thong bao loi khac phuc cmd powershell";
                 case "deviceDriverTab": return "device driver wifi profile backup restore export pnputil inf thiet bi trinh dieu khien sao luu khoi phuc driver";
                 case "appsTab": return "apps download install ung dung tai cai dat";
                 case "modernAppsTab": return "installed apps uninstall startup export csv html xml excel group note inventory go cai dat khoi dong xuat danh sach nhom ghi chu";
@@ -4426,6 +4427,18 @@ namespace Optimizer {
                 "iso mount eject burn disc image gan thao ghi dia");
             AddUtilityPaletteEntry(entries, "hex", "Hex Viewer (read-only)",
                 "hex viewer bytes offset magic xem hex chi doc");
+            entries.Add(new CommandPaletteEntry {
+                Title = AboutContent.Pick("Troubleshoot Commands", "Lệnh xử lý sự cố", "故障排查命令"),
+                Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
+                Keywords = "troubleshoot commands cmd powershell admin lenh xu ly su co mang driver o cung may in",
+                Go = () => { if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab; if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); }
+            });
+            entries.Add(new CommandPaletteEntry {
+                Title = AboutContent.Pick("Error Catalog", "Thông báo lỗi & Khắc phục", "错误目录"),
+                Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
+                Keywords = "error catalog code bsod thong bao loi khac phuc ma loi code 43 0x80070005",
+                Go = () => { if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab; if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(true, null); }
+            });
             entries.Add(new CommandPaletteEntry {
                 Title = I18n.T("Keyboard shortcuts"),
                 Detail = "Ctrl + /",

@@ -75,7 +75,8 @@ namespace Optimizer {
                 I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
-                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab(), BuildRamGuidanceTab());
+                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab(), BuildRamGuidanceTab(),
+                BuildTroubleshootCommandsTab(), BuildErrorCatalogTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -330,20 +331,22 @@ namespace Optimizer {
             return page;
         }
 
+        TabPage _ramGuidancePage;
+
         TabPage BuildRamGuidanceTab()
         {
-            TabPage page = new TabPage(RecoveryDiskHelper.L(
+            _ramGuidancePage = new TabPage(RecoveryDiskHelper.L(
                 "8 \u00b7 RAM Test Guidance", "8 \u00b7 Hướng dẫn test RAM",
                 "8 \u00b7 内存测试指南"));
-            page.Controls.Add(new RamGuidancePanel());
-            return page;
+            _ramGuidancePage.Controls.Add(new RamGuidancePanel());
+            return _ramGuidancePage;
         }
 
-        // Ctrl+K deep link to the RAM guidance tab (last tab).
+        // Ctrl+K deep link to the RAM guidance tab.
         internal void SelectRamGuidance()
         {
-            if (_tabs != null && _tabs.TabPages.Count > 0)
-                _tabs.SelectedIndex = _tabs.TabPages.Count - 1;
+            if (_tabs != null && _ramGuidancePage != null)
+                _tabs.SelectedTab = _ramGuidancePage;
         }
 
         TabPage BuildHardwareTestTab()
@@ -352,6 +355,43 @@ namespace Optimizer {
             HardwareTestPanel panel = new HardwareTestPanel();
             page.Controls.Add(panel);
             return page;
+        }
+
+        TroubleshootPanel _commandsPanel;
+        TroubleshootPanel _errorsPanel;
+        TabPage _commandsPage;
+        TabPage _errorsPage;
+
+        TabPage BuildTroubleshootCommandsTab()
+        {
+            _commandsPage = new TabPage(AboutContent.Pick(
+                "9 · Troubleshoot Commands", "9 · Lệnh xử lý sự cố", "9 · 故障排查命令"));
+            _commandsPanel = new TroubleshootPanel(false);
+            _commandsPage.Controls.Add(_commandsPanel);
+            return _commandsPage;
+        }
+
+        TabPage BuildErrorCatalogTab()
+        {
+            _errorsPage = new TabPage(AboutContent.Pick(
+                "10 · Error Catalog", "10 · Thông báo lỗi & Khắc phục", "10 · 错误目录"));
+            _errorsPanel = new TroubleshootPanel(true);
+            _errorsPanel.RelatedCommandsRequested += query =>
+            {
+                if (_commandsPage != null) _tabs.SelectedTab = _commandsPage;
+                if (_commandsPanel != null) _commandsPanel.SetSearch(query);
+            };
+            _errorsPage.Controls.Add(_errorsPanel);
+            return _errorsPage;
+        }
+
+        // Ctrl+K deep link target.
+        internal void SelectTroubleshootTab(bool errors, string query)
+        {
+            TabPage page = errors ? _errorsPage : _commandsPage;
+            if (page != null && _tabs != null) _tabs.SelectedTab = page;
+            TroubleshootPanel panel = errors ? _errorsPanel : _commandsPanel;
+            if (panel != null && !string.IsNullOrEmpty(query)) panel.SetSearch(query);
         }
 
         void UpdatePeripheralStatus()

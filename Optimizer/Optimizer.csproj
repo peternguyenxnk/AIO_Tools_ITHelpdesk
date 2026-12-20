@@ -145,6 +145,9 @@
     <Compile Include="Controls\HardwareTestPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="TroubleshootCatalog.cs" />
+    <Compile Include="Controls\TroubleshootPanel.cs" />
+    <Compile Include="AboutContent.Troubleshoot.cs" />
     <Compile Include="Controls\DiagnosticsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

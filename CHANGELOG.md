@@ -12,6 +12,16 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 [FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
 [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
 
+### Troubleshoot Commands & Error Catalog
+
+- Diagnostics gains two sub-tabs: a reviewed command library grouped by
+  problem area and sorted basic to advanced (copy, run with captured
+  output, or open PowerShell/CMD as administrator), and an error catalog
+  with plain-language causes and easiest-first fix steps.
+- Allowlist only, no free-form shell; parameters are validated, exact
+  commands are previewed and confirmed by risk level, boot repair is
+  guidance-only, and exported logs are redacted.
+
 ### PDF Tools
 
 - Merge PDFs and page tools: extract by range, split, delete, rotate
