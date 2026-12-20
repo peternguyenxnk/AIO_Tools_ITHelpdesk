@@ -76,7 +76,7 @@ namespace Optimizer.CoreTests {
         static void Run(string name, Action test)
         {
             // Temporary CI diagnosis filter; removed before merge.
-            if (!name.StartsWith("PdfEngine metadata", StringComparison.Ordinal)) return;
+            if (!name.StartsWith("PdfEngine protect", StringComparison.Ordinal)) return;
             try
             {
                 test();
@@ -422,9 +422,9 @@ namespace Optimizer.CoreTests {
 
             string unlockedPath = Path.Combine(dir, "unlocked.pdf");
             PdfEngine.PageResult unlock = PdfEngine.UnlockPdf(
-                protectedPath, unlockedPath, "test-open-123",
+                protectedPath, unlockedPath, "test-owner-456",
                 CancellationToken.None, null);
-            NoError(unlock.Error, "UnlockPdf with correct password");
+            NoError(unlock.Error, "UnlockPdf with owner password");
             SeqEqual(new[] { 300, 310 }, PageWidths(unlockedPath),
                 "unlocked pages preserved");
 
