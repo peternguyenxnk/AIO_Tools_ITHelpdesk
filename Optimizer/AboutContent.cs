@@ -88,7 +88,7 @@ namespace Optimizer {
             // sections of every constituent workspace, in order.
             string[] constituents = null;
             if (workspaceName == "cleanupFilesHostTab")
-                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab" };
+                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab", "recoveryTab" };
             else if (workspaceName == "appsHostTab")
                 constituents = new[] { "appsTab", "softwareLicenseTab", "portableAppsTab" };
             if (constituents != null)

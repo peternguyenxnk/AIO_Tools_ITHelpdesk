@@ -75,7 +75,7 @@ namespace Optimizer {
                 I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
-                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab());
+                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab(), BuildRamGuidanceTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -328,6 +328,22 @@ namespace Optimizer {
             root.Controls.Add(_peripheralStatus, 0, 6);
             page.Controls.Add(root);
             return page;
+        }
+
+        TabPage BuildRamGuidanceTab()
+        {
+            TabPage page = new TabPage(RecoveryDiskHelper.L(
+                "8 \u00b7 RAM Test Guidance", "8 \u00b7 Hướng dẫn test RAM",
+                "8 \u00b7 内存测试指南"));
+            page.Controls.Add(new RamGuidancePanel());
+            return page;
+        }
+
+        // Ctrl+K deep link to the RAM guidance tab (last tab).
+        internal void SelectRamGuidance()
+        {
+            if (_tabs != null && _tabs.TabPages.Count > 0)
+                _tabs.SelectedIndex = _tabs.TabPages.Count - 1;
         }
 
         TabPage BuildHardwareTestTab()

@@ -4327,7 +4327,7 @@ namespace Optimizer {
                 case "secureEraseTab": return "secure erase wipe delete shred xoa an toan xoa vinh vien";
                 case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
                 case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
-                case "indiciumTab": return "hardware diagnostics smart cpu ram gpu phan cung chan doan";
+                case "indiciumTab": return "hardware diagnostics smart cpu ram gpu disk benchmark partition memtest phan cung chan doan do toc do phan vung";
                 case "deviceDriverTab": return "device driver wifi profile thiet bi trinh dieu khien";
                 case "appsTab": return "apps download install ung dung tai cai dat";
                 case "modernAppsTab": return "installed apps uninstall startup go cai dat khoi dong cung may";
@@ -4340,8 +4340,10 @@ namespace Optimizer {
                 case "applicationConfigTab": return "reports alerts audit dispatch bao cao canh bao kiem toan";
                 case "cloudTab": return "cloud readiness dam may";
                 case "utilitiesTab": return "utilities tools pdf screenshot compression hash tien ich cong cu";
-                case "portableAppsTab": return "portable apps unikey evkey 7zip pinyin rime ultraviewer bo go tieng viet tieng hoa nen remote usb mac";
+                case "portableAppsTab": return "portable apps unikey evkey 7zip pinyin rime ultraviewer rufus sumatrapdf notepad vlc everything cpu-z hwinfo malwarebytes eset macrium bo go tieng viet tieng hoa nen remote usb mac";
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
+                case "cleanupFilesHostTab": return "cleanup files secure erase recovery recycle bin don dep tep xoa an toan khoi phuc thung rac";
+                case "appsHostTab": return "apps software license portable official links ung dung ban quyen danh muc link";
                 default: return string.Empty;
             }
         }
@@ -4360,6 +4362,7 @@ namespace Optimizer {
                     Go = () => { tabCollection.SelectedTab = target; }
                 });
             }
+            AddSuppPaletteEntries(entries);
             AddUtilityPaletteEntry(entries, "pdf", "PDF Tools",
                 "pdf merge split rotate metadata gop tach xoay");
             AddUtilityPaletteEntry(entries, "screenshot", "Screenshot / Capture",

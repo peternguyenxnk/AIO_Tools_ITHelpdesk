@@ -25,6 +25,7 @@ namespace Optimizer {
         readonly Label _detailSummary;
         readonly ComboBox _filter;
         readonly FluentButton _refreshBtn;
+        MoonTabs _tabs;
         List<DiskHealthInfo> _disks = new List<DiskHealthInfo>();
         DiskHealthInfo _selected;
         bool _busy;
@@ -117,12 +118,23 @@ namespace Optimizer {
             root.Controls.Add(split, 0, 2);
             healthPage.Controls.Add(root);
 
-            MoonTabs tabs = PanelUi.Tabs(healthPage, aboutPage);
-            Controls.Add(tabs);
+            var performancePage = new TabPage(L("Performance", "Hiệu năng", "性能"));
+            performancePage.Controls.Add(new DiskBenchmarkPanel());
+            var partitionsPage = new TabPage(L("Partitions", "Phân vùng", "分区"));
+            partitionsPage.Controls.Add(new PartitionViewerPanel());
+            _tabs = PanelUi.Tabs(healthPage, performancePage, partitionsPage, aboutPage);
+            Controls.Add(_tabs);
             ApplyTheme(ThemeManager.Current);
             VisibleChanged += (s, e) => {
                 if (Visible && !_loadedOnce) { _loadedOnce = true; RefreshDisks(); }
             };
+        }
+
+        // Ctrl+K deep links: 0 health, 1 performance, 2 partitions.
+        internal void SelectSubTab(int index)
+        {
+            if (_tabs != null && index >= 0 && index < _tabs.TabPages.Count)
+                _tabs.SelectedIndex = index;
         }
 
         void RefreshDisks()
@@ -364,9 +376,15 @@ namespace Optimizer {
                 L("How status is decided: Critical = failure predicted, critical warning, media errors, spare at/below threshold, or unreadable sectors — back up now. Warning = bad-sector counters, wear 90-99%, Windows Warning, or nearly full. Watch = wear 80-89%, CRC errors, heat, low free space. Insufficient data = no health channel exposed. No tool can promise a failure date; keep 3-2-1 backups regardless.",
                   "Cách quyết định trạng thái: Nguy hiểm = dự báo hỏng, cảnh báo nghiêm trọng, lỗi bề mặt, dự phòng chạm ngưỡng, sector không đọc được — sao lưu ngay. Cảnh báo = bộ đếm sector xấu, hao mòn 90-99%, Windows cảnh báo, gần đầy. Theo dõi = hao mòn 80-89%, lỗi CRC, nóng, sắp đầy. Không đủ dữ liệu = không kênh health nào công khai. Không công cụ nào hứa được ngày hỏng; luôn sao lưu 3-2-1.",
                   "状态判定：危险 = 故障预测、严重警告、介质错误、备用达到阈值或扇区不可读 — 立即备份。警告 = 坏扇区计数、磨损 90-99%、Windows 警告或几乎已满。关注 = 磨损 80-89%、CRC 错误、高温、可用空间低。数据不足 = 未公开健康通道。任何工具都无法承诺故障日期；始终保持 3-2-1 备份。"),
-                L("Temperature and power: sustained heat shortens drive life; power-on hours and cycles give age context only. Unsafe shutdowns rising fast points to power or cabling problems. This V1 is read-only: no benchmark, no write test, no self-test, no firmware update.",
-                  "Nhiệt độ và nguồn: nóng kéo dài giảm tuổi thọ; giờ/số lần bật nguồn chỉ là bối cảnh tuổi. Tắt điện đột ngột tăng nhanh gợi ý nguồn/cáp. V1 chỉ đọc: không benchmark, không test ghi, không self-test, không cập nhật firmware.",
-                  "温度与电源：持续高温缩短寿命；通电小时与次数仅作年龄背景。不安全关机快速增长提示电源或线缆问题。V1 只读：无基准测试、无写入测试、无自检、无固件更新。")
+                L("Temperature and power: sustained heat shortens drive life; power-on hours and cycles give age context only. Unsafe shutdowns rising fast points to power or cabling problems. Health reading itself is read-only: no self-test and no firmware update. The Performance tab is the only place here that can write, and only after explicit confirmation (see below).",
+                  "Nhiệt độ và nguồn: nóng kéo dài giảm tuổi thọ; giờ/số lần bật nguồn chỉ là bối cảnh tuổi. Tắt điện đột ngột tăng nhanh gợi ý nguồn/cáp. Đọc sức khỏe tự nó chỉ đọc: không self-test, không cập nhật firmware. Tab Hiệu năng là nơi duy nhất ở đây có thể ghi, và chỉ sau xác nhận rõ ràng (xem dưới).",
+                  "温度与电源：持续高温缩短寿命；通电小时与次数仅作年龄背景。不安全关机快速增长提示电源或线缆问题。健康读取本身只读：无自检、无固件更新。此处的性能选项卡是唯一可写入的地方，且仅在明确确认后（见下）。"),
+                L("Performance tab (benchmark): sequential read/write suits large files; random 4K IOPS and average latency suit Windows/app responsiveness (small scattered reads). Queue depth, cache, antivirus, USB bridge speed, a nearly full drive and VM virtual disks all distort results, so compare only like-for-like runs on the same folder. Default is read-only (largest existing file, nothing written). The optional write test is capped at 1 GiB plus 2000 x 4K random writes, needs 256 MiB free headroom, warns about SSD wear (TBW) first, can be cancelled, and always deletes its temp file. Never loop it.",
+                  "Tab Hiệu năng (benchmark): đọc/ghi tuần tự hợp file lớn; IOPS ngẫu nhiên 4K và độ trễ trung bình hợp độ phản hồi Windows/ứng dụng (đọc nhỏ rải rác). Độ sâu hàng đợi, cache, diệt virus, tốc độ bridge USB, ổ gần đầy và ổ ảo VM đều làm sai lệch, nên chỉ so sánh các lần đo tương đương trên cùng thư mục. Mặc định chỉ đọc (file có sẵn lớn nhất, không ghi gì). Test ghi tùy chọn tối đa 1 GiB cộng 2000 x 4K ghi ngẫu nhiên, cần 256 MiB trống dự phòng, cảnh báo hao mòn SSD (TBW) trước, hủy được, và luôn xóa file thử. Đừng chạy lặp.",
+                  "性能选项卡（基准测试）：顺序读写适合大文件；随机 4K IOPS 和平均延迟适合 Windows/应用响应（小而分散的读取）。队列深度、缓存、杀毒、USB 桥接速度、几乎已满的驱动器和 VM 虚拟磁盘都会扭曲结果，因此仅比较同一文件夹的同等运行。默认为只读（最大的现有文件，不写入）。可选写入测试上限 1 GiB 加 2000 x 4K 随机写入，需要 256 MiB 可用余量，先警告 SSD 磨损 (TBW)，可取消，并始终删除临时文件。不要循环运行。"),
+                L("Partitions tab (read-only): GPT is the modern partition table (UEFI boot, EFI System Partition holds boot loaders, MSR is reserved space for Windows, Recovery holds WinRE); MBR is the legacy table (BIOS boot, 2 TiB limit). Flags show Boot/System/Hidden and BitLocker protection when readable. This tab never creates, deletes, formats or resizes: partition changes can destroy data and boot ability, so they belong in Windows Disk Management after a verified backup and with the BitLocker recovery key saved.",
+                  "Tab Phân vùng (chỉ đọc): GPT là bảng phân vùng hiện đại (khởi động UEFI, EFI System Partition chứa boot loader, MSR là vùng dự trữ cho Windows, Recovery chứa WinRE); MBR là bảng cũ (khởi động BIOS, giới hạn 2 TiB). Cờ hiện Boot/System/Hidden và bảo vệ BitLocker khi đọc được. Tab này không bao giờ tạo, xóa, format hay đổi kích thước: thay đổi phân vùng có thể phá dữ liệu và khả năng khởi động, nên việc đó thuộc về Disk Management của Windows sau khi sao lưu đã kiểm chứng và lưu khóa khôi phục BitLocker.",
+                  "分区选项卡（只读）：GPT 是现代分区表（UEFI 启动，EFI 系统分区保存引导程序，MSR 是 Windows 保留空间，Recovery 保存 WinRE）；MBR 是旧表（BIOS 启动，2 TiB 上限）。标志显示 Boot/System/Hidden 以及可读时的 BitLocker 保护。此选项卡永不创建、删除、格式化或调整大小：分区更改可能破坏数据和启动能力，因此应在验证备份并保存 BitLocker 恢复密钥后，在 Windows 磁盘管理中进行。")
             });
         }
 
