@@ -18,7 +18,7 @@ namespace Optimizer {
     public sealed class PdfToolsPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
         readonly List<string> _imageQueue = new List<string>();
-        PanelUi.BufferedListView _imageList;
+        PanelUi.BufferedListView _imageList = new PanelUi.BufferedListView();
         TextBox _output;
         Label _status;
         FluentButton _mergeBtn;

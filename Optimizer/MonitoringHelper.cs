@@ -312,7 +312,7 @@ namespace Optimizer {
                 Exception inner = Unwrap(ex);
                 bool timeout = inner is System.Threading.Tasks
                         .TaskCanceledException ||
-                    inner is TimeoutException;
+                    inner is System.TimeoutException;
                 AuditChainHelper.Append("MonitoringSendFailed",
                     "host=" + new Uri(s.Endpoint).Host +
                     " error=" + inner.GetType().Name);

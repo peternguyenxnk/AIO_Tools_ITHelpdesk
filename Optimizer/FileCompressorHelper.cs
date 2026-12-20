@@ -604,7 +604,7 @@ namespace Optimizer {
                             using (EncoderParameters parameters = new EncoderParameters(1))
                             {
                                 parameters.Param[0] = new EncoderParameter(
-                                    Encoder.Quality,
+                                    System.Drawing.Imaging.Encoder.Quality,
                                     (long)Math.Max(1, Math.Min(100, quality)));
                                 flat.Save(ms, encoder, parameters);
                                 return ms.ToArray();
