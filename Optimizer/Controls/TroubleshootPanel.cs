@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -28,7 +27,6 @@ namespace Optimizer {
         ComboBox _riskCombo;
         PanelUi.BufferedListView _list;
         TextBox _detail;
-        TextBox _log;
         Label _status;
         FluentButton _copyBtn, _runBtn, _psBtn, _cmdBtn, _stopBtn, _relatedBtn;
         Process _running;
