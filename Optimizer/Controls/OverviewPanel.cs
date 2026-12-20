@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -162,7 +162,8 @@ namespace Optimizer {
                 BorderStyle = BorderStyle.FixedSingle,
                 Padding = new Padding(Draw.SI(14), 0, 0, 0),
                 Text = L("Overview - machine health at a glance",
-                    "Tổng quan - sức khỏe máy trong một màn hình")
+                    "Tổng quan - sức khỏe máy trong một màn hình"),
+                Visible = false
             };
             Controls.Add(_plainHeader);
             _root = new TableLayoutPanel
@@ -553,12 +554,11 @@ namespace Optimizer {
             if (width < Draw.SI(400)) width = Draw.SI(1100);
             int rootWidth = Math.Max(Draw.SI(600),
                 width - Padding.Horizontal);
-            _root.Location = new Point(Padding.Left,
-                Padding.Top + Draw.SI(42));
+            _root.Location = new Point(Padding.Left, Padding.Top);
             _root.Size = new Size(rootWidth, Draw.SI(totalLogical));
             _root.Visible = true;
             AutoScrollMinSize = new Size(0,
-                Draw.SI(totalLogical + 24) + Draw.SI(42));
+                Draw.SI(totalLogical + 24));
         }
 
         static int[] RowHeights(int mode)
@@ -753,19 +753,7 @@ namespace Optimizer {
                 _root.BringToFront();
                 if (_plainHeader != null)
                 {
-                    _plainHeader.ForeColor = Color.FromArgb(15, 23, 42);
-                    _plainHeader.BackColor = Color.FromArgb(224, 242, 254);
-                    _plainHeader.Visible = true;
-                    _plainHeader.BringToFront();
-                    _plainHeader.Text = L(
-                        "Overview - machine health at a glance",
-                        "Tổng quan - sức khỏe máy trong một màn hình") +
-                        "  |  " + ClientSize.Width + "x" + ClientSize.Height +
-                        "  ·  " + CountControls(this) +
-                        L(" controls  ·  ", " điều khiển  ·  ") +
-                        (Visible ? L("visible", "đang hiển thị")
-                                 : L("hidden - send logs: ", "đang ẩn - gửi log: ") +
-                                   AppLog.LogDirectory);
+                    _plainHeader.Visible = false;
                 }
                 if (Visible && !_timer.Enabled) _timer.Start();
                 EnsureStatic();
@@ -1569,10 +1557,7 @@ namespace Optimizer {
             {
                 // Diagnostic header keeps fixed high contrast in both
                 // themes (never recolored into invisibility).
-                _plainHeader.ForeColor = Color.FromArgb(15, 23, 42);
-                _plainHeader.BackColor = Color.FromArgb(224, 242, 254);
-                _plainHeader.Visible = true;
-                _plainHeader.BringToFront();
+                _plainHeader.Visible = false;
             }
             UpdateAdminBadge(_snapshot != null
                 ? _snapshot.IsAdministrator

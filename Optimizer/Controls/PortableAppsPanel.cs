@@ -28,6 +28,7 @@ namespace Optimizer {
         Label _macHeader;
         Panel _scroll;
         int _columns = 1;
+        string _filter = "all";
         readonly List<Control> _ordered = new List<Control>();
 
         static bool Vn
@@ -112,6 +113,26 @@ namespace Optimizer {
                 "Search without accents: 'go tieng viet', 'nen', 'pinyin', 'remote' all work.",
                 "Tìm không dấu: 'go tieng viet', 'nen', 'pinyin', 'remote' đều được.");
             bar1.Controls.Add(_searchBox);
+            // Approved sample filter chips: All / Windows / macOS /
+            // Input / Remote / Tools, beside search.
+            string[][] chips =
+            {
+                new[] { "all", L3("All", "Tất cả", "全部") },
+                new[] { "windows", "Windows" },
+                new[] { "mac", "macOS" },
+                new[] { "input", L3("Input", "Bộ gõ", "输入法") },
+                new[] { "remote", L3("Remote", "Từ xa", "远程") },
+                new[] { "tools", L3("Tools", "Công cụ", "工具") }
+            };
+            foreach (string[] chip in chips)
+            {
+                string key = chip[0];
+                Button b = PanelUi.Button(chip[1], 96,
+                    key == _filter ? ButtonKind.Primary : ButtonKind.Subtle,
+                    () => { _filter = key; RefreshLanguageKeepFilter(); });
+                b.Margin = new Padding(0, Draw.SI(2), Draw.SI(6), Draw.SI(4));
+                bar1.Controls.Add(b);
+            }
             root.Controls.Add(bar1, 0, 1);
 
             Panel scroll = _scroll = new Panel
@@ -138,7 +159,7 @@ namespace Optimizer {
                 int w = scroll.ClientSize.Width - scroll.Padding.Horizontal;
                 if (w <= Draw.SI(200)) return;
                 if (_cardTable.Width != w) _cardTable.Width = w;
-                int cols = w >= Draw.SI(980) ? 2 : 1;
+                int cols = w >= Draw.SI(1240) ? 3 : w >= Draw.SI(760) ? 2 : 1;
                 if (cols != _columns) { _columns = cols; LayoutCards(); }
             };
             root.Controls.Add(scroll, 0, 2);
@@ -209,6 +230,30 @@ namespace Optimizer {
                 else if (++col >= _columns) { col = 0; row++; }
             }
             _cardTable.RowCount = row + 1;
+            // Equal-height cards per row (approved balanced sample):
+            // row height = tallest card measured at column width.
+            if (_cardTable.Width > Draw.SI(200))
+            {
+                int colW = _cardTable.Width / Math.Max(1, _columns);
+                for (int r = 0; r < _cardTable.RowCount; r++)
+                {
+                    int maxH = 0;
+                    foreach (Control c in _cardTable.Controls)
+                    {
+                        if (_cardTable.GetRow(c) != r) continue;
+                        if (c == _winHeader || c == _macHeader) continue;
+                        int h = c.GetPreferredSize(new Size(colW, 0)).Height;
+                        if (h > maxH) maxH = h;
+                    }
+                    if (maxH > 0)
+                    {
+                        while (_cardTable.RowStyles.Count <= r)
+                            _cardTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        _cardTable.RowStyles[r] =
+                            new RowStyle(SizeType.Absolute, maxH);
+                    }
+                }
+            }
             _cardTable.ResumeLayout(true);
             if (_scroll != null) _scroll.AutoScrollPosition = new Point(0, 0);
         }
@@ -310,7 +355,7 @@ namespace Optimizer {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
+                WrapContents = true,
                 Margin = new Padding(0, Draw.SI(8), 0, 0),
                 Padding = new Padding(0),
                 BackColor = Color.Transparent
@@ -381,6 +426,39 @@ namespace Optimizer {
             return label;
         }
 
+        void RefreshLanguageKeepFilter()
+        {
+            string keep = _filter;
+            RefreshLanguage();
+            _filter = keep;
+            ApplyFilter();
+        }
+
+        bool MatchesChip(PortableAppsCatalog.Entry entry)
+        {
+            if (_filter == "all") return true;
+            if (_filter == "windows")
+                return entry.Platform == PortableAppsCatalog.Platform.Windows;
+            if (_filter == "mac")
+                return entry.Platform == PortableAppsCatalog.Platform.Mac;
+            string hay = ((entry.Id ?? "") + " " + (entry.Keywords ?? "") +
+                " " + (entry.Name ?? "")).ToLowerInvariant();
+            if (_filter == "input")
+                return hay.Contains("unikey") || hay.Contains("evkey") ||
+                    hay.Contains("pinyin") || hay.Contains("rime") ||
+                    hay.Contains("input") || hay.Contains("bo go");
+            if (_filter == "remote")
+                return hay.Contains("ultraviewer") || hay.Contains("remote");
+            return !MatchesChipInputOrRemote(hay);
+        }
+
+        static bool MatchesChipInputOrRemote(string hay)
+        {
+            return hay.Contains("unikey") || hay.Contains("evkey") ||
+                hay.Contains("pinyin") || hay.Contains("rime") ||
+                hay.Contains("ultraviewer") || hay.Contains("remote");
+        }
+
         void ApplyFilter()
         {
             if (_cardTable == null) return;
@@ -390,7 +468,8 @@ namespace Optimizer {
             {
                 Control card;
                 if (!_cards.TryGetValue(entry.Id, out card)) continue;
-                bool show = PortableAppsCatalog.Matches(entry, query);
+                bool show = PortableAppsCatalog.Matches(entry, query) &&
+                    MatchesChip(entry);
                 card.Visible = show;
                 if (show && entry.Platform == PortableAppsCatalog.Platform.Windows)
                     anyWin = true;

@@ -3947,6 +3947,10 @@ namespace Optimizer {
             ToolStripMenuItem tools = MenuItem("Tools", "Công cụ",
                 "Jump to a tool tab. Opening a tab changes nothing by itself.",
                 "Chuyển nhanh tới một tab công cụ. Mở tab tự nó không thay đổi gì.");
+            tools.DropDownItems.Add(MenuItem("IT Quick Tools & Support Bundle...", "Tiện ích Nhanh IT & Gói Hỗ trợ...",
+                "Opens safe IT Helpdesk Quick Tools: 1-Click Support Bundle (.zip), Print Spooler reset, DNS flush, Domain/GPO check & MS Teams cache cleanup.",
+                "Mở bộ tiện ích IT Helpdesk an toàn: Xuất Gói Hỗ trợ (.zip), sửa kẹt máy in (Spooler), làm mới DNS, kiểm tra Domain/GPO & dọn cache MS Teams.",
+                () => OpenHelpdeskQuickTools()));
             tools.DropDownItems.Add(MenuItem("Cleaner", "Dọn dẹp",
                 "Opens Cleaner to preview and remove temporary/junk files.",
                 "Mở Dọn dẹp để xem trước và xóa file tạm/file rác.",
@@ -4183,7 +4187,7 @@ namespace Optimizer {
                 "overviewTab", "appsHostTab", "cleanupFilesHostTab",
                 "pingerTab", "indiciumTab", "deviceDriverTab",
                 "securityHostTab", "restoreUndoTab",
-                "applicationConfigTab", "projectAboutTab", "optionsTab"
+                "applicationConfigTab", "optionsTab", "projectAboutTab"
             };
             List<string> present = new List<string>();
             foreach (TabPage page in tabCollection.TabPages) present.Add(page.Name);
@@ -4269,7 +4273,7 @@ namespace Optimizer {
                 "overviewTab", "appsHostTab", "cleanupFilesHostTab",
                 "pingerTab", "indiciumTab", "deviceDriverTab",
                 "securityHostTab", "restoreUndoTab",
-                "applicationConfigTab", "projectAboutTab", "optionsTab"
+                "applicationConfigTab", "optionsTab", "projectAboutTab"
             };
             List<TabPage> current = new List<TabPage>();
             foreach (TabPage page in tabCollection.TabPages) current.Add(page);
@@ -4280,14 +4284,14 @@ namespace Optimizer {
                 if (match != null && !sorted.Contains(match)) sorted.Add(match);
             }
             // Unknown/orphan pages (grouping fallback) go before
-            // About + Options, never below Options.
+            // Options, never below Options or main About (last).
             List<TabPage> unknown = new List<TabPage>();
             foreach (TabPage page in current)
                 if (!sorted.Contains(page)) unknown.Add(page);
             if (unknown.Count > 0)
             {
                 int tail = sorted.FindIndex(page =>
-                    page.Name == "projectAboutTab" || page.Name == "optionsTab");
+                    page.Name == "optionsTab");
                 if (tail < 0) sorted.AddRange(unknown);
                 else sorted.InsertRange(tail, unknown);
             }
@@ -4643,6 +4647,10 @@ namespace Optimizer {
                     NavL3("Reports", "Báo cáo", "报告"),
                     "cloud readiness dam may",
                     () => SelectWorkspacePage(cloudTab));
+            add("IT Quick Tools & Support Bundle", "Tiện ích Nhanh IT & Gói Hỗ trợ", "IT 快速工具与支持包",
+                NavL3("Reports", "Báo cáo", "报告"),
+                "quick tools support bundle golden profile baseline drift workbench goi ho tro tien ich nhanh",
+                () => OpenHelpdeskQuickTools());
             if (optionsTab != null)
                 add("Export / Import Settings", "Xuất / nhập cài đặt", "导出 / 导入设置",
                     NavL3("Options", "Tùy chọn", "选项"),
@@ -4650,9 +4658,17 @@ namespace Optimizer {
                     () => SelectWorkspacePage(optionsTab));
         }
 
+        void OpenHelpdeskQuickTools()
+        {
+            using (HelpdeskQuickToolsForm dlg = new HelpdeskQuickToolsForm())
+            {
+                dlg.ShowDialog(this);
+            }
+        }
+
         // Main About page: in-app README (all feature groups,
-        // admin intro, support links), sidebar item just before
-        // Options so Options stays last. Static text only;
+        // admin intro, support links), sidebar item LAST, below
+        // Options (approved sample). Static text only;
         // building it cannot block startup.
         void InitProjectAboutTab()
         {

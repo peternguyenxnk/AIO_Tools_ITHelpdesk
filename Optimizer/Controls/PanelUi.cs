@@ -618,6 +618,12 @@ namespace Optimizer {
             if (label != null)
             {
                 string tag = label.Tag as string;
+                if (tag != null && (tag.StartsWith("status:", StringComparison.Ordinal) ||
+                    tag.StartsWith("risk:", StringComparison.Ordinal) ||
+                    tag == "badge" || tag == "chip"))
+                {
+                    return;
+                }
                 ModuleKind module;
                 label.ForeColor = tag == "secondary" ? palette.TextSecondary
                     : tag == "accent" ? palette.AccentText

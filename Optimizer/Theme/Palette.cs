@@ -78,6 +78,10 @@ namespace Optimizer {
         {
             if (accent.IsEmpty || accent.A == 0) accent = DefaultAccent;
             accent = Color.FromArgb(255, accent);
+            // Project-wide color harmony rule: replace legacy red/crimson accent
+            // with unified Royal Blue (#2563EB) so red is reserved strictly for true FAIL/Danger states.
+            if (accent.R > 165 && accent.R > accent.B + 35 && accent.R > accent.G + 35)
+                accent = DefaultAccent;
 
             Palette p = new Palette { Mode = mode, Accent = accent };
             p.OnAccent = ColorMath.Contrast(accent, Color.Black) >= ColorMath.Contrast(accent, Color.White) ? Color.Black : Color.White;

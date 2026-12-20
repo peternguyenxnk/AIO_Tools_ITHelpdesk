@@ -1880,7 +1880,7 @@ namespace Optimizer.CoreTests {
             string[] groups = { "overviewTab", "appsHostTab",
                 "cleanupFilesHostTab", "pingerTab", "indiciumTab",
                 "deviceDriverTab", "securityHostTab", "restoreUndoTab",
-                "applicationConfigTab", "projectAboutTab", "optionsTab" };
+                "applicationConfigTab", "optionsTab", "projectAboutTab" };
             int orderAt = main.IndexOf("Approved 10 groups, sample order",
                 StringComparison.Ordinal);
             True(orderAt >= 0, "10-group order present");
@@ -1923,6 +1923,19 @@ namespace Optimizer.CoreTests {
                     "main About contains " + marker);
             Contains(main, "InitProjectAboutTab",
                 "main About tab created before navigation");
+            // Approved sample: main About LAST below Options, ISO
+            // vertical About, balanced Portable grid, main features.
+            Contains(projectAbout, "IsoSections", "ISO vertical About");
+            Contains(projectAbout, "\"Contents\"", "About contents TOC");
+            Contains(projectAbout, "below Options", "About below Options");
+            string portable = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PortableAppsPanel.cs"));
+            Contains(portable, "Draw.SI(1240) ? 3", "Portable 3 columns");
+            Contains(portable, "MatchesChip", "Portable filter chips");
+            Contains(main, "OpenHelpdeskQuickTools",
+                "main Quick Tools wired");
+            Contains(main, "IT Quick Tools & Support Bundle",
+                "main Quick Tools entry");
 
             // Grouping runs after SuppC, before navigation + About.
             int supp = main.IndexOf("SafeInit(\"InitSuppC\"",

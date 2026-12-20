@@ -78,6 +78,8 @@ namespace Optimizer {
             list.Add(BsodEvidence());
             list.Add(SuspectedMalware());
             list.Add(NewEmployeeSetup());
+            list.Add(VpnRemoteAccess());
+            list.Add(HighCpuMemory());
             list.Add(DriverError());
             return list;
         }
@@ -550,6 +552,70 @@ namespace Optimizer {
                 "Sign-out leaves the prepared profile intact for handover."));
             p.Steps.Add(EvidenceStep("Export the HTML report as handover proof (asset, health, security sections) and attach the signed checklist to the ticket.",
                 "Xuất báo cáo HTML làm bằng chứng bàn giao và đính kèm danh sách đã ký vào ticket."));
+            return p;
+        }
+
+        static Playbook VpnRemoteAccess()
+        {
+            Playbook p = new Playbook
+            {
+                Id = "vpn-remote-access",
+                TitleEn = "VPN / Remote Desktop Failure",
+                TitleVn = "Lỗi VPN / Remote Desktop (RDP)",
+                SymptomEn = "VPN fails to connect, drops frequently, or Remote Desktop cannot reach internal hosts.",
+                SymptomVn = "VPN không kết nối được, hay rớt mạng, hoặc Remote Desktop không truy cập được máy chủ nội bộ."
+            };
+            p.Steps.Add(Step("Verify base internet & DNS first (read-only)", "Kiểm tra mạng nền & DNS trước (chỉ đọc)",
+                "Open Network tab: confirm active adapter has valid IP, gateway, and can reach public DNS before troubleshooting the VPN tunnel.",
+                "Mở tab Mạng: xác nhận adapter đang có IP/Gateway hợp lệ và kết nối được internet nền trước khi xử lý VPN.",
+                "network", "Open Network", string.Empty));
+            p.Steps.Add(Step("Check time sync & system clock (read-only)", "Kiểm tra đồng bộ giờ hệ thống (chỉ đọc)",
+                "Clock skew (>5 minutes) breaks Kerberos/TLS/MFA tokens for VPN and RDP. Open Tools > IT Quick Tools > Domain / Time Check.",
+                "Lệch giờ (>5 phút) làm lỗi xác thực Kerberos/TLS/MFA của VPN và RDP. Mở Công cụ > Tiện ích Nhanh IT > Kiểm tra Domain & Giờ.",
+                string.Empty, string.Empty, string.Empty));
+            p.Steps.Add(Step("Flush DNS cache & test target port (confirm)", "Làm mới DNS & kiểm tra cổng đích (xác nhận)",
+                "Run Flush & Register DNS, then use Network > Port Checker to test TCP 443 (SSL VPN) or 3389 (RDP) to the gateway/target.",
+                "Chạy Flush & Register DNS, sau đó dùng Mạng > Kiểm tra cổng (TCP 443 cho SSL VPN hoặc 3389 cho RDP).",
+                "network", "Open Network",
+                "DNS cache rebuilds automatically on the next lookup."));
+            p.Steps.Add(Step("Verify VPN adapter & Hosts overrides (read-only)", "Kiểm tra VPN adapter & tệp Hosts (chỉ đọc)",
+                "Check Devices & Drivers for WAN Miniport / TAP-Windows errors, and Network > Hosts for stale internal IP entries.",
+                "Kiểm tra Thiết bị & Driver xem WAN Miniport / TAP-Windows có lỗi không, và kiểm tra tệp Hosts xem có bản ghi IP cũ không.",
+                "drivers", "Open Devices & Drivers", string.Empty));
+            p.Steps.Add(EvidenceStep("Export Support Ticket Bundle (.zip) via Tools > IT Quick Tools (includes ipconfig /all and 48h Event Logs) and attach to the ticket.",
+                "Xuất Gói Hỗ trợ (.zip) qua Công cụ > Tiện ích Nhanh IT (gồm ipconfig /all và Event Log 48h) rồi đính kèm ticket."));
+            return p;
+        }
+
+        static Playbook HighCpuMemory()
+        {
+            Playbook p = new Playbook
+            {
+                Id = "high-cpu-memory",
+                TitleEn = "High CPU / RAM Usage (100%)",
+                TitleVn = "CPU / RAM tăng cao bất thường (100%)",
+                SymptomEn = "Fan spinning loudly, UI lagging, CPU or RAM pinned near 90-100%.",
+                SymptomVn = "Quạt quay lớn, máy giật lag, CPU hoặc RAM luôn ở mức 90-100%."
+            };
+            p.Steps.Add(Step("Capture live baseline first (read-only)", "Ghi nhận thông số trực tiếp trước (chỉ đọc)",
+                "Open Overview: observe the 60-second CPU/RAM dual chart and check if the spike is sustained or transient.",
+                "Mở Tổng quan: quan sát biểu đồ kép CPU/RAM 60 giây để biết tải tăng liên tục hay chỉ thoáng qua.",
+                "overview", "Open Overview", string.Empty));
+            p.Steps.Add(Step("Inspect disk & folder I/O hotspots (read-only)", "Kiểm tra tiến trình chiếm I/O ổ đĩa (chỉ đọc)",
+                "Open Folder & Disk Activity to see if Windows Update, Defender scan, indexer, or a runaway app is saturating disk/CPU.",
+                "Mở Hoạt động Ổ đĩa để xem Windows Update, quét Defender, Search Indexer hay ứng dụng nào đang chiếm tải.",
+                "hardware", "Open Hardware & Disk", string.Empty));
+            p.Steps.Add(Step("Rule out suspicious processes (read-only)", "Loại trừ tiến trình đáng ngờ (chỉ đọc)",
+                "If an unknown binary is pegging CPU, run a targeted YARA scan on its folder before killing or deleting anything.",
+                "Nếu tiến trình lạ chiếm CPU, chạy quét YARA trực tiếp vào thư mục chứa file trước khi tắt hoặc xóa.",
+                "yara", "Open YARA Scanner", string.Empty));
+            p.Steps.Add(Step("Trim unnecessary startup apps (confirm)", "Tắt ứng dụng khởi động thừa (xác nhận)",
+                "Open Apps & Software > UWP & Startup to disable non-essential auto-start apps that consume background RAM.",
+                "Mở Ứng dụng & Bản quyền > UWP & Startup để tắt các app tự khởi động không cần thiết đang ăn RAM nền.",
+                "apps", "Open Apps & Software",
+                "Disabled startup entries can be re-enabled in one click from the same list."));
+            p.Steps.Add(EvidenceStep("Export Health Report or Support Bundle (.zip) after recovery to document before/after resource usage.",
+                "Xuất Báo cáo sức khỏe hoặc Gói Hỗ trợ (.zip) sau khi xử lý để lưu bằng chứng trước/sau."));
             return p;
         }
 

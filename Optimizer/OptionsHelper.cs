@@ -12,8 +12,8 @@ using System.Xml.Linq;
 
 namespace Optimizer {
     internal static class OptionsHelper {
-        internal static Color ForegroundColor = Color.FromArgb(153, 102, 204);
-        internal static Color ForegroundAccentColor = Color.FromArgb(134, 89, 179);
+        internal static Color ForegroundColor = Color.FromArgb(37, 99, 235);
+        internal static Color ForegroundAccentColor = Color.FromArgb(29, 78, 216);
         internal static Color BackgroundColor = Color.FromArgb(10, 10, 10);
         internal static Color BackAccentColor = Color.FromArgb(40, 40, 40);
         internal static Color TextColor;
@@ -214,7 +214,7 @@ namespace Optimizer {
                 if (File.Exists(SettingsFile) && File.ReadAllText(SettingsFile).Contains("\"Color\":"))
                 {
                     Options tmpJson = JsonConvert.DeserializeObject<Options>(File.ReadAllText(SettingsFile));
-                    tmpJson.Theme = Color.FromArgb(153, 102, 204);
+                    tmpJson.Theme = Palette.DefaultAccent;
                     CurrentOptions = tmpJson;
                 }
                 else
@@ -342,18 +342,20 @@ namespace Optimizer {
             // settings written before this change carry ThemeMode=Dark
             // as the old enum default. Switch to Light once, stamp the
             // marker, and never override the user's later choice.
-            if (CurrentOptions.ThemeDefaultVersion < 1)
+            if (CurrentOptions.ThemeDefaultVersion < 2)
             {
-                CurrentOptions.ThemeMode = ThemeMode.Light;
-                CurrentOptions.ThemeDefaultVersion = 1;
+                if (CurrentOptions.ThemeDefaultVersion < 1)
+                    CurrentOptions.ThemeMode = ThemeMode.Light;
+                CurrentOptions.Theme = Palette.DefaultAccent;
+                CurrentOptions.ThemeDefaultVersion = 2;
                 try { SaveSettings(); } catch { }
-                AppLog.Info("theme", "light-default migration applied (dark still available in Options)");
+                AppLog.Info("theme", "unified Royal Blue accent migration applied");
             }
 
             // prevent options from corruption
             if (CurrentOptions.Theme == Color.Empty || CurrentOptions.Theme == Color.FromArgb(0, 0, 0, 0))
             {
-                CurrentOptions.Theme = Color.FromArgb(153, 102, 204);
+                CurrentOptions.Theme = Palette.DefaultAccent;
             }
             // generate random telemetry ID if not present
             //if (string.IsNullOrEmpty(CurrentOptions.TelemetryClientID))

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 
 namespace Optimizer {
-    /// <summary>Main About page (sidebar, before Options): the in-app
+    /// <summary>Main About page (sidebar, LAST below Options): the in-app
     /// equivalent of the GitHub README - what the project is, who it
     /// is for, every feature group, safety rules, requirements and
     /// support links. Only information already public in the README
@@ -100,11 +100,65 @@ namespace Optimizer {
             return new AboutSection(tEn, tVi, tZh, bEn, bVi, bZh);
         }
 
+
+        // ISO-style vertical presentation (approved sample): table of
+        // contents first, numbered chapters, one feature per line
+        // (semicolon bundles become separate bullet lines), and a
+        // structured Purpose/Input/Result/Risk/Standard footer per
+        // chapter. Content itself is unchanged.
+        static AboutSection[] IsoSections(AboutSection[] sections)
+        {
+            string[] riskEn = { "Read-only", "Low - confirmed changes", "Medium - destructive tools confirm first", "Low - network changes confirm first", "Low - diagnostics read-only", "Medium - driver/printer changes confirm first", "Medium - hardening changes confirm first", "Medium - restore confirms first", "Low - sending is manual only", "Low", "Low", "Low" };
+            string[] stdEn = { "GPL-3.0", "ISO/IEC 27001 mapping aid", "NIST SP 800-88, ISO 32000", "RFC 1034/1035, RFC 792, RFC 826", "NVMe/ATA SMART, FIPS 180-4", "Microsoft driver signing", "CIS Benchmarks, NIST SP 800-53", "Windows restore points", "ISO/IEC 27001 Annex A", "EN/VI/zh-Hans UI", "ISO/IEC 27001 Annex A", ".NET Framework 4.8" };
+            System.Collections.Generic.List<AboutSection> outList =
+                new System.Collections.Generic.List<AboutSection>();
+            System.Text.StringBuilder tocEn = new System.Text.StringBuilder();
+            System.Text.StringBuilder tocVi = new System.Text.StringBuilder();
+            System.Text.StringBuilder tocZh = new System.Text.StringBuilder();
+            for (int i = 0; i < sections.Length; i++)
+            {
+                tocEn.AppendLine((i + 1) + ". " + sections[i].TitleEn);
+                tocVi.AppendLine((i + 1) + ". " + sections[i].TitleVi);
+                tocZh.AppendLine((i + 1) + ". " + sections[i].TitleZh);
+            }
+            outList.Add(new AboutSection(
+                "Contents", "Mục lục", "目录",
+                tocEn.ToString(), tocVi.ToString(), tocZh.ToString()));
+            for (int i = 0; i < sections.Length; i++)
+            {
+                AboutSection sec = sections[i];
+                string risk = i < riskEn.Length ? riskEn[i] : "Low";
+                string std = i < stdEn.Length ? stdEn[i] : "-";
+                outList.Add(new AboutSection(
+                    (i + 1) + " · " + StripNumber(sec.TitleEn),
+                    (i + 1) + " · " + StripNumber(sec.TitleVi),
+                    (i + 1) + " · " + StripNumber(sec.TitleZh),
+                    Vertical(sec.BodyEn) + "\n\nPurpose: see feature lines above.\nInput: real Windows state / your selection.\nResult: shown, logged or exported in the owning group.\nRisk: " + risk + ".\nStandard: " + std + ".",
+                    Vertical(sec.BodyVi) + "\n\nMục đích: xem các dòng tính năng ở trên.\nĐầu vào: trạng thái thật của Windows / lựa chọn của bạn.\nKết quả: hiển thị, ghi nhật ký hoặc xuất trong nhóm sở hữu.\nRủi ro: " + risk + ".\nChuẩn: " + std + ".",
+                    Vertical(sec.BodyZh) + "\n\n目的：见上方功能行。\n输入：Windows 真实状态 / 您的选择。\n结果：在所属组中显示、记录或导出。\n风险：" + risk + "。\n标准：" + std + "。"));
+            }
+            return outList.ToArray();
+        }
+
+        static string StripNumber(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return title;
+            int dot = title.IndexOf(" · ");
+            if (dot > 0 && dot <= 3) return title.Substring(dot + 3);
+            return title;
+        }
+
+        static string Vertical(string body)
+        {
+            if (string.IsNullOrEmpty(body)) return body;
+            return "• " + body.Replace("; ", ";\n• ");
+        }
+
         internal static AboutSection[] Sections()
         {
             string version = "";
             try { version = Program.GetCurrentVersionTostring(); } catch { }
-            return new[]
+            AboutSection[] sections = new[]
             {
                 S("About the project and its admin",
                   "Về dự án và người quản trị",
@@ -350,7 +404,7 @@ namespace Optimizer {
                   "Options: language (English, Vietnamese, Simplified Chinese full UI; " +
                   "other languages use documented English fallback), light/dark theme and " +
                   "accent, settings export/import (never secrets), keyboard-shortcuts " +
-                  "help (Ctrl+/), logs folder. This About page sits just before Options. " +
+                  "help (Ctrl+/), logs folder. This About page sits last in the sidebar, below Options. " +
                   "Every group also has its own About tab first (leftmost, never " +
                   "auto-opened) explaining each sub-tab plus the underlying theory and " +
                   "standards. Ctrl+K opens the command palette with deep links to " +
@@ -358,14 +412,13 @@ namespace Optimizer {
                   "Tùy chọn: ngôn ngữ (tiếng Anh, tiếng Việt, tiếng Trung giản thể đầy đủ; " +
                   "ngôn ngữ khác dùng tiếng Anh dự phòng có ghi rõ), giao diện sáng/tối và " +
                   "màu nhấn, xuất/nhập cài đặt (không bao giờ chứa bí mật), trợ giúp phím " +
-                  "tắt (Ctrl+/), thư mục nhật ký. Trang Giới thiệu này nằm ngay trước Tùy " +
+                  "tắt (Ctrl+/), thư mục nhật ký. Trang Giới thiệu này nằm cuối cùng trong menu, dưới Tùy " +
                   "chọn. Mỗi nhóm cũng có tab Giới thiệu riêng ở đầu tiên (trái nhất, không " +
                   "tự mở) giải thích từng tab con cùng lý thuyết và chuẩn nền tảng. Ctrl+K " +
                   "mở bảng lệnh với liên kết sâu tới tính năng, lệnh và lỗi, tìm không dấu " +
                   "tiếng Việt.",
                   "选项：语言（英文、越南文、简体中文完整界面；其他语言使用有记录的英文回退）、深浅主题与" +
-                  "强调色、设置导出/导入（绝不含机密）、键盘快捷键帮助（Ctrl+/）、日志文件夹。本关于页位于" +
-                  "选项之前。每个组也有自己的关于标签页，位于最左且从不自动打开，讲解每个子标签及背后的理论" +
+                  "强调色、设置导出/导入（绝不含机密）、键盘快捷键帮助（Ctrl+/）、日志文件夹。本关于页位于侧边栏最后，选项之下。每个组也有自己的关于标签页，位于最左且从不自动打开，讲解每个子标签及背后的理论" +
                   "与标准。Ctrl+K 打开命令面板，深链到功能、命令与错误，支持越南文无音调搜索。"),
                 S("Safety by design",
                   "An toàn theo thiết kế",
@@ -437,6 +490,7 @@ namespace Optimizer {
                   "离线 URL/文件检查报告信号，不保证安全；虚拟机很少暴露磁盘/传感器健康，因此那里的 N/A " +
                   "是正确的，不是错误。许可：GPL-3.0。")
             };
+            return IsoSections(sections);
         }
     }
 }

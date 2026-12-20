@@ -150,6 +150,10 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\GroupedPanelUi.cs" />
+    <Compile Include="Forms\HelpdeskQuickToolsForm.cs" />
+    <Compile Include="GoldenProfileHelper.cs" />
+    <Compile Include="HelpdeskRepairHelper.cs" />
+    <Compile Include="SupportBundleHelper.cs" />
     <Compile Include="Controls\PanelUi.cs">
       <SubType>Component</SubType>
     </Compile>

@@ -5,7 +5,11 @@
 - Navigation now uses the approved 10-group sidebar: Overview (rich
   health dashboard), Apps, Utilities & Files, Network, Hardware &
   Diagnostics, Devices & Driver, Security, History & Recovery, Reports,
-  About and Options last. The sidebar now mirrors the approved tab
+  Options, and main About last (below Options). Portable Apps uses the
+  approved balanced card grid (filter chips, search, 3/2/1 equal cards,
+  official links only); Overview opens straight into the dashboard with
+  one compact header; main About is an ISO-style vertical document
+  (contents, numbered chapters, one feature per line). The sidebar now mirrors the approved tab
   order exactly (orphan pages can no longer appear below Options),
   and the new main About page is an in-app README: every feature
   group, admin intro, safety rules, requirements and support links
@@ -16,6 +20,12 @@
   YARA / Playbooks into Security); no feature was removed. About is
   first in every group and never auto-opened, Option A tabs wrap with
   full labels, and Ctrl+K deep links land on the grouped sub-tabs.
+- **IT Quick Tools & Support Bundle** (Tools menu / Ctrl+K, from main):
+  1-click support bundle (.zip), Golden Profile export/dry-run/safe
+  apply, Baseline Drift Check, IT Workbench, print spooler reset, DNS
+  flush, domain/GPO check and Teams cache cleanup. Royal Blue accent
+  harmony (red reserved for real danger) and rounded License cards
+  also come from main; PDF stays basic-only per owner decision.
 - **Browser Quick Inspection** (Security / Browser, lazy sub-tab):
   history domains, downloads, extension count, startup/search hijack
   checks, cookie metadata counts by host (third-party-like estimate,
