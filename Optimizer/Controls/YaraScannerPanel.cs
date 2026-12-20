@@ -1064,14 +1064,14 @@ namespace Optimizer {
         TabPage BuildPackScheduleTab()
         {
             TabPage page = new TabPage(I18n.T("5 · Rule Pack & Weekly Scan"));
-            TableLayoutPanel root = PanelUi.Rows(74, 30, 42, 118, 42, 42, 42, 0, 42, 28);
+            TableLayoutPanel root = PanelUi.Rows(74, 62, 42, 118, 42, 42, 42, 0, 42, 28);
             root.Controls.Add(PanelUi.Header(
                 I18n.T("SECURITY / THREAT TRIAGE"),
                 I18n.T("Rule Pack Catalog, Import & Weekly Scheduled Scan"),
-                "Download a curated pack (SHA-256 verified, compile-checked, previous version backed up), " +
+                "YARA Forge Core is bundled for offline scanning. Download a newer curated pack (SHA-256 verified, compile-checked, previous version backed up), " +
                 "import a local pack, enable/disable packs, and schedule a weekly Downloads + Startup scan."), 0, 0);
 
-            _packStatus = PanelUi.Label(YaraRulePackHelper.CurrentPackDescription(),
+            _packStatus = PanelUi.Label(PackStatusText(),
                 9.5f, Typography.Weight.Regular, false);
             root.Controls.Add(_packStatus, 0, 1);
 
@@ -2062,10 +2062,19 @@ namespace Optimizer {
 
         // ------------------------------------------------------------------ rule pack & schedule actions (items 12-13)
 
+        static string PackStatusText()
+        {
+            string text = YaraRulePackHelper.CurrentPackDescription();
+            if (YaraRulePackHelper.HasBundledPack())
+                text += " " + L("Bundled YARA Forge Core is ready - no download needed to scan offline.",
+                                "YARA Forge Core đóng gói sẵn đã sẵn sàng - không cần tải để quét offline.");
+            return text + "\n" + YaraRulePackHelper.FalsePositiveNote();
+        }
+
         void RefreshPackStatus()
         {
             if (_packStatus != null)
-                _packStatus.Text = YaraRulePackHelper.CurrentPackDescription();
+                _packStatus.Text = PackStatusText();
             if (_lvPacks == null) return;
             List<InstalledRulePack> packs = YaraRulePackHelper.ListInstalledPacks();
             _lvPacks.BeginUpdate();

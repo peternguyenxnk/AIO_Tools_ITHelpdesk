@@ -297,11 +297,22 @@ namespace Optimizer {
                 return c.Font.SizeInPoints >= 12f ? TextRole.Title : TextRole.Accent;
             }
 
+            // Explicit semantic tags win: PanelUi descriptions are
+            // tagged "secondary" but slate TextSecondary is not
+            // greyish enough for the heuristic below, so it was
+            // misclassified Accent and painted the user's red
+            // accent as body text on nearly every workspace.
+            string tag = c.Tag as string;
+            if (tag == "secondary") return TextRole.Secondary;
+            if (tag == "primary") return TextRole.Primary;
+            if (tag == "accent") return TextRole.Accent;
+            if (tag == "danger") return TextRole.Danger;
+
             Color fc = c.ForeColor;
 
             if (fc.R > 170 && fc.G < 110 && fc.B < 110) return TextRole.Danger;
 
-            bool greyish = Math.Abs(fc.R - fc.G) < 12 && Math.Abs(fc.G - fc.B) < 12;
+            bool greyish = Math.Abs(fc.R - fc.G) < 28 && Math.Abs(fc.G - fc.B) < 28;
             if (greyish && fc.R < 235 && fc.R > 60) return TextRole.Secondary;
 
             if (!greyish && fc != Color.Black) return TextRole.Accent;

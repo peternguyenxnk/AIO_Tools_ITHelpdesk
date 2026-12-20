@@ -21,6 +21,45 @@ namespace Optimizer {
     }
 
     internal sealed class CommandPaletteForm : Form {
+        // Deep links into pages that now live inside a combined host
+        // tab (Cleanup & Files / Apps). MainForm registers host+inner
+        // navigation here; Choose() prefers it over a stale entry
+        // action that still points at the inner page directly.
+        static readonly List<KeyValuePair<string, Action>> DeepLinks =
+            new List<KeyValuePair<string, Action>>();
+
+        internal static void RegisterDeepLink(string key, Action go)
+        {
+            if (string.IsNullOrEmpty(key) || go == null) return;
+            string normalized = Normalize(key);
+            if (normalized.Length == 0) return;
+            for (int i = DeepLinks.Count - 1; i >= 0; i--)
+                if (DeepLinks[i].Key == normalized) DeepLinks.RemoveAt(i);
+            DeepLinks.Add(new KeyValuePair<string, Action>(normalized, go));
+        }
+
+        static Action DeepLinkFor(CommandPaletteEntry entry)
+        {
+            string title = Normalize(entry.Title);
+            string hay = Normalize(entry.Title + " " + entry.Keywords);
+            Action best = null;
+            int bestLength = 0;
+            foreach (KeyValuePair<string, Action> link in DeepLinks)
+            {
+                bool exact = link.Key == title;
+                // Short keys ("apps") only match an exact title, so a
+                // host entry is never hijacked by an inner page.
+                bool contained = link.Key.Length >= 8 &&
+                    hay.IndexOf(link.Key, StringComparison.Ordinal) >= 0;
+                if ((exact || contained) && link.Key.Length > bestLength)
+                {
+                    best = link.Value;
+                    bestLength = link.Key.Length;
+                }
+            }
+            return best;
+        }
+
         readonly List<CommandPaletteEntry> _all;
         readonly List<CommandPaletteEntry> _shown = new List<CommandPaletteEntry>();
         readonly TextBox _search;
@@ -103,9 +142,11 @@ namespace Optimizer {
         {
             int i = _list.SelectedIndex;
             if (i < 0 || i >= _shown.Count) return;
-            Action go = _shown[i].Go;
+            Action go = DeepLinkFor(_shown[i]) ?? _shown[i].Go;
             Close();
-            if (go != null) go();
+            // A stale entry (page moved into a combined host) must
+            // never crash the palette.
+            try { if (go != null) go(); } catch { }
         }
 
         void Refill()

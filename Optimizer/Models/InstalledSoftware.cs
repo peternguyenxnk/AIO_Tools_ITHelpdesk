@@ -30,6 +30,12 @@ namespace Optimizer {
         /// <summary>Desktop only: registry key the entry came from.</summary>
         public string RegistryKeyPath { get; set; }
         public bool NoRemove { get; set; }
+        /// <summary>32-bit / 64-bit registry view for desktop rows.</summary>
+        public string Architecture { get; set; }
+        /// <summary>Machine (HKLM) or User (HKCU/UWP) install scope.</summary>
+        public string Scope { get; set; }
+        public string InstallLocation { get; set; }
+        public string Website { get; set; }
         /// <summary>UWP only: the packaged app behind this row.</summary>
         public UwpApp Uwp { get; set; }
 

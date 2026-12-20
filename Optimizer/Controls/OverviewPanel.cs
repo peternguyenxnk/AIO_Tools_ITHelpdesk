@@ -203,6 +203,11 @@ namespace Optimizer {
             Hover(_scoreCard,
                 "Health score: starts at 100 and subtracts only for probed problems (shutdowns, nearly-full system drive, disk SMART/health, battery wear, driver errors, RAM pressure, high temperature, disabled TPM). Anything the hardware does not expose is listed as not counted, never guessed.",
                 "Điểm sức khỏe: bắt đầu từ 100 và chỉ trừ khi có bằng chứng đo được (tắt máy bất ngờ, ổ hệ thống gần đầy, SMART/sức khỏe ổ đĩa, chai pin, lỗi driver, RAM quá tải, nhiệt độ cao, TPM bị tắt). Phần cứng không cung cấp thông tin sẽ ghi là không tính, không đoán.");
+            _scoreCard.Cursor = Cursors.Hand;
+            _scoreCard.Click += (sender, e) => MessageBox.Show(
+                L("Score starts at 100 and subtracts only for measured problems. Unavailable readings are not counted, never guessed.",
+                  "Điểm bắt đầu từ 100 và chỉ trừ khi có vấn đề đo được. Thông tin không đọc được sẽ không tính, không đoán."),
+                L("Health score", "Điểm sức khỏe"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             _healthGrid = Grid();
             _healthCards = new OverviewCard[6];
             for (int i = 0; i < _healthCards.Length; i++)
@@ -366,6 +371,11 @@ namespace Optimizer {
                 "Pause freezes the live bars and charts. Resume re-baselines so rates never span the paused period.",
                 "Tạm dừng sẽ đóng băng thanh và biểu đồ trực tiếp. Tiếp tục sẽ lấy mốc mới để tốc độ không tính qua thời gian tạm dừng.");
             actions.Controls.Add(_adminBadge);
+            // Overview supplements (approved): shortcuts only,
+            // existing layout/cards unchanged.
+            actions.Controls.Add(PanelUi.Button(L("Troubleshoot", "Xử lý sự cố"), 130, ButtonKind.Subtle, () => Navigate("diagnostics")));
+            actions.Controls.Add(PanelUi.Button(L("Restore Point", "Điểm khôi phục"), 140, ButtonKind.Subtle, () => Navigate("restore")));
+            actions.Controls.Add(PanelUi.Button(L("Security", "Bảo mật"), 110, ButtonKind.Subtle, () => Navigate("security")));
             actions.Controls.Add(_cleanupBtn);
             actions.Controls.Add(_refreshBtn);
             actions.Controls.Add(_pauseBtn);
@@ -856,8 +866,7 @@ namespace Optimizer {
                     {
                         AppLog.Error("OverviewPanel.RenderWidgets", ex);
                     }
-                    if (manual)
-                        _statusLabel.Text = L("Refreshed ", "Đã làm mới ") +
+                    _statusLabel.Text = L("Data updated ", "Dữ liệu cập nhật ") +
                             snap.CollectedLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
                 });
             });

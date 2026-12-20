@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO;
 using System.Management;
+using System.Media;
 using System.Text;
 using System.Threading;
 
@@ -334,25 +336,175 @@ namespace Optimizer {
                 watch);
         }
 
+        // ------------------------------------------------------------------ speaker test
+
+        /// <summary>Which output channel(s) the speaker test drives.</summary>
+        internal enum SpeakerChannel { Left, Right, Both }
+
+        // 44.1 kHz 16-bit stereo PCM generated in memory (no assets, no
+        // dependency). Peak amplitude 0.25 of full scale = about -12 dBFS,
+        // so the tone stays well below clipping even with Windows/app
+        // volume at maximum; it is still clearly audible at normal volume.
+        // Each pulse has a 15 ms raised-cosine fade in/out so there is no
+        // click at the edges. Channel identification is redundant on
+        // purpose: Left = 440 Hz, two pulses; Right = 1 kHz, three
+        // pulses; Both = 440 Hz then 1 kHz in both channels at once.
+        // Frames are interleaved L,R,L,R...; the silent channel of a
+        // Left/Right test is exactly zero. On a mono device or with mono
+        // audio enabled in Windows, every channel is down-mixed to the
+        // same speaker, so left/right cannot be separated there - the
+        // panel status says so instead of claiming a channel result.
+        const int SpeakerSampleRate = 44100;
+        const double SpeakerPeakAmplitude = 0.25;
+        const int SpeakerFadeMs = 15;
+
+        static readonly object SpeakerLock = new object();
+        static SoundPlayer _speakerPlayer;
+
+        // Segment tables: { frequency Hz (0 = silence), duration ms }.
+        static int[,] SpeakerSegments(SpeakerChannel channel)
+        {
+            if (channel == SpeakerChannel.Left)
+                return new int[,] { { 440, 300 }, { 0, 180 }, { 440, 300 } };
+            if (channel == SpeakerChannel.Right)
+                return new int[,] { { 1000, 220 }, { 0, 140 }, { 1000, 220 },
+                                    { 0, 140 }, { 1000, 220 } };
+            return new int[,] { { 440, 350 }, { 0, 180 }, { 1000, 350 } };
+        }
+
+        internal static int SpeakerTestDurationMs(SpeakerChannel channel)
+        {
+            int[,] segments = SpeakerSegments(channel);
+            int total = 0;
+            for (int i = 0; i < segments.GetLength(0); i++) total += segments[i, 1];
+            return total;
+        }
+
+        /// <summary>Builds the complete stereo WAV for one channel test.</summary>
+        internal static byte[] BuildSpeakerTestWav(SpeakerChannel channel)
+        {
+            int[,] segments = SpeakerSegments(channel);
+            int totalFrames = SpeakerTestDurationMs(channel) * SpeakerSampleRate / 1000;
+            int dataBytes = totalFrames * 4; // 2 channels x 16 bit
+            byte[] wav = new byte[44 + dataBytes];
+            WriteAscii(wav, 0, "RIFF");
+            WriteInt32(wav, 4, 36 + dataBytes);
+            WriteAscii(wav, 8, "WAVEfmt ");
+            WriteInt32(wav, 16, 16);                    // fmt chunk size
+            WriteInt16(wav, 20, 1);                     // PCM
+            WriteInt16(wav, 22, 2);                     // stereo
+            WriteInt32(wav, 24, SpeakerSampleRate);
+            WriteInt32(wav, 28, SpeakerSampleRate * 4); // byte rate
+            WriteInt16(wav, 32, 4);                     // block align
+            WriteInt16(wav, 34, 16);                    // bits per sample
+            WriteAscii(wav, 36, "data");
+            WriteInt32(wav, 40, dataBytes);
+
+            int fadeFrames = SpeakerFadeMs * SpeakerSampleRate / 1000;
+            int frame = 0;
+            for (int seg = 0; seg < segments.GetLength(0); seg++)
+            {
+                int frequency = segments[seg, 0];
+                int frames = segments[seg, 1] * SpeakerSampleRate / 1000;
+                for (int i = 0; i < frames && frame < totalFrames; i++, frame++)
+                {
+                    short sample = 0;
+                    if (frequency > 0)
+                    {
+                        double envelope = 1.0;
+                        if (i < fadeFrames)
+                            envelope = 0.5 - 0.5 * Math.Cos(Math.PI * i / fadeFrames);
+                        else if (i >= frames - fadeFrames)
+                            envelope = 0.5 - 0.5 * Math.Cos(
+                                Math.PI * (frames - 1 - i) / fadeFrames);
+                        double value = SpeakerPeakAmplitude * envelope *
+                            Math.Sin(2.0 * Math.PI * frequency * i / SpeakerSampleRate);
+                        sample = (short)Math.Round(value * 32767.0);
+                    }
+                    short left = channel == SpeakerChannel.Right ? (short)0 : sample;
+                    short right = channel == SpeakerChannel.Left ? (short)0 : sample;
+                    int offset = 44 + frame * 4;
+                    wav[offset] = (byte)(left & 0xFF);
+                    wav[offset + 1] = (byte)((left >> 8) & 0xFF);
+                    wav[offset + 2] = (byte)(right & 0xFF);
+                    wav[offset + 3] = (byte)((right >> 8) & 0xFF);
+                }
+            }
+            return wav;
+        }
+
+        static void WriteAscii(byte[] buffer, int offset, string text)
+        {
+            for (int i = 0; i < text.Length; i++) buffer[offset + i] = (byte)text[i];
+        }
+
+        static void WriteInt16(byte[] buffer, int offset, int value)
+        {
+            buffer[offset] = (byte)(value & 0xFF);
+            buffer[offset + 1] = (byte)((value >> 8) & 0xFF);
+        }
+
+        static void WriteInt32(byte[] buffer, int offset, int value)
+        {
+            buffer[offset] = (byte)(value & 0xFF);
+            buffer[offset + 1] = (byte)((value >> 8) & 0xFF);
+            buffer[offset + 2] = (byte)((value >> 16) & 0xFF);
+            buffer[offset + 3] = (byte)((value >> 24) & 0xFF);
+        }
+
         /// <summary>
-        /// Plays one short test tone through the default sound device.
-        /// Console.Beep(frequency, duration) is documented for .NET
-        /// Framework; from Windows 7 it depends on the default sound device.
-        /// Blocks for the tone duration, so callers run it off the UI thread.
-        /// Returns null on success, otherwise the error message. Hearing the
-        /// tone is confirmed by the operator in the panel (guided pass/fail).
+        /// Starts one channel test on the default sound device without
+        /// blocking. Returns null on success, otherwise the error message.
+        /// Playback ends by itself after SpeakerTestDurationMs; call
+        /// StopSpeakerTest to cut it short. Hearing the tone on the
+        /// expected side is confirmed by the operator (guided pass/fail).
+        /// </summary>
+        internal static string StartSpeakerTest(SpeakerChannel channel)
+        {
+            lock (SpeakerLock)
+            {
+                try
+                {
+                    StopSpeakerPlayerLocked();
+                    _speakerPlayer = new SoundPlayer(
+                        new MemoryStream(BuildSpeakerTestWav(channel)));
+                    _speakerPlayer.Load();
+                    _speakerPlayer.Play();
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    StopSpeakerPlayerLocked();
+                    return ex.Message;
+                }
+            }
+        }
+
+        internal static void StopSpeakerTest()
+        {
+            lock (SpeakerLock) StopSpeakerPlayerLocked();
+        }
+
+        static void StopSpeakerPlayerLocked()
+        {
+            if (_speakerPlayer == null) return;
+            try { _speakerPlayer.Stop(); } catch { }
+            try { _speakerPlayer.Dispose(); } catch { }
+            _speakerPlayer = null;
+        }
+
+        /// <summary>
+        /// Plays the both-channels test tone and blocks until it ends
+        /// (kept for existing callers; the panel uses StartSpeakerTest so
+        /// it can offer Stop). Returns null on success, otherwise the
+        /// error message.
         /// </summary>
         internal static string PlayTestTone()
         {
-            try
-            {
-                Console.Beep(880, 350);
-                return null;
-            }
-            catch (Exception ex)
-            {
-                return ex.Message;
-            }
+            string error = StartSpeakerTest(SpeakerChannel.Both);
+            if (error != null) return error;
+            Thread.Sleep(SpeakerTestDurationMs(SpeakerChannel.Both));
+            return null;
         }
 
         // ------------------------------------------------------------------ sensor summary (Dashboard strip)

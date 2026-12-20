@@ -259,52 +259,48 @@ namespace Optimizer {
             };
         }
 
-        /// <summary>Category header: small classification chip text + title + one-line purpose.</summary>
+        /// <summary>One compact status/description line only. The
+        /// workspace shell already shows the title, so rendering the
+        /// title again here duplicated it ("Utilities" under
+        /// "Utilities", Portable Apps under Portable Apps) and
+        /// stacked banners. Category/title stay in AccessibleName
+        /// for screen readers and call-site compatibility.</summary>
         internal static Panel Header(string category, string title, string subtitle)
         {
             return Header(category, title, subtitle, ModuleKind.Overview);
         }
 
-        /// <summary>Header whose category chip carries the feature-family accent (Palette.ModuleColor).</summary>
         internal static Panel Header(string category, string title, string subtitle, ModuleKind module)
         {
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 3,
-                Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4))
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, Draw.SI(6)),
+                Padding = new Padding(Draw.SI(14), Draw.SI(9), Draw.SI(14), Draw.SI(9)),
+                BackColor = ThemeManager.Current.Layer2,
+                Tag = "panelui-header",
+                AccessibleName = string.IsNullOrEmpty(category)
+                    ? title : category + " - " + title
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            // Auto-height rows: header height comes from the actual
-            // font/DPI and wrapped text, never fixed 18/30/20 rows
-            // that clipped the subtitle and overlapped content
-            // below at 150-200% DPI or with long VN text.
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            Label chip = Label(category, 9f, Typography.Weight.Semibold, false);
-            chip.Tag = "module:" + module.ToString();
-            chip.Margin = new Padding(0);
-            Label head = Label(title, Typography.TitlePt, Typography.Weight.Display, false);
-            head.Margin = new Padding(0);
+            // Shared compact banner: app-color surface, secondary
+            // description text (never accent/danger body text),
+            // wraps to measured height at any width/DPI/language.
             Label sub = Label(subtitle, Typography.DescPt, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
-
-            root.Controls.Add(chip, 0, 0);
-            root.Controls.Add(head, 0, 1);
-            root.Controls.Add(sub, 0, 2);
-            // Wrap header text to the available width so AutoSize
-            // rows grow instead of text running under/clipping.
-            root.Resize += (s, e) =>
+            sub.BackColor = ThemeManager.Current.Layer2;
+            root.Controls.Add(sub, 0, 0);
+            Action capWidth = () =>
             {
                 int w = Math.Max(Draw.SI(160), root.ClientSize.Width - root.Padding.Horizontal);
-                foreach (Label label in new[] { chip, head, sub })
-                    if (label.MaximumSize.Width != w)
-                        label.MaximumSize = new Size(w, 0);
+                if (sub.MaximumSize.Width != w)
+                    sub.MaximumSize = new Size(w, 0);
             };
+            capWidth();
+            root.Resize += (s, e) => capWidth();
             return root;
         }
 
@@ -320,25 +316,47 @@ namespace Optimizer {
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = Typography.Get(10f, Typography.Weight.Regular)
             };
+            int[] baseWidths = new int[widths.Length];
             for (int i = 0; i < headers.Length; i++)
-                lv.Columns.Add(headers[i], Draw.SI(widths[i]));
-            // Stretch the last column to the full list width: fixed column sums left an
-            // unthemed white strip on wide windows (owner screenshot, YARA process list).
-            lv.Resize += (s, e) => StretchLastColumn(lv);
-            lv.HandleCreated += (s, e) => StretchLastColumn(lv);
+            {
+                baseWidths[i] = Draw.SI(widths[i]);
+                lv.Columns.Add(headers[i], baseWidths[i]);
+            }
+            lv.Tag = baseWidths;
+            // Fit ALL columns inside the visible width proportionally
+            // (Devices screenshot: right columns clipped off-screen).
+            // Below a readable floor the native horizontal scrollbar
+            // takes over instead of squeezing text to nothing.
+            lv.Resize += (s, e) => FitColumns(lv);
+            lv.HandleCreated += (s, e) => FitColumns(lv);
             lv.DrawColumnHeader += DrawHeader;
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += DrawSubItem;
             return lv;
         }
 
-        static void StretchLastColumn(ListView lv)
+        internal static void FitColumns(ListView lv)
         {
-            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
-            if (last > Draw.SI(80)) lv.Columns[lv.Columns.Count - 1].Width = last;
+            int[] baseWidths = lv.Tag as int[];
+            if (baseWidths == null || lv.Columns.Count == 0 ||
+                lv.ClientSize.Width <= 0) return;
+            int total = 0;
+            foreach (int w in baseWidths) total += w;
+            if (total <= 0) return;
+            int avail = lv.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Draw.SI(4);
+            if (avail <= 0) return;
+            // Never shrink below 55% of designed widths: past that,
+            // horizontal scrolling is clearer than unreadable columns.
+            double scale = Math.Max(0.55, (double)avail / total);
+            int assigned = 0;
+            for (int i = 0; i < lv.Columns.Count; i++)
+            {
+                int w = i == lv.Columns.Count - 1 && scale >= 0.55 && avail >= total * 0.55
+                    ? Math.Max(Draw.SI(70), avail - assigned)
+                    : Math.Max(Draw.SI(56), (int)Math.Round(baseWidths[i] * scale));
+                if (lv.Columns[i].Width != w) lv.Columns[i].Width = w;
+                assigned += w;
+            }
         }
 
         static void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
@@ -484,7 +502,15 @@ namespace Optimizer {
             };
         }
 
-        /// <summary>Single-column layout from absolute/percent row heights (percent rows share the rest).</summary>
+        /// <summary>Single-column layout from row heights (percent
+        /// rows share the rest). A requested height up to 92 is a
+        /// MINIMUM, not a fixed height: the row is AutoSize and the
+        /// child gets MinimumSize height = SI(requested), so wrapped
+        /// text, wrapped toolbars, high DPI and long VN strings grow
+        /// the row instead of clipping/overlapping, while the layout
+        /// never shrinks below what the caller asked for. Taller rows
+        /// (log boxes, cards, lists) stay absolute and percent rows
+        /// (height &lt;= 0) are unchanged.</summary>
         internal static TableLayoutPanel Rows(params int[] absoluteHeights)
         {
             TableLayoutPanel root = new TableLayoutPanel
@@ -496,27 +522,61 @@ namespace Optimizer {
                 Padding = new Padding(0)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            foreach (int h in absoluteHeights)
+            int[] minimums = new int[absoluteHeights.Length];
+            for (int i = 0; i < absoluteHeights.Length; i++)
             {
-                // 74 = legacy fixed PanelUi.Header row height used by
-                // every panel root. Header is auto-height now, so
-                // this row must be AutoSize too; a fixed 74 row
-                // clipped wrapped header text over the toolbar.
-                // 28/30 = status-label rows and 38-46 = toolbar rows:
-                // also AutoSize. A fixed-height toolbar row clipped
-                // two-line/wrapped buttons at 150-200% DPI and with
-                // long VN labels (Devices screenshot); with AutoSize
-                // the wrapping FlowLayoutPanel grows to as many rows
-                // as it needs and nothing is covered. Taller rows
-                // (log boxes, description blocks, cards) stay absolute.
-                bool auto = h == 74 || h == 28 || h == 30 ||
-                    (h >= 38 && h <= 46);
-                root.RowStyles.Add(auto
-                    ? new RowStyle(SizeType.AutoSize)
-                    : h > 0
-                        ? new RowStyle(SizeType.Absolute, Draw.SI(h))
-                        : new RowStyle(SizeType.Percent, 100f));
+                int h = absoluteHeights[i];
+                if (h > 0 && h <= 92)
+                {
+                    minimums[i] = Draw.SI(h);
+                    root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                }
+                else if (h > 92)
+                    root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(h)));
+                else
+                    root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             }
+            // The minimum belongs to the child: an AutoSize row is
+            // sized from the child's preferred size, and a Dock=Fill
+            // child (toolbar, label, panel) reports its wrapped
+            // preferred height at the column width - MinimumSize is
+            // the floor under that measurement, so the row is
+            // max(requested, wrapped) and can only grow. A larger
+            // MinimumSize the child already carries (e.g. a gauge
+            // card) is preserved, never lowered.
+            root.ControlAdded += (s, e) =>
+            {
+                Control child = e.Control;
+                if (child == null) return;
+                // The compact Header sizes to its own wrapped text;
+                // forcing the legacy 74 px header-row minimum onto
+                // it would re-add the dead banner space.
+                if ((child.Tag as string) == "panelui-header") return;
+                if (root.GetRowSpan(child) > 1) return;
+                int row = root.GetRow(child);
+                if (row < 0)
+                    // Added without an explicit cell: single-column
+                    // flow puts it after the previous children.
+                    row = root.Controls.Count - 1;
+                if (row < 0 || row >= minimums.Length) return;
+                int min = minimums[row];
+                if (min <= 0) return;
+                if (child.MinimumSize.Height < min)
+                    child.MinimumSize = new Size(child.MinimumSize.Width, min);
+                // Scrollable viewports (log box, list, tab strip)
+                // must not grow with their content: an 84 px log row
+                // is a window onto scrolling text, and letting its
+                // preferred height follow the line count would
+                // squeeze the percent row to nothing. Cap those at
+                // the requested height - exactly the old fixed-row
+                // behavior - while text/toolbar children above grow.
+                bool viewport = child is TextBoxBase || child is ListView ||
+                    child is TreeView || child is ListBox ||
+                    child is DataGridView || child is TabControl;
+                if (viewport && (child.MaximumSize.Height == 0 ||
+                        child.MaximumSize.Height > min))
+                    child.MaximumSize = new Size(child.MaximumSize.Width, min);
+            };
             return root;
         }
 
@@ -549,7 +609,8 @@ namespace Optimizer {
             if (root is TabPage || root is UserControl || root is TableLayoutPanel ||
                 root is FlowLayoutPanel || root is Panel)
             {
-                root.BackColor = palette.WindowBg;
+                root.BackColor = (root.Tag as string) == "panelui-header"
+                    ? palette.Layer2 : palette.WindowBg;
                 root.ForeColor = palette.TextPrimary;
             }
 
@@ -563,7 +624,9 @@ namespace Optimizer {
                     : tag != null && tag.StartsWith("module:", StringComparison.Ordinal) &&
                       Enum.TryParse(tag.Substring(7), out module) ? palette.ModuleColor(module)
                     : palette.TextPrimary;
-                label.BackColor = Color.Transparent;
+                label.BackColor = label.Parent != null &&
+                    (label.Parent.Tag as string) == "panelui-header"
+                    ? palette.Layer2 : Color.Transparent;
             }
 
             CheckBox check = root as CheckBox;

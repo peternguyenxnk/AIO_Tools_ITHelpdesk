@@ -213,7 +213,8 @@ namespace Optimizer {
         void LayoutRegistryTab()
         {
             if (_regLayingOut || _regApplyCard == null) return;
-            Size area = registryFixerTab.ClientSize;
+            Control host = _regApplyCard.Parent ?? registryFixerTab;
+            Size area = host.ClientSize;
             if (area.Width <= 0 || area.Height <= 0) return;
             _regLayingOut = true;
             registryFixerTab.SuspendLayout();
@@ -235,8 +236,8 @@ namespace Optimizer {
                 Place(_regApplyCard, margin, y, innerW, h2);
                 y += h2;
 
-                Size min = new Size(0, y - registryFixerTab.AutoScrollPosition.Y + margin);
-                if (registryFixerTab.AutoScrollMinSize != min) registryFixerTab.AutoScrollMinSize = min;
+                Size min = new Size(0, y - ((ScrollableControl)host).AutoScrollPosition.Y + margin);
+                if (((ScrollableControl)host).AutoScrollMinSize != min) ((ScrollableControl)host).AutoScrollMinSize = min;
             }
             finally
             {

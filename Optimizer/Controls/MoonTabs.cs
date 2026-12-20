@@ -12,9 +12,6 @@ namespace Optimizer {
         DefaultProperty("TabPages"), DefaultEvent("SelectedIndexChanged")
     ]
     public sealed class MoonTabs : TabControl, IThemeable, IThemeContainer {
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, IntPtr lp);
-
         [Category("Custom"), Description("Indicates whether or not you the components Tabpages Headers have border edges."), DefaultValue(false)]
         public bool BorderEdges { get; set; } = false;
 
@@ -40,10 +37,30 @@ namespace Optimizer {
         [Category("Custom"), Description("Indicates whether or not you can rearrange the components Tabpages.  CLICK on the Tabpages HEADER with the LEFT mousebutton and HOLD DOWN the <SHIFT> KEY, to drag it LEFT or RIGHT."), DefaultValue(false)]
         public bool CanDrag { get; set; }
 
+        private bool _hideHeaders;
         [Category("Custom"), Description("Hides the tab headers at runtime (navigation is provided by another control)."), DefaultValue(false)]
-        public bool HideHeaders { get; set; }
+        public bool HideHeaders
+        {
+            get { return _hideHeaders; }
+            set { _hideHeaders = value; Multiline = !value; }
+        }
 
         private int _hoverIndex = -1;
+        private bool _updatingItemSize;
+
+        // Invariant for every strip (nested/custom included):
+        // callers/designer cannot reintroduce one-row ellipsis.
+        public new TabSizeMode SizeMode
+        {
+            get { return base.SizeMode; }
+            set { base.SizeMode = TabSizeMode.Fixed; }
+        }
+
+        public new bool Multiline
+        {
+            get { return base.Multiline; }
+            set { base.Multiline = !_hideHeaders; }
+        }
 
         private Bitmap bitDrag = default(Bitmap);
 
@@ -62,20 +79,111 @@ namespace Optimizer {
             }
         }
 
-        // OVERRIDE TAB HEADER WIDTH
+        // Headers size to their own full title and wrap to a second
+        // row when the strip is too narrow (Multiline). The old
+        // TCM_SETMINTABWIDTH forced EVERY header to the widest title,
+        // so long strips overflowed and WinForms compressed labels
+        // to ellipsis ("Screenshot / Ca...", "Device Health...").
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            UpdateTabItemSize();
+            RefreshToolTips();
+        }
 
-            // Send TCM_SETMINTABWIDTH
-            string maxTitle = string.Empty;
-            foreach (TabPage x in this.TabPages)
+        // Native Normal mode compresses long labels to ellipsis on
+        // one row instead of wrapping (owner build 162: nested
+        // numbered strips in History/Browser/YARA/Secure Erase).
+        // Fixed width = widest full label + Multiline makes the
+        // strip wrap to a second row with every label complete.
+        // Variant A (HTML prototype approved): short tab names,
+        // full name stays in tooltip. Strip numbering prefixes and
+        // shorten known long labels in EN/VI/zh-Hans.
+        internal static string ShortTabText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            string t = text.Trim();
+            int sep = t.IndexOf("\u00b7");
+            if (sep > 0 && sep <= 4) t = t.Substring(sep + 1).Trim();
+            switch (t)
             {
-                if (x.Text.Length > maxTitle.Length) maxTitle = x.Text;
+                case "Browser & Extensions": case "Trình duyệt & Tiện ích": return t.Replace("Browser & Extensions", "Browser").Replace("Trình duyệt & Tiện ích", "Tiện ích");
+                case "Screenshot / Capture": case "Screenshot / Chụp màn hình": return "Screenshot";
+                case "Hash & Duplicates": case "Hash & Trùng lặp": return "Hash";
+                case "Device Health & Drivers": case "Sức khỏe thiết bị & Driver": return "Drivers";
+                case "Driver Backup & Restore": case "Sao lưu & Khôi phục Driver": return "Driver Backup";
+                case "Troubleshoot Commands": case "Lệnh xử lý sự cố": return t == "Lệnh xử lý sự cố" ? "Lệnh sự cố" : "Commands";
+                case "Error Messages & Fixes": case "Thông báo lỗi & Khắc phục": return t.StartsWith("Thông") ? "Thông báo lỗi" : "Errors";
+                default: return t;
             }
-            Size textSize = TextRenderer.MeasureText(maxTitle, this.Font);
+        }
 
-            SendMessage(this.Handle, 0x1300 + 49, IntPtr.Zero, (IntPtr)(textSize.Width + Draw.SI(32)));
+        internal void UpdateTabItemSize()
+        {
+            // Reentrancy guard: setting ItemSize can raise Resize /
+            // layout synchronously (DPI 200% startup hang, build 166);
+            // without this OnResize -> UpdateTabItemSize -> ItemSize
+            // can feedback-loop before the window ever shows.
+            if (_updatingItemSize || HideHeaders || TabCount == 0) return;
+            _updatingItemSize = true;
+            try
+            {
+                int widest = 0;
+                foreach (TabPage page in TabPages)
+                    widest = Math.Max(widest,
+                        TextRenderer.MeasureText(ShortTabText(page.Text), Font).Width);
+                int width = widest + Draw.SI(34);
+                if (Width > 0) width = Math.Min(width, Math.Max(Draw.SI(90), Width - Draw.SI(8)));
+                if (!base.Multiline) base.Multiline = true;
+                if (base.SizeMode != TabSizeMode.Fixed) base.SizeMode = TabSizeMode.Fixed;
+                Size size = new Size(width, Math.Max(Draw.SI(36), Font.Height + Draw.SI(16)));
+                if (base.ItemSize != size) base.ItemSize = size;
+            }
+            finally { _updatingItemSize = false; }
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            UpdateTabItemSize();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            UpdateTabItemSize();
+        }
+
+        protected override void OnControlAdded(ControlEventArgs e)
+        {
+            base.OnControlAdded(e);
+            TabPage page = e.Control as TabPage;
+            if (page != null)
+            {
+                page.ToolTipText = page.Text;
+                page.TextChanged += PageTextChanged;
+            }
+            if (IsHandleCreated) UpdateTabItemSize();
+        }
+
+        protected override void OnControlRemoved(ControlEventArgs e)
+        {
+            TabPage page = e.Control as TabPage;
+            if (page != null) page.TextChanged -= PageTextChanged;
+            base.OnControlRemoved(e);
+        }
+
+        void PageTextChanged(object sender, EventArgs e)
+        {
+            TabPage page = sender as TabPage;
+            if (page != null) page.ToolTipText = page.Text;
+            UpdateTabItemSize();
+            Invalidate();
+        }
+
+        void RefreshToolTips()
+        {
+            foreach (TabPage page in TabPages) page.ToolTipText = page.Text;
         }
 
         protected override void Dispose(bool disposing)
@@ -97,12 +205,11 @@ namespace Optimizer {
             Alignment = TabAlignment.Top;
 
             Margin = new Padding(0);
-            // Generous header padding + Normal size mode: each header sizes to its
-            // full title text. Fixed mode truncated titles ("Scan Targe...", "Device Healt...").
-            Padding = new Point(Draw.SI(16), Draw.SI(7));
-            ItemSize = new Size(Draw.SI(120), Draw.SI(36));
-
-            this.SizeMode = TabSizeMode.Normal;
+            Padding = new Point(Draw.SI(13), Draw.SI(7));
+            base.ItemSize = new Size(Draw.SI(160), Draw.SI(36));
+            base.Multiline = true;
+            ShowToolTips = true;
+            base.SizeMode = TabSizeMode.Fixed;
         }
 
         private void SetDragState()
@@ -375,19 +482,19 @@ namespace Optimizer {
                     if (vertical)
                     {
                         float angle = Alignment == TabAlignment.Right ? 90 : 270;
-                        Size textSize = g.MeasureString(TabPages[i].Text, Font).ToSize();
+                        Size textSize = g.MeasureString(ShortTabText(TabPages[i].Text), Font).ToSize();
                         g.TranslateTransform(head.X + head.Width / 2f, head.Y + head.Height / 2f);
                         g.RotateTransform(angle);
                         using (SolidBrush b = new SolidBrush(text))
                         {
-                            g.DrawString(TabPages[i].Text, Font, b, new PointF(-textSize.Width / 2f, -textSize.Height / 2f));
+                            g.DrawString(ShortTabText(TabPages[i].Text), Font, b, new PointF(-textSize.Width / 2f, -textSize.Height / 2f));
                         }
                         g.ResetTransform();
                     }
                     else
                     {
-                        TextRenderer.DrawText(g, TabPages[i].Text, Font, head, text,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                        TextRenderer.DrawText(g, ShortTabText(TabPages[i].Text), Font, head, text,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                     }
                 }
 
@@ -405,7 +512,7 @@ namespace Optimizer {
                     }
                     else
                     {
-                        int textWidth = TextRenderer.MeasureText(g, TabPages[i].Text, Font).Width;
+                        int textWidth = TextRenderer.MeasureText(g, ShortTabText(TabPages[i].Text), Font).Width;
                         float len = Math.Max(Draw.S(16), Math.Min(head.Width - Draw.S(8), textWidth * 0.6f));
                         float y = Alignment == TabAlignment.Top ? head.Bottom - thickness - 1 : head.Y + 1;
                         bar = new RectangleF(head.X + (head.Width - len) / 2f, y, len, thickness);
