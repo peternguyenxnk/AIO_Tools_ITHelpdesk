@@ -1,0 +1,175 @@
+name: Build and Package
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Build-only workflow: read-only token is enough (checkout + artifact
+# upload do not need write access to the repository).
+permissions:
+  contents: read
+
+# A newer commit on the same branch/PR cancels the older run instead
+# of queueing redundant builds.
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # windows-latest is required: VS2026/MSBuild 18 resolves the PdfSharp
+    # net462 references; windows-2022 (VS2022/MSBuild 17) failed CI run #106.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (Node 24)
+
+      # version.txt is the single source of truth for published names:
+      # exe inside ZIP AIO_Helpdesk_Tools_VERSION.exe (clean), config
+      # AIO_Helpdesk_Tools_VERSION.exe.config (clean). CI/preview ZIP + artifact
+      # carry a build stamp so repeated downloads never collide:
+      # AIO_Helpdesk_Tools_VERSION_bYYYYMMDD.HHmm.RUN.zip (UTC + github.run_number,
+      # unique per workflow run). GitHub Release assets stay clean
+      # (ci.yaml, -CleanZipName). A leading v is stripped from version.txt.
+      # Portable ZIP mirrors the stamped name with a _portable suffix
+      # plus a .sha256 sidecar (package-release.ps1 -IncludePortable).
+      - name: Resolve version and build stamp
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath 'version.txt' -Raw).Trim()
+          if ($version -match '^[vV]') { $version = $version.Substring(1) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "version.txt must contain X.Y.Z (for example 1.0.1); got '$version'."
+          }
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd.HHmm') + '.${{ github.run_number }}'
+          $zipName = "AIO_Helpdesk_Tools_${version}_b${stamp}.zip"
+          $portableZipName = "AIO_Helpdesk_Tools_${version}_b${stamp}_portable.zip"
+          $artifactName = "AIO_Helpdesk_Tools_${version}_b${stamp}"
+          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+          echo "BUILD_STAMP=$stamp" >> $env:GITHUB_OUTPUT
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_OUTPUT
+          echo "PORTABLE_ZIP_NAME=$portableZipName" >> $env:GITHUB_OUTPUT
+          echo "ARTIFACT_NAME=$artifactName" >> $env:GITHUB_OUTPUT
+          Write-Host "Published version: $version, build stamp (UTC): $stamp"
+          Write-Host "Exe inside ZIP: AIO_Helpdesk_Tools_$version.exe | CI ZIP/artifact: $zipName"
+          Write-Host "Portable CI ZIP: $portableZipName (+ .sha256 sidecar)"
+
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - uses: NuGet/setup-nuget@296fd3ccf8528660c91106efefe2364482f86d6f # v1 (verified SHA; v2 tag unverified)
+
+      - name: Resolve solution file (explicit path)
+        id: find_sln
+        shell: pwsh
+        run: |
+          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'AIO_Tools_Helpdesk.sln'
+          if (-not (Test-Path -LiteralPath $slnPath -PathType Leaf)) { throw "Explicit solution not found: $slnPath" }
+          echo "SLN_PATH=$slnPath" >> $env:GITHUB_OUTPUT
+          echo "SLN_DIR=$env:GITHUB_WORKSPACE" >> $env:GITHUB_OUTPUT
+          Write-Host "Solution (explicit): $slnPath"
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: |
+          nuget restore "${{ steps.find_sln.outputs.SLN_PATH }}" -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw 'NuGet restore failed.' }
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          msbuild "${{ steps.find_sln.outputs.SLN_PATH }}" /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw 'MSBuild failed.' }
+
+      - name: Package release ZIP with bundled YARA and rules
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
+          $stamp = '${{ steps.version.outputs.BUILD_STAMP }}'
+          $zipName = '${{ steps.version.outputs.ZIP_NAME }}'
+          $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\release'
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_Tools_$version"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "package\$zipName"
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
+            -BuildOutputDir $buildOutputDir `
+            -PackageDir $packageDir `
+            -ZipPath $zipPath `
+            -Version $version `
+            -BuildStamp $stamp `
+            -IncludePortable
+          if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
+
+      - name: Smoke-check packaged ZIP contents
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
+          # All 18 PDF DLLs staged by package-release.ps1 (PDFsharp-GDI
+          # 6.2.4 + dependency closure); keep in sync with that script.
+          $pdfDlls = @(
+            'PdfSharp-gdi.dll', 'PdfSharp.Shared.dll', 'PdfSharp.System.dll',
+            'PdfSharp.Cryptography.dll', 'PdfSharp.BarCodes-gdi.dll',
+            'PdfSharp.Charting-gdi.dll', 'PdfSharp.Quality-gdi.dll',
+            'PdfSharp.Snippets-gdi.dll', 'PdfSharp.WPFonts.dll',
+            'Microsoft.Extensions.Logging.Abstractions.dll',
+            'Microsoft.Extensions.DependencyInjection.Abstractions.dll',
+            'Microsoft.Bcl.AsyncInterfaces.dll',
+            'System.Threading.Tasks.Extensions.dll',
+            'System.Runtime.CompilerServices.Unsafe.dll',
+            'System.Buffers.dll', 'System.Memory.dll',
+            'System.Numerics.Vectors.dll',
+            'System.Security.Cryptography.Pkcs.dll'
+          )
+          $requiredCommon = @(
+            "AIO_Helpdesk_Tools_$version.exe",
+            "AIO_Helpdesk_Tools_$version.exe.config",
+            'config.example.js',
+            'tools/yara64.exe',
+            'tools/yara-release.json',
+            'rules/helpdesk_template.yar',
+            'rules/windows_baseline.yar',
+            'LICENSES/YARA-COPYING.txt',
+            'LICENSES/PDFSHARP-MIT.txt',
+            'SHA256SUMS.txt'
+          ) + $pdfDlls
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          function Test-ZipContents {
+            param([string] $ZipPath, [string[]] $Required, [string] $Label)
+            if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) { throw "$Label ZIP missing: $ZipPath" }
+            $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+            try {
+              $names = $archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') }
+              foreach ($entry in $Required) {
+                if ($names -notcontains $entry) { throw "$Label ZIP smoke failed, missing entry: $entry" }
+              }
+              if ($names -contains 'Optimizer.exe') { throw "$Label ZIP smoke failed: build-name Optimizer.exe must not ship." }
+              Write-Host "$Label ZIP smoke OK: $($names.Count) entries"
+            } finally { $archive.Dispose() }
+          }
+          $zip = Join-Path $env:GITHUB_WORKSPACE "package/${{ steps.version.outputs.ZIP_NAME }}"
+          Test-ZipContents -ZipPath $zip -Required $requiredCommon -Label 'Standard'
+          $portableZip = Join-Path $env:GITHUB_WORKSPACE "package/${{ steps.version.outputs.PORTABLE_ZIP_NAME }}"
+          Test-ZipContents -ZipPath $portableZip -Required ($requiredCommon + @('portable.txt', 'README-PORTABLE.txt')) -Label 'Portable'
+          $sidecar = "$portableZip.sha256"
+          if (-not (Test-Path -LiteralPath $sidecar -PathType Leaf)) { throw "Portable .sha256 sidecar missing: $sidecar" }
+          $expectedHash = ((Get-Content -LiteralPath $sidecar -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          $actualHash = (Get-FileHash -LiteralPath $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expectedHash -ne $actualHash) { throw "Portable .sha256 sidecar mismatch: sidecar=$expectedHash actual=$actualHash" }
+          Write-Host 'Portable .sha256 sidecar verified.'
+
+      # Artifact name = ZIP name without .zip (GitHub appends .zip when
+      # downloading the artifact), so the downloaded file is uniquely
+      # stamped too and never overwrites a previous build download.
+      # One artifact carries standard ZIP + portable ZIP + .sha256.
+      - name: Upload AIO Helpdesk CI ZIP artifact (build-stamped)
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (Node 24)
+        with:
+          name: ${{ steps.version.outputs.ARTIFACT_NAME }}
+          path: |
+            package/${{ steps.version.outputs.ZIP_NAME }}
+            package/${{ steps.version.outputs.PORTABLE_ZIP_NAME }}
+            package/${{ steps.version.outputs.PORTABLE_ZIP_NAME }}.sha256
+          if-no-files-found: error
+          retention-days: 30

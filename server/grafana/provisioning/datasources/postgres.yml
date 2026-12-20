@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: MonitoringPostgres
+    uid: MonitoringPostgres
+    type: postgres
+    access: proxy
+    url: db:5432
+    database: monitoring
+    user: monitoring
+    secureJsonData:
+      password: $POSTGRES_PASSWORD
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
+    isDefault: true

@@ -1,0 +1,180 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag X.Y.Z, optional leading v (e.g. 1.0.2; must match version.txt). Enter 1.0.2 without v for the Preview release.'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # windows-latest is required: VS2026/MSBuild 18 resolves the PdfSharp
+    # net462 references; windows-2022 (VS2022/MSBuild 17) failed CI run #106.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (Node 24)
+
+      # Tag handling: the entered tag is kept verbatim for the GitHub
+      # Release tag, but published file names use the version with any
+      # leading v stripped (v1.0.2 -> AIO_Helpdesk_Tools_1.0.2.exe/.zip).
+      # Release asset names stay CLEAN (no build stamp) for stable
+      # download URLs; only CI/preview artifacts are build-stamped
+      # (build.yml). version.txt is the single source of truth: a tag
+      # whose stripped version differs from version.txt fails before
+      # building. Enter the tag without a leading v (1.0.2).
+      - name: Resolve and validate release version
+        id: version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG.Trim()
+          $version = $tag
+          if ($version -match '^[vV]') { $version = $version.Substring(1) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Enter the release tag as X.Y.Z or vX.Y.Z, for example 1.0.2; got '$tag'."
+          }
+          $fileVersion = (Get-Content -LiteralPath 'version.txt' -Raw).Trim()
+          if ($fileVersion -match '^[vV]') { $fileVersion = $fileVersion.Substring(1) }
+          if ($fileVersion -ne $version) {
+            throw "Tag/version mismatch: tag '$tag' resolves to version '$version' but version.txt says '$fileVersion'. version.txt is the single source of truth - fix the tag or version.txt."
+          }
+          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Release version: $version (assets AIO_Helpdesk_Tools_$version.zip, AIO_Helpdesk_Tools_${version}_portable.zip + .sha256, exe AIO_Helpdesk_Tools_$version.exe)"
+
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - uses: NuGet/setup-nuget@296fd3ccf8528660c91106efefe2364482f86d6f # v1 (verified SHA; v2 tag unverified)
+
+      - name: Resolve solution file (explicit path)
+        id: find_sln
+        shell: pwsh
+        run: |
+          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'AIO_Tools_Helpdesk.sln'
+          if (-not (Test-Path -LiteralPath $slnPath -PathType Leaf)) { throw "Explicit solution not found: $slnPath" }
+          echo "SLN_PATH=$slnPath" >> $env:GITHUB_OUTPUT
+          echo "SLN_DIR=$env:GITHUB_WORKSPACE" >> $env:GITHUB_OUTPUT
+          Write-Host "Solution (explicit): $slnPath"
+
+      - name: Build
+        shell: pwsh
+        run: |
+          nuget restore "${{ steps.find_sln.outputs.SLN_PATH }}" -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw 'NuGet restore failed.' }
+
+          msbuild "${{ steps.find_sln.outputs.SLN_PATH }}" /t:Rebuild /m /p:Configuration=Release '/p:Platform=Any CPU' /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+
+      - name: Package release ZIP with bundled YARA and rules
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
+          $buildOutputDir = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" 'bin\Release'
+          $packageDir = Join-Path $env:GITHUB_WORKSPACE "package\AIO_Helpdesk_Tools_$version"
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AIO_Helpdesk_Tools_$version.zip"
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts\package-release.ps1') `
+            -BuildOutputDir $buildOutputDir `
+            -PackageDir $packageDir `
+            -ZipPath $zipPath `
+            -Version $version `
+            -CleanZipName
+          if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
+          "RELEASE_ZIP=$zipPath" >> $env:GITHUB_ENV
+
+      - name: Smoke-check packaged ZIP contents
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.VERSION }}'
+          # All 18 PDF DLLs staged by package-release.ps1 (PDFsharp-GDI
+          # 6.2.4 + dependency closure); keep in sync with that script.
+          $pdfDlls = @(
+            'PdfSharp-gdi.dll', 'PdfSharp.Shared.dll', 'PdfSharp.System.dll',
+            'PdfSharp.Cryptography.dll', 'PdfSharp.BarCodes-gdi.dll',
+            'PdfSharp.Charting-gdi.dll', 'PdfSharp.Quality-gdi.dll',
+            'PdfSharp.Snippets-gdi.dll', 'PdfSharp.WPFonts.dll',
+            'Microsoft.Extensions.Logging.Abstractions.dll',
+            'Microsoft.Extensions.DependencyInjection.Abstractions.dll',
+            'Microsoft.Bcl.AsyncInterfaces.dll',
+            'System.Threading.Tasks.Extensions.dll',
+            'System.Runtime.CompilerServices.Unsafe.dll',
+            'System.Buffers.dll', 'System.Memory.dll',
+            'System.Numerics.Vectors.dll',
+            'System.Security.Cryptography.Pkcs.dll'
+          )
+          $requiredCommon = @(
+            "AIO_Helpdesk_Tools_$version.exe",
+            "AIO_Helpdesk_Tools_$version.exe.config",
+            'config.example.js',
+            'tools/yara64.exe',
+            'tools/yara-release.json',
+            'rules/helpdesk_template.yar',
+            'rules/windows_baseline.yar',
+            'LICENSES/YARA-COPYING.txt',
+            'LICENSES/PDFSHARP-MIT.txt',
+            'SHA256SUMS.txt'
+          ) + $pdfDlls
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          function Test-ZipContents {
+            param([string] $ZipPath, [string[]] $Required, [string] $Label)
+            if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) { throw "$Label ZIP missing: $ZipPath" }
+            $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+            try {
+              $names = $archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') }
+              foreach ($entry in $Required) {
+                if ($names -notcontains $entry) { throw "$Label ZIP smoke failed, missing entry: $entry" }
+              }
+              if ($names -contains 'Optimizer.exe') { throw "$Label ZIP smoke failed: build-name Optimizer.exe must not ship." }
+              Write-Host "$Label ZIP smoke OK: $($names.Count) entries"
+            } finally { $archive.Dispose() }
+          }
+          Test-ZipContents -ZipPath $env:RELEASE_ZIP -Required $requiredCommon -Label 'Standard'
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          # 1.0.2 ships as a Preview pre-release; later versions get a
+          # plain title and no pre-release flag unless edited here.
+          $isPreview = ($version -eq '1.0.2')
+          if ($isPreview) {
+            $title = 'AIO Tools IT Helpdesk 1.0.2 Preview'
+          } else {
+            $title = "AIO Tools IT Helpdesk $version"
+          }
+          # TODO before running the 1.0.2 release: replace/extend the
+          # changelog summary below with the finalized CHANGELOG text.
+          $notes = @"
+          ## AIO Tools IT Helpdesk $version$(if ($isPreview) { ' Preview' })
+
+          Changes compared to 1.0.1:
+
+          - PDF Tools: merge, page tools (extract/split/delete/rotate/reorder), metadata editing, drag-and-drop, AES-256 password protection and permissions, unlock with a known password, watermark, page numbers/header/footer, strong compression with embedded JPEG recompression, and writing/markup tools (text box, highlight area, shapes, sticky notes, signature image stamp). Originals are never overwritten; output is verified before success is reported. OCR is intentionally not included.
+          - Productivity: Ctrl+K command palette, one-click redacted diagnostic bundle, before/after snapshots with diff, file hash tool and duplicate-file finder (no auto-delete).
+          - Secure Erase: completed NIST SP 800-88 Clear (ADS, sparse/compressed/EFS, locked-file reporting, long paths), pre-erase warnings, optional full read-back verification, hash-chained records, guided Purge for eligible secondary drives behind /unsafe + admin + typed confirmation (the app does not execute destructive purge commands itself), and Destroy guidance with attested records.
+          - IT support tools: Winget integration (confirm before install/upgrade), printer and Windows Update troubleshooters, BSOD minidump analysis, and read-only BitLocker status (recovery key value is never shown by default, logged, or exported).
+          - Reports: new one-page Export Quick Report beside the unchanged full ISO-oriented HTML report.
+          
+          Unsigned release: the exe in these ZIPs has no trusted Authenticode signature (the SignPath workflow uses a self-signed TEST certificate that Windows does not trust, and it is not applied to these ZIPs). Windows SmartScreen may warn on first run. Verify SHA256SUMS.txt inside the ZIP before running.
+          "@
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          Set-Content -LiteralPath $notesPath -Value $notes -Encoding UTF8
+          $ghArgs = @(
+            'release', 'create', $env:RELEASE_TAG,
+            $env:RELEASE_ZIP,
+            '--title', $title,
+            '--notes-file', $notesPath,
+            '--target', $env:GITHUB_SHA
+          )
+          if ($isPreview) { $ghArgs += '--prerelease' }
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release creation failed.' }

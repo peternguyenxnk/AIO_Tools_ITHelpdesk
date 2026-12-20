@@ -1,0 +1,439 @@
+<#
+.SYNOPSIS
+    Builds the AIO Tools IT Helpdesk release ZIP.
+
+.DESCRIPTION
+    Stages the build output under the owner published-name convention
+    AIO_Helpdesk_Tools_<Version>.exe (for example AIO_Helpdesk_Tools_1.0.1.exe)
+    with the pinned official YARA engine at
+    tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
+    The YARA release asset is downloaded from the URL in
+    tools\yara-release.json and must match the pinned SHA-256 before use.
+
+    Naming rules (packaging only - the csproj, assembly and project keep
+    the Optimizer name, so MSBuild still produces Optimizer.exe):
+      published exe    AIO_Helpdesk_Tools_<Version>.exe        (always clean)
+      published config AIO_Helpdesk_Tools_<Version>.exe.config (always clean)
+      CI/preview ZIP   AIO_Helpdesk_Tools_<Version>_b<YYYYMMDD.HHmm>.<run>.zip
+      release ZIP      AIO_Helpdesk_Tools_<Version>.zip        (clean, -CleanZipName)
+    The build stamp is UTC (CI runners are UTC; local runs convert to
+    UTC too, so names sort chronologically and never depend on the
+    machine timezone). <run> is the GitHub Actions run number
+    (github.run_number / GITHUB_RUN_NUMBER: unique per workflow run,
+    increments each new run) so two builds in the same minute still
+    get different download names. Example:
+    AIO_Helpdesk_Tools_1.0.1_b20261219.0016.42.zip = v1.0.1, built
+    2026-12-19 00:16 UTC, workflow run 42. The exe inside the ZIP
+    keeps the clean published name; only the ZIP/artifact name is
+    stamped. GitHub Release assets stay clean (-CleanZipName) so
+    release download URLs are stable and predictable.
+    The .exe.config name is not cosmetic: .NET Framework loads the
+    application configuration file named <executable name>.exe.config
+    from the same directory as the executable (Microsoft Learn,
+    "Configuring Apps by using Configuration Files"), so renaming the
+    exe without renaming Optimizer.exe.config to match would silently
+    stop the config from loading.
+
+    <Version> is X.Y.Z. The single source of truth is version.txt in the
+    repo root: -Version may be passed by CI (derived from the release
+    tag, leading v stripped there and here), but when version.txt is
+    present the two must match or packaging fails. Without -Version the
+    version is read from version.txt.
+
+    Backward-compatibility note: ZIPs published before this convention
+    contained Optimizer.exe / Optimizer.exe.config, then
+    AIO_Helpdesk_<Version>.exe. Scheduled tasks
+    (weekly report / weekly YARA scan) registered by an older exe point
+    at that old file name and path; after upgrading, re-create the task
+    from the renamed exe (or keep the old folder) so Task Scheduler
+    launches AIO_Helpdesk_Tools_<Version>.exe. Runtime code resolves its own
+    path (Process.MainModule / AppDomain base directory), never a
+    hard-coded Optimizer.exe name.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string] $BuildOutputDir,
+
+    [Parameter(Mandatory = $true)]
+    [string] $PackageDir,
+
+    [Parameter(Mandatory = $true)]
+    [string] $ZipPath,
+
+    [Parameter(Mandatory = $false)]
+    [string] $Version,
+
+    # Build stamp for CI/preview ZIP names: YYYYMMDD.HHmm.<run number>
+    # (UTC). CI passes it explicitly so the workflow artifact name and
+    # the ZIP file name are identical. When omitted, $env:AIO_BUILD_STAMP
+    # is used, else a stamp is generated from the current UTC time plus
+    # $env:GITHUB_RUN_NUMBER when present (local runs get date.time only).
+    [Parameter(Mandatory = $false)]
+    [string] $BuildStamp,
+
+    # GitHub Release mode: clean ZIP name AIO_Helpdesk_Tools_<Version>.zip
+    # with no build stamp (stable release download name).
+    [Parameter(Mandatory = $false)]
+    [switch] $CleanZipName,
+
+    # Also produce the portable ZIP next to the normal ZIP:
+    # AIO_Helpdesk_Tools_<Version>_portable.zip (clean name) or with
+    # the build stamp in CI/preview mode, plus a .sha256 sidecar.
+    # The portable ZIP is the same staged tree plus portable.txt and
+    # README-PORTABLE.txt; the normal ZIP is created first and is
+    # not modified by this step.
+    [Parameter(Mandatory = $false)]
+    [switch] $IncludePortable
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+
+# --- Version: single source of truth is version.txt -----------------------
+# CI may pass -Version (from the release tag); a leading v/V is stripped
+# (tag v1.0.1 -> version 1.0.1). The result must be X.Y.Z and, when
+# version.txt exists, must equal it - a tag/version.txt mismatch fails
+# packaging instead of publishing a misnamed ZIP.
+$versionFilePath = Join-Path $repoRoot 'version.txt'
+$fileVersion = $null
+if (Test-Path -LiteralPath $versionFilePath -PathType Leaf) {
+    $fileVersion = (Get-Content -LiteralPath $versionFilePath -Raw).Trim()
+    if ($fileVersion -match '^[vV]') { $fileVersion = $fileVersion.Substring(1) }
+}
+$resolvedVersion = $null
+if (-not [string]::IsNullOrWhiteSpace($Version)) {
+    $resolvedVersion = $Version.Trim()
+    if ($resolvedVersion -match '^[vV]') { $resolvedVersion = $resolvedVersion.Substring(1) }
+} elseif (-not [string]::IsNullOrWhiteSpace($fileVersion)) {
+    $resolvedVersion = $fileVersion
+} else {
+    throw 'No version available: pass -Version X.Y.Z or add version.txt to the repo root.'
+}
+if ($resolvedVersion -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Invalid version '$resolvedVersion'. Expected X.Y.Z (for example 1.0.1); a leading v on a tag is stripped, anything else is rejected."
+}
+if (-not [string]::IsNullOrWhiteSpace($fileVersion) -and $fileVersion -ne $resolvedVersion) {
+    throw "Version mismatch: -Version/tag resolves to '$resolvedVersion' but version.txt says '$fileVersion'. version.txt is the single source of truth - fix the tag or version.txt before packaging."
+}
+$publishedExeName = "AIO_Helpdesk_Tools_$resolvedVersion.exe"
+$publishedConfigName = "$publishedExeName.config"
+
+# --- Build stamp: CI/preview ZIPs are stamped, release ZIP is clean ----
+# Stamp format YYYYMMDD.HHmm.<run number>, always UTC. Resolution order:
+# -BuildStamp parameter, then $env:AIO_BUILD_STAMP, then generated from
+# the current UTC time (+ $env:GITHUB_RUN_NUMBER when CI provides it).
+# -CleanZipName (GitHub Release) skips the stamp entirely.
+$resolvedStamp = $null
+if (-not $CleanZipName) {
+    if (-not [string]::IsNullOrWhiteSpace($BuildStamp)) {
+        $resolvedStamp = $BuildStamp.Trim()
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:AIO_BUILD_STAMP)) {
+        $resolvedStamp = $env:AIO_BUILD_STAMP.Trim()
+    } else {
+        $resolvedStamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd.HHmm')
+        if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_RUN_NUMBER) -and $env:GITHUB_RUN_NUMBER.Trim() -match '^\d+$') {
+            $resolvedStamp = "$resolvedStamp.$($env:GITHUB_RUN_NUMBER.Trim())"
+        }
+    }
+    if ($resolvedStamp -notmatch '^\d{8}\.\d{4}(\.\d+)?$') {
+        throw "Invalid build stamp '$resolvedStamp'. Expected YYYYMMDD.HHmm.<run number> in UTC (for example 20261219.0016.42), or pass -CleanZipName for a clean release ZIP name."
+    }
+}
+if ($CleanZipName) {
+    $publishedZipName = "AIO_Helpdesk_Tools_$resolvedVersion.zip"
+} else {
+    $publishedZipName = "AIO_Helpdesk_Tools_${resolvedVersion}_b${resolvedStamp}.zip"
+}
+Write-Host "Published names for version $resolvedVersion : $publishedExeName, $publishedConfigName, $publishedZipName" 
+
+# PDFsharp-GDI is pinned to 6.2.4, the last MIT-licensed release.
+# 6.5.0 and later are AGPL/commercial dual-licensed; fail packaging
+# if the pin ever moves. (This guard lives here because the packaging
+# script runs in both the CI and Release workflows.)
+[xml] $packagesConfig = Get-Content -LiteralPath (Join-Path $repoRoot 'Optimizer\packages.config') -Raw
+$pdfsharpPin = @($packagesConfig.packages.package | Where-Object { $_.id -eq 'PDFsharp-GDI' })
+if ($pdfsharpPin.Count -ne 1 -or $pdfsharpPin[0].version -ne '6.2.4') {
+    throw "PDFsharp-GDI must be pinned to exactly 6.2.4 (last MIT release); found: $($pdfsharpPin.version -join ', ')"
+}
+Write-Host 'PDFsharp-GDI pin verified: 6.2.4'
+
+$manifestPath = Join-Path $repoRoot 'tools\yara-release.json'
+$licensePath = Join-Path $repoRoot 'LICENSES\YARA-COPYING.txt'
+$rulesDir = Join-Path $repoRoot 'rules'
+$templateRule = Join-Path $rulesDir 'helpdesk_template.yar'
+
+foreach ($required in @($manifestPath, $licensePath, $templateRule)) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+        throw "Required packaging file not found: $required"
+    }
+}
+
+$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$buildOutputFull = [System.IO.Path]::GetFullPath($BuildOutputDir)
+$packageFull = [System.IO.Path]::GetFullPath($PackageDir)
+$zipFull = [System.IO.Path]::GetFullPath($ZipPath)
+$repoFull = [System.IO.Path]::GetFullPath($repoRoot)
+
+# Delete guard: $packageFull is recursively deleted below, so refuse
+# anything that could wipe the repo, the build output, the ZIP location,
+# a drive root, or a shallow/unrelated directory.
+function Test-IsSameOrAncestor([string] $ancestor, [string] $path) {
+    $a = $ancestor.TrimEnd('\', '/') + '\'
+    $p = $path.TrimEnd('\', '/') + '\'
+    return $p.StartsWith($a, [System.StringComparison]::OrdinalIgnoreCase)
+}
+$packageLeaf = [System.IO.Path]::GetFileName($packageFull.TrimEnd('\', '/'))
+if ($packageFull -eq [System.IO.Path]::GetPathRoot($packageFull) -or
+    (Test-IsSameOrAncestor $packageFull $repoFull) -or
+    (Test-IsSameOrAncestor $packageFull $buildOutputFull) -or
+    (Test-IsSameOrAncestor $packageFull $zipFull) -or
+    ($packageFull.TrimEnd('\', '/').Split('\').Count -lt 3) -or
+    ($packageLeaf -notmatch '^AIO_Helpdesk_Tools_\d+\.\d+\.\d+$' -and $packageLeaf -ne 'package')) {
+    throw "Refusing to use unsafe package directory (it is recursively deleted): $packageFull. Use a dedicated folder named AIO_Helpdesk_Tools_<Version>."
+}
+
+$zipLeaf = [System.IO.Path]::GetFileName($zipFull)
+if ($zipLeaf -ne $publishedZipName) {
+    throw "ZIP must be named '$publishedZipName' for version $resolvedVersion (got '$zipLeaf'). Pass -ZipPath ending in $publishedZipName (CI/preview: stamped name with -BuildStamp; GitHub Release: clean name with -CleanZipName)."
+}
+
+$optimizerExe = Join-Path $buildOutputFull 'Optimizer.exe'
+$optimizerConfig = Join-Path $buildOutputFull 'Optimizer.exe.config'
+foreach ($required in @($optimizerExe, $optimizerConfig)) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+        throw "Build output not found: $required"
+    }
+}
+
+# FileVersion must match version.txt, or the ZIP name would lie about
+# the binary inside it.
+$exeFileVersion = (Get-Item -LiteralPath $optimizerExe).VersionInfo.FileVersion
+if ([string]::IsNullOrWhiteSpace($exeFileVersion) -or
+    $exeFileVersion.Trim() -ne "$resolvedVersion.0") {
+    throw "Optimizer.exe FileVersion '$exeFileVersion' does not match version.txt '$resolvedVersion.0'. Bump AssemblyInfo/version.txt together before packaging."
+}
+Write-Host "Optimizer.exe FileVersion verified: $exeFileVersion"
+
+$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('aio-tools-yara-' + [System.Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tempDir | Out-Null
+
+try {
+    $assetPath = Join-Path $tempDir $manifest.asset
+    Write-Host "Downloading pinned YARA $($manifest.version) asset: $($manifest.asset)"
+    Invoke-WebRequest -Uri $manifest.url -OutFile $assetPath -UseBasicParsing
+
+    $actualHash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $expectedHash = ([string] $manifest.sha256).ToLowerInvariant()
+    if ($actualHash -ne $expectedHash) {
+        throw "YARA asset SHA-256 mismatch. Expected $expectedHash, got $actualHash."
+    }
+    Write-Host "YARA asset SHA-256 verified: $actualHash"
+
+    $extractDir = Join-Path $tempDir 'extracted'
+    Expand-Archive -LiteralPath $assetPath -DestinationPath $extractDir -Force
+    $yaraExe = Get-ChildItem -LiteralPath $extractDir -Filter $manifest.executable -File -Recurse |
+        Select-Object -First 1
+    if ($null -eq $yaraExe) {
+        throw "Executable '$($manifest.executable)' was not found in the pinned YARA asset."
+    }
+
+    if (Test-Path -LiteralPath $packageFull) {
+        Remove-Item -LiteralPath $packageFull -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path (Join-Path $packageFull 'tools') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $packageFull 'rules') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $packageFull 'LICENSES') -Force | Out-Null
+
+    Copy-Item -LiteralPath $optimizerExe -Destination (Join-Path $packageFull $publishedExeName)
+    Copy-Item -LiteralPath $optimizerConfig -Destination (Join-Path $packageFull $publishedConfigName)
+
+    # Config name must follow the renamed exe or .NET Framework will
+    # not load it; assert both published files and no build-name exe.
+    foreach ($publishedName in @($publishedExeName, $publishedConfigName)) {
+        if (-not (Test-Path -LiteralPath (Join-Path $packageFull $publishedName) -PathType Leaf)) {
+            throw "Staged published file missing: $publishedName"
+        }
+    }
+    if (Test-Path -LiteralPath (Join-Path $packageFull 'Optimizer.exe') -PathType Leaf) {
+        throw 'Staging error: Optimizer.exe must not ship under the build-output name.'
+    }
+
+    $configExample = Join-Path $repoRoot 'config.example.js'
+    if (Test-Path -LiteralPath $configExample -PathType Leaf) {
+        Copy-Item -LiteralPath $configExample -Destination $packageFull
+    }
+
+    Copy-Item -LiteralPath $yaraExe.FullName -Destination (Join-Path $packageFull 'tools\yara64.exe')
+    Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $packageFull 'tools\yara-release.json')
+    Copy-Item -Path (Join-Path $rulesDir '*') -Destination (Join-Path $packageFull 'rules') -Recurse -Force
+    Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageFull 'LICENSES\YARA-COPYING.txt')
+
+    # PDFsharp-GDI 6.2.4 (last MIT release; 6.5.0+ is AGPL/commercial,
+    # never upgrade past 6.2.4) plus its NuGet dependency closure ship
+    # as DLLs next to the exe, copied from the restored packages folder
+    # so the ZIP contents do not depend on MSBuild copy-local behavior.
+    $pdfDlls = @(
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Shared.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.System.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Cryptography.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.BarCodes-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Charting-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Quality-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.Snippets-gdi.dll',
+        'PDFsharp-GDI.6.2.4\lib\net462\PdfSharp.WPFonts.dll',
+        'Microsoft.Extensions.Logging.Abstractions.8.0.3\lib\net462\Microsoft.Extensions.Logging.Abstractions.dll',
+        'Microsoft.Extensions.DependencyInjection.Abstractions.8.0.2\lib\net462\Microsoft.Extensions.DependencyInjection.Abstractions.dll',
+        'Microsoft.Bcl.AsyncInterfaces.8.0.0\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll',
+        'System.Threading.Tasks.Extensions.4.5.4\lib\net461\System.Threading.Tasks.Extensions.dll',
+        'System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll',
+        'System.Buffers.4.5.1\lib\net461\System.Buffers.dll',
+        'System.Memory.4.5.5\lib\net461\System.Memory.dll',
+        'System.Numerics.Vectors.4.4.0\lib\net46\System.Numerics.Vectors.dll',
+        'System.Security.Cryptography.Pkcs.8.0.1\lib\net462\System.Security.Cryptography.Pkcs.dll'
+    )
+    foreach ($pdfDll in $pdfDlls) {
+        $pdfDllSource = Join-Path $repoRoot (Join-Path 'packages' $pdfDll)
+        if (-not (Test-Path -LiteralPath $pdfDllSource -PathType Leaf)) {
+            throw "Bundled PDF DLL not found (run nuget restore first): $pdfDllSource"
+        }
+        Copy-Item -LiteralPath $pdfDllSource -Destination $packageFull
+    }
+    $pdfLicensePath = Join-Path $repoRoot 'LICENSES\PDFSHARP-MIT.txt'
+    if (-not (Test-Path -LiteralPath $pdfLicensePath -PathType Leaf)) {
+        throw "Required packaging file not found: $pdfLicensePath"
+    }
+    Copy-Item -LiteralPath $pdfLicensePath -Destination (Join-Path $packageFull 'LICENSES\PDFSHARP-MIT.txt')
+    foreach ($pdfDll in $pdfDlls) {
+        $stagedDll = Join-Path $packageFull ([System.IO.Path]::GetFileName($pdfDll))
+        if (-not (Test-Path -LiteralPath $stagedDll -PathType Leaf)) {
+            throw "Packaged PDF DLL missing: $stagedDll"
+        }
+    }
+
+    $packagedYara = Join-Path $packageFull 'tools\yara64.exe'
+    $packagedTemplate = Join-Path $packageFull 'rules\helpdesk_template.yar'
+    $packagedBaseline = Join-Path $packageFull 'rules\windows_baseline.yar'
+    foreach ($required in @($packagedYara, $packagedTemplate, $packagedBaseline)) {
+        if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+            throw "Packaged file missing: $required"
+        }
+    }
+
+    $versionOutput = (& $packagedYara --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch [regex]::Escape([string] $manifest.version)) {
+        throw "Bundled YARA version check failed. Output: $versionOutput"
+    }
+    Write-Host "Bundled YARA version: $versionOutput"
+
+    # Syntax guard (2026-12-19 owner error): the probe used to compile
+    # only helpdesk_template.yar, so a syntax error in
+    # windows_baseline.yar ("unexpected ==" in Baseline_PE_RWX_Section)
+    # shipped and every scan ended Incomplete. Compile EVERY packaged
+    # rule file with the bundled engine; any failure fails packaging.
+    $probePath = Join-Path $tempDir 'yara-probe.empty'
+    New-Item -ItemType File -Path $probePath | Out-Null
+    $packagedRules = @(Get-ChildItem -LiteralPath (Join-Path $packageFull 'rules') -File -Recurse |
+        Where-Object { $_.Extension -in @('.yar', '.yara') } |
+        Sort-Object FullName)
+    if ($packagedRules.Count -eq 0) {
+        throw 'No packaged YARA rule files found under rules\.'
+    }
+    foreach ($ruleFile in $packagedRules) {
+        $ruleOutput = (& $packagedYara -N $ruleFile.FullName $probePath 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Bundled YARA rule validation failed for $($ruleFile.Name) with exit code $LASTEXITCODE. Output: $ruleOutput"
+        }
+        Write-Host "Bundled YARA rule validated: $($ruleFile.Name)"
+    }
+
+    # SHA256SUMS is generated from the staged tree, so it lists the
+    # published AIO_Helpdesk versioned exe/config names automatically.
+    $hashLines = Get-ChildItem -LiteralPath $packageFull -File -Recurse |
+        Sort-Object FullName |
+        ForEach-Object {
+            $relative = $_.FullName.Substring($packageFull.Length).TrimStart('\', '/').Replace('\', '/')
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $relative"
+        }
+    Set-Content -LiteralPath (Join-Path $packageFull 'SHA256SUMS.txt') -Value $hashLines -Encoding ASCII
+
+    $zipDir = Split-Path -Parent $zipFull
+    if (-not [string]::IsNullOrWhiteSpace($zipDir)) {
+        New-Item -ItemType Directory -Path $zipDir -Force | Out-Null
+    }
+    if (Test-Path -LiteralPath $zipFull) {
+        Remove-Item -LiteralPath $zipFull -Force
+    }
+    Compress-Archive -Path (Join-Path $packageFull '*') -DestinationPath $zipFull -CompressionLevel Optimal
+
+    Write-Host "Release package created: $zipFull"
+    Get-ChildItem -LiteralPath $packageFull -File -Recurse |
+        Sort-Object FullName |
+        ForEach-Object { Write-Host ('  ' + $_.FullName.Substring($packageFull.Length).TrimStart('\', '/')) }
+
+    if ($IncludePortable) {
+        # Portable ZIP: identical staged tree plus the portable.txt
+        # marker (app keeps settings/logs in Data\ beside the exe)
+        # and a short readme. Built from a copy so the normal staged
+        # tree and ZIP above stay untouched.
+        if ($CleanZipName) {
+            $portableZipName = "AIO_Helpdesk_Tools_${resolvedVersion}_portable.zip"
+        } else {
+            $portableZipName = "AIO_Helpdesk_Tools_${resolvedVersion}_b${resolvedStamp}_portable.zip"
+        }
+        $portableStage = Join-Path $tempDir 'portable-stage'
+        New-Item -ItemType Directory -Path $portableStage | Out-Null
+        Copy-Item -Path (Join-Path $packageFull '*') -Destination $portableStage -Recurse -Force
+        Set-Content -LiteralPath (Join-Path $portableStage 'portable.txt') -Encoding ASCII -Value @(
+            'AIO Tools IT Helpdesk - portable mode marker.',
+            'While this file sits next to the executable, settings, logs and',
+            'other app data are kept in the Data folder beside the exe',
+            'instead of ProgramData. Delete this file to use the standard',
+            'ProgramData location again.'
+        )
+        Set-Content -LiteralPath (Join-Path $portableStage 'README-PORTABLE.txt') -Encoding ASCII -Value @(
+            "AIO Tools IT Helpdesk $resolvedVersion - Portable",
+            '',
+            '1. Extract this ZIP to any folder (USB drive works).',
+            '2. Run the AIO_Helpdesk_Tools exe inside; approve the',
+            '   Administrator (UAC) prompt - the app needs admin rights.',
+            '3. Settings, logs and app data stay in the Data folder next',
+            '   to the exe (portable.txt enables this). Nothing is',
+            '   installed; delete the folder to remove the app and its data.',
+            '4. Verify downloads with SHA256SUMS.txt inside this ZIP and',
+            '   the .sha256 file published next to the ZIP.',
+            'Note: the exe is not code-signed, so Windows SmartScreen may',
+            'warn on first run. Scheduled tasks created from this folder',
+            'point at this path; recreate them if you move the folder.'
+        )
+        # Regenerate sums for the portable tree (adds marker/readme).
+        $portableHashLines = Get-ChildItem -LiteralPath $portableStage -File -Recurse |
+            Where-Object { $_.Name -ne 'SHA256SUMS.txt' } |
+            Sort-Object FullName |
+            ForEach-Object {
+                $relative = $_.FullName.Substring($portableStage.Length).TrimStart('\', '/').Replace('\', '/')
+                $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                "$hash  $relative"
+            }
+        Set-Content -LiteralPath (Join-Path $portableStage 'SHA256SUMS.txt') -Value $portableHashLines -Encoding ASCII
+
+        $portableZipFull = Join-Path $zipDir $portableZipName
+        if (Test-Path -LiteralPath $portableZipFull) {
+            Remove-Item -LiteralPath $portableZipFull -Force
+        }
+        Compress-Archive -Path (Join-Path $portableStage '*') -DestinationPath $portableZipFull -CompressionLevel Optimal
+        $portableHash = (Get-FileHash -LiteralPath $portableZipFull -Algorithm SHA256).Hash.ToLowerInvariant()
+        Set-Content -LiteralPath "$portableZipFull.sha256" -Encoding ASCII -Value "$portableHash  $portableZipName"
+        Write-Host "Portable package created: $portableZipFull"
+        Write-Host "Portable SHA-256: $portableHash"
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $tempDir) {
+        Remove-Item -LiteralPath $tempDir -Recurse -Force
+    }
+}

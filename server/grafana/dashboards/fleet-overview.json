@@ -1,0 +1,143 @@
+{
+  "uid": "aio-fleet",
+  "title": "AIO Fleet Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Devices (last seen first)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "MonitoringPostgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT hostname,device_group AS \"group\",manufacturer,model,serial_number,os_caption,logged_on_user,last_seen FROM devices ORDER BY last_seen DESC",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Offline > 2 hours",
+      "datasource": {
+        "type": "postgres",
+        "uid": "MonitoringPostgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT hostname,device_group AS \"group\",last_seen FROM devices WHERE last_seen < now()-interval '2 hours' ORDER BY last_seen",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "License status (Windows / Office)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "MonitoringPostgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT d.hostname,l.product,l.license_status_text,l.partial_key_last5 FROM licenses_current l JOIN devices d ON d.agent_id=l.agent_id ORDER BY d.hostname,l.product",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Installed software search (edit query / use Explore)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "MonitoringPostgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT d.hostname,s.name,s.version,s.publisher FROM software_current s JOIN devices d ON d.agent_id=s.agent_id ORDER BY s.name,d.hostname LIMIT 500",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Latest metrics",
+      "datasource": {
+        "type": "postgres",
+        "uid": "MonitoringPostgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT DISTINCT ON(m.agent_id) d.hostname,m.received_at,m.uptime_hours,m.pending_reboot,m.print_spooler FROM metrics m JOIN devices d ON d.agent_id=m.agent_id ORDER BY m.agent_id,m.received_at DESC",
+          "rawQuery": true
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}

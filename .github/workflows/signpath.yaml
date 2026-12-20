@@ -1,0 +1,143 @@
+name: Build and TEST-sign AIO_Helpdesk_Tools (self-signed test certificate, NOT trusted)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build-and-sign:
+    name: Build and test-sign (untrusted test certificate)
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@296fd3ccf8528660c91106efefe2364482f86d6f # v1 (verified SHA; v2 tag unverified)
+
+      - name: Resolve solution file (explicit path)
+        id: find_sln
+        shell: pwsh
+        run: |
+          $slnPath = Join-Path $env:GITHUB_WORKSPACE 'AIO_Tools_Helpdesk.sln'
+          if (-not (Test-Path -LiteralPath $slnPath -PathType Leaf)) { throw "Explicit solution not found: $slnPath" }
+          echo "SLN_PATH=$slnPath" >> $env:GITHUB_OUTPUT
+          echo "SLN_DIR=$env:GITHUB_WORKSPACE" >> $env:GITHUB_OUTPUT
+          Write-Host "Solution (explicit): $slnPath"
+
+      - name: Restore NuGet packages
+        run: nuget restore "${{ steps.find_sln.outputs.SLN_PATH }}" -NonInteractive
+
+      - name: Build AIO_Helpdesk_Tools (build output Optimizer.exe)
+        run: >
+          msbuild "${{ steps.find_sln.outputs.SLN_PATH }}"
+          /m
+          /p:Configuration=Release
+          /verbosity:minimal
+
+      - name: Verify build output
+        shell: pwsh
+        run: |
+          $file = Join-Path "${{ steps.find_sln.outputs.SLN_DIR }}" "bin/release/Optimizer.exe"
+
+          if (!(Test-Path -LiteralPath $file)) {
+              throw "Build output not found: $file"
+          }
+
+          Get-Item $file | Format-List FullName, Length
+
+      - name: Upload unsigned executable
+        id: upload-unsigned
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          path: ${{ steps.find_sln.outputs.SLN_DIR }}/bin/release/Optimizer.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign with SignPath
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ secrets.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+          skip-decompress: true
+
+      - name: Verify signed executable
+        shell: pwsh
+        run: |
+          $file = "signed/Optimizer.exe"
+
+          if (!(Test-Path -LiteralPath $file)) {
+              throw "Signed executable not found: $file"
+          }
+
+          $signature = Get-AuthenticodeSignature -LiteralPath $file
+
+          if ($null -eq $signature.SignerCertificate) {
+              throw "The executable does not contain a valid signer certificate."
+          }
+
+          $expectedThumbprint = "9BECB195F8F1D4185E08D8BA5B605E44056466CD"
+          $expectedSubject = "CN=Test certificate for 'Optimizer [OSS]'"
+          $certificate = $signature.SignerCertificate
+
+          if ($certificate.Thumbprint -ne $expectedThumbprint) {
+              throw "Unexpected certificate thumbprint: $($certificate.Thumbprint)"
+          }
+
+          if ($certificate.Subject -ne $expectedSubject) {
+              throw "Unexpected certificate subject: $($certificate.Subject)"
+          }
+
+          if ($certificate.Subject -ne $certificate.Issuer) {
+              throw "Expected a self-signed test certificate."
+          }
+
+          $now = [DateTime]::UtcNow
+
+          if ($now -lt $certificate.NotBefore.ToUniversalTime() -or
+              $now -gt $certificate.NotAfter.ToUniversalTime()) {
+              throw "The signing certificate is outside its validity period."
+          }
+
+          if ($signature.Status -eq "Valid") {
+              Write-Host "Authenticode signature successfully verified."
+          }
+          elseif (
+              $signature.Status -eq "UnknownError" -and
+              $signature.StatusMessage -match '(?is)root certificate.*not trusted by the trust provider'
+          ) {
+              Write-Warning "Signature uses the expected SignPath self-signed test certificate."
+              Write-Warning "Windows does not trust this test certificate. This is expected."
+          }
+          else {
+              throw "Unexpected Authenticode verification result: $($signature.Status) - $($signature.StatusMessage)"
+          }
+
+          Write-Host "Signer: $($certificate.Subject)"
+          Write-Host "Thumbprint: $($certificate.Thumbprint)"
+          Write-Host "Signature verification completed."
+          Write-Warning "TEST CERTIFICATE ONLY: Windows does not trust this signature. Release ZIPs are unsigned unless a trusted certificate is applied; label them unsigned."
+
+      - name: Upload TEST-signed executable (untrusted test certificate - do not ship as trusted)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AIO_Helpdesk_Tools-TEST-signed-untrusted-${{ github.ref_name }}
+          path: signed/Optimizer.exe
+          if-no-files-found: error
+          retention-days: 30

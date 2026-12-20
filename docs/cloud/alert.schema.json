@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "aio.alert/1",
+  "title": "AIO Tools alert payload (readiness contract, no server yet)",
+  "type": "object",
+  "required": ["schema", "schemaVersion", "generatedUtc", "device", "alert"],
+  "properties": {
+    "schema": { "const": "aio.alert" },
+    "schemaVersion": { "const": 1 },
+    "generatedUtc": { "type": "string", "format": "date-time" },
+    "device": {
+      "type": "object",
+      "required": ["machineName"],
+      "properties": { "machineName": { "type": "string" } },
+      "additionalProperties": false
+    },
+    "alert": {
+      "type": "object",
+      "required": ["kind", "severity", "summary"],
+      "properties": {
+        "kind": { "type": "string" },
+        "severity": { "enum": ["info", "warning", "critical"] },
+        "summary": { "type": "string" },
+        "acknowledged": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
