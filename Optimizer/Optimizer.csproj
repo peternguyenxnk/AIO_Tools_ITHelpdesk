@@ -164,6 +164,10 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="OverviewHealthHelper.cs" />
+    <Compile Include="DiskHealthHelper.cs" />
+    <Compile Include="Controls\DiskHealthPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\HardwarePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
