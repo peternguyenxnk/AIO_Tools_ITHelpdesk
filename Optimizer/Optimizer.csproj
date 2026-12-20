@@ -185,6 +185,7 @@
     <Compile Include="YaraRulePackHelper.cs" />
     <Compile Include="ScheduledYaraScanHelper.cs" />
     <Compile Include="HardwareDiagnosticsHelper.cs" />
+    <Compile Include="BatteryHealthHelper.cs" />
     <Compile Include="GpuPeripheralDiagnosticsHelper.cs" />
     <Compile Include="ScanHistoryStore.cs" />
     <Compile Include="AuditChainHelper.cs" />
