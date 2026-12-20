@@ -120,7 +120,10 @@ namespace Optimizer {
                 () => SetAppsWingetMode(true));
             appsTab.Controls.Add(_appsModeDownload);
             appsTab.Controls.Add(_appsModeWinget);
-            _wingetPanel = new WingetPanel { Visible = false };
+            // WingetPanel defaults to Dock=Fill in its ctor; override to None so
+            // LayoutAppsTab's manual Place() positions it cleanly below the mode bar
+            // instead of filling (0,0) and overlapping appsTitle and the mode buttons.
+            _wingetPanel = new WingetPanel { Dock = DockStyle.None, Anchor = AnchorStyles.Top | AnchorStyles.Left, Visible = false };
             appsTab.Controls.Add(_wingetPanel);
 
             appsTab.ResumeLayout(false);
@@ -286,9 +289,10 @@ namespace Optimizer {
 
                 int rb = ButtonWidth(btnGetFeed, Draw.SI(110));
                 Size ts = appsTitle.GetPreferredSize(Size.Empty);
-                Place(appsTitle, margin - Draw.SI(4), y + (bh - ts.Height) / 2, Math.Min(ts.Width, innerW - rb - gap), ts.Height);
-                Place(btnGetFeed, area.Width - margin - rb, y, rb, bh);
-                y += bh + Draw.SI(10);
+                int titleRowH = Math.Max(bh, ts.Height);
+                Place(appsTitle, margin - Draw.SI(4), y + (titleRowH - ts.Height) / 2, Math.Min(ts.Width, innerW - rb - gap), ts.Height);
+                Place(btnGetFeed, area.Width - margin - rb, y + (titleRowH - bh) / 2, rb, bh);
+                y += titleRowH + Draw.SI(10);
 
                 // Mode switch row (downloader / winget). Buttons are
                 // measured to their text, so they cannot clip; in a very
@@ -311,10 +315,11 @@ namespace Optimizer {
                     _appsSelected.Visible = false;
                     _appsClear.Visible = false;
                     btnGetFeed.Visible = false;
+                    _wingetPanel.Dock = DockStyle.None;
                     _wingetPanel.Visible = true;
                     Place(_wingetPanel, margin, y, innerW,
-                        Math.Max(Draw.SI(200), area.Height - margin - y));
-                    appsTab.AutoScrollMinSize = new Size(0, y + Draw.SI(200) + margin);
+                        Math.Max(Draw.SI(320), area.Height - margin - y));
+                    appsTab.AutoScrollMinSize = new Size(0, y + Draw.SI(320) + margin);
                     return;
                 }
                 if (_wingetPanel != null) _wingetPanel.Visible = false;
