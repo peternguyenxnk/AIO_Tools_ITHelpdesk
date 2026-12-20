@@ -2,6 +2,9 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Main About uses hierarchical numbering by group
+  (chapter.feature, e.g. 3.1, 3.2) with how-to-use guidance
+  per chapter; Software naming applied throughout About.
 - Quick Cleanup now routes directly to Utilities & Files /
   Cleanup after grouping repair, with the route logged.
 - Navigation repair: Security (with General) sits right after

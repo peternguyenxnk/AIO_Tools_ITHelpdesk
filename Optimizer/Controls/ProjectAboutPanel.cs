@@ -135,9 +135,9 @@ namespace Optimizer {
             System.Text.StringBuilder tocZh = new System.Text.StringBuilder();
             for (int i = 0; i < sections.Length; i++)
             {
-                tocEn.AppendLine((i + 1) + ". " + sections[i].TitleEn);
-                tocVi.AppendLine((i + 1) + ". " + sections[i].TitleVi);
-                tocZh.AppendLine((i + 1) + ". " + sections[i].TitleZh);
+                tocEn.AppendLine((i + 1) + ". " + StripNumber(sections[i].TitleEn));
+                tocVi.AppendLine((i + 1) + ". " + StripNumber(sections[i].TitleVi));
+                tocZh.AppendLine((i + 1) + ". " + StripNumber(sections[i].TitleZh));
             }
             outList.Add(new AboutSection(
                 "Contents", "Mục lục", "目录",
@@ -147,11 +147,14 @@ namespace Optimizer {
                 AboutSection sec = sections[i];
                 string risk = i < riskEn.Length ? riskEn[i] : "Low";
                 string std = i < stdEn.Length ? stdEn[i] : "-";
+                int chapter = i + 1;
                 outList.Add(new AboutSection(
-                    sec.TitleEn, sec.TitleVi, sec.TitleZh,
-                    Vertical(sec.BodyEn) + "\n\nPurpose: see feature lines above.\nInput: real Windows state / your selection.\nResult: shown, logged or exported in the owning group.\nRisk: " + risk + ".\nStandard: " + std + ".",
-                    Vertical(sec.BodyVi) + "\n\nMục đích: xem các dòng tính năng ở trên.\nĐầu vào: trạng thái thật của Windows / lựa chọn của bạn.\nKết quả: hiển thị, ghi nhật ký hoặc xuất trong nhóm sở hữu.\nRủi ro: " + risk + ".\nChuẩn: " + std + ".",
-                    Vertical(sec.BodyZh) + "\n\n目的：见上方功能行。\n输入：Windows 真实状态 / 您的选择。\n结果：在所属组中显示、记录或导出。\n风险：" + risk + "。\n标准：" + std + "。"));
+                    chapter + ". " + StripNumber(sec.TitleEn),
+                    chapter + ". " + StripNumber(sec.TitleVi),
+                    chapter + ". " + StripNumber(sec.TitleZh),
+                    Vertical(sec.BodyEn, chapter) + "\n\n" + chapter + ".0 Purpose: see the numbered feature lines above.\nHow to use: open this group in the sidebar, read its About tab first, then the functional tab.\nInput: real Windows state / your selection.\nResult: shown, logged or exported in the owning group.\nRisk: " + risk + ".\nStandard: " + std + ".",
+                    Vertical(sec.BodyVi, chapter) + "\n\n" + chapter + ".0 Mục đích: xem các dòng tính năng đã đánh số ở trên.\nCách dùng: mở nhóm này ở menu bên trái, đọc tab Giới thiệu trước, rồi tới tab chức năng.\nĐầu vào: trạng thái thật của Windows / lựa chọn của bạn.\nKết quả: hiển thị, ghi nhật ký hoặc xuất trong nhóm sở hữu.\nRủi ro: " + risk + ".\nChuẩn: " + std + ".",
+                    Vertical(sec.BodyZh, chapter) + "\n\n" + chapter + ".0 目的：见上方编号功能行。\n使用方法：在左侧菜单打开本组，先读“关于”选项卡，再用功能选项卡。\n输入：Windows 真实状态 / 您的选择。\n结果：在所属组中显示、记录或导出。\n风险：" + risk + "。\n标准：" + std + "。"));
             }
             return outList.ToArray();
         }
@@ -164,10 +167,23 @@ namespace Optimizer {
             return title;
         }
 
-        static string Vertical(string body)
+        // Hierarchical numbering by group: chapter.feature, e.g.
+        // 3.1, 3.2 under chapter 3 - one feature per numbered line.
+        static string Vertical(string body, int chapter)
         {
             if (string.IsNullOrEmpty(body)) return body;
-            return "• " + body.Replace("; ", ";\n• ");
+            string[] parts = body.Split(new[] { "; " },
+                System.StringSplitOptions.None);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (i > 0) sb.AppendLine();
+                sb.Append(chapter).Append('.').Append(i + 1)
+                  .Append(' ').Append(parts[i].Trim());
+                if (i < parts.Length - 1 &&
+                    !parts[i].TrimEnd().EndsWith(";")) sb.Append(';');
+            }
+            return sb.ToString();
         }
 
         internal static AboutSection[] Sections()

@@ -1927,6 +1927,8 @@ namespace Optimizer.CoreTests {
             // Approved sample: main About LAST below Options, ISO
             // vertical About, balanced Portable grid, main features.
             Contains(projectAbout, "IsoSections", "ISO vertical About");
+            Contains(projectAbout, "chapter.feature",
+                "hierarchical About numbering");
             Contains(projectAbout, "\"Contents\"", "About contents TOC");
             Contains(projectAbout, "below Options", "About below Options");
             string portable = RepoFile(Path.Combine(
