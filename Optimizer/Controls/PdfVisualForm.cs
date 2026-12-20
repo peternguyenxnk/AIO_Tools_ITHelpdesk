@@ -32,6 +32,7 @@ namespace Optimizer {
         bool _fitWidth = true;
         bool _busy;
         bool _rebuilding;
+        int _lastFitWidth;
         CancellationTokenSource _thumbCts;
         Bitmap _mainBitmap;
         Bitmap _placeholder;
@@ -216,6 +217,7 @@ namespace Optimizer {
                     RenderMain();
                     UpdatePageLabel();
                 }
+                UpdateButtons();
             };
             _thumbs.ItemDrag += OnThumbItemDrag;
             _thumbs.DragOver += OnThumbDragOver;
@@ -239,7 +241,14 @@ namespace Optimizer {
             _viewPanel.Controls.Add(_view);
             _viewPanel.Resize += delegate
             {
-                if (_fitWidth && _doc != null) RenderMain();
+                // Guard against scrollbar show/hide resize loops.
+                int width = _viewPanel.ClientSize.Width;
+                if (_fitWidth && _doc != null &&
+                    Math.Abs(width - _lastFitWidth) > Draw.SI(24))
+                {
+                    _lastFitWidth = width;
+                    RenderMain();
+                }
             };
             split.Controls.Add(_viewPanel, 1, 0);
             root.Controls.Add(split, 0, 1);
