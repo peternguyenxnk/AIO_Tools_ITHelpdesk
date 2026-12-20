@@ -271,6 +271,80 @@ try {
     Copy-Item -Path (Join-Path $rulesDir '*') -Destination (Join-Path $packageFull 'rules') -Recurse -Force
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageFull 'LICENSES\YARA-COPYING.txt')
 
+    # Portable Apps catalog (compact): UniKey + 7-Zip are bundled in
+    # portable_apps; EVKey/Rime download on demand in the app; guides
+    # and UltraViewer are link-only. Bundled files are downloaded from
+    # the pinned official URLs in portable_apps/manifest.json and must
+    # match the pinned SHA-256 (UniKeyNT.exe signature must also be
+    # Valid) or packaging fails - same rule as the YARA asset above.
+    $portableManifestPath = Join-Path $repoRoot 'portable_apps\manifest.json'
+    if (-not (Test-Path -LiteralPath $portableManifestPath -PathType Leaf)) {
+        throw "Required packaging file not found: $portableManifestPath"
+    }
+    $portableManifest = Get-Content -LiteralPath $portableManifestPath -Raw | ConvertFrom-Json
+    # The app pins download hashes in PortableAppsCatalog.cs; the
+    # manifest and the app must never drift apart.
+    $catalogSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Optimizer\PortableAppsCatalog.cs') -Raw
+    foreach ($downloadItem in @($portableManifest.download)) {
+        if ($catalogSource -notmatch [regex]::Escape([string] $downloadItem.sha256)) {
+            throw "Portable Apps pin drift: $($downloadItem.id) SHA-256 in manifest.json is not pinned in PortableAppsCatalog.cs."
+        }
+        if ($catalogSource -notmatch [regex]::Escape([string] $downloadItem.url)) {
+            throw "Portable Apps pin drift: $($downloadItem.id) URL in manifest.json is not pinned in PortableAppsCatalog.cs."
+        }
+    }
+    $portableStage = Join-Path $packageFull 'portable_apps'
+    New-Item -ItemType Directory -Path $portableStage -Force | Out-Null
+    Copy-Item -LiteralPath $portableManifestPath -Destination (Join-Path $portableStage 'manifest.json')
+    $portableTotal = 0
+    foreach ($bundledItem in @($portableManifest.bundled)) {
+        $bundledDownload = Join-Path $tempDir $bundledItem.file
+        Write-Host "Downloading pinned Portable App $($bundledItem.name) $($bundledItem.version): $($bundledItem.file)"
+        Invoke-WebRequest -Uri $bundledItem.url -OutFile $bundledDownload -UseBasicParsing
+        $bundledHash = (Get-FileHash -LiteralPath $bundledDownload -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($bundledHash -ne ([string] $bundledItem.sha256).ToLowerInvariant()) {
+            throw "Portable App $($bundledItem.id) SHA-256 mismatch. Expected $($bundledItem.sha256), got $bundledHash."
+        }
+        Write-Host "Portable App $($bundledItem.id) SHA-256 verified: $bundledHash"
+        $portableTotal += (Get-Item -LiteralPath $bundledDownload).Length
+        if ($bundledItem.id -eq 'unikey-win') {
+            $unikeyStage = Join-Path $portableStage 'UniKey'
+            Expand-Archive -LiteralPath $bundledDownload -DestinationPath $unikeyStage -Force
+            $unikeyExe = Join-Path $unikeyStage 'UniKeyNT.exe'
+            if (-not (Test-Path -LiteralPath $unikeyExe -PathType Leaf)) {
+                throw 'UniKeyNT.exe was not found in the pinned UniKey ZIP.'
+            }
+            $unikeySignature = Get-AuthenticodeSignature -LiteralPath $unikeyExe
+            if ($unikeySignature.Status -ne 'Valid') {
+                throw "UniKeyNT.exe signature is not Valid (status: $($unikeySignature.Status)). Refusing to bundle."
+            }
+            Write-Host "UniKeyNT.exe signature verified: $($unikeySignature.SignerCertificate.Subject)"
+        } elseif ($bundledItem.id -eq '7zip-win') {
+            $sevenZipStage = Join-Path $portableStage '7-Zip'
+            New-Item -ItemType Directory -Path $sevenZipStage -Force | Out-Null
+            Copy-Item -LiteralPath $bundledDownload -Destination (Join-Path $sevenZipStage $bundledItem.file)
+        } else {
+            throw "Unknown bundled Portable App id in manifest.json: $($bundledItem.id)"
+        }
+        $noticeSource = Join-Path $repoRoot ($bundledItem.licenseNotice -replace '/', '\')
+        if (-not (Test-Path -LiteralPath $noticeSource -PathType Leaf)) {
+            throw "Required packaging file not found: $noticeSource"
+        }
+        Copy-Item -LiteralPath $noticeSource -Destination (Join-Path $packageFull ($bundledItem.licenseNotice -replace '/', '\'))
+    }
+    foreach ($stagedPortable in @(
+        'portable_apps\manifest.json',
+        'portable_apps\UniKey\UniKeyNT.exe',
+        'portable_apps\UniKey\keymap.txt',
+        'portable_apps\7-Zip\7z2606-x64.exe',
+        'LICENSES\UNIKEY-NOTICE.txt',
+        'LICENSES\7ZIP-LGPL-NOTICE.txt')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $packageFull $stagedPortable) -PathType Leaf)) {
+            throw "Packaged Portable Apps file missing: $stagedPortable"
+        }
+    }
+    Write-Host "Portable Apps bundled download total: $portableTotal bytes (UniKey + 7-Zip only)"
+
     # PDFsharp-GDI 6.2.4 (last MIT release; 6.5.0+ is AGPL/commercial,
     # never upgrade past 6.2.4) plus its NuGet dependency closure ship
     # as DLLs next to the exe, copied from the restored packages folder

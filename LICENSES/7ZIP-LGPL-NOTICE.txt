@@ -1,0 +1,22 @@
+7-Zip 26.06 (x64 installer)
+===========================
+
+7-Zip is a file archiver by Igor Pavlov.
+Official website: https://7-zip.org/
+Official releases: https://github.com/ip7z/7zip/releases
+
+License: most of the 7-Zip source code is licensed under the GNU
+LGPL (GNU Lesser General Public License) version 2.1 or later.
+Some parts of the code are under the BSD 3-clause License. There is
+also a license restriction for the unRAR code: the unRAR code may
+not be used to re-create the RAR compression algorithm, which is
+proprietary. The full license texts are included in the 7-Zip
+installer/documentation and at https://7-zip.org/license.txt
+
+This package bundles the unmodified official installer
+7z2606-x64.exe in portable_apps/7-Zip. It was downloaded from the
+official 7-Zip GitHub release during packaging and verified against
+the pinned SHA-256 in portable_apps/manifest.json. No changes were
+made to the bundled file.
+
+Source code: https://github.com/ip7z/7zip
