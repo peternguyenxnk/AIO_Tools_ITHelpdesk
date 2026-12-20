@@ -136,11 +136,15 @@ namespace Optimizer {
             _searchFrom = at + needle.Length;
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll",
+            CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
         static void SetCue(TextBox box, string text)
         {
             box.Tag = text;
             if (box.IsHandleCreated)
-                StartupNative.SendMessage(box.Handle, StartupNative.EM_SETCUEBANNER, (IntPtr)1, text);
+                SendMessage(box.Handle, 0x1501 /* EM_SETCUEBANNER */, (IntPtr)1, text);
         }
     }
 }
