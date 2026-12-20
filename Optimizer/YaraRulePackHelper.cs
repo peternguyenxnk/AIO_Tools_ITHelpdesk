@@ -97,6 +97,7 @@ namespace Optimizer {
         public bool Enabled { get; set; }
         public int RuleFileCount { get; set; }
         public string Folder { get; set; } = string.Empty;
+        public bool Bundled { get; set; }
     }
 
     internal static class YaraRulePackHelper {
@@ -129,7 +130,7 @@ namespace Optimizer {
                 ReleaseApiUrl = "https://api.github.com/repos/YARAHQ/yara-forge/releases/latest",
                 HomepageUrl = "https://github.com/yarahq/yara-forge",
                 License = "Per-rule upstream licenses retained in rule metadata (YARA Forge tool: GPL-3.0). Keep author/license metadata when sharing.",
-                Note = "Highest-quality tier, lowest false positives. Weekly release; exact tag and SHA-256 are taken from the GitHub API and verified."
+                Note = "Highest-quality tier, lowest false positives. A pinned Core release (" + Constants.YARA_FORGE_BUNDLED_TAG + ") is bundled with the app and works offline; downloading here updates it to the latest weekly release. Exact tag and SHA-256 are taken from the GitHub API and verified."
             },
             new RulePackCatalogEntry
             {
@@ -235,6 +236,9 @@ namespace Optimizer {
                     pack.Family = Text(meta, "family", string.Empty);
                     pack.SourceUrl = Text(meta, "sourceUrl", string.Empty);
                     pack.License = Text(meta, "license", string.Empty);
+                    JToken bundled = meta["bundled"];
+                    if (bundled != null && bundled.Type == JTokenType.Boolean)
+                        pack.Bundled = (bool)bundled;
                     JToken enabled = meta["enabled"];
                     if (enabled != null && enabled.Type == JTokenType.Boolean)
                         pack.Enabled = (bool)enabled;
@@ -273,8 +277,38 @@ namespace Optimizer {
             }
             List<string> parts = new List<string>();
             foreach (InstalledRulePack pack in packs)
-                parts.Add(pack.Name + " " + pack.Version + (pack.Enabled ? " (enabled)" : " (disabled)"));
-            return "Installed packs: " + string.Join("; ", parts.ToArray());
+                parts.Add(pack.Name + " " + pack.Version +
+                          (pack.Bundled ? " (bundled, works offline)" : string.Empty) +
+                          (pack.Enabled ? " (enabled)" : " (disabled)"));
+            return "Installed packs: " + string.Join("; ", parts.ToArray()) +
+                   ". Use Download Catalog Pack to update to a newer weekly release.";
+        }
+
+        /// <summary>True when the pack staged by packaging (pinned
+        /// YARA Forge Core) is present, so scans work offline before
+        /// any catalog download.</summary>
+        internal static bool HasBundledPack()
+        {
+            foreach (InstalledRulePack pack in ListInstalledPacks())
+                if (pack.Bundled && pack.RuleFileCount > 0) return true;
+            return false;
+        }
+
+        /// <summary>Beginner false-positive note, EN/VI/zh-Hans.</summary>
+        internal static string FalsePositiveNote()
+        {
+            return AboutContent.Pick(
+                "Note: a YARA match is a clue, not proof of malware. Legitimate tools " +
+                "(installers, admin utilities, packed software) can match a rule - this is " +
+                "called a false positive. Check the file source and your antivirus verdict " +
+                "before deleting anything; quarantine first if unsure.",
+                "Lưu ý: khớp YARA chỉ là dấu hiệu, không phải bằng chứng mã độc. Phần mềm hợp lệ " +
+                "(trình cài đặt, công cụ quản trị, phần mềm đóng gói) cũng có thể khớp luật - gọi là " +
+                "báo nhầm (false positive). Hãy kiểm tra nguồn file và kết quả của phần mềm diệt virus " +
+                "trước khi xoá; nếu chưa chắc, hãy cách ly (quarantine) trước.",
+                "注意：YARA 匹配只是线索，并非恶意软件的证据。合法工具（安装程序、管理工具、" +
+                "加壳软件）也可能匹配规则，这称为误报。删除前请核查文件来源和杀毒软件的判定；" +
+                "不确定时先隔离。");
         }
 
         static string LegacyManifestDescription()

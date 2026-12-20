@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -29,6 +31,14 @@ namespace Optimizer {
         bool _softwareSortAscending = true;
         bool _uninstallSoftwareUiReady;
         TableLayoutPanel _uninstallSoftwareRoot;
+        ComboBox _softwareSourceFilter;
+        ComboBox _softwareGroupFilter;
+        ComboBox _softwareExportFormat;
+        CheckBox _softwareRedactExport;
+        TextBox _softwareGroupText;
+        TextBox _softwareNoteText;
+        Dictionary<string, SoftwareNote> _softwareNotes =
+            new Dictionary<string, SoftwareNote>();
 
         void InitUninstallSoftwareTab()
         {
@@ -64,7 +74,7 @@ namespace Optimizer {
                 Font = Typography.Get(10f, Typography.Weight.Regular)
             };
             _softwareList.ColumnClick += SoftwareList_ColumnClick;
-            _softwareList.SelectedIndexChanged += (s, e) => UpdateSoftwareFooter();
+            _softwareList.SelectedIndexChanged += (s, e) => { UpdateSoftwareFooter(); FillSoftwareNoteEditor(); };
             _softwareList.DoubleClick += (s, e) => UninstallSelectedSoftware();
 
             _softwareFooter = new Label
@@ -120,23 +130,27 @@ namespace Optimizer {
             cardUwp.Dock = DockStyle.Fill;
             cardUwp.Margin = new Padding(0);
 
+            FlowLayoutPanel catalogBar = BuildSoftwareCatalogBar();
+
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 5,
                 Margin = new Padding(0),
                 Padding = new Padding(Draw.SI(10), Draw.SI(6), Draw.SI(10), Draw.SI(6))
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.Controls.Add(txtModernAppsTitle, 0, 0);
             root.Controls.Add(toolbar, 0, 1);
-            root.Controls.Add(cardUwp, 0, 2);
-            root.Controls.Add(_softwareFooter, 0, 3);
+            root.Controls.Add(catalogBar, 0, 2);
+            root.Controls.Add(cardUwp, 0, 3);
+            root.Controls.Add(_softwareFooter, 0, 4);
 
             _uninstallSoftwareRoot = root;
             modernAppsTab.Controls.Clear();
@@ -171,9 +185,11 @@ namespace Optimizer {
                 SoftwareText("colSoftwareSize", vn ? "Dung lượng" : "Size"),
                 SoftwareText("colSoftwareVersion", vn ? "Phiên bản" : "Version"),
                 SoftwareText("colSoftwarePurpose", vn ? "Mục đích / Loại" : "Purpose / Type"),
-                SoftwareText("colSoftwareSource", vn ? "Nguồn" : "Source")
+                SoftwareText("colSoftwareSource", vn ? "Nguồn" : "Source"),
+                I18n.T("Architecture"), I18n.T("Scope"),
+                I18n.T("Group"), I18n.T("Note")
             };
-            int[] widths = { 300, 190, 120, 100, 110, 340, 90 };
+            int[] widths = { 280, 170, 110, 95, 105, 300, 85, 95, 85, 120, 180 };
             _softwareList.BeginUpdate();
             try
             {
@@ -246,22 +262,15 @@ namespace Optimizer {
         IEnumerable<InstalledSoftware> FilteredSoftware()
         {
             string query = _softwareSearch == null ? string.Empty : _softwareSearch.Text.Trim();
-            IEnumerable<InstalledSoftware> rows = _installedSoftware;
-            if (query.Length > 0)
-            {
-                rows = rows.Where(e =>
-                    Contains(e.Name, query) || Contains(e.Publisher, query) ||
-                    Contains(e.Purpose, query) || Contains(e.Version, query));
-            }
-            List<InstalledSoftware> sorted = rows.ToList();
+            string source = _softwareSourceFilter == null
+                ? "All" : Convert.ToString(_softwareSourceFilter.SelectedItem);
+            string group = _softwareGroupFilter == null
+                ? "All" : Convert.ToString(_softwareGroupFilter.SelectedItem);
+            List<InstalledSoftware> sorted = _installedSoftware
+                .Where(e => SoftwareCatalogHelper.Matches(e, query, source, group, _softwareNotes))
+                .ToList();
             sorted.Sort(CompareSoftware);
             return sorted;
-        }
-
-        static bool Contains(string value, string query)
-        {
-            return value != null &&
-                   value.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0;
         }
 
         int CompareSoftware(InstalledSoftware a, InstalledSoftware b)
@@ -275,6 +284,14 @@ namespace Optimizer {
                 case 4: result = CompareText(a.Version, b.Version); break;
                 case 5: result = CompareText(a.Purpose, b.Purpose); break;
                 case 6: result = a.Source.CompareTo(b.Source); break;
+                case 7: result = CompareText(a.Architecture, b.Architecture); break;
+                case 8: result = CompareText(a.Scope, b.Scope); break;
+                case 9: result = CompareText(
+                    SoftwareCatalogHelper.NoteFor(a, _softwareNotes).Group,
+                    SoftwareCatalogHelper.NoteFor(b, _softwareNotes).Group); break;
+                case 10: result = CompareText(
+                    SoftwareCatalogHelper.NoteFor(a, _softwareNotes).Note,
+                    SoftwareCatalogHelper.NoteFor(b, _softwareNotes).Note); break;
                 default: result = CompareText(a.Name, b.Name); break;
             }
             if (result == 0) result = CompareText(a.Name, b.Name);
@@ -342,6 +359,11 @@ namespace Optimizer {
                     item.SubItems.Add(entry.Version ?? "N/A");
                     item.SubItems.Add(entry.Purpose ?? "N/A");
                     item.SubItems.Add(entry.Source == SoftwareSource.Uwp ? "UWP" : "Desktop");
+                    item.SubItems.Add(entry.Architecture ?? "N/A");
+                    item.SubItems.Add(entry.Scope ?? "N/A");
+                    SoftwareNote note = SoftwareCatalogHelper.NoteFor(entry, _softwareNotes);
+                    item.SubItems.Add(note.Group);
+                    item.SubItems.Add(note.Note);
                     if (!entry.CanUninstall)
                         item.ForeColor = SystemColors.GrayText;
                     _softwareList.Items.Add(item);
@@ -445,6 +467,9 @@ namespace Optimizer {
                 if (error != null) failed.Add(entry.Name + ": " + error);
             }
 
+            SoftwareCatalogHelper.AppendActionLog("SoftwareUninstall",
+                "attempted=" + removable.Count + " failed=" + failed.Count +
+                " names=" + string.Join(", ", removable.Select(e => e.Name).ToArray()));
             if (failed.Count > 0)
             {
                 FluentMessageBox.Show(_errorModernAppsMessage + Environment.NewLine +
@@ -453,5 +478,211 @@ namespace Optimizer {
             }
             LoadInstalledSoftware();
         }
+        // ===== Catalog bar: filter / export / groups & notes =====
+        // Placement: Apps & Startup > Installed Apps (existing host,
+        // no new top-level tab). The bar wraps, so labels never clip
+        // or overlap at 100/125/150% DPI in EN/VI/zh-Hans.
+        FlowLayoutPanel BuildSoftwareCatalogBar()
+        {
+            _softwareNotes = SoftwareCatalogHelper.LoadNotes();
+            FlowLayoutPanel bar = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0),
+                Padding = new Padding(0, Draw.SI(2), 0, Draw.SI(2))
+            };
+            _softwareSourceFilter = CatalogCombo(
+                new[] { "All", "Desktop", "UWP" }, 105);
+            _softwareSourceFilter.SelectedIndexChanged += (s, e) => PopulateSoftwareList();
+            _softwareGroupFilter = CatalogCombo(new[] { "All" }, 140);
+            _softwareGroupFilter.SelectedIndexChanged += (s, e) => PopulateSoftwareList();
+            _softwareExportFormat = CatalogCombo(
+                new[] { "TXT", "HTML", "CSV", "XML", "Excel" }, 95);
+            _softwareRedactExport = new CheckBox
+            {
+                Text = I18n.T("Hide user/machine/paths in export"),
+                AutoSize = true,
+                Checked = true,
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(9), Draw.SI(12), Draw.SI(4))
+            };
+            FluentButton exportBtn = PanelUi.Button(
+                I18n.T("Export List"), 125, ButtonKind.Primary, ExportSoftwareList);
+            exportBtn.Margin = new Padding(0, Draw.SI(4), Draw.SI(14), Draw.SI(4));
+            _softwareGroupText = CatalogText(130);
+            _softwareNoteText = CatalogText(200);
+            FluentButton noteBtn = PanelUi.Button(
+                I18n.T("Save Group/Note"), 150, ButtonKind.Standard, SaveSoftwareNote);
+            noteBtn.Margin = new Padding(0, Draw.SI(4), Draw.SI(8), Draw.SI(4));
+
+            bar.Controls.Add(CatalogLabel("Source"));
+            bar.Controls.Add(_softwareSourceFilter);
+            bar.Controls.Add(CatalogLabel("Group"));
+            bar.Controls.Add(_softwareGroupFilter);
+            bar.Controls.Add(CatalogLabel("Export"));
+            bar.Controls.Add(_softwareExportFormat);
+            bar.Controls.Add(_softwareRedactExport);
+            bar.Controls.Add(exportBtn);
+            bar.Controls.Add(CatalogLabel("Group"));
+            bar.Controls.Add(_softwareGroupText);
+            bar.Controls.Add(CatalogLabel("Note"));
+            bar.Controls.Add(_softwareNoteText);
+            bar.Controls.Add(noteBtn);
+            RefreshSoftwareGroupFilter();
+            return bar;
+        }
+
+        Label CatalogLabel(string text)
+        {
+            return new Label
+            {
+                Text = I18n.T(text),
+                AutoSize = true,
+                Font = Typography.Get(9.5f, Typography.Weight.Semibold),
+                Margin = new Padding(0, Draw.SI(10), Draw.SI(5), Draw.SI(4))
+            };
+        }
+
+        ComboBox CatalogCombo(string[] items, int width)
+        {
+            ComboBox combo = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = Draw.SI(width),
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(4), Draw.SI(12), Draw.SI(4))
+            };
+            combo.Items.AddRange(items);
+            combo.SelectedIndex = 0;
+            return combo;
+        }
+
+        TextBox CatalogText(int width)
+        {
+            return new TextBox
+            {
+                Width = Draw.SI(width),
+                Font = Typography.Get(9.5f, Typography.Weight.Regular),
+                Margin = new Padding(0, Draw.SI(4), Draw.SI(10), Draw.SI(4))
+            };
+        }
+
+        void RefreshSoftwareGroupFilter()
+        {
+            if (_softwareGroupFilter == null) return;
+            string current = Convert.ToString(_softwareGroupFilter.SelectedItem);
+            List<string> groups = _softwareNotes.Values
+                .Select(n => n.Group)
+                .Where(g => !string.IsNullOrWhiteSpace(g))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            _softwareGroupFilter.Items.Clear();
+            _softwareGroupFilter.Items.Add("All");
+            foreach (string group in groups) _softwareGroupFilter.Items.Add(group);
+            int index = _softwareGroupFilter.Items.IndexOf(current);
+            _softwareGroupFilter.SelectedIndex = index >= 0 ? index : 0;
+        }
+
+        void FillSoftwareNoteEditor()
+        {
+            if (_softwareGroupText == null || _softwareNoteText == null) return;
+            List<InstalledSoftware> selected = SelectedSoftware();
+            if (selected.Count != 1) return;
+            SoftwareNote note = SoftwareCatalogHelper.NoteFor(selected[0], _softwareNotes);
+            _softwareGroupText.Text = note.Group;
+            _softwareNoteText.Text = note.Note;
+        }
+
+        void SaveSoftwareNote()
+        {
+            List<InstalledSoftware> selected = SelectedSoftware();
+            if (selected.Count == 0)
+            {
+                FluentMessageBox.Show(
+                    I18n.T("Select one or more programs first, then save a group/note."),
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string group = (_softwareGroupText.Text ?? string.Empty).Trim();
+            string note = (_softwareNoteText.Text ?? string.Empty).Trim();
+            foreach (InstalledSoftware entry in selected)
+            {
+                string key = SoftwareCatalogHelper.StableKey(entry);
+                if (group.Length == 0 && note.Length == 0)
+                    _softwareNotes.Remove(key);
+                else
+                    _softwareNotes[key] = new SoftwareNote { Group = group, Note = note };
+            }
+            bool saved = SoftwareCatalogHelper.SaveNotes(_softwareNotes);
+            SoftwareCatalogHelper.AppendActionLog("SoftwareGroupNote",
+                "saved=" + saved + " count=" + selected.Count + " group=" + group);
+            RefreshSoftwareGroupFilter();
+            PopulateSoftwareList();
+            _softwareFooter.Text = saved
+                ? I18n.T("Group/note saved locally for the selected program(s).")
+                : I18n.T("Could not save the group/note locally. See the app log.");
+        }
+
+        void ExportSoftwareList()
+        {
+            List<InstalledSoftware> selected = SelectedSoftware();
+            List<InstalledSoftware> rows = selected.Count > 0
+                ? selected : FilteredSoftware().ToList();
+            if (rows.Count == 0)
+            {
+                FluentMessageBox.Show(
+                    I18n.T("Nothing to export: the current filter shows no programs."),
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            SoftwareExportFormat format = SoftwareExportFormat.Txt;
+            switch (Convert.ToString(_softwareExportFormat.SelectedItem))
+            {
+                case "HTML": format = SoftwareExportFormat.Html; break;
+                case "CSV": format = SoftwareExportFormat.Csv; break;
+                case "XML": format = SoftwareExportFormat.Xml; break;
+                case "Excel": format = SoftwareExportFormat.Excel; break;
+            }
+            bool redact = _softwareRedactExport.Checked;
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = SoftwareCatalogHelper.FilterFor(format),
+                FileName = "InstalledSoftware_" +
+                    DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) +
+                    SoftwareCatalogHelper.ExtensionFor(format),
+                Title = I18n.T("Export installed software list")
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    string content = SoftwareCatalogHelper.BuildExport(format, rows,
+                        _softwareNotes, DateTime.UtcNow, Environment.MachineName,
+                        redact, Environment.UserName);
+                    // UTF-8 BOM so Excel reads Vietnamese/Chinese correctly.
+                    File.WriteAllText(dialog.FileName, content, new UTF8Encoding(true));
+                    SoftwareCatalogHelper.AppendActionLog("SoftwareExport",
+                        "format=" + format + " rows=" + rows.Count +
+                        " selectedOnly=" + (selected.Count > 0) +
+                        " redacted=" + redact);
+                    _softwareFooter.Text = string.Format(CultureInfo.InvariantCulture,
+                        I18n.T("Exported {0} program(s) to {1}"),
+                        rows.Count, dialog.FileName);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("MainForm.ExportSoftwareList", ex.Message, ex.StackTrace);
+                    FluentMessageBox.Show(
+                        I18n.T("Export failed: ") + ex.Message,
+                        Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+        }
+
     }
 }

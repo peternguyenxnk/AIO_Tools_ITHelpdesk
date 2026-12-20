@@ -32,11 +32,11 @@ namespace Optimizer {
                         "{0}.{1}.{2}", v.Major, v.Minor, Math.Max(0, v.Build));
             }
             catch { }
-            return "1.0.1";
+            return "1.0.2";
         }
 
         // Build stamp shown next to the version: exe file write time
-        // (UTC), so the owner can tell two 1.0.1 downloads apart.
+        // (UTC), so the owner can tell two downloads of the same version apart.
         internal static string GetBuildStampString()
         {
             try
@@ -210,6 +210,43 @@ namespace Optimizer {
                     .GetAwaiter().GetResult();
                 AppLog.Info("yara", "silent scheduled scan finished, exit=" + yaraExitCode);
                 Environment.Exit(yaraExitCode);
+                return;
+            }
+
+            // Copy Queue headless scheduled run: /copyqueue="<preset>"
+            // (or /copyqueue-selftest). Same placement as /sendreport:
+            // before the single-instance mutex and before any UI.
+            // Exit codes: 0 ok, 3 finished with errors, 2 invalid
+            // preset/job or unconfirmed dangerous mode, 1 failure.
+            if (switches.Length == 1 &&
+                (switches[0].Trim().StartsWith(CopyQueueHelper.HeadlessSwitch,
+                     StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(switches[0].Trim(), CopyQueueHelper.SelfTestSwitch,
+                     StringComparison.OrdinalIgnoreCase)))
+            {
+                SILENT_MODE = true;
+                if (!Utilities.IsCompatible())
+                {
+                    Environment.Exit(1);
+                    return;
+                }
+                CoreHelper.Deploy();
+                LoadSettings();
+                if (string.Equals(switches[0].Trim(),
+                        CopyQueueHelper.SelfTestSwitch,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    Environment.Exit(CopyQueueHelper.RunSelfTests());
+                    return;
+                }
+                string presetPath = switches[0].Trim()
+                    .Substring(CopyQueueHelper.HeadlessSwitch.Length)
+                    .Trim().Trim('"');
+                AppLog.Info("copyqueue", "headless run started");
+                int copyExitCode = CopyQueueHelper.RunHeadless(presetPath);
+                AppLog.Info("copyqueue",
+                    "headless run finished, exit=" + copyExitCode);
+                Environment.Exit(copyExitCode);
                 return;
             }
 

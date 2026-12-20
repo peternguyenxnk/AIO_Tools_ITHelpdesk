@@ -1,5 +1,165 @@
 # 📜 Changelog
 
+## [1.0.2] — Preview
+
+Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger
+Secure Erase and new IT support tools. The full
+ISO-oriented HTML report is unchanged; a one-page Quick Report is added beside
+it. OCR and ticketing are intentionally not included.
+
+Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
+`AIO_Helpdesk_Tools_1.0.2.exe`. Full detail:
+[FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
+[RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
+
+### PDF Tools
+
+- Merge PDFs and page tools: extract by range, split, delete, rotate
+  (90/180/270) and reorder pages; edit metadata; drag-and-drop support.
+- Password protection (AES-256 open/owner passwords, print/copy/modify/annotate
+  permissions) and unlock with a known password; a wrong password is an honest
+  error with no output file.
+- Watermark, page numbers and header/footer with `{page}`/`{pages}` placeholders.
+- Strong compression with embedded JPEG recompression (Balanced/Strong/Maximum,
+  optional target size); before/after sizes and recompressed/skipped counts are
+  reported honestly. Non-JPEG images are skipped and counted.
+- Writing/markup: text box (Vietnamese supported), highlight area,
+  underline/strikethrough, shapes, sticky notes and a signature image stamp
+  (not a cryptographic signature).
+- Originals are never overwritten, output is verified before success is
+  reported, operations are cancellable, and password errors are explicit.
+- PDFsharp-GDI 6.2.4 (MIT) is pinned; its DLLs and license ship in the package.
+  No OCR and no true in-place text editing; highlight is area-based.
+
+### Secure Erase
+
+- Completed NIST SP 800-88 Clear: alternate data streams, sparse/compressed/EFS
+  files, locked-file reporting, long paths and reparse-point handling, with
+  pre-erase warnings (Shadow Copy, cloud-sync folders, SSD limitations).
+- Optional full read-back verification and hash-chained audit records with
+  chain verification; guidance wording follows NIST SP 800-88 Rev. 2.
+- Guided Purge for eligible secondary drives behind `/unsafe`, administrator
+  rights and typed confirmation, with hard blocks and no override for
+  system/boot/pagefile/crash-dump/dynamic/virtual/removable and other unsafe
+  targets. The app does not execute destructive purge commands itself;
+  BitLocker crypto-erase is a guided, attested flow.
+- Destroy remains a physical/vendor process, with decision guidance, a
+  checklist and attested records (serial required).
+
+### Recovery, disk tools and official links
+
+- File Recovery in Cleanup & Files: list the Recycle Bin on every drive and
+  restore to a chosen folder (or the original folder) without overwriting;
+  browse Shadow Copy / Previous Versions snapshots read-only and copy files
+  out. No sector scanning; overwritten files are honestly out of scope.
+- Disk Health gains a Performance tab (sequential + random 4K benchmark,
+  read-only by default; optional capped write test with SSD-wear warning,
+  free-space check, cancel and temp-file cleanup) and a read-only
+  Partitions tab (GPT/MBR, EFI/MSR/Recovery, BitLocker state).
+- Hardware Diagnostics gains RAM Test Guidance: Windows Memory Diagnostic
+  and official MemTest86/MemTest86+ pages, with restart warnings.
+- Portable Apps catalog adds official-link-only entries: Rufus, SumatraPDF,
+  Notepad++, VLC, Everything, CPU-Z, HWiNFO, Malwarebytes, ESET Online
+  Scanner and Macrium Reflect. Nothing is downloaded or bundled; only
+  UniKey and 7-Zip for Windows still copy offline.
+
+### Productivity and IT support tools
+
+- Ctrl+K command palette across workspaces and tools (EN/VN keywords,
+  diacritics-insensitive).
+- File hash tool (SHA-256/SHA-1/MD5 with expected-hash verification) and a
+  duplicate-file finder that reports reclaimable space and never auto-deletes.
+- One-click diagnostic bundle (ZIP with HTML summary, redacted, with a
+  section preview before generating) and before/after state snapshots with a
+  diff view and HTML/TXT export.
+- Winget integration in Apps: availability check, package search, upgrade
+  list, install/upgrade only after confirmation listing exact package IDs,
+  and company standard-list import/export (JSON) with per-item results.
+- Printer and Windows Update troubleshooters with read-only checks first and
+  confirmed, rollback-friendly fixes.
+- BSOD minidump analysis: crash-dump list with bugcheck explanation and an
+  exportable summary; no root cause is claimed.
+- BitLocker status (read-only): protection state, encryption percentage,
+  protector types and backup reminders. The recovery key value is never shown
+  by default, logged or exported; viewing requires administrator rights and
+  strong confirmation, is masked, and auto-closes.
+
+### Reports and packaging
+
+- Export Quick Report: one-page offline HTML with a verdict banner, health
+  score, KPI cards, top risks/actions and a copy-paste summary block,
+  respecting redaction settings. The full ISO-oriented HTML report is unchanged.
+- Solution renamed to `AIO_Tools_Helpdesk.sln`; internal project, namespace and
+  settings identifiers are unchanged.
+
+### Final 1.0.2 additions
+
+- Visual PDF editor: open PDFs in-app with thumbnails, zoom, multi-select,
+  drag reorder, rotate, delete, extract, split and Save Copy (PDFium
+  rendering, PDFsharp writing; originals never overwritten).
+- File Compressor: images, PDF, Office embedded images and ZIP with
+  Email/Web/Archive presets, before/after sizes and verified outputs.
+- Copy Queue: queued copy jobs (Diff/Copy/Sync/Move/Delete) with preview,
+  filters, SHA-256 verify, audit log, SMB/NAS destinations and scheduled
+  runs (hourly/daily/weekly) via Windows Task Scheduler. Destructive modes
+  require preview and typed confirmation and quarantine by default.
+- Hardware Test (keyboard, display, speaker left/right/both, microphone,
+  webcam, mouse/touchpad) with a pass/fail summary, battery health, and
+  Disk Health (read-only SMART/NVMe wear, power-on hours, temperature,
+  host reads/writes and honest N/A for USB enclosures without health data).
+- Portable Apps catalog: bundled UniKey and 7-Zip in `portable_apps`,
+  official-page links for the other entries and Chinese
+  input guidance. This is a tools catalog, not a portable package
+  of this app; no portable ZIP of the app is published in 1.0.2.
+- About tab in every workspace explaining sub-tabs, theory and standards
+  (EN/VI/zh-Hans), keyboard shortcuts help (Ctrl+/), read-only certificate
+  expiry viewer, settings export/import JSON without secrets, and read-only
+  USB device history.
+- Reports: HTML verdict banner, copy-paste ticket summary and
+  Owner/Due/Status columns; CMDB export with GUI CSV/JSON choice.
+- CIS Benchmark expanded from 19 to 31 probed controls (30 on the
+  Windows 10 profile) with expected-vs-actual evidence.
+- Automated core tests run in CI (PDF, hash/duplicates, snapshot diff,
+  redaction); EN/VI/zh-Hans and DPI layout review.
+- Windows activation card in Software & License: edition, license
+  channel, status, masked partial key, grace/evaluation end, plus
+  links to Activation Settings and Microsoft help. Read-only and
+  legitimate-status only; no key is installed, changed or bypassed.
+- ISO Mount & Burn in Utilities: mount/eject an ISO as a read-only
+  virtual drive with the built-in Windows storage tools, open the
+  drive, verify SHA-256, or burn with the Windows disc image burner.
+- Hex Viewer (read-only) in Utilities: offset/hex/ASCII pages for
+  files of any size, offset jump and text/hex-pattern search. No
+  edit or save path.
+- Installed-software catalog in Apps & Startup: diacritics-insensitive
+  search, source/group filters, architecture and scope columns,
+  export of selected or filtered rows (TXT/HTML/CSV/XML/Excel .xls)
+  with optional masking of user/machine/paths, and local group/note
+  marks. License keys are never exported.
+- Driver backup & restore preview in Devices & Drivers: pnputil-based
+  backup with a manifest and an INF preview before any restore;
+  restore-point entry points in History & Recovery and beside risky
+  actions. Preview first; nothing is installed silently.
+- Autoruns-lite in Apps & Startup: Run keys, Startup folders,
+  Winlogon, automatic services, logon/boot tasks, drivers and
+  browser extensions in one list. Non-protected entries can be
+  disabled/re-enabled (never deleted) with a backup log line;
+  system/security/driver entries are read-only.
+- Wi-Fi Analyzer in Network: nearby networks with signal, channel,
+  band and security (weak security flagged) plus least-congested
+  channel advice for 2.4 GHz (1/6/11) and 5 GHz. Read-only.
+- Fast File Search in Cleanup & Files: accent-insensitive name
+  search in a chosen folder with extension/size/date filters,
+  capped results, cancel, and no background indexing service.
+
+### Notes
+
+- The release ZIP is **unsigned**, so SmartScreen may warn on first run. Verify
+  `SHA256SUMS.txt` and use *More info → Run anyway* only for a download obtained
+  from this repository's Releases page.
+- Scheduled tasks registered by the 1.0.1 executable point at the old exe
+  name/path; re-register them from the 1.0.2 executable.
+
 ## [1.0.1] — Initial feature release
 
 Version **1.0.1** is the first release of AIO Tools IT Helpdesk in this
@@ -65,3 +225,31 @@ Release package: `AIO_Helpdesk_Tools_1.0.1.zip` containing
 - Windows 10 or 11, 64-bit recommended; Windows Server is supported for the advanced/server features.
 - .NET Framework 4.8.
 - Administrator rights — expect a UAC prompt on launch.
+
+### Interface polish
+
+- Hover explanations no longer shift the layout; the hovered item is
+  highlighted and the explanation overlays beside it. Apps/Winget
+  toolbars wrap instead of overlapping, app tiles show a short
+  description with full detail on hover, and Devices & Driver admin
+  tools sit at the top of the health tab.
+- Every About tab has a larger search box with match count and
+  next/previous navigation, clickable full reference URLs (CIS,
+  Microsoft Learn and NIST references on CIS-related pages), and
+  About is shown first when a workspace is opened, then the last
+  sub-tab is remembered for the session.
+- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+  Secure Erase with its own warning strip) and Apps (Apps/Winget,
+  Software & License, Portable Apps). Inner features are unchanged;
+  Ctrl+K deep links route to the grouped sub-tabs.
+- Portable Apps keeps only UniKey and 7-Zip (Windows) as offline
+  copies; every other entry links to its official page. Duplicate
+  About tabs are removed.
+- YARA Forge Core rules are bundled in the package (pinned version,
+  SHA-256 verified at packaging) so scanning works offline; the
+  in-app catalog still updates rules. A rule match is a lead, not a
+  verdict - false positives are possible.
+- Startup items show an estimated boot impact and a plain-language
+  keep/turn-off suggestion (an estimate, not a measurement).
+- The About & support page adds direct contact/community links and
+  a plain statement of the GPL-3.0, no-telemetry model.

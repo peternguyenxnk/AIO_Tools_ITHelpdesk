@@ -70,6 +70,11 @@ namespace Optimizer {
                 _instance.Dismiss();
         }
 
+        internal static bool IsOpenFor(Control anchor)
+        {
+            return _instance != null && !_instance.IsDisposed && _instance.Visible && _instance._anchor == anchor;
+        }
+
         internal static void CloseAll()
         {
             if (_instance != null && !_instance.IsDisposed && _instance.Visible) _instance.Dismiss();
@@ -139,6 +144,11 @@ namespace Optimizer {
             tipX = Math.Max(work.Left + Draw.SI(24), Math.Min(work.Right - Draw.SI(24), tipX));
 
             int bodyW = Math.Min(Draw.SI(460), work.Width - Draw.SI(16));
+            // Wide anchors (a tweak label) sit left of their toggle:
+            // cap the bubble to that column so the overlay never
+            // covers the toggle of this or the rows below.
+            if (anchorRect.Width > Draw.SI(200))
+                bodyW = Math.Min(bodyW, Math.Max(Draw.SI(240), anchorRect.Width));
             Size body = Measure(bodyW);
 
             int gap = Draw.SI(2);
@@ -147,7 +157,10 @@ namespace Optimizer {
 
             int lead = Draw.SI(30);
             int bodyLeft = rtl ? tipX + lead - body.Width : tipX - lead;
-            bodyLeft = Math.Max(work.Left + Draw.SI(8), Math.Min(work.Right - Draw.SI(8) - body.Width, bodyLeft));
+            int maxRight = anchorRect.Width > Draw.SI(200) && !rtl
+                ? Math.Min(work.Right - Draw.SI(8), anchorRect.Right)
+                : work.Right - Draw.SI(8);
+            bodyLeft = Math.Max(work.Left + Draw.SI(8), Math.Min(maxRight - body.Width, bodyLeft));
 
             Rectangle bodyRect = new Rectangle(bodyLeft, bodyTop, body.Width, body.Height);
             Rectangle bounds = Rectangle.Inflate(bodyRect, Shadow, Shadow);
@@ -474,8 +487,11 @@ namespace Optimizer {
                     return false;
                 case WM_KEYDOWN:
                 case WM_SYSKEYDOWN:
+                    // Esc only: other keys (Tab/Space on the toggle)
+                    // must keep working while a tip is shown.
+                    if (((int)m.WParam & 0xFFFF) != (int)Keys.Escape) return false;
                     BeginInvoke((Action)Dismiss);
-                    return ((int)m.WParam & 0xFFFF) == (int)Keys.Escape;
+                    return true;
             }
             return false;
         }

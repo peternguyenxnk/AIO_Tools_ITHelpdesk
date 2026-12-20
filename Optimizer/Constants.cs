@@ -7,6 +7,23 @@
         internal static string CONTACT_EMAIL = "phuong.nguyenxnk@gmail.com";
         internal static string CONTACT_WHATSAPP = "0968677889";
         internal static string CONTACT_TELEGRAM = "0968677889";
+        // International form of the numbers above (Vietnam +84, leading
+        // 0 dropped) for wa.me / t.me deep links on the support page.
+        internal static string CONTACT_PHONE_INTL = "84968677889";
+        internal static string SUPPORT_WHATSAPP_URL = "https://wa.me/" + CONTACT_PHONE_INTL;
+        internal static string SUPPORT_TELEGRAM_URL = "https://t.me/+" + CONTACT_PHONE_INTL;
+        internal static string SUPPORT_EMAIL_URL = "mailto:" + CONTACT_EMAIL;
+
+        // Bundled YARA Forge Core rule pack (offline out of the box).
+        // Pinned release tag; scripts/package-release.ps1 must use the
+        // same tag (it fails packaging on drift) and verifies the
+        // downloaded asset against the SHA-256 digest GitHub publishes
+        // for that exact release before staging it. In-app catalog
+        // update to a newer weekly release stays available.
+        internal static string YARA_FORGE_BUNDLED_TAG = "20261213";
+        internal static string YARA_FORGE_BUNDLED_ASSET = "yara-forge-rules-core.zip";
+        internal static string YARA_FORGE_SOURCE_URL = "https://github.com/YARAHQ/yara-forge";
+        internal static string YARA_FORGE_BUNDLED_SHA256 = "798f55f48546b5ee37d05b5b848ac875260d4aabb245b4b1f02976df52f337a2";
 
         internal static string INTERNAL_DNS = "1.1.1.1";
         internal static string THEME_FLAG = "themeable";
