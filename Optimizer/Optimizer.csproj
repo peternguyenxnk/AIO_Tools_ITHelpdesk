@@ -343,6 +343,7 @@
     <Compile Include="Forms\HostsEditorForm.Designer.cs">
       <DependentUpon>HostsEditorForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="GoldenProfileHelper.cs" />
     <Compile Include="HelpdeskRepairHelper.cs" />
     <Compile Include="SupportBundleHelper.cs" />
     <Compile Include="HostsHelper.cs" />

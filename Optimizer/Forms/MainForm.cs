@@ -4353,7 +4353,7 @@ namespace Optimizer {
             entries.Add(new CommandPaletteEntry {
                 Title = IsVietnameseUi() ? "Tiện ích Nhanh IT & Xuất Gói Hỗ trợ (.zip)" : "IT Quick Tools & Support Bundle (.zip)",
                 Detail = IsVietnameseUi() ? "An toàn • IT Helpdesk" : "Safe • IT Helpdesk",
-                Keywords = "support bundle zip ticket spooler printer dns gpo domain teams cache repair ho tro may in",
+                Keywords = "support bundle zip ticket spooler printer dns gpo domain teams cache repair golden profile dry run baseline drift ho tro may in ho so chuan lech chuan",
                 Go = () => OpenHelpdeskQuickTools()
             });
             entries.Add(new CommandPaletteEntry {
