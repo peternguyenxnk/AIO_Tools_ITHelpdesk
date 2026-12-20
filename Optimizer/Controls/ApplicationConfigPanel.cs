@@ -33,6 +33,7 @@ namespace Optimizer {
         FluentButton _exportHtmlBtn;
         FluentButton _exportPdfBtn;
         FluentButton _exportQuickBtn;
+        FluentButton _exportCmdbBtn;
         FluentButton _sendSelectedBtn;
         FluentButton _reloadBtn;
         FluentButton _saveBtn;
@@ -297,6 +298,7 @@ namespace Optimizer {
             _exportHtmlBtn = MakeButton("Export & View HTML", ButtonKind.Standard, 155, () => ExportAndPreviewReport());
             _exportPdfBtn = MakeButton("Export PDF (print)", ButtonKind.Standard, 160, () => ExportPdfGuidance());
             _exportQuickBtn = MakeButton(I18n.T("Export Quick Report"), ButtonKind.Standard, 170, () => ExportQuickReport());
+            _exportCmdbBtn = MakeButton(I18n.T("Export CMDB (CSV/JSON)"), ButtonKind.Standard, 185, () => ExportCmdbRecord());
             _sendSelectedBtn = MakeButton("Send Audit Report", ButtonKind.Primary, 155, () => SendToSelectedChannelsAsync());
 
             _revealSecretsChk = MakeCheck("Show tokens/passwords", false);
@@ -305,7 +307,7 @@ namespace Optimizer {
 
             actionFlow.Controls.AddRange(new Control[]
             {
-                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _exportQuickBtn, _sendSelectedBtn, _revealSecretsChk
+                _saveBtn, _reloadBtn, _exportHtmlBtn, _exportPdfBtn, _exportQuickBtn, _exportCmdbBtn, _sendSelectedBtn, _revealSecretsChk
             });
             grid.Controls.Add(actionFlow, 0, 3);
             grid.SetColumnSpan(actionFlow, 4);
@@ -1085,6 +1087,52 @@ namespace Optimizer {
                 FluentMessageBox.Show(this,
                     I18n.T("Quick report failed:") + "\n" + ex.Message,
                     I18n.T("Export Quick Report"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        // CMDB export: one flat asset record (CSV or JSON, chosen in the
+        // save dialog) beside the HTML/Quick reports, which are unchanged.
+        // Redaction follows the Privacy toggles, like the other exports.
+        async void ExportCmdbRecord()
+        {
+            string fileName;
+            bool json;
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Title = I18n.T("Export CMDB (CSV/JSON)"),
+                Filter = "CSV (*.csv)|*.csv|JSON (*.json)|*.json",
+                FileName = "Cmdb_" + Environment.MachineName + "_" +
+                    DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".csv"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                fileName = dialog.FileName;
+                json = fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+            }
+            SetBusy(true);
+            try
+            {
+                CmdbExportHelper.CmdbExportResult result = await CmdbExportHelper
+                    .BuildAndSaveAsync(fileName, json, ReportProgress());
+                AppendLog("[OK] Generated CMDB " + (result.Json ? "JSON" : "CSV") +
+                    " record: " + result.FilePath + " | Asset: " +
+                    result.AssetIdShort + " | Redaction: " + result.RedactionSummary);
+                FluentMessageBox.Show(this,
+                    I18n.T("CMDB record saved to:") + "\n" + result.FilePath,
+                    I18n.T("Export CMDB (CSV/JSON)"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[ERROR] CMDB export failed: " + ex.Message);
+                FluentMessageBox.Show(this,
+                    I18n.T("CMDB export failed:") + "\n" + ex.Message,
+                    I18n.T("Export CMDB (CSV/JSON)"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
