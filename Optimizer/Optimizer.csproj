@@ -155,6 +155,7 @@
     </Compile>
     <Compile Include="BrowserAccountPostureHelper.cs" />
     <Compile Include="BitLockerStatusHelper.cs" />
+    <Compile Include="CertificateExpiryHelper.cs" />
     <Compile Include="Controls\SecureErasePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
