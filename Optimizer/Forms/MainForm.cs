@@ -1083,6 +1083,11 @@ namespace Optimizer {
                 int cisFailed = 0;
                 foreach (CisBenchmarkHelper.CisControl control in CisBenchmarkHelper.GetWindows11Controls())
                 {
+                    // Read-only status checks (Guest account,
+                    // Credential Guard) are never restored: that
+                    // would re-enable Guest / turn off Credential
+                    // Guard. They are not counted as restored/failed.
+                    if (control.IsReadOnly) continue;
                     string error;
                     if (CisBenchmarkHelper.RestoreControlDefault(control, out error)) cisRestored++;
                     else cisFailed++;
