@@ -376,6 +376,9 @@ namespace Optimizer {
             if (applicationConfigTab != null)
                 SafeSetTabText(applicationConfigTab,
                     NavL3("Reports", "Báo cáo", "报告"));
+            if (_projectAboutTab != null)
+                SafeSetTabText(_projectAboutTab,
+                    NavL3("About", "Giới thiệu", "关于"));
         }
 
         TabPage CombineGroup(TabControl main, string hostName, string hostText,

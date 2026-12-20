@@ -100,7 +100,8 @@ Use **Options → Troubleshooting → Open logs folder** for `app.log`, `startup
 
 The sidebar shows **10 groups** in this order: Overview, Apps,
 Utilities & Files, Network, Hardware & Diagnostics, Devices & Driver,
-Security, History & Recovery, Reports and Options. Existing workspaces
+Security, History & Recovery, Reports, About (in-app README:
+all feature groups, admin intro and support links) and Options last. Existing workspaces
 live unchanged as sub-tabs inside their group; no feature was removed.
 Advanced appears inside Security only with `/unsafe`. Every group has
 one About tab first (leftmost) that is never auto-opened; the functional

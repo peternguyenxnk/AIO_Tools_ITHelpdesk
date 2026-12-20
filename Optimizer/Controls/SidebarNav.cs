@@ -278,11 +278,13 @@ namespace Optimizer {
             _items.Clear();
             if (_tabs != null)
             {
-                // Controls (not TabPages) is already current when ControlAdded/ControlRemoved fire.
-                foreach (Control c in _tabs.Controls)
+                // TabPages order is the approved navigation order.
+                // Controls order is creation order: group hosts and
+                // late pages were appended there, which put Apps /
+                // Registry / License below Options in the sidebar
+                // even though TabPages was correctly reordered.
+                foreach (TabPage p in _tabs.TabPages)
                 {
-                    TabPage p = c as TabPage;
-                    if (p == null) continue;
                     _items.Add(p);
                     p.TextChanged += Page_TextChanged;
                 }

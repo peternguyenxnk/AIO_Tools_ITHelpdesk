@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -67,6 +67,7 @@ namespace Optimizer {
 
         // Home: Modern Overview dashboard (v1.0.3 Batch 5) - first tab
         TabPage overviewTab;
+        TabPage _projectAboutTab;
         OverviewPanel _overviewPanel;
         ToggleCatalogSection _catalogGeneral;
         ToggleCatalogSection _catalogWindows;
@@ -2006,6 +2007,7 @@ namespace Optimizer {
             // Hardware & Diagnostics / Reports hosts. After SuppC
             // so every sub-tab exists; before navigation + About.
             SafeInit("CombineTenGroups", CombineTenGroups);
+            SafeInit("InitProjectAboutTab", InitProjectAboutTab);
             SafeInit("SetupNavigation", SetupNavigation);
             // About tab in every workspace (standing rule): appended
             // beside existing sub-tabs, or content wrapped so About
@@ -4181,7 +4183,7 @@ namespace Optimizer {
                 "overviewTab", "appsHostTab", "cleanupFilesHostTab",
                 "pingerTab", "indiciumTab", "deviceDriverTab",
                 "securityHostTab", "restoreUndoTab",
-                "applicationConfigTab", "optionsTab"
+                "applicationConfigTab", "projectAboutTab", "optionsTab"
             };
             List<string> present = new List<string>();
             foreach (TabPage page in tabCollection.TabPages) present.Add(page.Name);
@@ -4246,6 +4248,8 @@ namespace Optimizer {
                 case "applicationConfigTab":
                 case "cloudTab":
                     return ModuleKind.Reporting;
+                case "projectAboutTab":
+                    return ModuleKind.Reporting;
                 case "optionsTab":
                     return ModuleKind.Utilities;
                 default:
@@ -4265,7 +4269,7 @@ namespace Optimizer {
                 "overviewTab", "appsHostTab", "cleanupFilesHostTab",
                 "pingerTab", "indiciumTab", "deviceDriverTab",
                 "securityHostTab", "restoreUndoTab",
-                "applicationConfigTab", "optionsTab"
+                "applicationConfigTab", "projectAboutTab", "optionsTab"
             };
             List<TabPage> current = new List<TabPage>();
             foreach (TabPage page in tabCollection.TabPages) current.Add(page);
@@ -4275,8 +4279,18 @@ namespace Optimizer {
                 TabPage match = current.Find(page => page.Name == name);
                 if (match != null && !sorted.Contains(match)) sorted.Add(match);
             }
+            // Unknown/orphan pages (grouping fallback) go before
+            // About + Options, never below Options.
+            List<TabPage> unknown = new List<TabPage>();
             foreach (TabPage page in current)
-                if (!sorted.Contains(page)) sorted.Add(page);
+                if (!sorted.Contains(page)) unknown.Add(page);
+            if (unknown.Count > 0)
+            {
+                int tail = sorted.FindIndex(page =>
+                    page.Name == "projectAboutTab" || page.Name == "optionsTab");
+                if (tail < 0) sorted.AddRange(unknown);
+                else sorted.InsertRange(tail, unknown);
+            }
             if (sorted.Count != current.Count) return;
             bool same = true;
             for (int i = 0; i < sorted.Count; i++)
@@ -4352,6 +4366,7 @@ namespace Optimizer {
                 case "cloudTab": return "cloud readiness dam may";
                 case "utilitiesTab": return "utilities tools pdf screenshot compression hash iso mount burn hex viewer tien ich cong cu gan iso ghi dia xem hex";
                 case "portableAppsTab": return "portable apps unikey evkey 7zip pinyin rime ultraviewer rufus sumatrapdf notepad vlc everything cpu-z hwinfo malwarebytes eset macrium bo go tieng viet tieng hoa nen remote usb mac";
+                case "projectAboutTab": return "about project features admin support readme gioi thieu tinh nang ho tro lien he";
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
                 case "cleanupFilesHostTab": return "cleanup files utilities tools secure erase recovery recycle bin pdf compressor copy queue iso hex usb don dep tep tien ich cong cu xoa an toan khoi phuc thung rac 工具 清理 文件";
                 case "appsHostTab": return "apps winget installed startup software license portable official links microsoft 365 office outlook teams ung dung ban quyen danh muc link 应用";
@@ -4635,6 +4650,23 @@ namespace Optimizer {
                     () => SelectWorkspacePage(optionsTab));
         }
 
+        // Main About page: in-app README (all feature groups,
+        // admin intro, support links), sidebar item just before
+        // Options so Options stays last. Static text only;
+        // building it cannot block startup.
+        void InitProjectAboutTab()
+        {
+            if (_projectAboutTab != null) return;
+            _projectAboutTab = new TabPage(
+                AboutContent.Pick("About", "Giới thiệu", "关于"))
+            {
+                Name = "projectAboutTab",
+                AutoScroll = false
+            };
+            _projectAboutTab.Controls.Add(new ProjectAboutPanel());
+            tabCollection.TabPages.Add(_projectAboutTab);
+        }
+
         private void SetupNavigation()
         {
             // Sidebar menu must always be present and expanded at
@@ -4658,6 +4690,7 @@ namespace Optimizer {
             sidebarNav.SetGlyph(registryFixerTab, SidebarNav.Glyph.Database);
             sidebarNav.SetGlyph(indiciumTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
+            sidebarNav.SetGlyph(_projectAboutTab, SidebarNav.Glyph.Book);
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
             sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Checklist);

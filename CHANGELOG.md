@@ -4,8 +4,12 @@
 
 - Navigation now uses the approved 10-group sidebar: Overview (rich
   health dashboard), Apps, Utilities & Files, Network, Hardware &
-  Diagnostics, Devices & Driver, Security, History & Recovery, Reports
-  and Options. Existing workspaces move unchanged into group sub-tabs
+  Diagnostics, Devices & Driver, Security, History & Recovery, Reports,
+  About and Options last. The sidebar now mirrors the approved tab
+  order exactly (orphan pages can no longer appear below Options),
+  and the new main About page is an in-app README: every feature
+  group, admin intro, safety rules, requirements and support links
+  (GitHub/WhatsApp/Telegram/Email) in EN/VI/zh-Hans. Existing workspaces move unchanged into group sub-tabs
   (Registry/Integrator into Utilities & Files, Folder Activity into
   Hardware & Diagnostics, Cloud Readiness into Reports, and General /
   Advanced (`/unsafe`) / Execution Control / CIS / Browser & Account /

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
@@ -1880,7 +1880,7 @@ namespace Optimizer.CoreTests {
             string[] groups = { "overviewTab", "appsHostTab",
                 "cleanupFilesHostTab", "pingerTab", "indiciumTab",
                 "deviceDriverTab", "securityHostTab", "restoreUndoTab",
-                "applicationConfigTab", "optionsTab" };
+                "applicationConfigTab", "projectAboutTab", "optionsTab" };
             int orderAt = main.IndexOf("Approved 10 groups, sample order",
                 StringComparison.Ordinal);
             True(orderAt >= 0, "10-group order present");
@@ -1896,6 +1896,33 @@ namespace Optimizer.CoreTests {
                 "sidebar entries are the groups, no module headers");
             Contains(sidebar, "ShowGroupHeaders",
                 "sidebar header switch exists");
+            // Sidebar mirrors TabPages (approved order), never
+            // Controls creation order (orphans below Options bug).
+            Contains(sidebar, "foreach (TabPage p in _tabs.TabPages)",
+                "sidebar uses TabPages order");
+            True(!sidebar.Contains("foreach (Control c in _tabs.Controls)"),
+                "sidebar never uses Controls order");
+            Contains(main, "never below Options",
+                "orphan pages inserted before About/Options");
+            // Main About page before Options: in-app README with
+            // every group, admin intro and support links, 3 langs.
+            string projectAbout = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "ProjectAboutPanel.cs"));
+            foreach (string marker in new[] {
+                "About the project and its admin",
+                "Về dự án và người quản trị",
+                "1 · Overview", "2 · Apps", "3 · Utilities & Files",
+                "4 · Network", "5 · Hardware & Diagnostics",
+                "6 · Devices & Driver", "7 · Security",
+                "8 · History & Recovery", "9 · Reports",
+                "10 · Options, About and Ctrl+K",
+                "Safety by design", "SUPPORT_WHATSAPP_URL",
+                "SUPPORT_TELEGRAM_URL", "SUPPORT_EMAIL_URL",
+                "GITHUB_REPO" })
+                Contains(projectAbout, marker,
+                    "main About contains " + marker);
+            Contains(main, "InitProjectAboutTab",
+                "main About tab created before navigation");
 
             // Grouping runs after SuppC, before navigation + About.
             int supp = main.IndexOf("SafeInit(\"InitSuppC\"",
