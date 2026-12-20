@@ -132,8 +132,11 @@ namespace Optimizer {
             _aboutBox = PanelUi.LogBox(AboutText());
             _aboutBox.Font = Typography.Get(10f, Typography.Weight.Regular);
             aboutPage.Controls.Add(_aboutBox);
-            pages.Add(aboutPage);
-            root.Controls.Add(PanelUi.Tabs(pages.ToArray()), 0, 2);
+            // About first (standing rule), first group landing tab.
+            pages.Insert(0, aboutPage);
+            MoonTabs inventoryTabs = PanelUi.Tabs(pages.ToArray());
+            if (pages.Count > 1) inventoryTabs.SelectedTab = pages[1];
+            root.Controls.Add(inventoryTabs, 0, 2);
 
             _status = PanelUi.Label(I18n.T("Loading hardware inventory..."), 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 3);

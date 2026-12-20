@@ -563,7 +563,10 @@ namespace Optimizer {
         void LayoutDiskActivityTab()
         {
             if (_daLayingOut || _daListCard == null) return;
-            Size area = diskActivityTab.ClientSize;
+            // Children may live in the About-wrap Main page: measure
+            // and scroll the actual parent, not the named tab.
+            Control host = _daListCard.Parent ?? diskActivityTab;
+            Size area = host.ClientSize;
             if (area.Width <= 0 || area.Height <= 0) return;
             _daLayingOut = true;
             diskActivityTab.SuspendLayout();
@@ -571,7 +574,7 @@ namespace Optimizer {
             {
                 int margin = Draw.SI(16), gap = Draw.SI(12), minList = Draw.SI(260);
                 int innerW = area.Width - margin * 2;
-                int y = margin, scroll = diskActivityTab.AutoScrollPosition.Y;
+                int y = margin, scroll = ((ScrollableControl)host).AutoScrollPosition.Y;
 
                 if (innerW >= Draw.SI(900))
                 {
@@ -597,7 +600,7 @@ namespace Optimizer {
                 int listH = Math.Max(minList, area.Height - y - margin);
                 Place(_daListCard, margin, y + scroll, innerW, listH);
                 LayoutDiskActivityList(innerW, listH);
-                diskActivityTab.AutoScrollMinSize = new Size(0, y + minList + margin);
+                ((ScrollableControl)host).AutoScrollMinSize = new Size(0, y + minList + margin);
             }
             finally
             {
