@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -107,12 +108,14 @@ namespace Optimizer {
         FluentLabel _optContact;
         FluentLabel _optAppearanceHeader, _optLanguageHeader, _optBehaviorHeader;
         FluentLabel _optUpdatesHeader, _optTroubleHeader, _optAboutHeader;
+        FluentLabel _optSetxHeader;
         FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint;
         FluentLabel _optAppName, _optVersion, _optUpdateHint;
         FluentLabel _optLogFolder, _optAboutText, _optAboutVersion;
         AccentSwatches _optSwatches;
         ToggleCard _dpiAwarenessToggle;
         FluentButton _btnOpenLogs, _btnOpenReleases, _btnCopyDiagnostics;
+        FluentButton _btnSetxExport, _btnSetxImport;
         bool _optFitting, _updatingDpiAwarenessToggle, _optGeometrySimLogged;
         string _optGeometryKey;
 
@@ -178,6 +181,8 @@ namespace Optimizer {
                     delegate(FluentLabel h) { _optLanguageHeader = h; });
                 AddOptionsSection(_optRight, "Updates", delegate { return BuildOptionsUpdates(); },
                     delegate(FluentLabel h) { _optUpdatesHeader = h; });
+                AddOptionsSection(_optRight, "Settings backup", delegate { return BuildOptionsSettingsBackup(); },
+                    delegate(FluentLabel h) { _optSetxHeader = h; });
                 AddOptionsSection(_optRight, "Troubleshooting", delegate { return BuildOptionsTroubleshooting(); },
                     delegate(FluentLabel h) { _optTroubleHeader = h; });
                 AddOptionsSection(_optRight, "About", delegate { return BuildOptionsAbout(); },
@@ -558,6 +563,189 @@ namespace Optimizer {
             }
         }
 
+        // ------------------------------------------ Settings backup
+        // Export/import app settings as JSON (schema v1) via
+        // SettingsTransferHelper: allowlisted settings only, never
+        // channel secrets or machine-specific paths. Import is
+        // validated fully before anything changes, shows what will
+        // change, and backs up the current settings first.
+        Control BuildOptionsSettingsBackup()
+        {
+            TableLayoutPanel inner;
+            CardPanel card = NewOptionsCard(out inner);
+            _btnSetxExport = new FluentButton { Name = "btnSetxExport", Text = T("setxExport", "Export settings"), Cursor = Cursors.Hand };
+            _btnSetxExport.Click += delegate { ExportSettingsJson(); };
+            AddOptionsAction(inner, _btnSetxExport, "setxExportDesc",
+                "Save language, theme, behaviour, tweak states, report identity and masking toggles to a JSON file for another PC. Passwords, tokens, webhook URLs and channel settings are never included.");
+            _btnSetxImport = new FluentButton { Name = "btnSetxImport", Text = T("setxImport", "Import settings"), Cursor = Cursors.Hand };
+            _btnSetxImport.Click += delegate { ImportSettingsJson(); };
+            AddOptionsAction(inner, _btnSetxImport, "setxImportDesc",
+                "Load a settings JSON file exported by this app. The file is checked first, you confirm what will change, and the current settings are backed up before anything is applied.");
+            return card;
+        }
+
+        void ExportSettingsJson()
+        {
+            using (SaveFileDialog dialog = new SaveFileDialog
+            {
+                Title = T("setxExport", "Export settings"),
+                Filter = T("setxJsonFilter", "Settings JSON (*.json)|*.json|All files (*.*)|*.*"),
+                FileName = "aio-settings-" +
+                    DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".json",
+                AddExtension = true,
+                DefaultExt = "json"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    SettingsTransferHelper.ExportToFile(dialog.FileName);
+                    AppLog.Info("options", "settings exported");
+                    FluentMessageBox.Show(
+                        string.Format(T("setxExported",
+                            "Settings exported to:\n{0}\n\nThe file contains no passwords, tokens, webhook URLs or channel settings."),
+                            dialog.FileName),
+                        Constants.APP_NAME, MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("MainForm.Options.ExportSettings", ex);
+                    FluentMessageBox.Show(
+                        T("setxExportFailed", "Could not export settings.") +
+                        "\n\n" + ex.Message,
+                        Constants.APP_NAME, MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        void ImportSettingsJson()
+        {
+            string fileName;
+            using (OpenFileDialog dialog = new OpenFileDialog
+            {
+                Title = T("setxImport", "Import settings"),
+                Filter = T("setxJsonFilter", "Settings JSON (*.json)|*.json|All files (*.*)|*.*"),
+                CheckFileExists = true,
+                Multiselect = false
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                fileName = dialog.FileName;
+            }
+
+            SettingsTransferHelper.ImportPlan plan;
+            try
+            {
+                // Full validation first: a wrong/corrupt file throws
+                // here and nothing has been changed.
+                plan = SettingsTransferHelper.ParseAndValidate(fileName);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.ImportSettingsValidate", ex);
+                FluentMessageBox.Show(
+                    T("setxImportFailed", "Could not import settings. Nothing was changed.") +
+                    "\n\n" + ex.Message,
+                    Constants.APP_NAME, MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            if (plan.ChangedKeys.Count == 0)
+            {
+                FluentMessageBox.Show(
+                    T("setxNoChanges",
+                        "This file matches the current settings, so there is nothing to change."),
+                    Constants.APP_NAME, MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+
+            StringBuilder list = new StringBuilder();
+            int shown = Math.Min(plan.ChangedKeys.Count, 30);
+            for (int i = 0; i < shown; i++)
+                list.AppendLine("- " + plan.ChangedKeys[i]);
+            if (plan.ChangedKeys.Count > shown)
+                list.AppendLine(string.Format(
+                    T("setxMoreChanges", "- and {0} more"), plan.ChangedKeys.Count - shown));
+
+            string themeText = plan.ThemeMode == "Dark"
+                ? T("setxThemeDark", "Dark") : T("setxThemeLight", "Light");
+            string confirm = string.Format(T("setxConfirm",
+                "Import these settings?\n\n{0} setting(s) will change:\n{1}\nLanguage: {2}\nTheme: {3}\nOrganization: {4}\n\nYour current settings are backed up first (the backup file can be imported to undo). Channel settings, passwords and tokens on this PC are not touched. Tweak on/off states are copied as settings only - Windows tweaks themselves are not applied or undone. Tray and start-with-Windows will match the file. Some changes may need an app restart."),
+                plan.ChangedKeys.Count, list.ToString().TrimEnd(),
+                plan.LanguageCode, themeText, plan.Organization);
+            if (FluentMessageBox.Show(confirm, Constants.APP_NAME,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            string backupPath;
+            try
+            {
+                backupPath = SettingsTransferHelper.Apply(plan);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.ImportSettingsApply", ex);
+                FluentMessageBox.Show(
+                    T("setxImportFailed", "Could not import settings. Nothing was changed.") +
+                    "\n\n" + ex.Message,
+                    Constants.APP_NAME, MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            SyncUiAfterSettingsImport();
+            AppLog.Info("options", "settings imported changed=" + plan.ChangedKeys.Count);
+            FluentMessageBox.Show(
+                string.Format(T("setxImported",
+                    "Settings imported. Backup of the previous settings:\n{0}\n\nImport that backup file here if you want to undo."),
+                    backupPath),
+                Constants.APP_NAME, MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+
+        // Make the running UI match the imported settings right away:
+        // accent color, tray, start-with-Windows registration, theme
+        // and language (same paths the Options controls themselves use).
+        void SyncUiAfterSettingsImport()
+        {
+            try
+            {
+                colorPicker1.ColorChanged -= colorPicker1_ColorChanged;
+                try { colorPicker1.Color = OptionsHelper.CurrentOptions.Theme; }
+                finally { colorPicker1.ColorChanged += colorPicker1_ColorChanged; }
+
+                _trayMenu = OptionsHelper.CurrentOptions.EnableTray;
+                if (launcherIcon != null)
+                    launcherIcon.Visible = OptionsHelper.CurrentOptions.EnableTray;
+
+                try
+                {
+                    if (OptionsHelper.CurrentOptions.AutoStart)
+                        Utilities.RegisterAutoStart();
+                    else
+                        Utilities.UnregisterAutoStart();
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("MainForm.Options.ImportAutoStart", ex);
+                }
+
+                RefreshTheme();
+                OptionsHelper.LoadTranslation();
+                LoadTranslation();
+                RefreshOptionsStrings();
+                RefreshOptionsState();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.SyncAfterImport", ex);
+            }
+        }
+
         // -------------------------------------------- Troubleshooting
         Control BuildOptionsTroubleshooting()
         {
@@ -786,6 +974,7 @@ namespace Optimizer {
                 if (_optUpdatesHeader != null) _optUpdatesHeader.Text = T("optUpdates", "Updates");
                 if (_optTroubleHeader != null) _optTroubleHeader.Text = CleanText(T("lblTroubleshoot", "Troubleshooting"));
                 if (_optAboutHeader != null) _optAboutHeader.Text = T("optAbout", "About & support");
+                if (_optSetxHeader != null) _optSetxHeader.Text = T("setxHeader", "Settings backup");
                 if (_optAccentTitle != null) _optAccentTitle.Text = T("optAccent", "Accent color");
                 if (_optAccentHint != null) _optAccentHint.Text = T("optAccentHint", "Pick a preset or fine-tune it on the color wheel.");
                 if (_optLangHint != null) _optLangHint.Text = T("optLangHint", "Changes apply instantly across the app.");
@@ -805,6 +994,8 @@ namespace Optimizer {
                 if (_btnOpenLogs != null) _btnOpenLogs.Text = T("optOpenLogs", "Open logs folder");
                 if (_btnOpenReleases != null) _btnOpenReleases.Text = T("optOpenReleases", "Open GitHub Releases");
                 if (_btnCopyDiagnostics != null) _btnCopyDiagnostics.Text = T("optCopyDiagnostics", "Copy diagnostics");
+                if (_btnSetxExport != null) _btnSetxExport.Text = T("setxExport", "Export settings");
+                if (_btnSetxImport != null) _btnSetxImport.Text = T("setxImport", "Import settings");
                 foreach (OptionsAction action in _optActions)
                     action.Desc.Text = T(action.DescKey, action.DescFallback);
 
