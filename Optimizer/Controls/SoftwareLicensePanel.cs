@@ -525,16 +525,31 @@ namespace Optimizer {
                         "not reported (digital license may have no key)",
                         "không được báo (giấy phép số có thể không có khóa)",
                         "未报告（数字许可证可能没有密钥）"));
-            if (info.StatusCode != 1 && info.GraceMinutes > 0)
+            if (info.GraceMinutes > 0 &&
+                (info.StatusCode != 1 || info.Channel.Contains("KMS")))
             {
+                // Unlicensed/grace: time left to activate. Licensed
+                // volume KMS client: time until it must renew with
+                // the organization KMS host again.
                 long days = (info.GraceMinutes + 1439) / 1440;
-                text += "\n" + AboutContent.Pick(
-                    "Grace time remaining: about ", "Thời gian ân hạn còn lại: khoảng ",
-                    "剩余宽限时间：约 ") + days +
-                    AboutContent.Pick(" day(s). Activate with a legitimate key or " +
-                        "digital license before it runs out.",
-                        " ngày. Hãy kích hoạt bằng khóa hợp lệ hoặc giấy phép số trước khi hết hạn.",
-                        " 天。请在到期前用合法密钥或数字许可证激活。");
+                text += "\n" + (info.StatusCode == 1
+                    ? AboutContent.Pick(
+                        "KMS renewal remaining: about ",
+                        "Thời gian gia hạn KMS còn lại: khoảng ",
+                        "KMS 续订剩余时间：约 ")
+                    : AboutContent.Pick(
+                        "Grace time remaining: about ",
+                        "Thời gian ân hạn còn lại: khoảng ",
+                        "剩余宽限时间：约 ")) + days +
+                    AboutContent.Pick(" day(s).", " ngày.", " 天。") +
+                    (info.StatusCode == 1
+                        ? string.Empty
+                        : AboutContent.Pick(
+                            " Activate with a legitimate key or digital license " +
+                            "before it runs out.",
+                            " Hãy kích hoạt bằng khóa hợp lệ hoặc giấy phép số " +
+                            "trước khi hết hạn.",
+                            " 请在到期前用合法密钥或数字许可证激活。"));
             }
             if (info.EvaluationEnd.Length > 0)
                 text += "\n" + AboutContent.Pick(
