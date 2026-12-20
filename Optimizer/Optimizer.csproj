@@ -244,6 +244,7 @@
     <Compile Include="FileHashHelper.cs" />
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="QuickReportHelper.cs" />
+    <Compile Include="CmdbExportHelper.cs" />
     <Compile Include="SystemReportCollectors.cs" />
     <Compile Include="SystemReportAssessment.cs" />
     <Compile Include="SystemReportHtmlRenderer.cs" />
