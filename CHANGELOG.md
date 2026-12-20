@@ -7,8 +7,10 @@
   instead of only logging them, so Security / Apps / Utilities & Files
   always appear with every feature reachable by menu and Ctrl+K.
   Quick Cleanup lands on Cleanup inside Utilities & Files. Network
-  Speed Test is pre-filled with Cloudflare measurement endpoints plus
-  an official-page button, and the Network About now gives step-by-step
+  Speed Test opens the official Cloudflare page in one click, while
+  in-app measurement uses only a test-file URL the user chooses
+  (Cloudflare measurement endpoints require third-party authorization),
+  and the Network About now gives step-by-step
   Wake-on-LAN configuration. The nested About inside Hardware
   Inventory is removed (the group About covers it). Useful Commands
   PS/CMD Admin buttons follow the command shell, use full System32

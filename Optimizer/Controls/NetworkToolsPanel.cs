@@ -300,14 +300,14 @@ namespace Optimizer {
         {
             TableLayoutPanel root = PanelUi.Rows(40, 40, 40, 26, 0);
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
-            _speedDownloadUrl = Input("https://speed.cloudflare.com/__down?bytes=25000000", 520);
+            _speedDownloadUrl = Input(string.Empty, 520);
             Tip(_speedDownloadUrl, "Paste a direct link to a test file you control or trust (https preferred), ideally 10 MB or larger, for example https://your-server.example/testfile.bin\n\nWhy no built-in server? The well-known Cloudflare speed endpoints now require an authorization token for third-party use, so this app does not use them without permission. Your own server/NAS or an ISP test file you trust works.");
             bar1.Controls.Add(PanelUi.Label(I18n.T("Download test-file URL:"), 10.5f, Typography.Weight.Semibold, false));
             bar1.Controls.Add(_speedDownloadUrl);
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            _speedUploadUrl = Input("https://speed.cloudflare.com/__up?bytes=10000000", 520);
+            _speedUploadUrl = Input(string.Empty, 520);
             Tip(_speedUploadUrl, "Optional. Only fill this if you have a server that accepts an HTTP POST of random data (for example your own test server). Leave empty to measure latency + download only - upload is then honestly reported as not measured, never guessed.");
             bar2.Controls.Add(PanelUi.Label(I18n.T("Upload URL (optional):"), 10.5f, Typography.Weight.Semibold, false));
             bar2.Controls.Add(_speedUploadUrl);
@@ -329,14 +329,14 @@ namespace Optimizer {
                         "https://speed.cloudflare.com/"); }
                     catch { }
                 });
-            Tip(openSpeed, "Opens Cloudflare's official speed test page in your browser. The fields above are pre-filled with Cloudflare measurement endpoints so Start works immediately after the data-use confirmation; replace them with your own server URL if you prefer.");
+            Tip(openSpeed, "Opens Cloudflare's official speed test page in your browser: one click and the test runs there. The in-app Start button measures only against a test-file URL you enter and trust, because Cloudflare measurement endpoints require authorization for third-party use.");
             bar3.Controls.Add(openSpeed);
             bar3.Controls.Add(CancelButton());
             root.Controls.Add(bar3, 0, 2);
 
             _speedProgress = new ProgressBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, Value = 0, Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(2)) };
             root.Controls.Add(_speedProgress, 0, 3);
-            _speedLog = PanelUi.LogBox(I18n.T("Cloudflare measurement endpoints are pre-filled: press Start and confirm the data use to measure latency, download and upload. Or open the official Cloudflare Speed Test page. Replace the URLs with your own server if you prefer."));
+            _speedLog = PanelUi.LogBox(I18n.T("Enter a download test-file URL, then Start. No built-in speed server is used: Cloudflare's speed endpoints require an authorization token for third-party use, so the test runs against a URL you choose. Latency + download are measured; upload only if you provide an upload URL."));
             root.Controls.Add(_speedLog, 0, 4);
             return root;
         }

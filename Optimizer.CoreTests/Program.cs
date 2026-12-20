@@ -2266,6 +2266,14 @@ namespace Optimizer.CoreTests {
                 "Optimizer", "Controls", "HardwarePanel.cs"));
             Contains(hwPanel, "No nested About inside Inventory",
                 "Inventory nested About removed");
+            string networkTools = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "NetworkToolsPanel.cs"));
+            Contains(networkTools, "Open Cloudflare Speed Test",
+                "official speed test one click");
+            NotContains(networkTools, "speed.cloudflare.com/__down",
+                "no unauthorized speed download endpoint");
+            NotContains(networkTools, "speed.cloudflare.com/__up",
+                "no unauthorized speed upload endpoint");
             foreach (string nested in new[] { "CopyQueuePanel.cs", "DiskHealthPanel.cs",
                 "FileCompressorPanel.cs", "HardwareTestPanel.cs",
                 "UsbHistoryPanel.cs" })
