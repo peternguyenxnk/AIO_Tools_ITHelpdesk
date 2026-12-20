@@ -40,8 +40,8 @@ namespace Optimizer {
         [Category("Custom"), Description("Indicates whether or not you can rearrange the components Tabpages.  CLICK on the Tabpages HEADER with the LEFT mousebutton and HOLD DOWN the <SHIFT> KEY, to drag it LEFT or RIGHT."), DefaultValue(false)]
         public bool CanDrag { get; set; }
 
-        [Category("Custom"), Description("Hides the tab headers at runtime (navigation is provided by another control)."), DefaultValue(false)]
         private bool _hideHeaders;
+        [Category("Custom"), Description("Hides the tab headers at runtime (navigation is provided by another control)."), DefaultValue(false)]
         public bool HideHeaders
         {
             get { return _hideHeaders; }
