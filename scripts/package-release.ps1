@@ -9,6 +9,10 @@
     tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
+    The pinned PDFium native DLL (pdfium.dll, beside the exe) is likewise
+    downloaded per tools\pdfium-release.json; both the NuGet package and
+    the extracted DLL must match their pinned SHA-256 hashes, and its
+    license notices ship in LICENSES\PDFIUM-LICENSES.txt.
 
     Naming rules (packaging only - the csproj, assembly and project keep
     the Optimizer name, so MSBuild still produces Optimizer.exe):
@@ -313,6 +317,63 @@ try {
             throw "Packaged PDF DLL missing: $stagedDll"
         }
     }
+
+    # PDFium native renderer: pinned like YARA. Download the NuGet
+    # package named in tools\pdfium-release.json, verify its SHA-256,
+    # extract only the win-x64 pdfium.dll entry, verify the DLL's own
+    # SHA-256, and stage it beside the exe with its license notices.
+    $pdfiumManifestPath = Join-Path $repoRoot 'tools\pdfium-release.json'
+    if (-not (Test-Path -LiteralPath $pdfiumManifestPath -PathType Leaf)) {
+        throw "Required packaging file not found: $pdfiumManifestPath"
+    }
+    $pdfiumManifest = Get-Content -LiteralPath $pdfiumManifestPath -Raw | ConvertFrom-Json
+    $pdfiumAssetPath = Join-Path $tempDir $pdfiumManifest.asset
+    Write-Host "Downloading pinned PDFium $($pdfiumManifest.version) asset: $($pdfiumManifest.asset)"
+    Invoke-WebRequest -Uri $pdfiumManifest.url -OutFile $pdfiumAssetPath -UseBasicParsing
+
+    $pdfiumAssetHash = (Get-FileHash -LiteralPath $pdfiumAssetPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $pdfiumExpectedAssetHash = ([string] $pdfiumManifest.sha256).ToLowerInvariant()
+    if ($pdfiumAssetHash -ne $pdfiumExpectedAssetHash) {
+        throw "PDFium asset SHA-256 mismatch. Expected $pdfiumExpectedAssetHash, got $pdfiumAssetHash."
+    }
+    Write-Host "PDFium asset SHA-256 verified: $pdfiumAssetHash"
+
+    # A .nupkg is a ZIP archive; extract only the pinned DLL entry.
+    # Entry paths inside the archive use forward slashes, exactly as
+    # recorded in dllPathInPackage, so do not rewrite them to '\'.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $pdfiumDllTempPath = Join-Path $tempDir 'pdfium.dll'
+    $pdfiumArchive = [System.IO.Compression.ZipFile]::OpenRead($pdfiumAssetPath)
+    try {
+        $pdfiumEntry = $pdfiumArchive.GetEntry([string] $pdfiumManifest.dllPathInPackage)
+        if ($null -eq $pdfiumEntry) {
+            throw "PDFium DLL entry '$($pdfiumManifest.dllPathInPackage)' was not found in the pinned PDFium package."
+        }
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($pdfiumEntry, $pdfiumDllTempPath, $true)
+    }
+    finally {
+        $pdfiumArchive.Dispose()
+    }
+
+    $pdfiumDllHash = (Get-FileHash -LiteralPath $pdfiumDllTempPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $pdfiumExpectedDllHash = ([string] $pdfiumManifest.dllSha256).ToLowerInvariant()
+    if ($pdfiumDllHash -ne $pdfiumExpectedDllHash) {
+        throw "PDFium DLL SHA-256 mismatch. Expected $pdfiumExpectedDllHash, got $pdfiumDllHash."
+    }
+
+    Copy-Item -LiteralPath $pdfiumDllTempPath -Destination (Join-Path $packageFull 'pdfium.dll')
+    Copy-Item -LiteralPath $pdfiumManifestPath -Destination (Join-Path $packageFull 'tools\pdfium-release.json')
+    $pdfiumLicensePath = Join-Path $repoRoot 'LICENSES\PDFIUM-LICENSES.txt'
+    if (-not (Test-Path -LiteralPath $pdfiumLicensePath -PathType Leaf)) {
+        throw "Required packaging file not found: $pdfiumLicensePath"
+    }
+    Copy-Item -LiteralPath $pdfiumLicensePath -Destination (Join-Path $packageFull 'LICENSES\PDFIUM-LICENSES.txt')
+    foreach ($pdfiumStaged in @('pdfium.dll', 'LICENSES\PDFIUM-LICENSES.txt', 'tools\pdfium-release.json')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $packageFull $pdfiumStaged) -PathType Leaf)) {
+            throw "Packaged PDFium file missing: $pdfiumStaged"
+        }
+    }
+    Write-Host "PDFium $($pdfiumManifest.version) verified and staged: pdfium.dll (SHA-256 $pdfiumDllHash)"
 
     $packagedYara = Join-Path $packageFull 'tools\yara64.exe'
     $packagedTemplate = Join-Path $packageFull 'rules\helpdesk_template.yar'
