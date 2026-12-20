@@ -142,6 +142,9 @@
     <Compile Include="Controls\YaraScannerPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\HardwareTestPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\DiagnosticsPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
