@@ -148,6 +148,7 @@ namespace Optimizer {
         // software/portable fields); a group with fewer than two
         // pages found is left exactly as it was.
         TabPage _cleanupFilesHostTab;
+        TabPage _recoveryTab;
         TabPage _appsHostTab;
         Label _secureEraseWarning;
 
@@ -222,6 +223,15 @@ namespace Optimizer {
                 new[] { "secureEraseTab", "secureErasePage", "eraserTab" },
                 new[] { "secure", "erase" }, cleanup);
             if (secure != null) cleanup.Add(secure);
+            // File Recovery (Recycle Bin + Shadow Copy) belongs to
+            // Cleanup & Files, beside Cleanup/File handling/Secure
+            // Erase - never an orphan top-level tab. Its About
+            // sections merge into this host's single global About
+            // (AboutContent constituents: recoveryTab).
+            _recoveryTab = new TabPage(NavL3("File Recovery",
+                "Khôi phục file", "文件恢复")) { Name = "recoveryTab" };
+            _recoveryTab.Controls.Add(new FileRecoveryPanel());
+            cleanup.Add(_recoveryTab);
             _cleanupFilesHostTab = CombineGroup(main, "cleanupFilesHostTab",
                 NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"),
                 cleanup, secure);
@@ -315,6 +325,8 @@ namespace Optimizer {
                 else if (n.Contains("clean")) CommandPaletteForm.RegisterDeepLink("cleanup", go);
                 else if (n.Contains("file") && n.Contains("handl"))
                     CommandPaletteForm.RegisterDeepLink("file handling", go);
+                else if (n.Contains("recovery"))
+                    CommandPaletteForm.RegisterDeepLink("file recovery", go);
             }
             return host;
         }
@@ -361,6 +373,51 @@ namespace Optimizer {
             };
             _networkToolsPage.Controls.Add(panel);
             netTools.TabPages.Add(_networkToolsPage);
+        }
+
+        // Ctrl+K entries for supplementary batch D, each jumping to
+        // its real host + sub-tab (placement map: File Recovery ->
+        // Cleanup & Files; Disk Benchmark + Partitions -> Hardware /
+        // Disk Health; RAM guidance -> Hardware / Diagnostics;
+        // official link catalog -> Apps / Portable Apps).
+        void AddSuppPaletteEntries(List<CommandPaletteEntry> entries)
+        {
+            if (_cleanupFilesHostTab != null && _recoveryTab != null)
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("File Recovery", "Khôi phục file", "文件恢复"),
+                    Detail = NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"),
+                    Keywords = "file recovery recycle bin shadow copy previous versions restore deleted khoi phuc tep thung rac ban sao bong phien ban truoc",
+                    Go = () => SelectWorkspacePage(_recoveryTab)
+                });
+            if (_diskHealthSubTab != null && _diskHealthPanel != null)
+            {
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Disk Benchmark", "Đo tốc độ ổ cứng", "磁盘基准测试"),
+                    Detail = NavL3("Hardware / Disk Health", "Phần cứng / Sức khỏe ổ cứng", "硬件 / 磁盘健康"),
+                    Keywords = "disk benchmark speed test sequential random 4k iops latency do toc do o cung hieu nang",
+                    Go = () => { _diskHealthPanel.SelectSubTab(1); SelectWorkspacePage(_diskHealthSubTab); }
+                });
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Partition Viewer", "Xem phân vùng", "分区查看器"),
+                    Detail = NavL3("Hardware / Disk Health", "Phần cứng / Sức khỏe ổ cứng", "硬件 / 磁盘健康"),
+                    Keywords = "partition viewer gpt mbr efi msr recovery bitlocker phan vung xem phan vung",
+                    Go = () => { _diskHealthPanel.SelectSubTab(2); SelectWorkspacePage(_diskHealthSubTab); }
+                });
+            }
+            if (diagnosticsTab != null && _diagnosticsPanel != null)
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("RAM Test Guidance", "Hướng dẫn test RAM", "内存测试指南"),
+                    Detail = NavL3("Hardware / Diagnostics", "Phần cứng / Chẩn đoán", "硬件 / 诊断"),
+                    Keywords = "ram test memory diagnostic memtest86 memtest kiem tra ram bo nho",
+                    Go = () => { _diagnosticsPanel.SelectRamGuidance(); SelectWorkspacePage(diagnosticsTab); }
+                });
+            if (_appsHostTab != null && portableAppsTab != null)
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Official Link Catalog", "Danh mục link chính thức", "官方链接目录"),
+                    Detail = NavL3("Apps / Portable Apps", "Ứng dụng / Portable Apps", "应用 / 便携应用"),
+                    Keywords = "official links catalog rufus sumatrapdf notepad++ vlc everything cpu-z hwinfo malwarebytes eset macrium danh muc link chinh thuc tai phan mem",
+                    Go = () => SelectWorkspacePage(portableAppsTab)
+                });
         }
 
         void RefreshModernTabStrings()
@@ -417,6 +474,9 @@ namespace Optimizer {
                 SafeSetTabText(_appsHostTab, NavL3("Apps", "Ứng dụng", "应用"));
             if (_secureEraseWarning != null)
                 _secureEraseWarning.Text = SecureEraseWarningText();
+            if (_recoveryTab != null)
+                SafeSetTabText(_recoveryTab, NavL3("File Recovery",
+                    "Khôi phục file", "文件恢复"));
             if (softwareLicenseTab != null)
                 SafeSetTabText(softwareLicenseTab, Translate("softwareLicenseTab"));
             if (playbooksTab != null)

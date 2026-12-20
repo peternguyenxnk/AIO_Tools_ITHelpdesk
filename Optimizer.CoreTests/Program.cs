@@ -61,6 +61,12 @@ namespace Optimizer.CoreTests {
                 Run("ReportRedactionHelper masks usernames and paths", TestRedactUsernames);
                 Run("ReportRedactionHelper toggles and defaults", TestRedactToggles);
                 Run("ReportRedactionHelper leaves plain text alone", TestRedactPlainText);
+                Run("RecoveryDiskHelper parses Recycle Bin $I v1/v2", TestRecycleInfoParse);
+                Run("RecoveryDiskHelper rejects malformed $I", TestRecycleInfoInvalid);
+                Run("RecoveryDiskHelper shadow path guard", TestShadowPathGuard);
+                Run("RecoveryDiskHelper unique restore names", TestUniqueFileName);
+                Run("RecoveryDiskHelper benchmark limits and math", TestBenchmarkLimits);
+                Run("PortableAppsCatalog official link entries", TestOfficialLinkCatalog);
             }
             finally
             {
@@ -763,6 +769,125 @@ namespace Optimizer.CoreTests {
             string original = "Build finished with 3 warnings in 12 seconds.";
             Equal(original, RedactAll(original),
                 "non-sensitive text unchanged");
+        }
+
+        // ------------------------------------------------------ RecoveryDiskHelper
+
+        static byte[] RecycleInfoBytes(long version, long size, string path)
+        {
+            using (MemoryStream ms = new MemoryStream())
+            using (BinaryWriter writer = new BinaryWriter(ms))
+            {
+                writer.Write(version);
+                writer.Write(size);
+                writer.Write(DateTime.UtcNow.ToFileTimeUtc());
+                if (version == 2) writer.Write(path.Length + 1);
+                writer.Write(Encoding.Unicode.GetBytes(path + "\0"));
+                if (version == 1)
+                {
+                    int remaining = 260 - (path.Length + 1);
+                    if (remaining > 0) writer.Write(new byte[remaining * 2]);
+                }
+                writer.Flush();
+                return ms.ToArray();
+            }
+        }
+
+        static void TestRecycleInfoParse()
+        {
+            RecoveryDiskHelper.RecycleItem v2 = RecoveryDiskHelper.ParseRecycleInfo(
+                RecycleInfoBytes(2, 12345, @"C:\Users\alice\Documents\report.docx"));
+            True(v2 != null, "v2 parses");
+            Equal(@"C:\Users\alice\Documents\report.docx", v2.OriginalPath, "v2 path");
+            Equal(12345L, v2.SizeBytes, "v2 size");
+            Equal("report.docx", v2.Name, "v2 name");
+            True(v2.HasDeletedTime, "v2 deletion time");
+
+            RecoveryDiskHelper.RecycleItem v1 = RecoveryDiskHelper.ParseRecycleInfo(
+                RecycleInfoBytes(1, 7, @"D:\old\photo.jpg"));
+            True(v1 != null, "v1 parses");
+            Equal(@"D:\old\photo.jpg", v1.OriginalPath, "v1 path");
+            Equal(7L, v1.SizeBytes, "v1 size");
+        }
+
+        static void TestRecycleInfoInvalid()
+        {
+            True(RecoveryDiskHelper.ParseRecycleInfo(null) == null, "null rejected");
+            True(RecoveryDiskHelper.ParseRecycleInfo(new byte[10]) == null, "short rejected");
+            True(RecoveryDiskHelper.ParseRecycleInfo(
+                RecycleInfoBytes(99, 1, @"C:\x.txt")) == null, "unknown version rejected");
+            True(RecoveryDiskHelper.ParseRecycleInfo(
+                RecycleInfoBytes(2, 1, "")) == null, "empty path rejected");
+        }
+
+        static void TestShadowPathGuard()
+        {
+            Equal("", RecoveryDiskHelper.NormalizeRelativePath(""), "root");
+            Equal(@"Users\alice\Documents",
+                RecoveryDiskHelper.NormalizeRelativePath("Users/alice/Documents"),
+                "slashes normalized");
+            Equal(@"Users\alice",
+                RecoveryDiskHelper.NormalizeRelativePath(@"Users\.\alice\"),
+                "dot segments dropped");
+            True(RecoveryDiskHelper.NormalizeRelativePath(@"..\Windows") == null,
+                "parent escape rejected");
+            True(RecoveryDiskHelper.NormalizeRelativePath(@"Users\..\..\Windows") == null,
+                "nested escape rejected");
+            True(RecoveryDiskHelper.NormalizeRelativePath(@"C:\Windows") == null,
+                "drive path rejected");
+            True(RecoveryDiskHelper.NormalizeRelativePath(@"\server\share") == null,
+                "UNC path rejected");
+            True(RecoveryDiskHelper.NormalizeRelativePath(null) == null, "null rejected");
+        }
+
+        static void TestUniqueFileName()
+        {
+            Equal("a.txt", RecoveryDiskHelper.UniqueFileName("a.txt", new string[0]),
+                "free name kept");
+            Equal("a (2).txt", RecoveryDiskHelper.UniqueFileName("a.txt",
+                new[] { "A.TXT" }), "case-insensitive clash numbered");
+            Equal("a (3).txt", RecoveryDiskHelper.UniqueFileName("a.txt",
+                new[] { "a.txt", "a (2).txt" }), "next free number");
+            Equal("folder (2)", RecoveryDiskHelper.UniqueFileName("folder",
+                new[] { "folder" }), "extensionless name numbered");
+        }
+
+        static void TestBenchmarkLimits()
+        {
+            Equal(RecoveryDiskHelper.BenchmarkMinMb,
+                RecoveryDiskHelper.ClampBenchmarkSizeMb(1), "size floor");
+            Equal(RecoveryDiskHelper.BenchmarkMaxMb,
+                RecoveryDiskHelper.ClampBenchmarkSizeMb(100000), "size cap");
+            Equal(256, RecoveryDiskHelper.ClampBenchmarkSizeMb(256), "size kept");
+            Equal(100.0, RecoveryDiskHelper.MegabytesPerSecond(
+                100L * 1048576, 1.0), "MiB/s math");
+            Equal(0.0, RecoveryDiskHelper.MegabytesPerSecond(100, 0), "zero time safe");
+        }
+
+        static void TestOfficialLinkCatalog()
+        {
+            string[] ids = { "rufus-win", "sumatrapdf-win", "notepadpp-win",
+                "vlc-win", "everything-win", "cpuz-win", "hwinfo-win",
+                "malwarebytes-win", "eset-online-win", "macrium-win" };
+            foreach (string id in ids)
+            {
+                PortableAppsCatalog.Entry found = null;
+                foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
+                    if (entry.Id == id) found = entry;
+                True(found != null, "catalog has " + id);
+                Equal(PortableAppsCatalog.Kind.Link, found.Kind, id + " is link-only");
+                True(found.OfficialPage != null &&
+                     found.OfficialPage.StartsWith("https://"), id + " official https page");
+                True(!string.IsNullOrEmpty(found.DescriptionVi) &&
+                     !string.IsNullOrEmpty(found.DescriptionZh) &&
+                     !string.IsNullOrEmpty(found.NoteVi) &&
+                     !string.IsNullOrEmpty(found.NoteZh), id + " trilingual text");
+                True(!PortableAppsCatalog.IsCopyable(found), id + " never copied offline");
+            }
+            // No duplicate catalog ids anywhere.
+            var seen = new HashSet<string>();
+            foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
+                True(seen.Add(entry.Id), "unique catalog id " + entry.Id);
         }
     }
 }

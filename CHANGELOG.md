@@ -46,6 +46,23 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 - Destroy remains a physical/vendor process, with decision guidance, a
   checklist and attested records (serial required).
 
+### Recovery, disk tools and official links
+
+- File Recovery in Cleanup & Files: list the Recycle Bin on every drive and
+  restore to a chosen folder (or the original folder) without overwriting;
+  browse Shadow Copy / Previous Versions snapshots read-only and copy files
+  out. No sector scanning; overwritten files are honestly out of scope.
+- Disk Health gains a Performance tab (sequential + random 4K benchmark,
+  read-only by default; optional capped write test with SSD-wear warning,
+  free-space check, cancel and temp-file cleanup) and a read-only
+  Partitions tab (GPT/MBR, EFI/MSR/Recovery, BitLocker state).
+- Hardware Diagnostics gains RAM Test Guidance: Windows Memory Diagnostic
+  and official MemTest86/MemTest86+ pages, with restart warnings.
+- Portable Apps catalog adds official-link-only entries: Rufus, SumatraPDF,
+  Notepad++, VLC, Everything, CPU-Z, HWiNFO, Malwarebytes, ESET Online
+  Scanner and Macrium Reflect. Nothing is downloaded or bundled; only
+  UniKey and 7-Zip for Windows still copy offline.
+
 ### Productivity and IT support tools
 
 - Ctrl+K command palette across workspaces and tools (EN/VN keywords,

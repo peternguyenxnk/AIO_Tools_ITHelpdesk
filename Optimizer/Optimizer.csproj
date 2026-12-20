@@ -172,6 +172,10 @@
     <Compile Include="Controls\DiskHealthPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="RecoveryDiskHelper.cs" />
+    <Compile Include="Controls\RecoveryDiskPanels.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\HardwarePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
