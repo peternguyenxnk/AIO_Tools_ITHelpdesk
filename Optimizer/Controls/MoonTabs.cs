@@ -50,6 +50,20 @@ namespace Optimizer {
 
         private int _hoverIndex = -1;
 
+        // Invariant for every strip (nested/custom included):
+        // callers/designer cannot reintroduce one-row ellipsis.
+        public new TabSizeMode SizeMode
+        {
+            get { return base.SizeMode; }
+            set { base.SizeMode = TabSizeMode.Fixed; }
+        }
+
+        public new bool Multiline
+        {
+            get { return base.Multiline; }
+            set { base.Multiline = !_hideHeaders; }
+        }
+
         private Bitmap bitDrag = default(Bitmap);
 
         private bool bDrag, bMouseDown, bShiftKey;
@@ -75,9 +89,63 @@ namespace Optimizer {
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // TCM_SETMINTABWIDTH: no artificial minimum.
-            SendMessage(this.Handle, 0x1300 + 49, IntPtr.Zero, IntPtr.Zero);
+            UpdateTabItemSize();
             RefreshToolTips();
+        }
+
+        // Native Normal mode compresses long labels to ellipsis on
+        // one row instead of wrapping (owner build 162: nested
+        // numbered strips in History/Browser/YARA/Secure Erase).
+        // Fixed width = widest full label + Multiline makes the
+        // strip wrap to a second row with every label complete.
+        // Variant A (HTML prototype approved): short tab names,
+        // full name stays in tooltip. Strip numbering prefixes and
+        // shorten known long labels in EN/VI/zh-Hans.
+        internal static string ShortTabText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            string t = text.Trim();
+            int sep = t.IndexOf("\u00b7");
+            if (sep > 0 && sep <= 4) t = t.Substring(sep + 1).Trim();
+            switch (t)
+            {
+                case "Browser & Extensions": case "Trình duyệt & Tiện ích": return t.Replace("Browser & Extensions", "Browser").Replace("Trình duyệt & Tiện ích", "Tiện ích");
+                case "Screenshot / Capture": case "Screenshot / Chụp màn hình": return "Screenshot";
+                case "Hash & Duplicates": case "Hash & Trùng lặp": return "Hash";
+                case "Device Health & Drivers": case "Sức khỏe thiết bị & Driver": return "Drivers";
+                case "Driver Backup & Restore": case "Sao lưu & Khôi phục Driver": return "Driver Backup";
+                case "Troubleshoot Commands": case "Lệnh xử lý sự cố": return t == "Lệnh xử lý sự cố" ? "Lệnh sự cố" : "Commands";
+                case "Error Messages & Fixes": case "Thông báo lỗi & Khắc phục": return t.StartsWith("Thông") ? "Thông báo lỗi" : "Errors";
+                default: return t;
+            }
+        }
+
+        internal void UpdateTabItemSize()
+        {
+            if (HideHeaders || TabCount == 0) return;
+            int widest = 0;
+            foreach (TabPage page in TabPages)
+                widest = Math.Max(widest,
+                    TextRenderer.MeasureText(ShortTabText(page.Text), Font).Width);
+            int width = widest + Draw.SI(34);
+            if (Width > 0) width = Math.Min(width, Math.Max(Draw.SI(90), Width - Draw.SI(8)));
+            base.Multiline = true;
+            base.SizeMode = TabSizeMode.Fixed;
+            Size size = new Size(width, Math.Max(Draw.SI(36), Font.Height + Draw.SI(16)));
+            if (base.ItemSize != size) base.ItemSize = size;
+            Invalidate();
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            UpdateTabItemSize();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            UpdateTabItemSize();
         }
 
         protected override void OnControlAdded(ControlEventArgs e)
@@ -89,6 +157,7 @@ namespace Optimizer {
                 page.ToolTipText = page.Text;
                 page.TextChanged += PageTextChanged;
             }
+            UpdateTabItemSize();
             Invalidate();
         }
 
@@ -103,6 +172,7 @@ namespace Optimizer {
         {
             TabPage page = sender as TabPage;
             if (page != null) page.ToolTipText = page.Text;
+            UpdateTabItemSize();
             Invalidate();
         }
 
@@ -130,16 +200,11 @@ namespace Optimizer {
             Alignment = TabAlignment.Top;
 
             Margin = new Padding(0);
-            // Generous header padding + Normal size mode: each header sizes to its
-            // full title text. Fixed mode truncated titles ("Scan Targe...", "Device Healt...").
             Padding = new Point(Draw.SI(13), Draw.SI(7));
-            ItemSize = new Size(Draw.SI(120), Draw.SI(36));
-            // Wrap to 2+ rows instead of compressing labels to
-            // ellipsis when titles exceed the strip width; full
-            // label also on hover via ShowToolTips.
-            Multiline = true;
+            base.ItemSize = new Size(Draw.SI(160), Draw.SI(36));
+            base.Multiline = true;
             ShowToolTips = true;
-            this.SizeMode = TabSizeMode.Normal;
+            base.SizeMode = TabSizeMode.Fixed;
         }
 
         private void SetDragState()
@@ -412,19 +477,19 @@ namespace Optimizer {
                     if (vertical)
                     {
                         float angle = Alignment == TabAlignment.Right ? 90 : 270;
-                        Size textSize = g.MeasureString(TabPages[i].Text, Font).ToSize();
+                        Size textSize = g.MeasureString(ShortTabText(TabPages[i].Text), Font).ToSize();
                         g.TranslateTransform(head.X + head.Width / 2f, head.Y + head.Height / 2f);
                         g.RotateTransform(angle);
                         using (SolidBrush b = new SolidBrush(text))
                         {
-                            g.DrawString(TabPages[i].Text, Font, b, new PointF(-textSize.Width / 2f, -textSize.Height / 2f));
+                            g.DrawString(ShortTabText(TabPages[i].Text), Font, b, new PointF(-textSize.Width / 2f, -textSize.Height / 2f));
                         }
                         g.ResetTransform();
                     }
                     else
                     {
-                        TextRenderer.DrawText(g, TabPages[i].Text, Font, head, text,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                        TextRenderer.DrawText(g, ShortTabText(TabPages[i].Text), Font, head, text,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                     }
                 }
 
@@ -442,7 +507,7 @@ namespace Optimizer {
                     }
                     else
                     {
-                        int textWidth = TextRenderer.MeasureText(g, TabPages[i].Text, Font).Width;
+                        int textWidth = TextRenderer.MeasureText(g, ShortTabText(TabPages[i].Text), Font).Width;
                         float len = Math.Max(Draw.S(16), Math.Min(head.Width - Draw.S(8), textWidth * 0.6f));
                         float y = Alignment == TabAlignment.Top ? head.Bottom - thickness - 1 : head.Y + 1;
                         bar = new RectangleF(head.X + (head.Width - len) / 2f, y, len, thickness);

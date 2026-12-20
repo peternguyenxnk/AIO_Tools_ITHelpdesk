@@ -2305,18 +2305,17 @@ namespace Optimizer {
 
         private void FixTabHeaderWidth(TabControl tabControl)
         {
+            if (tabControl == null) return;
+            MoonTabs moon = tabControl as MoonTabs;
+            if (moon != null) { moon.UpdateTabItemSize(); return; }
             int maxTextWidth = 0;
-            int maxTextHeight = 0;
-
             for (int i = 0; i < tabControl.TabPages.Count; i++)
-            {
-                var tabWidth = TextRenderer.MeasureText(tabControl.TabPages[i]?.Text, tabControl.TabPages[i]?.Font).Width;
-                var tabHeight = TextRenderer.MeasureText(tabControl.TabPages[i]?.Text, tabControl.TabPages[i]?.Font).Height;
-                if (tabWidth > maxTextWidth) maxTextWidth = tabWidth;
-                if (tabHeight > maxTextHeight) maxTextHeight = tabHeight;
-            }
-
-            tabControl.ItemSize = new Size(maxTextWidth + _tabHeaderWidthMargin, maxTextHeight + _tabHeaderHeightMargin);
+                maxTextWidth = Math.Max(maxTextWidth,
+                    TextRenderer.MeasureText(tabControl.TabPages[i].Text, tabControl.Font).Width);
+            tabControl.Multiline = true;
+            tabControl.SizeMode = TabSizeMode.Fixed;
+            tabControl.ItemSize = new Size(maxTextWidth + Draw.SI(34),
+                Math.Max(Draw.SI(36), tabControl.Font.Height + Draw.SI(16)));
         }
 
         private void LoadReadyMenusState()

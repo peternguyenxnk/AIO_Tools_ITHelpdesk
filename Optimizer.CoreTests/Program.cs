@@ -80,6 +80,8 @@ namespace Optimizer.CoreTests {
                 Run("RecoveryDiskHelper unique restore names", TestUniqueFileName);
                 Run("RecoveryDiskHelper benchmark limits and math", TestBenchmarkLimits);
                 Run("PortableAppsCatalog official link entries", TestOfficialLinkCatalog);
+                Run("UI Variant A short tab names, no ellipsis", TestUiShortTabs);
+                Run("UI compact banner description not red", TestUiBanner);
             }
             finally
             {
@@ -1219,5 +1221,33 @@ namespace Optimizer.CoreTests {
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 True(seen.Add(entry.Id), "unique catalog id " + entry.Id);
         }
-    }
+    
+        static void TestUiShortTabs()
+        {
+            string[] samples = { "1 \u00b7 Browser & Extensions", "2 \u00b7 Trình duyệt & Tiện ích",
+                "9 \u00b7 Lệnh xử lý sự cố", "10 \u00b7 Thông báo lỗi & Khắc phục", "Giới thiệu" };
+            foreach (string sample in samples)
+            {
+                string shortText = MoonTabs.ShortTabText(sample);
+                if (string.IsNullOrEmpty(shortText) || shortText.Contains("...") || shortText.Contains("\u2026"))
+                    throw new Exception("ellipsis/empty tab: " + sample);
+                if (shortText.Length > 22) throw new Exception("tab too long: " + shortText);
+            }
+        }
+
+        static void TestUiBanner()
+        {
+            using (System.Windows.Forms.Panel header = PanelUi.Header("Cat", "Title", "Description text wraps"))
+            {
+                foreach (System.Windows.Forms.Control c in header.Controls)
+                {
+                    System.Windows.Forms.Label label = c as System.Windows.Forms.Label;
+                    if (label != null && label.ForeColor == ThemeManager.Current.Danger)
+                        throw new Exception("description must not be red");
+                    if (label != null && label.AutoEllipsis)
+                        throw new Exception("description must not ellipsis");
+                }
+            }
+        }
+}
 }

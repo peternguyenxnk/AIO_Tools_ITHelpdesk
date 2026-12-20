@@ -277,16 +277,21 @@ namespace Optimizer {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 1,
-                Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4)),
+                Margin = new Padding(0, 0, 0, Draw.SI(6)),
+                Padding = new Padding(Draw.SI(14), Draw.SI(9), Draw.SI(14), Draw.SI(9)),
+                BackColor = ThemeManager.Current.Layer2,
                 Tag = "panelui-header",
                 AccessibleName = string.IsNullOrEmpty(category)
                     ? title : category + " - " + title
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            // Shared compact banner: app-color surface, secondary
+            // description text (never accent/danger body text),
+            // wraps to measured height at any width/DPI/language.
             Label sub = Label(subtitle, Typography.DescPt, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
+            sub.BackColor = ThemeManager.Current.Layer2;
             root.Controls.Add(sub, 0, 0);
             Action capWidth = () =>
             {
@@ -604,7 +609,8 @@ namespace Optimizer {
             if (root is TabPage || root is UserControl || root is TableLayoutPanel ||
                 root is FlowLayoutPanel || root is Panel)
             {
-                root.BackColor = palette.WindowBg;
+                root.BackColor = (root.Tag as string) == "panelui-header"
+                    ? palette.Layer2 : palette.WindowBg;
                 root.ForeColor = palette.TextPrimary;
             }
 
@@ -618,7 +624,9 @@ namespace Optimizer {
                     : tag != null && tag.StartsWith("module:", StringComparison.Ordinal) &&
                       Enum.TryParse(tag.Substring(7), out module) ? palette.ModuleColor(module)
                     : palette.TextPrimary;
-                label.BackColor = Color.Transparent;
+                label.BackColor = label.Parent != null &&
+                    (label.Parent.Tag as string) == "panelui-header"
+                    ? palette.Layer2 : Color.Transparent;
             }
 
             CheckBox check = root as CheckBox;

@@ -126,6 +126,7 @@ namespace Optimizer {
                 AutoSize = false,
                 Font = Typography.Get(9.5f, Typography.Weight.Regular),
                 Tag = "secondary",
+                ForeColor = ThemeManager.Current.TextSecondary,
                 TextAlign = ContentAlignment.TopLeft,
                 Margin = new Padding(0, Draw.SI(4), 0, Draw.SI(4))
             };

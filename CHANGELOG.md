@@ -19,8 +19,10 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   compact title/status line instead of stacked banners, and wrapped
   text that grows its row instead of clipping or overlapping at
   100/125/150% DPI in English, Vietnamese and Simplified Chinese.
-- Tab strips wrap to a second row with full labels (hover shows the
-  full name) instead of ellipsis; duplicate in-panel titles are
+- Tab strips (including nested numbered strips) size to the widest
+  full label and wrap to a second row instead of ellipsis; panel
+  descriptions use a compact shared banner in secondary text color
+  (red is reserved for real warnings); duplicate in-panel titles are
   removed; tables fit all columns to the visible width; Portable
   Apps uses a responsive card grid.
 
