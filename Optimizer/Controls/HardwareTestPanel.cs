@@ -405,7 +405,7 @@ namespace Optimizer {
                 case Keys.Space: return "Space";
                 case Keys.Oemtilde: return "`";
                 case Keys.OemMinus: return "-";
-                case Keys.OemPlus: return "=";
+                case Keys.Oemplus: return "=";
                 case Keys.OemOpenBrackets: return "[";
                 case Keys.OemCloseBrackets: return "]";
                 case Keys.OemPipe: return "\\";
