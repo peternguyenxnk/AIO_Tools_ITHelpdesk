@@ -517,6 +517,11 @@ namespace Optimizer {
                 parts.Add(L3("Least congested 5 GHz channel: ", "Kênh 5 GHz ít trùng nhất: ",
                     "5 GHz 最不拥堵信道：") + best.Channel + ".");
             }
+            int weak = _networks.Count(n => SuppCHelpers.IsWeakSecurity(n.Security));
+            if (weak > 0)
+                parts.Add(weak + L3(" network(s) use weak security - avoid joining them with work accounts.",
+                    " mạng dùng bảo mật yếu - tránh đăng nhập tài khoản công việc vào đó.",
+                    " 个网络安全性弱 - 避免用工作账号连接。"));
             parts.Add(L3("Set the channel on your own router/access point; this page never changes it.",
                 "Hãy đặt kênh trên router/điểm phát của bạn; trang này không tự thay đổi.",
                 "请在自己的路由器/接入点上设置信道；本页不会更改它。"));
