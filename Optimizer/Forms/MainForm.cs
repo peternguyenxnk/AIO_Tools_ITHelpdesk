@@ -8311,8 +8311,42 @@ namespace Optimizer {
                 if (target == "diagnostics") { ShowDiagnosticsSubTab(); return; }
                 if (target == "hardware") { ShowHardwareInventorySubTab(); return; }
                 if (target == "network") { ShowNetworkMonitorSubTab(); return; }
+                if (target == "cleaner")
+                {
+                    // Direct route, verified after grouping:
+                    // repair grouping if needed, select the
+                    // Utilities & Files host on the main strip,
+                    // then Cleanup on its inner strip.
+                    try { VerifyNavigationComplete(); } catch { }
+                    if (_cleanupFilesHostTab != null &&
+                        tabCollection.TabPages.Contains(_cleanupFilesHostTab))
+                    {
+                        TabControl inner = InnerTabsOf(_cleanupFilesHostTab);
+                        if (inner != null && cleanerTab != null &&
+                            !inner.TabPages.Contains(cleanerTab))
+                            inner.TabPages.Add(cleanerTab);
+                        tabCollection.SelectedTab = _cleanupFilesHostTab;
+                        if (inner != null && cleanerTab != null)
+                            inner.SelectedTab = cleanerTab;
+                        sidebarNav.RefreshItems();
+                        UpdatePageTitle();
+                        AppLog.Info("tabs", "Quick Cleanup -> Utilities & Files / Cleanup");
+                        return;
+                    }
+                    if (cleanerTab != null &&
+                        tabCollection.TabPages.Contains(cleanerTab))
+                    {
+                        tabCollection.SelectedTab = cleanerTab;
+                        sidebarNav.RefreshItems();
+                        return;
+                    }
+                    AppLog.Warn("tabs", "Quick Cleanup route missing: host=" +
+                        (_cleanupFilesHostTab == null ? "null" : _cleanupFilesHostTab.Name) +
+                        " cleanerParent=" + (cleanerTab == null || cleanerTab.Parent == null
+                            ? "null" : cleanerTab.Parent.Name));
+                    return;
+                }
                 TabPage page = null;
-                if (target == "cleaner") page = cleanerTab;
                 else if (target == "yara") page = yaraScannerTab;
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;

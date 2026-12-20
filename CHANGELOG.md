@@ -2,6 +2,8 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Quick Cleanup now routes directly to Utilities & Files /
+  Cleanup after grouping repair, with the route logged.
 - Navigation repair: Security (with General) sits right after
   Overview and Utilities & Files always forms; Registry and
   Integrator move into Utilities & Files instead of staying
