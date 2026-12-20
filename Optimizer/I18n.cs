@@ -121,6 +121,7 @@ namespace Optimizer {
                         {
                             child.Text = localized;
                             GrowButton(child);
+                            WrapLongLabel(child, parent);
                         }
                     }
                 }
@@ -130,7 +131,18 @@ namespace Optimizer {
                     foreach (ColumnHeader col in list.Columns)
                     {
                         string localized = Localize(col.Text);
-                        if (localized != col.Text) col.Text = localized;
+                        if (localized != col.Text)
+                        {
+                            col.Text = localized;
+                            // A longer VN/ZH header must not clip inside
+                            // the width measured for the previous
+                            // language: grow (never shrink) the column.
+                            int needed = TextRenderer.MeasureText(col.Text,
+                                list.Font, Size.Empty,
+                                TextFormatFlags.SingleLine |
+                                TextFormatFlags.NoPrefix).Width + Draw.SI(16);
+                            if (needed > col.Width) col.Width = needed;
+                        }
                     }
                 }
                 MenuStrip menu = child as MenuStrip;
@@ -146,12 +158,41 @@ namespace Optimizer {
         static void GrowButton(Control control)
         {
             ButtonBase button = control as ButtonBase;
-            if (button == null || button is CheckBox || button is RadioButton) return;
+            if (button == null) return;
             if (button.AutoSize || string.IsNullOrEmpty(button.Text)) return;
+            // CheckBox/RadioButton need room for the glyph as well;
+            // fixed-width ones clipped longer VN/ZH captions because
+            // they were excluded here.
+            int glyph = (button is CheckBox || button is RadioButton)
+                ? Draw.SI(20) : 0;
             int needed = TextRenderer.MeasureText(button.Text, button.Font,
                 Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width
-                + button.Padding.Horizontal + Draw.SI(24);
+                + button.Padding.Horizontal + glyph + Draw.SI(24);
             if (needed > button.Width) button.Width = needed;
+        }
+
+        // An AutoSize label with no MaximumSize sizes to its
+        // single-line preferred width, so a longer VN/ZH caption
+        // after a language switch can run past its parent (narrow
+        // window / high DPI) instead of wrapping. Cap it at the
+        // parent's client width only when the single line would
+        // overflow; shorter labels are untouched.
+        static void WrapLongLabel(Control control, Control parent)
+        {
+            Label label = control as Label;
+            if (label == null || parent == null || !label.AutoSize ||
+                label.AutoEllipsis || string.IsNullOrEmpty(label.Text))
+                return;
+            int available = parent.ClientSize.Width
+                - parent.Padding.Horizontal - label.Margin.Horizontal;
+            if (available <= Draw.SI(80)) return;
+            if (label.MaximumSize.Width > 0 &&
+                label.MaximumSize.Width <= available) return;
+            int singleLine = TextRenderer.MeasureText(label.Text, label.Font,
+                Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+            if (singleLine > available)
+                label.MaximumSize = new Size(available, 0);
         }
 
         static void ApplyToItems(ToolStripItemCollection items)
@@ -168,6 +209,25 @@ namespace Optimizer {
         // English source -> { Vietnamese, Simplified Chinese }
         static readonly Dictionary<string, string[]> Table =
             new Dictionary<string, string[]>(StringComparer.Ordinal) {
+            // Language/DPI audit (1.0.2): strings that fell back to
+            // English in Simplified Chinese (and VN for Cancelled.).
+            { "Read-only checks first. Fixes ask for confirmation; clearing the queue discards waiting jobs.", new string[] { "Kiểm tra chỉ đọc trước. Sửa chữa sẽ hỏi xác nhận; xóa hàng đợi sẽ bỏ các lệnh in đang chờ.", "先进行只读检查。修复会要求确认；清除队列会丢弃等待中的作业。" } },
+            { "TROUBLESHOOTER", new string[] { "KHẮC PHỤC SỰ CỐ", "故障排除" } },
+            { "Printer troubleshooter", new string[] { "Khắc phục máy in", "打印机故障排除" } },
+            { "Spooler, default printer, offline state and stuck queue - checks first, confirmed fixes after.", new string[] { "Spooler, máy in mặc định, trạng thái offline và hàng đợi kẹt - kiểm tra trước, sửa có xác nhận sau.", "打印后台处理程序、默认打印机、离线状态和卡住的队列 - 先检查，确认后再修复。" } },
+            { "Read-only checks first. Resetting the cache renames it instead of deleting, so it can be undone.", new string[] { "Kiểm tra chỉ đọc trước. Đặt lại bộ nhớ đệm bằng cách đổi tên thay vì xóa, nên hoàn tác được.", "先进行只读检查。重置缓存是重命名而非删除，因此可以撤销。" } },
+            { "Windows Update troubleshooter", new string[] { "Khắc phục Windows Update", "Windows 更新故障排除" } },
+            { "Services, pending reboot, free space and cache - checks first, confirmed fixes after.", new string[] { "Dịch vụ, chờ khởi động lại, dung lượng trống và bộ nhớ đệm - kiểm tra trước, sửa có xác nhận sau.", "服务、待重启、可用空间和缓存 - 先检查，确认后再修复。" } },
+            { "Read-only triage of C:\\Windows\\Minidump and MEMORY.DMP. This explains the bugcheck; it does not prove the root cause - WinDbg !analyze is authoritative.", new string[] { "Phân tích chỉ đọc C:\\Windows\\Minidump và MEMORY.DMP. Phần này giải thích mã lỗi; không chứng minh nguyên nhân gốc - WinDbg !analyze mới là chuẩn.", "对 C:\\Windows\\Minidump 和 MEMORY.DMP 的只读分析。这解释 bugcheck；它不能证明根本原因 - WinDbg !analyze 才是权威。" } },
+            { "DIAGNOSTICS", new string[] { "CHẨN ĐOÁN", "诊断" } },
+            { "Crash dump analysis (BSOD)", new string[] { "Phân tích crash dump (màn hình xanh)", "崩溃转储分析 (BSOD)" } },
+            { "Bugcheck code, plain-language meaning and next steps - read-only, no certain root-cause claims.", new string[] { "Mã bugcheck, ý nghĩa dễ hiểu và bước tiếp theo - chỉ đọc, không khẳng định chắc nguyên nhân.", "Bugcheck 代码、通俗含义和下一步 - 只读，不声称确定的根本原因。" } },
+            { "BEGINNER WARNINGS: back up first and verify the backup; erased data cannot be recovered; do NOT erase anything under legal hold / investigation / retention policy; overwriting flash (SSD/NVMe/USB) adds wear and may miss hidden cells. This panel follows NIST SP 800-88 Rev. 2 (Rev. 1 was withdrawn 2025-09-26) - the Clear/Purge/Destroy categories carry over.", new string[] { "CẢNH BÁO CHO NGƯỜI MỚI: sao lưu trước và kiểm tra bản sao lưu; dữ liệu đã xóa không khôi phục được; không xóa bất cứ thứ gì đang bị giữ pháp lý/điều tra/chính sách lưu trữ; ghi đè flash (SSD/NVMe/USB) gây mòn và có thể sót ô ẩn. Panel này theo NIST SP 800-88 Rev. 2 (Rev. 1 đã bị rút ngày 2025-09-26) - các nhóm Clear/Purge/Destroy vẫn giữ nguyên.", "初学者警告：先备份并验证备份；擦除的数据无法恢复；不要擦除任何处于法律保留/调查/保留策略下的内容；覆盖闪存（SSD/NVMe/USB）会增加磨损且可能遗漏隐藏单元。本面板遵循 NIST SP 800-88 Rev. 2（Rev. 1 已于 2025-09-26 撤回）- Clear/Purge/Destroy 类别延续。" } },
+            { "IMPLEMENTED (Clear, SP 800-88 Rev. 2): overwrite file content and alternate data streams (1 pass is the NIST-documented Clear technique for modern HDDs; 3 passes adds time/wear, not NIST assurance), flush to disk, sampled or full read-back verification, then rename + truncate + delete. Windows/Program Files/this app/drive roots/links are refused; locked files are reported with the holding app when Windows can identify it, never force-closed. Preview warns about shadow copies, cloud sync and SSD limits. Does NOT clean free space, metadata, shadow copies, cloud copies, or SSD hidden cells.", new string[] { "ĐÃ TRIỂN KHAI (Clear, SP 800-88 Rev. 2): ghi đè nội dung file và alternate data stream (1 lượt là kỹ thuật Clear NIST ghi nhận cho HDD hiện đại; 3 lượt chỉ thêm thời gian/mòn, không thêm bảo đảm NIST), flush xuống đĩa, kiểm chứng đọc lại lấy mẫu hoặc toàn bộ, rồi đổi tên + cắt + xóa. Từ chối Windows/Program Files/ứng dụng này/gốc ổ/link; file đang khóa sẽ báo kèm ứng dụng đang giữ nếu Windows xác định được, không ép đóng. Preview cảnh báo shadow copy, đồng bộ cloud và giới hạn SSD. Không làm sạch dung lượng trống, metadata, shadow copy, bản cloud hay ô ẩn SSD.", "已实现（Clear，SP 800-88 Rev. 2）：覆盖文件内容和备用数据流（1 次是 NIST 记录的现代 HDD Clear 技术；3 次只增加时间和磨损，不增加 NIST 保证），刷新到磁盘，抽样或完整读回验证，然后重命名 + 截断 + 删除。拒绝 Windows/Program Files/本应用/驱动器根目录/链接；被锁定的文件会在 Windows 能识别时报告占用应用，绝不强制关闭。预览会警告卷影副本、云同步和 SSD 限制。不会清理空闲空间、元数据、卷影副本、云副本或 SSD 隐藏单元。" } },
+            { "Every executed Clear/free-space wipe and every attested Purge/Destroy saves a sanitization record (JSON + TXT + HTML) in %APPDATA%\\AIO_Tools_ITHelpdesk\\secure-erase, plus an audit entry in Restore & Undo history. Records are hash-chained: each record hash covers the previous record hash, so editing/deleting an earlier record is detectable with Verify record chain. Export copies for the ticket.", new string[] { "Mỗi lần Clear/wipe dung lượng trống đã thực thi và mỗi biên bản Purge/Destroy attested đều lưu hồ sơ sanitization (JSON + TXT + HTML) trong %APPDATA%\\AIO_Tools_ITHelpdesk\\secure-erase, cộng một dòng audit trong lịch sử Restore & Undo. Hồ sơ được nối chuỗi hash: hash mỗi hồ sơ bao gồm hash hồ sơ trước, nên sửa/xóa hồ sơ cũ sẽ bị phát hiện bằng Xác minh chuỗi hồ sơ. Xuất bản sao cho ticket.", "每次执行的 Clear/空闲空间擦除和每次经证明的 Purge/Destroy 都会在 %APPDATA%\\AIO_Tools_ITHelpdesk\\secure-erase 中保存一份净化记录（JSON + TXT + HTML），并在 Restore & Undo 历史中添加一条审计条目。记录采用哈希链：每条记录的哈希涵盖前一条记录的哈希，因此编辑/删除较早的记录可通过“验证记录链”检测。导出副本用于工单。" } },
+            { "One click builds a redacted ZIP (HTML summary + text sections) to attach to a support ticket. Tick exactly what to include - nothing else is collected. Never included: passwords, tokens, license/product keys, browser data, Wi-Fi keys, file contents, process command lines. IPs, usernames/hostname, serials and MACs follow your report redaction settings (masked by default). Review the ZIP before sending it anywhere.", new string[] { "Một cú bấm tạo ZIP đã che dữ liệu (tóm tắt HTML + mục văn bản) để đính kèm ticket hỗ trợ. Tick đúng những gì muốn gồm - ngoài ra không thu thập gì khác. Không bao giờ gồm: mật khẩu, token, khóa bản quyền, dữ liệu trình duyệt, khóa Wi-Fi, nội dung file, dòng lệnh tiến trình. IP, tên người dùng/máy, số sê-ri và MAC theo cài đặt che dữ liệu báo cáo (mặc định đã che). Hãy xem lại ZIP trước khi gửi.", "一键构建已脱敏的 ZIP（HTML 摘要 + 文本部分）以附加到支持工单。只勾选要包含的内容 - 不会收集其他任何内容。永不包含：密码、令牌、许可证/产品密钥、浏览器数据、Wi-Fi 密钥、文件内容、进程命令行。IP、用户名/主机名、序列号和 MAC 遵循您的报告脱敏设置（默认掩码）。在将 ZIP 发送到任何地方之前请先检查。" } },
+            { "Capture the machine state before a fix, then compare afterwards to see exactly what changed: health, curated services, startup entries, installed apps, disk free space, network, toggle states. Snapshots are local JSON (no secrets, no file contents) and capture is read-only - there is no restore/apply. Select one snapshot and Compare with Now, or select two to compare them.", new string[] { "Chụp trạng thái máy trước khi sửa, rồi so sánh sau đó để thấy đúng những gì đã thay đổi: sức khỏe, dịch vụ chọn lọc, mục khởi động, ứng dụng đã cài, dung lượng trống, mạng, trạng thái công tắc. Snapshot là JSON cục bộ (không bí mật, không nội dung file) và chụp chỉ đọc - không có khôi phục/áp dụng. Chọn một snapshot rồi So sánh với hiện tại, hoặc chọn hai để so sánh với nhau.", "在修复前捕获机器状态，然后在修复后比较，以确切查看发生了什么变化：健康状况、精选服务、启动项、已安装应用、磁盘可用空间、网络、开关状态。快照是本地 JSON（无秘密、无文件内容），捕获是只读的 - 没有还原/应用。选择一个快照并与现在比较，或选择两个进行比较。" } },
+            { "Cancelled.", new string[] { "Đã hủy.", "已取消。" } },
             // Troubleshooters + BSOD (1.0.2)
             { "Troubleshooters", new string[] { "Khắc phục sự cố", "故障排除" } },
             { "Printer", new string[] { "Máy in", "打印机" } },
