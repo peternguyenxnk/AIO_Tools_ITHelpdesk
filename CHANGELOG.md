@@ -43,6 +43,10 @@ everywhere user-visible; its internal host name is unchanged.
   confirm before send, 30-second timeout with honest errors, and
   Delete Configuration to remove endpoint/URL/token.
 
+- **Utilities & Files** is the merged group name for cleanup, file
+  handling, secure erase and utilities; Portable Apps entries open
+  official download pages only, keeping the package light.
+
 ## [1.0.2] — Preview
 
 Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger
