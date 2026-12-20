@@ -10,7 +10,8 @@ namespace Optimizer {
     /// File Compressor sub-tab (Utilities, 1.0.2): drag-drop queue for
     /// images, PDF, Office documents, text/log files and folders with
     /// Email/Web/Archive presets, ZIP level choice, before/after table
-    /// and an About sub-tab explaining the theory and standards.
+    /// and an About sub-tab (first, per the standing rule; Compress
+    /// stays the default tab) explaining the theory and standards.
     /// Logic lives in FileCompressorHelper; originals never overwritten.
     /// </summary>
     public sealed class FileCompressorPanel : UserControl, IThemeable {
@@ -68,7 +69,8 @@ namespace Optimizer {
             compressPage.Controls.Add(BuildCompressTab());
             TabPage aboutPage = new TabPage(I18n.T("About"));
             aboutPage.Controls.Add(BuildAboutTab());
-            MoonTabs tabs = PanelUi.Tabs(compressPage, aboutPage);
+            MoonTabs tabs = PanelUi.Tabs(aboutPage, compressPage);
+            tabs.SelectedTab = compressPage;
             Controls.Add(tabs);
         }
 

@@ -97,13 +97,14 @@ namespace Optimizer {
             _tabs.TabPages.AddRange(new[] { _tabDevices, _tabDrivers, _tabWifi, _tabHealth });
             _tabs.SelectedIndexChanged += (s, e) =>
             {
-                switch (_tabs.SelectedIndex)
-                {
-                    case 0: LoadDevicesTab(); break;
-                    case 1: LoadDriversTab(); break;
-                    case 2: LoadWifiTab(); break;
-                    case 3: LoadHealthTab(); break;
-                }
+                // Page references, not indices: the workspace About
+                // tab is injected first into this strip, shifting
+                // indices; About itself loads nothing.
+                TabPage opened = _tabs.SelectedTab;
+                if (opened == _tabDevices) LoadDevicesTab();
+                else if (opened == _tabDrivers) LoadDriversTab();
+                else if (opened == _tabWifi) LoadWifiTab();
+                else if (opened == _tabHealth) LoadHealthTab();
             };
             Controls.Add(_tabs);
         }

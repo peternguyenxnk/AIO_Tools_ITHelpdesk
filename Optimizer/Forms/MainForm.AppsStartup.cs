@@ -7,7 +7,9 @@ namespace Optimizer {
     /// Apps &amp; Startup host (owner merge, 2026-12-19): the former
     /// standalone Startup tab lives inside the Uninstall Software tab
     /// as a subtab, so the sidebar shows ONE "Apps &amp; Startup" entry
-    /// (nav 31 -&gt; 30) with subtabs "Installed Apps" | "Startup Apps".
+    /// (nav 31 -&gt; 30) with subtabs "Installed Apps" | "Startup Apps"
+    /// (the central About tab is injected first, before both, and
+    /// Installed Apps stays the default; see MainForm.AboutTabs.cs).
     ///
     /// Architecture (host wrapper, no feature rewrite):
     /// - The host page keeps its internal name modernAppsTab, so nav
@@ -24,8 +26,8 @@ namespace Optimizer {
     ///   startupTab.ClientSize - now the subtab size.
     /// - Disable/OS gates compose: removing one subtab never removes
     ///   the other; the host leaves the sidebar only when both
-    ///   subtabs are gone (see RemoveInstalledAppsSubTab /
-    ///   RemoveStartupAppsSubTab).
+    ///   functional subtabs are gone - About alone does not keep it
+    ///   (see RemoveInstalledAppsSubTab / RemoveStartupAppsSubTab).
     /// </summary>
     public sealed partial class MainForm {
         MoonTabs _appsStartupTabs;
@@ -172,7 +174,10 @@ namespace Optimizer {
 
         void RemoveAppsStartupHostIfEmpty()
         {
-            if (_appsStartupTabs.TabPages.Count == 0 &&
+            // About is first in the strip: it neither keeps the
+            // host alive on its own nor is a valid fallback
+            // selection (SelectedIndex = 0 would land on About).
+            if (NonAboutTabCount(_appsStartupTabs) == 0 &&
                 tabCollection.TabPages.Contains(modernAppsTab))
             {
                 tabCollection.TabPages.Remove(modernAppsTab);
@@ -180,9 +185,12 @@ namespace Optimizer {
             }
             else if (_appsStartupTabs.TabPages.Count > 0)
             {
-                // Keep a valid subtab selected after a removal.
+                // Keep a valid functional subtab selected.
                 if (_appsStartupTabs.SelectedIndex < 0)
-                    _appsStartupTabs.SelectedIndex = 0;
+                {
+                    TabPage first = FirstNonAboutPage(_appsStartupTabs);
+                    if (first != null) _appsStartupTabs.SelectedTab = first;
+                }
                 FixTabHeaderWidth(_appsStartupTabs);
             }
         }

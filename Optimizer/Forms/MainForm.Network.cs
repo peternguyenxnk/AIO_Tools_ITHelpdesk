@@ -7,7 +7,9 @@ namespace Optimizer {
     /// Network host (owner merge, 2026-12-19): the former standalone
     /// Network Monitor and Hosts tabs live inside the Network tab as
     /// subtabs, so the sidebar shows ONE "Network" entry
-    /// (nav 29 -&gt; 27) with subtabs "Toolbox" | "Monitor" | "Hosts".
+    /// (nav 29 -&gt; 27) with subtabs "Toolbox" | "Monitor" | "Hosts"
+    /// (the central About tab is injected first, before all three,
+    /// and Toolbox stays the default; see MainForm.AboutTabs.cs).
     ///
     /// Architecture (host wrapper, no feature rewrite, same pattern
     /// as MainForm.Hardware.cs / MainForm.AppsStartup.cs):
@@ -39,8 +41,8 @@ namespace Optimizer {
     ///   Toolbox subtab (and the tray Network item);
     ///   DisableHostsEditor removes only the Hosts subtab (and the
     ///   tray Hosts item). There is no disable gate for Monitor
-    ///   today; the host leaves the sidebar only when every subtab
-    ///   is gone.
+    ///   today; the host leaves the sidebar only when every
+    ///   functional subtab is gone - About alone does not keep it.
     /// - Deep links (menu Tools, tray Network/Hosts, Overview
     ///   widget, playbook steps, NetworkToolsPanel LAN/Wi-Fi/
     ///   Connections buttons) open the host on the correct subtab
@@ -237,7 +239,10 @@ namespace Optimizer {
 
         void RemoveNetworkHostIfEmpty()
         {
-            if (_networkTabs.TabPages.Count == 0 &&
+            // About is first in the strip: it neither keeps the
+            // host alive on its own nor is a valid fallback
+            // selection (SelectedIndex = 0 would land on About).
+            if (NonAboutTabCount(_networkTabs) == 0 &&
                 tabCollection.TabPages.Contains(pingerTab))
             {
                 tabCollection.TabPages.Remove(pingerTab);
@@ -245,9 +250,12 @@ namespace Optimizer {
             }
             else if (_networkTabs.TabPages.Count > 0)
             {
-                // Keep a valid subtab selected after a removal.
+                // Keep a valid functional subtab selected.
                 if (_networkTabs.SelectedIndex < 0)
-                    _networkTabs.SelectedIndex = 0;
+                {
+                    TabPage first = FirstNonAboutPage(_networkTabs);
+                    if (first != null) _networkTabs.SelectedTab = first;
+                }
                 FixTabHeaderWidth(_networkTabs);
             }
         }

@@ -12,6 +12,14 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 [FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
 [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
 
+### Interface polish
+
+- Every workspace now uses one compact layout: About first (leftmost,
+  never auto-opened), the functional tab as the landing tab, a single
+  compact title/status line instead of stacked banners, and wrapped
+  text that grows its row instead of clipping or overlapping at
+  100/125/150% DPI in English, Vietnamese and Simplified Chinese.
+
 ### Troubleshoot Commands & Error Catalog
 
 - Diagnostics gains two sub-tabs: a reviewed command library grouped by

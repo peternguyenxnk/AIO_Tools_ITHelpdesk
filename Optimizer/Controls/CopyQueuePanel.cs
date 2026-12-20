@@ -10,7 +10,8 @@ using System.Windows.Forms;
 namespace Optimizer {
     /// <summary>
     /// Utilities sub-tab: Copy Queue. Polished three-tab layout
-    /// (Queue / Schedule / About): prominent job queue list on the
+    /// (About / Queue / Schedule; About first per the standing
+    /// rule, Queue is the default tab): prominent job queue list on the
     /// left, grouped editor (job, sources, destination/SMB, mode,
     /// options) on the right, preview + audit log below, progress
     /// with speed/ETA. All layout is TableLayout/FlowLayout with
@@ -218,7 +219,10 @@ namespace Optimizer {
             TextBox about = PanelUi.LogBox(CopyQueueAboutContent.Text());
             about.Font = Typography.Get(10f, Typography.Weight.Regular);
             aboutPage.Controls.Add(about);
-            _tabs = PanelUi.Tabs(queuePage, schedulePage, aboutPage);
+            // About first (standing rule), but Queue stays the
+            // landing tab; the strip remembers the last tab chosen.
+            _tabs = PanelUi.Tabs(aboutPage, queuePage, schedulePage);
+            _tabs.SelectedTab = queuePage;
             _tabs.SelectedIndexChanged += (s, e) =>
             {
                 if (_tabs.SelectedTab == schedulePage) RefreshScheduleList();

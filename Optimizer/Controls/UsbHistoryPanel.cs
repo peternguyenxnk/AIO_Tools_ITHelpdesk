@@ -11,7 +11,8 @@ namespace Optimizer {
     /// registry enumeration, setupapi.dev.log install timestamps and a
     /// SetupAPI present-device check). Nothing is modified or deleted;
     /// see UsbHistoryHelper for sources and honesty rules, and the
-    /// About sub-tab here for the user-facing explanation.
+    /// About sub-tab here (first, per the standing rule; Devices
+    /// stays the default tab) for the user-facing explanation.
     /// </summary>
     public sealed class UsbHistoryPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
@@ -114,7 +115,9 @@ namespace Optimizer {
             aboutPage.Controls.Add(about);
 
             TableLayoutPanel root = PanelUi.Rows(0, 30);
-            root.Controls.Add(PanelUi.Tabs(devicesPage, aboutPage), 0, 0);
+            MoonTabs tabs = PanelUi.Tabs(aboutPage, devicesPage);
+            tabs.SelectedTab = devicesPage;
+            root.Controls.Add(tabs, 0, 0);
             _status = PanelUi.Label(I18n.T(
                 "Press Refresh to read the USB device history."),
                 9.5f, Typography.Weight.Regular, true);

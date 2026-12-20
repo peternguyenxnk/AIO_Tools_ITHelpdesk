@@ -259,52 +259,69 @@ namespace Optimizer {
             };
         }
 
-        /// <summary>Category header: small classification chip text + title + one-line purpose.</summary>
+        /// <summary>Compact header: title + subtitle only. The category
+        /// text is no longer rendered as a chip/banner row (approved
+        /// compact mockup: single title + status line, no excess
+        /// banners); the parameter stays for call-site compatibility
+        /// and is kept in the accessible name. The module accent moves
+        /// onto the title itself, so the feature family is still
+        /// identifiable without the extra row.</summary>
         internal static Panel Header(string category, string title, string subtitle)
         {
             return Header(category, title, subtitle, ModuleKind.Overview);
         }
 
-        /// <summary>Header whose category chip carries the feature-family accent (Palette.ModuleColor).</summary>
+        /// <summary>Header whose title carries the feature-family accent (Palette.ModuleColor).</summary>
         internal static Panel Header(string category, string title, string subtitle, ModuleKind module)
         {
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 3,
+                RowCount = 2,
                 Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4))
+                Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4)),
+                // Rows() must not force the legacy fixed header-row
+                // height back onto this panel as a minimum: the
+                // compact header is exactly as tall as its wrapped
+                // title + subtitle, no banner, no dead space.
+                Tag = "panelui-header",
+                AccessibleName = string.IsNullOrEmpty(category)
+                    ? title : category + " - " + title
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             // Auto-height rows: header height comes from the actual
-            // font/DPI and wrapped text, never fixed 18/30/20 rows
-            // that clipped the subtitle and overlapped content
-            // below at 150-200% DPI or with long VN text.
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            // font/DPI and wrapped text, never fixed rows that
+            // clipped the subtitle and overlapped content below at
+            // 150-200% DPI or with long VN text.
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            Label chip = Label(category, 9f, Typography.Weight.Semibold, false);
-            chip.Tag = "module:" + module.ToString();
-            chip.Margin = new Padding(0);
-            Label head = Label(title, Typography.TitlePt, Typography.Weight.Display, false);
-            head.Margin = new Padding(0);
+            // Compact title: section size (13 pt) semibold, not the
+            // old 18 pt display size under a category chip.
+            Label head = Label(title, Typography.SectionPt, Typography.Weight.Semibold, false);
+            head.Tag = "module:" + module.ToString();
+            head.ForeColor = ThemeManager.Current.ModuleColor(module);
+            head.Margin = new Padding(0, 0, 0, Draw.SI(2));
             Label sub = Label(subtitle, Typography.DescPt, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
 
-            root.Controls.Add(chip, 0, 0);
-            root.Controls.Add(head, 0, 1);
-            root.Controls.Add(sub, 0, 2);
+            root.Controls.Add(head, 0, 0);
+            root.Controls.Add(sub, 0, 1);
             // Wrap header text to the available width so AutoSize
             // rows grow instead of text running under/clipping.
-            root.Resize += (s, e) =>
+            // Applied once up front as well as on resize: before the
+            // first resize an uncapped AutoSize label reports its
+            // single-line preferred size and the row height is wrong.
+            Action capWidth = () =>
             {
                 int w = Math.Max(Draw.SI(160), root.ClientSize.Width - root.Padding.Horizontal);
-                foreach (Label label in new[] { chip, head, sub })
+                foreach (Label label in new[] { head, sub })
                     if (label.MaximumSize.Width != w)
                         label.MaximumSize = new Size(w, 0);
             };
+            capWidth();
+            root.Resize += (s, e) => capWidth();
             return root;
         }
 
@@ -484,7 +501,15 @@ namespace Optimizer {
             };
         }
 
-        /// <summary>Single-column layout from absolute/percent row heights (percent rows share the rest).</summary>
+        /// <summary>Single-column layout from row heights (percent
+        /// rows share the rest). A requested height up to 92 is a
+        /// MINIMUM, not a fixed height: the row is AutoSize and the
+        /// child gets MinimumSize height = SI(requested), so wrapped
+        /// text, wrapped toolbars, high DPI and long VN strings grow
+        /// the row instead of clipping/overlapping, while the layout
+        /// never shrinks below what the caller asked for. Taller rows
+        /// (log boxes, cards, lists) stay absolute and percent rows
+        /// (height &lt;= 0) are unchanged.</summary>
         internal static TableLayoutPanel Rows(params int[] absoluteHeights)
         {
             TableLayoutPanel root = new TableLayoutPanel
@@ -496,27 +521,61 @@ namespace Optimizer {
                 Padding = new Padding(0)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            foreach (int h in absoluteHeights)
+            int[] minimums = new int[absoluteHeights.Length];
+            for (int i = 0; i < absoluteHeights.Length; i++)
             {
-                // 74 = legacy fixed PanelUi.Header row height used by
-                // every panel root. Header is auto-height now, so
-                // this row must be AutoSize too; a fixed 74 row
-                // clipped wrapped header text over the toolbar.
-                // 28/30 = status-label rows and 38-46 = toolbar rows:
-                // also AutoSize. A fixed-height toolbar row clipped
-                // two-line/wrapped buttons at 150-200% DPI and with
-                // long VN labels (Devices screenshot); with AutoSize
-                // the wrapping FlowLayoutPanel grows to as many rows
-                // as it needs and nothing is covered. Taller rows
-                // (log boxes, description blocks, cards) stay absolute.
-                bool auto = h == 74 || h == 28 || h == 30 ||
-                    (h >= 38 && h <= 46);
-                root.RowStyles.Add(auto
-                    ? new RowStyle(SizeType.AutoSize)
-                    : h > 0
-                        ? new RowStyle(SizeType.Absolute, Draw.SI(h))
-                        : new RowStyle(SizeType.Percent, 100f));
+                int h = absoluteHeights[i];
+                if (h > 0 && h <= 92)
+                {
+                    minimums[i] = Draw.SI(h);
+                    root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                }
+                else if (h > 92)
+                    root.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(h)));
+                else
+                    root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             }
+            // The minimum belongs to the child: an AutoSize row is
+            // sized from the child's preferred size, and a Dock=Fill
+            // child (toolbar, label, panel) reports its wrapped
+            // preferred height at the column width - MinimumSize is
+            // the floor under that measurement, so the row is
+            // max(requested, wrapped) and can only grow. A larger
+            // MinimumSize the child already carries (e.g. a gauge
+            // card) is preserved, never lowered.
+            root.ControlAdded += (s, e) =>
+            {
+                Control child = e.Control;
+                if (child == null) return;
+                // The compact Header sizes to its own wrapped text;
+                // forcing the legacy 74 px header-row minimum onto
+                // it would re-add the dead banner space.
+                if ((child.Tag as string) == "panelui-header") return;
+                if (root.GetRowSpan(child) > 1) return;
+                int row = root.GetRow(child);
+                if (row < 0)
+                    // Added without an explicit cell: single-column
+                    // flow puts it after the previous children.
+                    row = root.Controls.Count - 1;
+                if (row < 0 || row >= minimums.Length) return;
+                int min = minimums[row];
+                if (min <= 0) return;
+                if (child.MinimumSize.Height < min)
+                    child.MinimumSize = new Size(child.MinimumSize.Width, min);
+                // Scrollable viewports (log box, list, tab strip)
+                // must not grow with their content: an 84 px log row
+                // is a window onto scrolling text, and letting its
+                // preferred height follow the line count would
+                // squeeze the percent row to nothing. Cap those at
+                // the requested height - exactly the old fixed-row
+                // behavior - while text/toolbar children above grow.
+                bool viewport = child is TextBoxBase || child is ListView ||
+                    child is TreeView || child is ListBox ||
+                    child is DataGridView || child is TabControl;
+                if (viewport && (child.MaximumSize.Height == 0 ||
+                        child.MaximumSize.Height > min))
+                    child.MaximumSize = new Size(child.MaximumSize.Width, min);
+            };
             return root;
         }
 

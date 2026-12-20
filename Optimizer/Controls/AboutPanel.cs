@@ -29,7 +29,6 @@ namespace Optimizer {
 
         readonly AboutSection[] _sections;
         readonly TextBox _search;
-        readonly Label _hint;
         readonly Label _count;
         readonly Button _clearButton;
         readonly Button _findButton;
@@ -54,31 +53,27 @@ namespace Optimizer {
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ColumnCount = 4,
-                RowCount = 2,
+                RowCount = 1,
                 Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(8))
+                // Compact: search row only, no hint banner above it.
+                // The gap to the body text comes from the body's
+                // top inset (SI(12)), so no bottom padding is needed.
+                Padding = new Padding(Draw.SI(16), Draw.SI(8), Draw.SI(16), 0)
             };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            _hint = new Label
-            {
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                Font = Typography.Get(9.5f, Typography.Weight.Regular),
-                Margin = new Padding(0, 0, 0, Draw.SI(6))
-            };
-            top.Controls.Add(_hint, 0, 0);
-            top.SetColumnSpan(_hint, 4);
 
             _search = new TextBox
             {
                 Dock = DockStyle.Fill,
                 Font = Typography.Get(11f, Typography.Weight.Regular),
+                // Floor under the percent column: a long count text
+                // wraps (see _count) instead of squeezing the search
+                // box to nothing on a narrow window.
+                MinimumSize = new Size(Draw.SI(120), 0),
                 Margin = new Padding(0, 0, Draw.SI(8), 0)
             };
             _search.KeyDown += (s, e) =>
@@ -106,7 +101,12 @@ namespace Optimizer {
             {
                 AutoSize = true,
                 Anchor = AnchorStyles.Left,
+                TextAlign = ContentAlignment.MiddleLeft,
                 Font = Typography.Get(10f, Typography.Weight.Regular),
+                // Wrap-safe: cap the width so a long VN count string
+                // wraps to a second line (the AutoSize row grows)
+                // instead of pushing Clear/Find off the right edge.
+                MaximumSize = new Size(Draw.SI(180), 0),
                 Margin = new Padding(0, Draw.SI(4), Draw.SI(8), 0)
             };
             _clearButton = new Button
@@ -126,10 +126,10 @@ namespace Optimizer {
                 Padding = new Padding(Draw.SI(14), Draw.SI(5), Draw.SI(14), Draw.SI(5))
             };
             _findButton.Click += (s, e) => Find(1);
-            top.Controls.Add(_search, 0, 1);
-            top.Controls.Add(_count, 1, 1);
-            top.Controls.Add(_clearButton, 2, 1);
-            top.Controls.Add(_findButton, 3, 1);
+            top.Controls.Add(_search, 0, 0);
+            top.Controls.Add(_count, 1, 0);
+            top.Controls.Add(_clearButton, 2, 0);
+            top.Controls.Add(_findButton, 3, 0);
 
             _body = new RichTextBox
             {
@@ -171,14 +171,9 @@ namespace Optimizer {
             _body.ForeColor = palette.TextPrimary;
             _search.BackColor = palette.InputFill;
             _search.ForeColor = palette.TextPrimary;
-            _hint.ForeColor = palette.AccentText;
             _count.ForeColor = palette.TextPrimary;
             _clearButton.ForeColor = palette.TextPrimary;
             _findButton.ForeColor = palette.TextPrimary;
-            _hint.Text = AboutContent.Pick(
-                "About this workspace: what each feature does, the theory behind it, and the standards it follows. Links open in your browser.",
-                "Giới thiệu workspace này: từng tính năng làm gì, lý thuyết phía sau và các tiêu chuẩn liên quan. Liên kết mở trong trình duyệt của bạn.",
-                "关于此工作区：每项功能的作用、背后的原理以及遵循的标准。链接将在浏览器中打开。");
             _findButton.Text = AboutContent.Pick("Find next", "Tìm tiếp", "查找下一个");
             _clearButton.Text = AboutContent.Pick("Clear", "Xóa", "清除");
             TabPage hostPage = Parent as TabPage;
@@ -426,9 +421,9 @@ namespace Optimizer {
                 var rect = new Rect
                 {
                     Left = Draw.SI(16),
-                    Top = Draw.SI(8),
+                    Top = Draw.SI(12),
                     Right = Math.Max(Draw.SI(17), _body.Width - Draw.SI(16)),
-                    Bottom = Math.Max(Draw.SI(9), _body.Height - Draw.SI(8))
+                    Bottom = Math.Max(Draw.SI(13), _body.Height - Draw.SI(8))
                 };
                 SendMessage(_body.Handle, 0xB3 /* EM_SETRECT */, IntPtr.Zero, ref rect);
             }

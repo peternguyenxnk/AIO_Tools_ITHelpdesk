@@ -4540,6 +4540,9 @@ namespace Optimizer {
 
             ThemeManager.SetRole(lblPageTitle, TextRole.Title);
             Typography.Pin(lblPageTitle, Typography.TitlePt, Typography.Weight.Display);
+            // Compact measured title bar: height follows the actual
+            // font/DPI so VN diacritics never clip, no fixed banner.
+            lblPageTitle.Height = lblPageTitle.Font.Height + Draw.SI(16);
             lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
             lblPageTitle.AutoEllipsis = true;
             _titleIconInset = lblPageTitle.Padding.Left;

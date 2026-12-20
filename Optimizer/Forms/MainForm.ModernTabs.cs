@@ -271,8 +271,14 @@ namespace Optimizer {
                 _secureEraseWarning = new Label
                 {
                     Dock = DockStyle.Top,
-                    AutoSize = false,
-                    Height = Draw.SI(40),
+                    // AutoSize + wrap: the strip grows to as many
+                    // lines as the text needs at the current width
+                    // (narrow window / long VN text) instead of the
+                    // old fixed 40 px height clipping it. SI(40)
+                    // stays as the minimum strip height.
+                    AutoSize = true,
+                    MinimumSize = new Size(0, Draw.SI(40)),
+                    TextAlign = ContentAlignment.MiddleLeft,
                     Padding = new Padding(Draw.SI(12), Draw.SI(6), Draw.SI(12), Draw.SI(6)),
                     Font = Typography.Get(9.5f, Typography.Weight.Semibold),
                     ForeColor = palette.Danger,

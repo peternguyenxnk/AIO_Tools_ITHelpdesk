@@ -21,6 +21,10 @@ namespace Optimizer {
         FluentButton _appsModeDownload, _appsModeWinget;
         WingetPanel _wingetPanel;
         bool _appsWingetMode;
+        // _appsClear visibility is selection-owned, but LayoutAppsTab
+        // hides it in Winget mode; remember the wanted state so
+        // returning to the downloader restores it without a recount.
+        bool _appsHasSelection;
 
         bool UpdateGoToDownloadsButtonState()
         {
@@ -118,9 +122,23 @@ namespace Optimizer {
                 () => SetAppsWingetMode(false));
             _appsModeWinget = PanelUi.Button(string.Empty, 110, ButtonKind.Standard,
                 () => SetAppsWingetMode(true));
+            // Everything on this tab is placed manually by
+            // LayoutAppsTab; nothing may Dock (a docked child is
+            // re-stretched over the title/mode rows by the layout
+            // engine after every Place()).
+            foreach (FluentButton modeBtn in new[] { _appsModeDownload, _appsModeWinget })
+            {
+                modeBtn.Dock = DockStyle.None;
+                modeBtn.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            }
             appsTab.Controls.Add(_appsModeDownload);
             appsTab.Controls.Add(_appsModeWinget);
-            _wingetPanel = new WingetPanel { Visible = false };
+            _wingetPanel = new WingetPanel
+            {
+                Visible = false,
+                Dock = DockStyle.None,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
+            };
             appsTab.Controls.Add(_wingetPanel);
 
             appsTab.ResumeLayout(false);
@@ -147,14 +165,22 @@ namespace Optimizer {
             }
             if (_wingetPanel != null) _wingetPanel.RefreshLanguage();
             UpdateAppsSelection();
+            // Mode-button text/size (and every other string above)
+            // just changed: bounds measured for the previous
+            // language must not survive into this one.
+            LayoutAppsTab();
         }
 
-        static void SetAppsModeButton(FluentButton btn, string text, int minWidth)
+        void SetAppsModeButton(FluentButton btn, string text, int minWidth)
         {
             btn.Text = text;
             Size size = PanelUi.MeasuredButtonSize(text, btn.Font, minWidth, 34);
             btn.Width = size.Width;
             btn.Height = size.Height;
+            // Resizing a manually placed button does not move its
+            // neighbours: re-place the whole tab so a wider label
+            // cannot overlap the Winget panel/view below.
+            LayoutAppsTab();
         }
 
         void SetAppsWingetMode(bool winget)
@@ -164,6 +190,10 @@ namespace Optimizer {
                 _appsModeDownload.Kind = winget ? ButtonKind.Standard : ButtonKind.Primary;
             if (_appsModeWinget != null)
                 _appsModeWinget.Kind = winget ? ButtonKind.Primary : ButtonKind.Standard;
+            // A mode switch starts at the top of the new view, not
+            // at the old view's scroll offset (which could leave
+            // the mode row/banner scrolled out of sight).
+            appsTab.AutoScrollPosition = Point.Empty;
             LayoutAppsTab();
             if (winget && _wingetPanel != null) _wingetPanel.EnsureChecked();
         }
@@ -253,7 +283,8 @@ namespace Optimizer {
             _appsSelected.Text = selected > 0
                 ? string.Format(T("appsSelectedCount", "{0} selected"), selected)
                 : T("appsNoneSelected", "No apps selected");
-            _appsClear.Visible = selected > 0;
+            _appsHasSelection = selected > 0;
+            _appsClear.Visible = _appsHasSelection && !_appsWingetMode;
 
             for (int i = 0; i < 4; i++)
             {
@@ -281,49 +312,111 @@ namespace Optimizer {
             try
             {
                 int margin = Draw.SI(16), gap = Draw.SI(12), bh = Draw.SI(32);
-                int innerW = area.Width - margin * 2;
+                int innerW = Math.Max(0, area.Width - margin * 2);
                 int y = margin;
+                bool winget = _appsWingetMode && _wingetPanel != null;
 
-                int rb = ButtonWidth(btnGetFeed, Draw.SI(110));
-                Size ts = appsTitle.GetPreferredSize(Size.Empty);
-                Place(appsTitle, margin - Draw.SI(4), y + (bh - ts.Height) / 2, Math.Min(ts.Width, innerW - rb - gap), ts.Height);
-                Place(btnGetFeed, area.Width - margin - rb, y, rb, bh);
-                y += bh + Draw.SI(10);
+                // Winget mode has one banner only (the panel's
+                // status line): the workspace title and the feed
+                // button belong to the downloader and reserve no
+                // row at all here, instead of stacking a second
+                // heading above the panel.
+                appsTitle.Visible = !winget;
+                btnGetFeed.Visible = !winget;
+                if (!winget)
+                {
+                    // Measured title row: the old fixed bh=32 row
+                    // centred a taller title font into negative
+                    // offsets (clipped top) and let the mode row
+                    // overlap its bottom at high DPI.
+                    int rb = Math.Min(innerW, ButtonWidth(btnGetFeed, Draw.SI(110)));
+                    int feedH = Math.Max(bh, PanelUi.MeasuredButtonSize(
+                        btnGetFeed.Text, btnGetFeed.Font, 110, 32).Height);
+                    Size ts = appsTitle.GetPreferredSize(Size.Empty);
+                    int titleH = Math.Max(ts.Height,
+                        appsTitle.Font.Height + Draw.SI(4));
+                    if (ts.Width + gap + rb <= innerW)
+                    {
+                        int tw = Math.Min(ts.Width, innerW - rb - gap);
+                        titleH = Math.Max(titleH,
+                            PanelUi.PreferredTextHeight(appsTitle, Math.Max(1, tw)));
+                        int rowH = Math.Max(titleH, feedH);
+                        Place(appsTitle, margin - Draw.SI(4),
+                            y + (rowH - titleH) / 2, tw, titleH);
+                        Place(btnGetFeed, area.Width - margin - rb,
+                            y + (rowH - feedH) / 2, rb, feedH);
+                        y += rowH + Draw.SI(10);
+                    }
+                    else
+                    {
+                        // Narrow: title on its own (wrapped, measured)
+                        // row, feed button below - never squeezed
+                        // into the same row to clip/overlap.
+                        int tw = Math.Min(ts.Width, innerW);
+                        titleH = Math.Max(titleH,
+                            PanelUi.PreferredTextHeight(appsTitle, Math.Max(1, tw)));
+                        Place(appsTitle, margin - Draw.SI(4), y, tw, titleH);
+                        y += titleH + Draw.SI(8);
+                        Place(btnGetFeed, margin, y, rb, feedH);
+                        y += feedH + Draw.SI(10);
+                    }
+                }
 
-                // Mode switch row (downloader / winget). Buttons are
-                // measured to their text, so they cannot clip; in a very
-                // narrow window the winget button simply sits beside the
-                // downloader button and the views below shrink.
+                // Mode switch row (downloader / winget). Re-measured
+                // from the current text/font on every pass, so a
+                // language/DPI change cannot leave stale widths that
+                // overlap the view below; capped to the row width
+                // (height then grows for wrapped text) and stacked
+                // when the pair does not fit side by side.
                 if (_appsModeDownload != null && _appsModeWinget != null)
                 {
-                    int mw1 = _appsModeDownload.Width, mw2 = _appsModeWinget.Width;
-                    int mh = Math.Max(bh, Math.Max(_appsModeDownload.Height, _appsModeWinget.Height));
-                    Place(_appsModeDownload, margin, y, mw1, mh);
+                    Size ms1 = PanelUi.MeasuredButtonSize(
+                        _appsModeDownload.Text, _appsModeDownload.Font, 130, 34);
+                    Size ms2 = PanelUi.MeasuredButtonSize(
+                        _appsModeWinget.Text, _appsModeWinget.Font, 110, 34);
+                    int mw1 = Math.Min(innerW, ms1.Width);
+                    int mw2 = Math.Min(innerW, ms2.Width);
+                    int mh1 = Math.Max(ms1.Height, PanelUi.PreferredTextHeight(
+                        _appsModeDownload, Math.Max(1, mw1)));
+                    int mh2 = Math.Max(ms2.Height, PanelUi.PreferredTextHeight(
+                        _appsModeWinget, Math.Max(1, mw2)));
                     if (mw1 + Draw.SI(8) + mw2 <= innerW)
                     {
+                        int mh = Math.Max(mh1, mh2);
+                        Place(_appsModeDownload, margin, y, mw1, mh);
                         Place(_appsModeWinget, margin + mw1 + Draw.SI(8), y, mw2, mh);
                         y += mh + Draw.SI(10);
                     }
                     else
                     {
-                        // Narrow window: stack instead of overlapping.
-                        Place(_appsModeWinget, margin, y + mh + Draw.SI(8), mw2, mh);
-                        y += mh * 2 + Draw.SI(18);
+                        Place(_appsModeDownload, margin, y, mw1, mh1);
+                        Place(_appsModeWinget, margin, y + mh1 + Draw.SI(8), mw2, mh2);
+                        y += mh1 + Draw.SI(8) + mh2 + Draw.SI(10);
                     }
                 }
 
-                if (_appsWingetMode && _wingetPanel != null)
+                if (winget)
                 {
                     _appsHost.Visible = false;
                     _appsBar.Visible = false;
                     _appsSearch.Visible = false;
                     _appsSelected.Visible = false;
                     _appsClear.Visible = false;
-                    btnGetFeed.Visible = false;
                     _wingetPanel.Visible = true;
-                    Place(_wingetPanel, margin, y, innerW,
-                        Math.Max(Draw.SI(200), area.Height - margin - y));
-                    appsTab.AutoScrollMinSize = new Size(0, y + Draw.SI(200) + margin);
+                    // Below the mode row, filling the rest of the
+                    // viewport; on a short/narrow window the panel
+                    // keeps a usable height (its toolbars wrap to
+                    // extra rows) and the tab scrolls to it instead
+                    // of the log/list being clipped inside it.
+                    // AutoScrollMinSize is the panel's real bottom
+                    // plus margin - the old fixed 200px understated
+                    // it, so the panel bottom was unreachable.
+                    int panelMinH = Math.Max(_wingetPanel.MinimumSize.Height,
+                        innerW < Draw.SI(560) ? Draw.SI(720)
+                        : innerW < Draw.SI(780) ? Draw.SI(620) : 0);
+                    int panelH = Math.Max(panelMinH, area.Height - margin - y);
+                    Place(_wingetPanel, margin, y, innerW, panelH);
+                    appsTab.AutoScrollMinSize = new Size(0, y + panelH + margin);
                     return;
                 }
                 if (_wingetPanel != null) _wingetPanel.Visible = false;
@@ -331,22 +424,49 @@ namespace Optimizer {
                 _appsBar.Visible = true;
                 _appsSearch.Visible = true;
                 _appsSelected.Visible = true;
-                btnGetFeed.Visible = true;
-                // _appsClear visibility is owned by UpdateAppsSelection.
+                _appsClear.Visible = _appsHasSelection;
 
+                // Measured search row (same fixed-bh clip as the
+                // title row), stacking the selection summary below
+                // the search box when the pair cannot fit.
                 int sh = _appsSearch.PreferredHeight;
-                int sw = Math.Max(Draw.SI(160), Math.Min(Draw.SI(320), innerW / 2));
-                Place(_appsSearch, margin, y + (bh - sh) / 2, sw, sh);
-                int right = area.Width - margin;
-                if (_appsClear.Visible)
+                int selH = Math.Max(Draw.SI(20),
+                    _appsSelected.Font.Height + Draw.SI(4));
+                int selW = TextWidth(_appsSelected) + Draw.SI(4);
+                Size cs = _appsClear.Visible
+                    ? _appsClear.GetPreferredSize(Size.Empty) : Size.Empty;
+                int sw = Math.Min(innerW,
+                    Math.Max(Draw.SI(160), Math.Min(Draw.SI(320), innerW / 2)));
+                int rightW = selW + (cs.Width > 0 ? cs.Width + Draw.SI(14) : 0);
+                if (sw + gap + rightW <= innerW)
                 {
-                    Size cs = _appsClear.GetPreferredSize(Size.Empty);
-                    Place(_appsClear, right - cs.Width, y + (bh - cs.Height) / 2, cs.Width, cs.Height);
-                    right -= cs.Width + Draw.SI(14);
+                    int rowH = Math.Max(bh, Math.Max(sh, Math.Max(selH, cs.Height)));
+                    Place(_appsSearch, margin, y + (rowH - sh) / 2, sw, sh);
+                    int right = area.Width - margin;
+                    if (_appsClear.Visible)
+                    {
+                        Place(_appsClear, right - cs.Width,
+                            y + (rowH - cs.Height) / 2, cs.Width, cs.Height);
+                        right -= cs.Width + Draw.SI(14);
+                    }
+                    int lw = Math.Max(0, Math.Min(selW, right - margin - sw - gap));
+                    Place(_appsSelected, right - lw, y + (rowH - selH) / 2, lw, selH);
+                    y += rowH + Draw.SI(10);
                 }
-                int lw = Math.Max(0, Math.Min(TextWidth(_appsSelected) + Draw.SI(4), right - margin - sw - gap));
-                Place(_appsSelected, right - lw, y + (bh - Draw.SI(20)) / 2, lw, Draw.SI(20));
-                y += bh + Draw.SI(10);
+                else
+                {
+                    int searchRowH = Math.Max(bh, sh);
+                    Place(_appsSearch, margin, y + (searchRowH - sh) / 2, innerW, sh);
+                    y += searchRowH + Draw.SI(6);
+                    int rowH = Math.Max(selH, cs.Height);
+                    int lw = Math.Min(selW, Math.Max(0,
+                        innerW - (cs.Width > 0 ? cs.Width + Draw.SI(14) : 0)));
+                    Place(_appsSelected, margin, y + (rowH - selH) / 2, lw, selH);
+                    if (_appsClear.Visible)
+                        Place(_appsClear, area.Width - margin - cs.Width,
+                            y + (rowH - cs.Height) / 2, cs.Width, cs.Height);
+                    y += rowH + Draw.SI(10);
+                }
 
                 int barH = LayoutAppsBar(innerW);
                 int minHost = Draw.SI(160);

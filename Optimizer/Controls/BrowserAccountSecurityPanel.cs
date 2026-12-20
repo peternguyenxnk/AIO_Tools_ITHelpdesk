@@ -86,20 +86,25 @@ namespace Optimizer {
                 I18n.T("Browser & Account Security"),
                 I18n.T("Read-only extension audit + local account/MFA posture. Badges are review prompts, not accusations.")), 0, 0);
 
+            TabPage bitLockerPage = BuildBitLockerTab();
+            TabPage certPage = BuildCertificatesTab();
             _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab(),
-                BuildBitLockerTab(), BuildCertificatesTab());
+                bitLockerPage, certPage);
             _tabs.SelectedIndexChanged += (s, e) =>
             {
+                // Page references, not indices: the workspace About
+                // tab is injected first into this strip, shifting
+                // indices.
                 // BitLocker WMI can be slow / need elevation: collect lazily
                 // the first time its tab is opened, never at panel startup.
-                if (_tabs.SelectedIndex == 3 && !_bitLockerLoadedOnce)
+                if (_tabs.SelectedTab == bitLockerPage && !_bitLockerLoadedOnce)
                 {
                     _bitLockerLoadedOnce = true;
                     RefreshBitLocker();
                 }
                 // Certificate stores are read lazily too: the LocalMachine
                 // Root store alone can hold hundreds of certificates.
-                if (_tabs.SelectedIndex == 4 && !_certLoadedOnce)
+                if (_tabs.SelectedTab == certPage && !_certLoadedOnce)
                 {
                     _certLoadedOnce = true;
                     RefreshCertificates();
