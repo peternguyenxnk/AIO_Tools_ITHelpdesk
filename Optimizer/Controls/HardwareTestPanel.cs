@@ -170,7 +170,7 @@ namespace Optimizer {
             card.Value.Text = I18n.T("Loading...");
             card.Retry.Visible = false;
             Task<string> work = Task.Run(card.Load);
-            Task.WhenAny(work, Task.Delay(8000)).ContinueWith(delegate(Task<Task<string>> done)
+            Task.WhenAny(work, Task.Delay(8000)).ContinueWith(delegate(Task<Task> done)
             {
                 PanelUi.Ui(this, delegate
                 {
