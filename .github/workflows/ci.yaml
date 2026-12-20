@@ -83,13 +83,9 @@ jobs:
             -PackageDir $packageDir `
             -ZipPath $zipPath `
             -Version $version `
-            -CleanZipName `
-            -IncludePortable
+            -CleanZipName
           if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed.' }
-          $portableZipPath = Join-Path $env:GITHUB_WORKSPACE "AIO_Helpdesk_Tools_${version}_portable.zip"
           "RELEASE_ZIP=$zipPath" >> $env:GITHUB_ENV
-          "PORTABLE_ZIP=$portableZipPath" >> $env:GITHUB_ENV
-          "PORTABLE_SHA256=$portableZipPath.sha256" >> $env:GITHUB_ENV
 
       - name: Smoke-check packaged ZIP contents
         shell: pwsh
@@ -138,12 +134,6 @@ jobs:
             } finally { $archive.Dispose() }
           }
           Test-ZipContents -ZipPath $env:RELEASE_ZIP -Required $requiredCommon -Label 'Standard'
-          Test-ZipContents -ZipPath $env:PORTABLE_ZIP -Required ($requiredCommon + @('portable.txt', 'README-PORTABLE.txt')) -Label 'Portable'
-          if (-not (Test-Path -LiteralPath $env:PORTABLE_SHA256 -PathType Leaf)) { throw "Portable .sha256 sidecar missing: $env:PORTABLE_SHA256" }
-          $expectedHash = ((Get-Content -LiteralPath $env:PORTABLE_SHA256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-          $actualHash = (Get-FileHash -LiteralPath $env:PORTABLE_ZIP -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($expectedHash -ne $actualHash) { throw "Portable .sha256 sidecar mismatch: sidecar=$expectedHash actual=$actualHash" }
-          Write-Host 'Portable .sha256 sidecar verified.'
 
       - name: Publish GitHub Release
         shell: pwsh
@@ -173,15 +163,14 @@ jobs:
           - Secure Erase: completed NIST SP 800-88 Clear (ADS, sparse/compressed/EFS, locked-file reporting, long paths), pre-erase warnings, optional full read-back verification, hash-chained records, guided Purge for eligible secondary drives behind /unsafe + admin + typed confirmation (the app does not execute destructive purge commands itself), and Destroy guidance with attested records.
           - IT support tools: Winget integration (confirm before install/upgrade), printer and Windows Update troubleshooters, BSOD minidump analysis, and read-only BitLocker status (recovery key value is never shown by default, logged, or exported).
           - Reports: new one-page Export Quick Report beside the unchanged full ISO-oriented HTML report.
-          - Portable package: AIO_Helpdesk_Tools_${version}_portable.zip keeps settings/data beside the executable; verify it with the .sha256 file published next to it. The standard ZIP behavior is unchanged.
-
+          
           Unsigned release: the exe in these ZIPs has no trusted Authenticode signature (the SignPath workflow uses a self-signed TEST certificate that Windows does not trust, and it is not applied to these ZIPs). Windows SmartScreen may warn on first run. Verify SHA256SUMS.txt inside the ZIP before running.
           "@
           $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
           Set-Content -LiteralPath $notesPath -Value $notes -Encoding UTF8
           $ghArgs = @(
             'release', 'create', $env:RELEASE_TAG,
-            $env:RELEASE_ZIP, $env:PORTABLE_ZIP, $env:PORTABLE_SHA256,
+            $env:RELEASE_ZIP,
             '--title', $title,
             '--notes-file', $notesPath,
             '--target', $env:GITHUB_SHA
