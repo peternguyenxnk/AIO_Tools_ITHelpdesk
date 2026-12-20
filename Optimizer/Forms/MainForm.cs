@@ -4628,6 +4628,10 @@ namespace Optimizer {
             _topLangBtn.BringToFront();
             tpanel.Resize += (s, e) => PositionTopCornerControls();
             ThemeManager.ThemeChanged += (s, e) => UpdateTopCornerControls();
+            foreach (Control headerAlert in new Control[] { restartAndApply, picRestartNeeded, lblUpdateAvailable, picUpdate, picLab })
+            {
+                if (headerAlert != null) headerAlert.VisibleChanged += (s, e) => PositionTopCornerControls();
+            }
 
             UpdateTopCornerControls();
             PositionTopCornerControls();
@@ -4641,6 +4645,40 @@ namespace Optimizer {
             int y = Math.Max(Draw.SI(8), (tpanel.Height - _topThemeBtn.Height) / 2);
             _topLangBtn.Location = new Point(Math.Max(Draw.SI(300), tpanel.Width - padR - _topLangBtn.Width), y);
             _topThemeBtn.Location = new Point(Math.Max(Draw.SI(180), _topLangBtn.Left - gap - _topThemeBtn.Width), y);
+
+            // Keep Restart-Needed / Update-Available indicators cleanly to the left of Theme/Lang pills
+            int rightCursor = _topThemeBtn.Left - Draw.SI(14);
+            int minLeft = Math.Max(label2.Right, txtVersion.Right) + Draw.SI(16);
+
+            if (picRestartNeeded != null && picRestartNeeded.Visible)
+            {
+                int px = Math.Max(minLeft, rightCursor - picRestartNeeded.Width);
+                picRestartNeeded.Location = new Point(px, (tpanel.Height - picRestartNeeded.Height) / 2);
+                rightCursor = picRestartNeeded.Left - Draw.SI(6);
+            }
+            if (restartAndApply != null && restartAndApply.Visible)
+            {
+                int rw = Math.Min(restartAndApply.Width, Math.Max(Draw.SI(80), rightCursor - minLeft));
+                restartAndApply.Location = new Point(Math.Max(minLeft, rightCursor - rw), (tpanel.Height - restartAndApply.Height) / 2);
+                rightCursor = restartAndApply.Left - Draw.SI(12);
+            }
+            if (picUpdate != null && picUpdate.Visible)
+            {
+                int ux = Math.Max(minLeft, rightCursor - picUpdate.Width);
+                picUpdate.Location = new Point(ux, (tpanel.Height - picUpdate.Height) / 2);
+                rightCursor = picUpdate.Left - Draw.SI(6);
+            }
+            if (lblUpdateAvailable != null && lblUpdateAvailable.Visible)
+            {
+                int lw = Math.Min(lblUpdateAvailable.Width, Math.Max(Draw.SI(80), rightCursor - minLeft));
+                lblUpdateAvailable.Location = new Point(Math.Max(minLeft, rightCursor - lw), (tpanel.Height - lblUpdateAvailable.Height) / 2);
+                rightCursor = lblUpdateAvailable.Left - Draw.SI(10);
+            }
+            if (picLab != null && picLab.Visible)
+            {
+                int lx = Math.Max(minLeft, rightCursor - picLab.Width);
+                picLab.Location = new Point(lx, (tpanel.Height - picLab.Height) / 2);
+            }
         }
 
         private void UpdateTopCornerControls()
