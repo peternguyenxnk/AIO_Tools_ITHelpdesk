@@ -1020,6 +1020,8 @@ namespace Optimizer.CoreTests {
                 "PC1", 3, 2048);
             Contains(manifest, "pnputil /export-driver *", "manifest method");
             Contains(manifest, "2.0 KiB", "manifest size");
+        }
+
         // ------------------------------------------------------ SuppC
 
         static void TestSuppCProtection()
@@ -1097,6 +1099,8 @@ namespace Optimizer.CoreTests {
             Equal(4, cols.Length, "csv column count");
             Equal(@"\My Task", cols[0], "csv quoted name");
             Equal(@"C:\a,b.exe", cols[3], "csv comma inside quotes");
+        }
+
         // ------------------------------------------------------ RecoveryDiskHelper
 
         static byte[] RecycleInfoBytes(long version, long size, string path)

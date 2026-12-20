@@ -107,10 +107,10 @@ namespace Optimizer {
             // Hardware Diagnostics is its own top-level workspace;
             // its About content (incl. RAM test guidance) lives with
             // the Hardware sections, so alias instead of duplicating.
-            string key = workspaceName == "diagnosticsTab"
+            string lookupKey = workspaceName == "diagnosticsTab"
                 ? "indiciumTab" : workspaceName;
             AboutSection[] sections;
-            bool found = _map.TryGetValue(key, out sections);
+            bool found = _map.TryGetValue(lookupKey, out sections);
             AboutSection[] extra = SuppCSectionsFor(workspaceName);
             if (extra == null) return found ? sections : null;
             var merged = new List<AboutSection>();
