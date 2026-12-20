@@ -76,8 +76,7 @@ namespace Optimizer.CoreTests {
         static void Run(string name, Action test)
         {
             // Temporary CI diagnosis filter; removed before merge.
-            if (!(name.StartsWith("PdfEngine.SplitPdf", StringComparison.Ordinal) ||
-                  name.StartsWith("PdfEngine.RotatePages", StringComparison.Ordinal))) return;
+            if (!name.StartsWith("PdfEngine metadata", StringComparison.Ordinal)) return;
             try
             {
                 test();
