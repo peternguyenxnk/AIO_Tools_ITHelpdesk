@@ -61,6 +61,11 @@ namespace Optimizer.CoreTests {
                 Run("ReportRedactionHelper masks usernames and paths", TestRedactUsernames);
                 Run("ReportRedactionHelper toggles and defaults", TestRedactToggles);
                 Run("ReportRedactionHelper leaves plain text alone", TestRedactPlainText);
+                Run("SoftwareCatalogHelper diacritic search and filters", TestSoftwareSearch);
+                Run("SoftwareCatalogHelper export formats and redaction", TestSoftwareExport);
+                Run("SoftwareCatalogHelper notes round-trip", TestSoftwareNotes);
+                Run("DriverBackupHelper INF preview parsing", TestDriverInfPreview);
+                Run("DriverBackupHelper pnputil arguments and manifest", TestDriverBackupArgs);
             }
             finally
             {
@@ -763,6 +768,129 @@ namespace Optimizer.CoreTests {
             string original = "Build finished with 3 warnings in 12 seconds.";
             Equal(original, RedactAll(original),
                 "non-sensitive text unchanged");
+        }
+
+        static InstalledSoftware SampleSoftware()
+        {
+            return new InstalledSoftware
+            {
+                Name = "Phần mềm Kế toán, \"Pro\"",
+                Publisher = "Contoso <Ltd>",
+                Version = "1.2",
+                InstalledOn = new DateTime(2026, 1, 2),
+                SizeBytes = 1048576,
+                Purpose = "Accounting",
+                Source = SoftwareSource.Desktop,
+                Architecture = "64-bit",
+                Scope = "Machine",
+                InstallLocation = @"C:\Users\alice\Apps\KeToan",
+                Website = "https://example.invalid/",
+                RegistryKeyPath = @"LocalMachine\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\KeToan"
+            };
+        }
+
+        static void TestSoftwareSearch()
+        {
+            InstalledSoftware entry = SampleSoftware();
+            var notes = new Dictionary<string, SoftwareNote>
+            {
+                { SoftwareCatalogHelper.StableKey(entry),
+                  new SoftwareNote { Group = "Keep", Note = "Máy kế toán" } }
+            };
+            Equal("phan mem ke toan", SoftwareCatalogHelper.NormalizeForSearch("Phần mềm Kế toán"), "diacritics stripped");
+            True(SoftwareCatalogHelper.Matches(entry, "phan mem", "All", "All", notes), "diacritic-free query matches");
+            True(SoftwareCatalogHelper.Matches(entry, "ke toan", "Desktop", "Keep", notes), "source+group filter matches");
+            True(!SoftwareCatalogHelper.Matches(entry, "ke toan", "UWP", "All", notes), "wrong source filtered out");
+            True(!SoftwareCatalogHelper.Matches(entry, "khong co", "All", "All", notes), "non-matching query filtered out");
+        }
+
+        static void TestSoftwareExport()
+        {
+            InstalledSoftware entry = SampleSoftware();
+            var rows = new List<InstalledSoftware> { entry };
+            var notes = new Dictionary<string, SoftwareNote>
+            {
+                { SoftwareCatalogHelper.StableKey(entry),
+                  new SoftwareNote { Group = "Keep", Note = "alice note" } }
+            };
+            DateTime stamp = new DateTime(2026, 12, 20, 3, 0, 0, DateTimeKind.Utc);
+            string csv = SoftwareCatalogHelper.BuildExport(SoftwareExportFormat.Csv,
+                rows, notes, stamp, "PC-ALICE", true, "alice");
+            Contains(csv, "\"Phần mềm Kế toán, \"\"Pro\"\"\"", "csv quoting");
+            NotContains(csv, "alice", "csv redacts user");
+            string xml = SoftwareCatalogHelper.BuildExport(SoftwareExportFormat.Xml,
+                rows, notes, stamp, "PC-ALICE", true, "alice");
+            Contains(xml, "Contoso &lt;Ltd&gt;", "xml escaping");
+            Contains(xml, "count=\"1\"", "xml count");
+            string html = SoftwareCatalogHelper.BuildExport(SoftwareExportFormat.Html,
+                rows, notes, stamp, "PC-ALICE", false, "alice");
+            Contains(html, "<table>", "html table");
+            Contains(html, "PC-ALICE", "html machine shown when not redacted");
+            string excel = SoftwareCatalogHelper.BuildExport(SoftwareExportFormat.Excel,
+                rows, notes, stamp, "PC-ALICE", true, "alice");
+            Contains(excel, "ExcelWorkbook", "excel-compatible workbook marker");
+            Equal(".xls", SoftwareCatalogHelper.ExtensionFor(SoftwareExportFormat.Excel), "excel extension");
+            string txt = SoftwareCatalogHelper.BuildExport(SoftwareExportFormat.Txt,
+                rows, notes, stamp, "PC-ALICE", true, "alice");
+            Contains(txt, "Group: Keep", "txt group");
+            NotContains(txt, "PC-ALICE", "txt redacts machine");
+        }
+
+        static void TestSoftwareNotes()
+        {
+            var notes = new Dictionary<string, SoftwareNote>
+            {
+                { "reg|a\tb", new SoftwareNote { Group = "Nhóm\t1", Note = "dòng 1\ndòng 2" } },
+                { "reg|empty", new SoftwareNote() }
+            };
+            Dictionary<string, SoftwareNote> parsed =
+                SoftwareCatalogHelper.ParseNotes(SoftwareCatalogHelper.SerializeNotes(notes));
+            Equal(1, parsed.Count, "empty note dropped");
+            Equal("Nhóm\t1", parsed["reg|a\tb"].Group, "group round-trip");
+            Equal("dòng 1\ndòng 2", parsed["reg|a\tb"].Note, "note round-trip");
+            Equal(0, SoftwareCatalogHelper.ParseNotes("not-a-note").Count, "garbage ignored");
+        }
+
+        static void TestDriverInfPreview()
+        {
+            var preview = new InfPackagePreview();
+            DriverBackupHelper.ParseInfVersion(
+                "; comment\r\n[Version]\r\nProvider = Contoso ; trailing\r\n" +
+                "Class = Net\r\nDriverVer = 01/02/2026,1.2.3.4\r\n" +
+                "CatalogFile = contoso.cat\r\n[Manufacturer]\r\nProvider = Wrong\r\n",
+                preview);
+            Equal("Contoso", preview.Provider, "inf provider");
+            Equal("Net", preview.ClassName, "inf class");
+            Equal("01/02/2026,1.2.3.4", preview.DriverVer, "inf driverver");
+            Equal("contoso.cat", preview.CatalogFile, "inf catalog");
+
+            string dir = Path.Combine(root, "drivers");
+            Directory.CreateDirectory(Path.Combine(dir, "net"));
+            File.WriteAllText(Path.Combine(dir, "net", "a.inf"),
+                "[Version]\nProvider=Contoso\nClass=Net\nCatalogFile=a.cat\n");
+            File.WriteAllText(Path.Combine(dir, "net", "a.cat"), "x");
+            File.WriteAllText(Path.Combine(dir, "readme.txt"), "x");
+            List<InfPackagePreview> found = DriverBackupHelper.ScanInfPackages(dir);
+            Equal(1, found.Count, "one inf package found");
+            True(found[0].HasCatalog, "catalog present");
+            Contains(DriverBackupHelper.PreviewText(found, 25), "Provider: Contoso", "preview text");
+            Equal(0, DriverBackupHelper.ScanInfPackages(Path.Combine(root, "missing")).Count,
+                "missing folder previews empty");
+        }
+
+        static void TestDriverBackupArgs()
+        {
+            Equal("/export-driver * \"C:\\Backup\"",
+                DriverBackupHelper.ExportArguments(@"C:\Backup"), "export args");
+            Equal("/add-driver \"C:\\Backup\\*.inf\" /subdirs /install",
+                DriverBackupHelper.AddArguments(@"C:\Backup"), "add args");
+            Equal(null, DriverBackupHelper.ExportArguments("C:\\Bad\"Path"), "quote refused");
+            Equal(null, DriverBackupHelper.AddArguments(""), "empty refused");
+            string manifest = DriverBackupHelper.BuildManifestText(
+                new List<InfPackagePreview>(), new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc),
+                "PC1", 3, 2048);
+            Contains(manifest, "pnputil /export-driver *", "manifest method");
+            Contains(manifest, "2.0 KiB", "manifest size");
         }
     }
 }

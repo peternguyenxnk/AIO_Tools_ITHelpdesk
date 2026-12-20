@@ -153,6 +153,8 @@
     </Compile>
     <Compile Include="TweakUndoHelper.cs" />
     <Compile Include="RestorePointHelper.cs" />
+    <Compile Include="SoftwareCatalogHelper.cs" />
+    <Compile Include="DriverBackupHelper.cs" />
     <Compile Include="Controls\BrowserAccountSecurityPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -178,7 +180,6 @@
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
     <Compile Include="AboutContent.cs" />
-    <Compile Include="AboutReferences.cs" />
     <Compile Include="AboutContent.Monitoring.cs" />
     <Compile Include="AboutContent.Hardening.cs" />
     <Compile Include="AboutContent.Maintenance.cs" />

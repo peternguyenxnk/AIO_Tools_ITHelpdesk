@@ -1987,7 +1987,6 @@ namespace Optimizer {
             TagMenuGlyphs();
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
-            SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
             SafeInit("SetupNavigation", SetupNavigation);
             // About tab in every workspace (standing rule): appended
             // beside existing sub-tabs, or content wrapped so About
@@ -2153,7 +2152,7 @@ namespace Optimizer {
             }
             else
             {
-                RemoveWorkspacePage(appsTab);
+                tabCollection.TabPages.Remove(appsTab);
                 launcherMenu.Items.RemoveByKey("trayAD");
             }
 
@@ -2164,7 +2163,7 @@ namespace Optimizer {
             }
             else
             {
-                RemoveWorkspacePage(cleanerTab);
+                tabCollection.TabPages.Remove(cleanerTab);
                 launcherMenu.Items.RemoveByKey("trayCleaner");
             }
 
@@ -4027,7 +4026,8 @@ namespace Optimizer {
 
         void SelectTab(TabPage page)
         {
-            SelectWorkspacePage(page);
+            if (page != null && tabCollection.TabPages.Contains(page))
+                tabCollection.SelectedTab = page;
         }
 
         // TabPage.Text/Image setters call TabPage.UpdateParent(), which
@@ -4321,21 +4321,21 @@ namespace Optimizer {
                 case "advancedTab": return "advanced server policy nang cao may chu";
                 case "executionControlTab": return "block script lolbin chan script kiem soat thuc thi";
                 case "cisBenchmarkTab": return "cis benchmark hardening score chuan bao mat";
-                case "restoreUndoTab": return "history undo restore point lich su hoan tac khoi phuc diem khoi phuc";
+                case "restoreUndoTab": return "history undo restore point create system protection lich su hoan tac khoi phuc diem khoi phuc tao diem";
                 case "browserAccountTab": return "browser account password mfa trinh duyet tai khoan mat khau";
                 case "yaraScannerTab": return "yara malware virus scan quet virus ma doc";
                 case "secureEraseTab": return "secure erase wipe delete shred xoa an toan xoa vinh vien";
                 case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
                 case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
                 case "indiciumTab": return "hardware diagnostics smart cpu ram gpu phan cung chan doan";
-                case "deviceDriverTab": return "device driver wifi profile thiet bi trinh dieu khien";
+                case "deviceDriverTab": return "device driver wifi profile backup restore export pnputil inf thiet bi trinh dieu khien sao luu khoi phuc driver";
                 case "appsTab": return "apps download install ung dung tai cai dat";
-                case "modernAppsTab": return "installed apps uninstall startup go cai dat khoi dong cung may";
+                case "modernAppsTab": return "installed apps uninstall startup export csv html xml excel group note inventory go cai dat khoi dong xuat danh sach nhom ghi chu";
                 case "cleanerTab": return "cleaner cleanup temp don dep rac";
                 case "fileHandlesTab": return "file handles locked process unlock tep bi khoa mo khoa";
                 case "registryFixerTab": return "registry fix repair sua registry";
                 case "integratorTab": return "integrator context menu take ownership menu chuot phai";
-                case "softwareLicenseTab": return "software license windows office ban quyen kich hoat";
+                case "softwareLicenseTab": return "software license windows office installed inventory ban quyen kich hoat kiem ke phan mem";
                 case "playbooksTab": return "playbooks guide incident huong dan xu ly su co";
                 case "applicationConfigTab": return "reports alerts audit dispatch bao cao canh bao kiem toan";
                 case "cloudTab": return "cloud readiness dam may";
@@ -4360,6 +4360,44 @@ namespace Optimizer {
                     Go = () => { tabCollection.SelectedTab = target; }
                 });
             }
+            // Deep links to existing workspaces only (no orphan tabs):
+            // restore point, installed-software export, driver backup.
+            if (restoreUndoTab != null && tabCollection.TabPages.Contains(restoreUndoTab))
+                entries.Add(new CommandPaletteEntry {
+                    Title = I18n.T("Create Restore Point"),
+                    Detail = I18n.T("History & Recovery"),
+                    Keywords = "restore point create system protection diem khoi phuc tao diem bao ve he thong",
+                    Go = () =>
+                    {
+                        if (ShowRestoreUndoSubTab() && _restoreUndoPanel != null)
+                            _restoreUndoPanel.ShowRestorePointTab();
+                    }
+                });
+            if (modernAppsTab != null && tabCollection.TabPages.Contains(modernAppsTab))
+                entries.Add(new CommandPaletteEntry {
+                    Title = I18n.T("Export Installed Software List"),
+                    Detail = I18n.T("Apps & Startup"),
+                    Keywords = "installed software export csv html xml excel group note xuat danh sach phan mem nhom ghi chu",
+                    Go = () =>
+                    {
+                        tabCollection.SelectedTab = modernAppsTab;
+                        if (_appsStartupTabs != null && _installedAppsSubTab != null &&
+                            _appsStartupTabs.TabPages.Contains(_installedAppsSubTab))
+                            _appsStartupTabs.SelectedTab = _installedAppsSubTab;
+                    }
+                });
+            if (deviceDriverTab != null && tabCollection.TabPages.Contains(deviceDriverTab))
+                entries.Add(new CommandPaletteEntry {
+                    Title = I18n.T("Driver Backup & Restore"),
+                    Detail = I18n.T("Devices & Drivers"),
+                    Keywords = "driver backup restore export pnputil inf sao luu khoi phuc driver",
+                    Go = () =>
+                    {
+                        tabCollection.SelectedTab = deviceDriverTab;
+                        if (_deviceDriverPanel != null)
+                            _deviceDriverPanel.ShowDriversTab();
+                    }
+                });
             AddUtilityPaletteEntry(entries, "pdf", "PDF Tools",
                 "pdf merge split rotate metadata gop tach xoay");
             AddUtilityPaletteEntry(entries, "screenshot", "Screenshot / Capture",
@@ -6909,7 +6947,7 @@ namespace Optimizer {
 
         private void cleanerItem_Click(object sender, EventArgs e)
         {
-            SelectWorkspacePage(cleanerTab);
+            tabCollection.SelectedTab = cleanerTab;
             RestoreWindow();
         }
 
@@ -6929,7 +6967,7 @@ namespace Optimizer {
 
         private void appsItem_Click(object sender, EventArgs e)
         {
-            SelectWorkspacePage(appsTab);
+            tabCollection.SelectedTab = appsTab;
             RestoreWindow();
         }
 
@@ -7613,7 +7651,7 @@ namespace Optimizer {
 
         private void trayUnlocker_Click(object sender, EventArgs e)
         {
-            SelectWorkspacePage(fileHandlesTab);
+            tabCollection.SelectedTab = fileHandlesTab;
             RestoreWindow();
         }
 
@@ -7983,7 +8021,8 @@ namespace Optimizer {
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
                 else if (target == "security") page = browserAccountTab;
-                SelectWorkspacePage(page);
+                if (page != null && tabCollection.TabPages.Contains(page))
+                    tabCollection.SelectedTab = page;
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";
@@ -8065,7 +8104,9 @@ namespace Optimizer {
             else if (target == "utilities") page = utilitiesTab;
             else if (target == "cloud") page = cloudTab;
             else if (target == "options") page = optionsTab;
-            return SelectWorkspacePage(page);
+            if (page == null || !tabCollection.TabPages.Contains(page)) return false;
+            tabCollection.SelectedTab = page;
+            return tabCollection.SelectedTab == page;
         }
 
         void InitDeviceDriverTab()
@@ -8076,6 +8117,16 @@ namespace Optimizer {
             deviceDriverTab.AutoScroll = true;
 
             _deviceDriverPanel = new DeviceDriverPanel();
+            // Admin-tools restore-point shortcut deep-links to the
+            // canonical History & Recovery workspace.
+            _deviceDriverPanel.NavigateRequested += target =>
+            {
+                if (target != "restore") return false;
+                bool opened = ShowRestoreUndoSubTab();
+                if (opened && _restoreUndoPanel != null)
+                    _restoreUndoPanel.ShowRestorePointTab();
+                return opened;
+            };
             deviceDriverTab.Controls.Add(_deviceDriverPanel);
 
             deviceDriverTab.ResumeLayout(false);

@@ -601,16 +601,40 @@ namespace Optimizer {
             });
         }
 
+        /// <summary>Deep link from Devices &amp; Driver admin tools /
+        /// Ctrl+K: open the System Restore Points sub-tab here, its
+        /// canonical home in History &amp; Recovery.</summary>
+        internal void ShowRestorePointTab()
+        {
+            if (_tabs != null && _tabs.TabPages.Count > 2)
+                _tabs.SelectedIndex = 2;
+            RefreshRestorePoints();
+        }
+
+        static string RestorePointName(string typed)
+        {
+            string name = (typed ?? string.Empty).Trim();
+            if (name.Length == 0 ||
+                name == "AIO Tools IT Helpdesk - Before changes")
+                name = "AIO Tools IT Helpdesk - Before changes " +
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm",
+                        CultureInfo.InvariantCulture);
+            return name;
+        }
+
         void CreateRestorePoint()
         {
             if (_restorePointBusy) return;
-            string name = (_restorePointName.Text ?? string.Empty).Trim();
-            if (name.Length == 0) name = "AIO Tools IT Helpdesk - Before changes";
+            string name = RestorePointName(_restorePointName.Text);
             SetRestorePointBusy(true, L("Running preflight and creating restore point — this can take a minute...",
                 "Đang chạy kiểm tra trước và tạo điểm khôi phục — có thể mất một phút..."));
             Task.Run(() =>
             {
                 RestorePointCreateResult result = RestorePointHelper.CreateVerified(name);
+                try {
+                    AuditChainHelper.Append("RestorePointCreate",
+                        "success=" + result.Success + " name=" + name);
+                } catch { /* audit mirror is best-effort */ }
                 PanelUi.Ui(this, () =>
                 {
                     if (IsDisposed) return;
@@ -664,8 +688,7 @@ namespace Optimizer {
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
-            string name = (_restorePointName.Text ?? string.Empty).Trim();
-            if (name.Length == 0) name = "AIO Tools IT Helpdesk - Before changes";
+            string name = RestorePointName(_restorePointName.Text);
             SetRestorePointBusy(true, L("Enabling System Protection, then retrying restore point...",
                 "Đang bật System Protection, rồi thử lại điểm khôi phục..."));
             Task.Run(() =>
