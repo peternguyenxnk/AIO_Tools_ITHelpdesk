@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -72,7 +72,7 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(
                 I18n.T("HARDWARE / CORE DIAGNOSTICS"),
                 I18n.T("Core Hardware Diagnostics"),
-                I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
+                I18n.T("Quick / Full / Stress profiles, classified hardware tests, Useful Commands and Error Catalog.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
                 BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab(), BuildRamGuidanceTab(),
@@ -105,6 +105,19 @@ namespace Optimizer {
             root.Controls.Add(logArea, 0, 4);
 
             Controls.Add(root);
+        }
+
+        // Ctrl+K deep links by position in the strip built above
+        // (0 Quick, 3 Network & Battery, 5 Peripherals/speaker,
+        // 6 Hardware Test); About injection may prepend a page, so
+        // match by the leading number in the tab title instead.
+        internal void SelectDiagnosticsSubTab(int number)
+        {
+            if (_tabs == null) return;
+            string prefix = number.ToString() + " \u00b7";
+            foreach (TabPage page in _tabs.TabPages)
+                if (page.Text != null && page.Text.StartsWith(prefix))
+                { _tabs.SelectedTab = page; return; }
         }
 
         TabPage BuildQuickTab()
@@ -365,7 +378,7 @@ namespace Optimizer {
         TabPage BuildTroubleshootCommandsTab()
         {
             _commandsPage = new TabPage(AboutContent.Pick(
-                "9 · Troubleshoot Commands", "9 · Lệnh xử lý sự cố", "9 · 故障排查命令"));
+                "9 · Useful Commands", "9 · Lệnh hữu ích", "9 · 实用命令"));
             _commandsPanel = new TroubleshootPanel(false);
             _commandsPage.Controls.Add(_commandsPanel);
             return _commandsPage;

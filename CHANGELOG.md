@@ -1,5 +1,121 @@
 # 📜 Changelog
 
+## [Unreleased] — 1.1 (in development, not released)
+
+- Main About uses hierarchical numbering by group
+  (chapter.feature, e.g. 3.1, 3.2) with how-to-use guidance
+  per chapter; Software naming applied throughout About.
+- Quick Cleanup now routes directly to Utilities & Files /
+  Cleanup after grouping repair, with the route logged.
+- Navigation repair: Security (with General) sits right after
+  Overview and Utilities & Files always forms; Registry and
+  Integrator move into Utilities & Files instead of staying
+  orphaned in the sidebar.
+- Renamed the Apps group to Software (Phần mềm / 软件) in the
+  sidebar, page title, Ctrl+K paths and main About; sub-tabs and
+  features are unchanged.
+
+- Final-plan batch (owner-confirmed): Security group now sits right
+  after Overview; navigation verification repairs missing group hosts
+  instead of only logging them, so Security / Apps / Utilities & Files
+  always appear with every feature reachable by menu and Ctrl+K.
+  Quick Cleanup lands on Cleanup inside Utilities & Files. Network
+  Speed Test opens the official Cloudflare page in one click, while
+  in-app measurement uses only a test-file URL the user chooses
+  (Cloudflare measurement endpoints require third-party authorization),
+  and the Network About now gives step-by-step
+  Wake-on-LAN configuration. The nested About inside Hardware
+  Inventory is removed (the group About covers it). Useful Commands
+  PS/CMD Admin buttons follow the command shell, use full System32
+  paths, and diagnose IFEO/policy/UAC blocks honestly. Main About
+  gains a visual feature tree and architecture section in README
+  format; Overview and Quick Tools route Simplified Chinese through
+  the shared language table. README records the working agreement:
+  plan first, owner confirms, then implement.
+
+- Overview: removed the Security shortcut button; the action cluster
+  (Administrator, Useful Commands, Restore Point, Quick Cleanup,
+  Refresh, Pause) now spreads horizontally across the full header
+  width in equal columns (3x2 on narrow windows) instead of bunching
+  into a fixed right-hand column.
+
+- Navigation now uses the approved 10-group sidebar: Overview (rich
+  health dashboard), Apps, Utilities & Files, Network, Hardware &
+  Diagnostics, Devices & Driver, Security, History & Recovery, Reports,
+  Options, and main About last (below Options). Portable Apps uses the
+  approved balanced card grid (filter chips, search, 3/2/1 equal short
+  cards - name, platform/group, source, button; details on hover,
+  official links only); Overview opens straight into the dashboard with
+  one compact header; main About is an ISO-style vertical document
+  (contents, numbered chapters, one feature per line). The sidebar now mirrors the approved tab
+  order exactly (orphan pages can no longer appear below Options),
+  and the new main About page is an in-app README: every feature
+  group, admin intro, safety rules, requirements and support links
+  (GitHub/WhatsApp/Telegram/Email) in EN/VI/zh-Hans. Existing workspaces move unchanged into group sub-tabs
+  (Registry/Integrator into Utilities & Files, Folder Activity into
+  Hardware & Diagnostics, Cloud Readiness into Reports, and General /
+  Advanced (`/unsafe`) / Execution Control / CIS / Browser & Account /
+  YARA / Playbooks into Security); no feature was removed. About is
+  first in every group and never auto-opened, Option A tabs wrap with
+  full labels, and Ctrl+K deep links land on the grouped sub-tabs.
+- **IT Quick Tools & Support Bundle** (Tools menu / Ctrl+K, from main):
+  1-click support bundle (.zip), Golden Profile export/dry-run/safe
+  apply, Baseline Drift Check, IT Workbench, print spooler reset, DNS
+  flush, domain/GPO check and Teams cache cleanup. Royal Blue accent
+  harmony (red reserved for real danger) and rounded License cards
+  also come from main; PDF stays basic-only per owner decision.
+- **Browser Quick Inspection** (Security / Browser, lazy sub-tab):
+  history domains, downloads, extension count, startup/search hijack
+  checks, cookie metadata counts by host (third-party-like estimate,
+  expiry, Secure/HttpOnly/persistent flags) with selective per-host
+  deletion (browser closed, backup first, confirmed), URL heuristic
+  checker with local allow/block domain policy, and bookmark
+  export/import preview with confirmed merge for Chrome/Edge. Saved
+  passwords are never extracted or restored; cookie values and
+  session tokens are never read, shown, exported or logged.
+- Removed the portable version entirely: no portable ZIP, marker file or beside-exe data mode; app data always uses ProgramData, so CI artifacts carry one standard ZIP only. Portable Apps remains an official-links-only catalog. Diagnostics command library is now named Useful Commands (Lệnh hữu ích / 实用命令), with an Overview shortcut and Ctrl+K keywords.
+
+Phase B/C feature merge, in order. Each panel is a lazy sub-tab inside
+an existing workspace (placeholder page, built on first selection),
+with EN/VI/zh-Hans text, an About section in its workspace's single
+About tab, and Ctrl+K deep entries. The Cleanup & Files group is
+renamed Utilities & Files (Tiện ích & Tệp / 实用工具与文件)
+everywhere user-visible; its internal host name is unchanged.
+
+- **Printer & Print Spooler** (Devices & Drivers / Printer): WMI
+  printer/queue/spooler inventory, set default and cancel jobs and
+  restart spooler with confirmation and read-back verification, test
+  page, network printer ping + TCP 9100/631/515 probe, Settings/Print
+  Management shortcuts, audit-logged changes. The Playbooks printer
+  button now shortcuts here instead of opening a second tool.
+- **Microsoft 365 Repair Center** (Apps / Microsoft 365): read-only
+  Office/Outlook/Teams/OneDrive diagnostics with email addresses
+  masked everywhere including the exported report; signature backup
+  (SHA-256 manifest) plus a user-exported rules .rwz, signature
+  restore with previous signatures kept; reversible Teams and
+  Excel/Word/Outlook cache reset by rename-to-backup, blocked while
+  those apps run, with restore. Mail/document content and stored
+  passwords are never read.
+- **App Install Control** (Execution Control / App Install):
+  diagnose and toggle MSI, Microsoft Store, winget and non-admin
+  MSIX install policy with confirmation, previous-value backup
+  (including unset) that must succeed before any change, and
+  read-back verification; restore only accepts known policy values.
+  Windows Update is diagnose-and-open only in this version — it is
+  never blocked. AppLocker is an AuditOnly starter-policy export for
+  IT review, never applied by the app. A local administrator can undo
+  all of this; daily users must be standard accounts.
+
+- **Central Monitoring / Grafana** (Reports, Alerts & Audit /
+  Monitoring): manual HTTPS inventory send to your own monitoring
+  server for Grafana. No built-in server address (blank default),
+  plain HTTP rejected including localhost, off by default with no
+  automatic/scheduled sending, exact payload preview with serial
+  numbers and IP addresses masked in the payload itself, product
+  keys last-5 only, DPAPI-encrypted token never shown or logged,
+  confirm before send, 30-second timeout with honest errors, and
+  Delete Configuration to remove endpoint/URL/token.
+
 ## [1.0.2] — Preview
 
 Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger
@@ -11,6 +127,29 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 `AIO_Helpdesk_Tools_1.0.2.exe`. Full detail:
 [FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
 [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
+
+### Fixed
+
+- Startup no longer blocks building the Network toolbox: it loads lazily on first open, saved data loads asynchronously, and tab sizing cannot feedback-loop at high DPI.
+
+### Interface polish
+
+- Production now follows the approved frontend sample tokens and
+  geometry: sample canvas/sidebar/accent colors, 14 px cards,
+  10 px controls and tabs, filled selected tabs, sample sidebar
+  width and spacing, and bordered Overview shortcut buttons. The
+  Overview Security shortcut opens the Security group.
+- Every workspace now uses one compact layout: About first (leftmost,
+  never auto-opened), the functional tab as the landing tab, a single
+  compact title/status line instead of stacked banners, and wrapped
+  text that grows its row instead of clipping or overlapping at
+  100/125/150% DPI in English, Vietnamese and Simplified Chinese.
+- Tab strips (including nested numbered strips) size to the widest
+  full label and wrap to a second row instead of ellipsis; panel
+  descriptions use a compact shared banner in secondary text color
+  (red is reserved for real warnings); duplicate in-panel titles are
+  removed; tables fit all columns to the visible width; Portable
+  Apps uses a responsive card grid.
 
 ### Troubleshoot Commands & Error Catalog
 
@@ -26,20 +165,14 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 - Merge PDFs and page tools: extract by range, split, delete, rotate
   (90/180/270) and reorder pages; edit metadata; drag-and-drop support.
-- Password protection (AES-256 open/owner passwords, print/copy/modify/annotate
-  permissions) and unlock with a known password; a wrong password is an honest
-  error with no output file.
-- Watermark, page numbers and header/footer with `{page}`/`{pages}` placeholders.
-- Strong compression with embedded JPEG recompression (Balanced/Strong/Maximum,
-  optional target size); before/after sizes and recompressed/skipped counts are
-  reported honestly. Non-JPEG images are skipped and counted.
-- Writing/markup: text box (Vietnamese supported), highlight area,
-  underline/strikethrough, shapes, sticky notes and a signature image stamp
-  (not a cryptographic signature).
+- Basic only by design: no visual editor, password setting/unlock, stamps,
+  annotations, watermark or page numbers in the UI. Compress a PDF via File
+  Compressor (one compression path); password-protected or damaged PDFs are
+  reported honestly.
 - Originals are never overwritten, output is verified before success is
   reported, operations are cancellable, and password errors are explicit.
 - PDFsharp-GDI 6.2.4 (MIT) is pinned; its DLLs and license ship in the package.
-  No OCR and no true in-place text editing; highlight is area-based.
+  No OCR and no in-place text editing.
 
 ### Secure Erase
 
@@ -58,7 +191,7 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 ### Recovery, disk tools and official links
 
-- File Recovery in Cleanup & Files: list the Recycle Bin on every drive and
+- File Recovery in Utilities & Files: list the Recycle Bin on every drive and
   restore to a chosen folder (or the original folder) without overwriting;
   browse Shadow Copy / Previous Versions snapshots read-only and copy files
   out. No sector scanning; overwritten files are honestly out of scope.
@@ -70,8 +203,8 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   and official MemTest86/MemTest86+ pages, with restart warnings.
 - Portable Apps catalog adds official-link-only entries: Rufus, SumatraPDF,
   Notepad++, VLC, Everything, CPU-Z, HWiNFO, Malwarebytes, ESET Online
-  Scanner and Macrium Reflect. Nothing is downloaded or bundled; only
-  UniKey and 7-Zip for Windows still copy offline.
+  Scanner and Macrium Reflect. Nothing is downloaded, bundled or copied;
+  every entry (including UniKey and 7-Zip) is an official-page link only.
 
 ### Productivity and IT support tools
 
@@ -104,11 +237,9 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 ### Final 1.0.2 additions
 
-- Visual PDF editor: open PDFs in-app with thumbnails, zoom, multi-select,
-  drag reorder, rotate, delete, extract, split and Save Copy (PDFium
-  rendering, PDFsharp writing; originals never overwritten).
-- File Compressor: images, PDF, Office embedded images and ZIP with
-  Email/Web/Archive presets, before/after sizes and verified outputs.
+- File Compressor: images, PDF, Office embedded images and ZIP/TAR/TAR.GZIP
+  archives with Email/Web/Archive presets, pre-run size estimate,
+  limited-parallel batches, before/after report and verified outputs.
 - Copy Queue: queued copy jobs (Diff/Copy/Sync/Move/Delete) with preview,
   filters, SHA-256 verify, audit log, SMB/NAS destinations and scheduled
   runs (hourly/daily/weekly) via Windows Task Scheduler. Destructive modes
@@ -117,10 +248,11 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   webcam, mouse/touchpad) with a pass/fail summary, battery health, and
   Disk Health (read-only SMART/NVMe wear, power-on hours, temperature,
   host reads/writes and honest N/A for USB enclosures without health data).
-- Portable Apps catalog: bundled UniKey and 7-Zip in `portable_apps`,
-  official-page links for the other entries and Chinese
-  input guidance. This is a tools catalog, not a portable package
-  of this app; no portable ZIP of the app is published in 1.0.2.
+- Portable Apps catalog: official-page links only for every entry
+  (including UniKey and 7-Zip) and Chinese input guidance; nothing is
+  bundled, downloaded or copied, so no `portable_apps` payload or PDFium
+  DLL is staged in packaging. This is a tools catalog, not a portable
+  package of this app.
 - About tab in every workspace explaining sub-tabs, theory and standards
   (EN/VI/zh-Hans), keyboard shortcuts help (Ctrl+/), read-only certificate
   expiry viewer, settings export/import JSON without secrets, and read-only
@@ -135,10 +267,10 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   channel, status, masked partial key, grace/evaluation end, plus
   links to Activation Settings and Microsoft help. Read-only and
   legitimate-status only; no key is installed, changed or bypassed.
-- ISO Mount & Burn in Utilities: mount/eject an ISO as a read-only
+- ISO Mount & Burn in Utilities & Files: mount/eject an ISO as a read-only
   virtual drive with the built-in Windows storage tools, open the
   drive, verify SHA-256, or burn with the Windows disc image burner.
-- Hex Viewer (read-only) in Utilities: offset/hex/ASCII pages for
+- Hex Viewer (read-only) in Utilities & Files: offset/hex/ASCII pages for
   files of any size, offset jump and text/hex-pattern search. No
   edit or save path.
 - Installed-software catalog in Apps & Startup: diacritics-insensitive
@@ -158,7 +290,7 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 - Wi-Fi Analyzer in Network: nearby networks with signal, channel,
   band and security (weak security flagged) plus least-congested
   channel advice for 2.4 GHz (1/6/11) and 5 GHz. Read-only.
-- Fast File Search in Cleanup & Files: accent-insensitive name
+- Fast File Search in Utilities & Files: accent-insensitive name
   search in a chosen folder with extension/size/date filters,
   capped results, cancel, and no background indexing service.
 
@@ -246,14 +378,15 @@ Release package: `AIO_Helpdesk_Tools_1.0.1.zip` containing
 - Every About tab has a larger search box with match count and
   next/previous navigation, clickable full reference URLs (CIS,
   Microsoft Learn and NIST references on CIS-related pages), and
-  About is shown first when a workspace is opened, then the last
-  sub-tab is remembered for the session.
-- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+  About is first (leftmost) in every group and never auto-opened;
+  the functional tab is the landing tab and the last sub-tab is
+  remembered for the session.
+- Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;
   Ctrl+K deep links route to the grouped sub-tabs.
-- Portable Apps keeps only UniKey and 7-Zip (Windows) as offline
-  copies; every other entry links to its official page. Duplicate
+- Portable Apps is an official-links-only catalog (including UniKey
+  and 7-Zip); nothing is bundled or downloaded by the app. Duplicate
   About tabs are removed.
 - YARA Forge Core rules are bundled in the package (pinned version,
   SHA-256 verified at packaging) so scanning works offline; the

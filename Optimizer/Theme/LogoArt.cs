@@ -76,8 +76,8 @@ namespace Optimizer {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 float s = size;
                 using (GraphicsPath badge = Rounded(new RectangleF(s * 0.03f, s * 0.03f, s * 0.94f, s * 0.94f), s * 0.20f))
-                using (SolidBrush bg = new SolidBrush(Color.FromArgb(255, 24, 24, 32)))
-                using (Pen rim = new Pen(Color.FromArgb(255, 220, 38, 38), s * 0.022f))
+                using (SolidBrush bg = new SolidBrush(Color.FromArgb(255, 15, 23, 42)))
+                using (Pen rim = new Pen(Color.FromArgb(255, 56, 189, 248), s * 0.022f))
                 {
                     g.FillPath(bg, badge);
                     g.DrawPath(rim, badge);
@@ -89,23 +89,23 @@ namespace Optimizer {
                     mask.AddBezier(s * 0.50f, s * 0.88f, s * 0.36f, s * 0.84f, s * 0.24f, s * 0.68f, s * 0.22f, s * 0.48f);
                     mask.AddBezier(s * 0.22f, s * 0.48f, s * 0.20f, s * 0.30f, s * 0.28f, s * 0.16f, s * 0.50f, s * 0.14f);
                     mask.CloseFigure();
-                    using (SolidBrush white = new SolidBrush(Color.FromArgb(255, 245, 245, 248)))
+                    using (SolidBrush white = new SolidBrush(Color.FromArgb(255, 245, 247, 250)))
                         g.FillPath(white, mask);
                 }
-                Color dark = Color.FromArgb(255, 28, 28, 36);
-                Color red = Color.FromArgb(255, 220, 38, 38);
+                Color dark = Color.FromArgb(255, 15, 23, 42);
+                Color accentRim = Color.FromArgb(255, 37, 99, 235);
                 using (SolidBrush darkBrush = new SolidBrush(dark))
-                using (Pen redPen = new Pen(red, s * 0.030f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                using (Pen nosePen = new Pen(Color.FromArgb(255, 190, 190, 200), s * 0.018f))
+                using (Pen accentPen = new Pen(accentRim, s * 0.030f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (Pen nosePen = new Pen(Color.FromArgb(255, 180, 190, 205), s * 0.018f))
                 {
                     g.FillEllipse(darkBrush, s * 0.32f, s * 0.40f, s * 0.13f, s * 0.055f);
                     g.FillEllipse(darkBrush, s * 0.55f, s * 0.40f, s * 0.13f, s * 0.055f);
-                    g.DrawArc(redPen, s * 0.30f, s * 0.33f, s * 0.17f, s * 0.10f, 200, 140);
-                    g.DrawArc(redPen, s * 0.53f, s * 0.33f, s * 0.17f, s * 0.10f, 200, 140);
+                    g.DrawArc(accentPen, s * 0.30f, s * 0.33f, s * 0.17f, s * 0.10f, 200, 140);
+                    g.DrawArc(accentPen, s * 0.53f, s * 0.33f, s * 0.17f, s * 0.10f, 200, 140);
                     g.DrawLine(nosePen, s * 0.50f, s * 0.47f, s * 0.47f, s * 0.60f);
-                    g.DrawArc(redPen, s * 0.34f, s * 0.56f, s * 0.32f, s * 0.20f, 15, 150);
-                    g.DrawLine(redPen, s * 0.28f, s * 0.58f, s * 0.33f, s * 0.66f);
-                    g.DrawLine(redPen, s * 0.72f, s * 0.58f, s * 0.67f, s * 0.66f);
+                    g.DrawArc(accentPen, s * 0.34f, s * 0.56f, s * 0.32f, s * 0.20f, 15, 150);
+                    g.DrawLine(accentPen, s * 0.28f, s * 0.58f, s * 0.33f, s * 0.66f);
+                    g.DrawLine(accentPen, s * 0.72f, s * 0.58f, s * 0.67f, s * 0.66f);
                 }
             }
             return bmp;

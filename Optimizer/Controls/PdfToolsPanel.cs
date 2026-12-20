@@ -7,24 +7,20 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// PDF Tools sub-tab (Utilities). PDF info, images-to-PDF and extract
-    /// embedded JPEG images are dependency-free (PdfToolsHelper); merge
-    /// uses PdfEngine (PDFsharp-GDI pinned to the MIT 6.2.4 release).
-    /// Page tools, protection, stamps and compression also use
-    /// PdfEngine, including writing/annotation tools.
+    /// PDF Tools sub-tab (Utilities & Files), basic only: merge,
+    /// extract/split/delete/rotate/reorder pages and edit metadata
+    /// via PdfEngine (PDFsharp-GDI pinned to the MIT 6.2.4 release).
+    /// Visual editor, password, stamps, annotations, watermark,
+    /// page numbers and PDF compression are intentionally not in
+    /// the UI (compress PDF via File Compressor); the engine code
+    /// stays for one version so the decision can be revisited.
     /// </summary>
     public sealed class PdfToolsPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
         readonly List<string> _imageQueue = new List<string>();
-        PanelUi.BufferedListView _imageList;
+        PanelUi.BufferedListView _imageList = new PanelUi.BufferedListView();
         TextBox _output;
         Label _status;
-        FluentButton _infoBtn;
-        FluentButton _addImagesBtn;
-        FluentButton _removeImageBtn;
-        FluentButton _clearImagesBtn;
-        FluentButton _makePdfBtn;
-        FluentButton _extractBtn;
         FluentButton _mergeBtn;
         FluentButton _extractPagesBtn;
         FluentButton _splitBtn;
@@ -32,17 +28,6 @@ namespace Optimizer {
         FluentButton _rotateBtn;
         FluentButton _reorderBtn;
         FluentButton _metadataBtn;
-        FluentButton _protectBtn;
-        FluentButton _unlockBtn;
-        FluentButton _watermarkBtn;
-        FluentButton _pageNumbersBtn;
-        FluentButton _compressBtn;
-        FluentButton _addTextBtn;
-        FluentButton _highlightBtn;
-        FluentButton _shapeBtn;
-        FluentButton _noteBtn;
-        FluentButton _signatureBtn;
-        FluentButton _visualBtn;
         FluentButton _cancelBtn;
         CancellationTokenSource _cts;
         bool _busy;
@@ -60,58 +45,23 @@ namespace Optimizer {
         void BuildUi()
         {
             Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8));
-            TableLayoutPanel root = PanelUi.Rows(42, 42, 42, 42, 42, 0, 30);
+            TableLayoutPanel root = PanelUi.Rows(42, 42, 0, 30);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
-            _infoBtn = PanelUi.Button(I18n.T("PDF Info..."), 150, ButtonKind.Primary, PickPdfInfo);
-            _extractBtn = PanelUi.Button(I18n.T("Extract JPEG Images from PDF..."), 300,
-                ButtonKind.Standard, PickExtract);
             _mergeBtn = PanelUi.Button(I18n.T("Merge PDFs..."), 170,
                 ButtonKind.Primary, PickMerge);
-            Hover(_infoBtn,
-                "What it does: reads a PDF's version, page count estimate, encryption flag and metadata (title/author/dates) without changing the file.\n" +
-                "Caution: modern PDFs can hide this data in compressed object streams, so results are best-effort and labelled as an estimate. Scan is capped at 64 MiB.",
-                "Đọc phiên bản, số trang ước tính, cờ mã hóa và metadata của PDF mà không sửa tệp. PDF hiện đại có thể giấu dữ liệu trong object stream nén nên kết quả là ước tính.");
-            Hover(_extractBtn,
-                "What it does: saves the JPEG photos embedded inside a PDF as .jpg files, byte-for-byte (no quality loss).\n" +
-                "Caution: only JPEG (DCTDecode) images can be extracted without a PDF library; other image types are reported, not faked. Encrypted PDFs are refused. Existing files are never overwritten.",
-                "Lưu ảnh JPEG nhúng trong PDF thành tệp .jpg nguyên bản, không mất chất lượng. Chỉ hỗ trợ JPEG (DCTDecode); PDF mã hóa sẽ bị từ chối. Không ghi đè tệp cũ.");
+            _cancelBtn = PanelUi.Button(I18n.T("Cancel"), 110, ButtonKind.Standard, CancelWork);
+            _cancelBtn.Enabled = false;
             Hover(_mergeBtn,
-                "What it does: merges two or more PDF files into one new PDF, in the order selected.\n" +
+                "What it does: merges two or more PDF files into one new PDF, in the order selected. You can also drop two or more PDFs here.\n" +
                 "Caution: originals are never modified and an existing file is never overwritten. " +
-                "PDFs that need a password to open cannot be merged yet.",
-                "Gộp hai hoặc nhiều tệp PDF thành một PDF mới, theo thứ tự đã chọn. " +
-                "Tệp gốc không bị sửa và không ghi đè tệp đã có. PDF cần mật khẩu để mở chưa gộp được.");
-            _visualBtn = PanelUi.Button(I18n.T("Visual Editor..."), 170,
-                ButtonKind.Primary, PickVisualEditor);
-            Hover(_visualBtn,
-                "What it does: opens a PDF inside the app so you can see every page, drag thumbnails to reorder, rotate, delete, extract or split pages by sight, then save a new copy.\n" +
-                "Caution: the original is never modified and existing files are never overwritten. Password-protected PDFs ask for the password. Needs 64-bit Windows.",
-                "Mở PDF ngay trong app để xem từng trang, kéo hình thu nhỏ để sắp xếp, xoay, xóa, trích hoặc tách trang bằng mắt, rồi lưu bản sao mới. Tệp gốc không bị sửa, không ghi đè tệp đã có. PDF có mật khẩu sẽ hỏi mật khẩu. Cần Windows 64-bit.");
-            bar1.Controls.AddRange(new Control[] { _infoBtn, _extractBtn, _mergeBtn, _visualBtn });
+                "PDFs that need a password to open cannot be merged. To compress a PDF, use File Compressor.",
+                "Gộp hai hoặc nhiều tệp PDF thành một PDF mới, theo thứ tự đã chọn. Kéo-thả hai PDF trở lên vào đây cũng được. " +
+                "Tệp gốc không bị sửa và không ghi đè tệp đã có. PDF cần mật khẩu để mở không gộp được. Muốn nén PDF hãy dùng Nén file.");
+            bar1.Controls.AddRange(new Control[] { _mergeBtn, _cancelBtn });
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            _addImagesBtn = PanelUi.Button(I18n.T("Add Images..."), 160, ButtonKind.Standard, AddImages);
-            _removeImageBtn = PanelUi.Button(I18n.T("Remove Selected"), 180, ButtonKind.Standard, RemoveSelected);
-            _clearImagesBtn = PanelUi.Button(I18n.T("Clear List"), 130, ButtonKind.Standard, ClearImages);
-            _makePdfBtn = PanelUi.Button(I18n.T("Create PDF from Images..."), 260,
-                ButtonKind.Primary, CreatePdf);
-            _cancelBtn = PanelUi.Button(I18n.T("Cancel"), 110, ButtonKind.Standard, CancelWork);
-            _cancelBtn.Enabled = false;
-            Hover(_addImagesBtn,
-                "What it does: adds JPG/PNG/BMP/GIF/TIFF images to the list below, in order. Each image becomes one PDF page.\n" +
-                "Caution: WebP is not supported (Windows System.Drawing has no WebP codec).",
-                "Thêm ảnh JPG/PNG/BMP/GIF/TIFF vào danh sách; mỗi ảnh là một trang PDF. Không hỗ trợ WebP.");
-            Hover(_makePdfBtn,
-                "What it does: creates a new PDF, one image per page (A4, aspect kept). JPEGs are embedded losslessly; PNG/BMP/GIF/TIFF are converted to JPEG quality 90 on white, so transparency is flattened.\n" +
-                "Caps: max 200 images, 64 MiB per image, 256 MiB total; over-cap images are skipped and listed. Animated/multi-page images contribute their first frame only. The output is a new file - never overwritten.",
-                "Tạo PDF mới, mỗi ảnh một trang A4. Giới hạn: tối đa 200 ảnh, 64 MiB/ảnh, 256 MiB tổng; ảnh động/nhiều trang chỉ lấy khung đầu. Không bao giờ ghi đè tệp cũ.");
-            bar2.Controls.AddRange(new Control[]
-                { _addImagesBtn, _removeImageBtn, _clearImagesBtn, _makePdfBtn, _cancelBtn });
-            root.Controls.Add(bar2, 0, 1);
-
-            FlowLayoutPanel bar3 = PanelUi.Toolbar();
             _extractPagesBtn = PanelUi.Button(I18n.T("Extract Pages..."), 170,
                 ButtonKind.Standard, PickExtractPages);
             _splitBtn = PanelUi.Button(I18n.T("Split PDF..."), 150,
@@ -126,8 +76,8 @@ namespace Optimizer {
                 ButtonKind.Standard, PickMetadata);
             Hover(_extractPagesBtn,
                 "What it does: saves selected pages (such as 1-3,5,8-) into one new PDF.\n" +
-                "Caution: the original is never modified and existing files are never overwritten. PDFs that need a password to open cannot be processed yet.",
-                "Lưu các trang đã chọn (ví dụ 1-3,5,8-) thành một PDF mới. Tệp gốc không bị sửa, không ghi đè tệp đã có. PDF cần mật khẩu chưa xử lý được.");
+                "Caution: the original is never modified and existing files are never overwritten. PDFs that need a password to open cannot be processed.",
+                "Lưu các trang đã chọn (ví dụ 1-3,5,8-) thành một PDF mới. Tệp gốc không bị sửa, không ghi đè tệp đã có. PDF cần mật khẩu không xử lý được.");
             Hover(_splitBtn,
                 "What it does: splits a PDF into several files, one per range (such as 1-3,4-6), or one file per page when the range is left empty.\n" +
                 "Caution: the original is never modified and existing files are never overwritten.",
@@ -146,124 +96,47 @@ namespace Optimizer {
                 "Lưu các trang theo thứ tự mới (ví dụ 3,1,2,4-). Trang có thể lặp lại hoặc bỏ qua. Tệp gốc không bị sửa.");
             Hover(_metadataBtn,
                 "What it does: edits title, author, subject and keywords and saves a new PDF.\n" +
-                "Caution: the original is never modified.",
-                "Sửa tiêu đề, tác giả, chủ đề và từ khóa rồi lưu PDF mới. Tệp gốc không bị sửa.");
-            bar3.Controls.AddRange(new Control[]
+                "Caution: the original is never modified. Metadata can reveal author/software - clean it before sending externally.",
+                "Sửa tiêu đề, tác giả, chủ đề và từ khóa rồi lưu PDF mới. Tệp gốc không bị sửa. Metadata có thể lộ tác giả/phần mềm - hãy làm sạch trước khi gửi ra ngoài.");
+            bar2.Controls.AddRange(new Control[]
                 { _extractPagesBtn, _splitBtn, _deletePagesBtn,
                   _rotateBtn, _reorderBtn, _metadataBtn });
-            root.Controls.Add(bar3, 0, 2);
+            root.Controls.Add(bar2, 0, 1);
 
-            FlowLayoutPanel bar4 = PanelUi.Toolbar();
-            _protectBtn = PanelUi.Button(I18n.T("Protect PDF..."), 170,
-                ButtonKind.Standard, PickProtect);
-            _unlockBtn = PanelUi.Button(I18n.T("Unlock PDF..."), 170,
-                ButtonKind.Standard, PickUnlock);
-            _watermarkBtn = PanelUi.Button(I18n.T("Watermark..."), 170,
-                ButtonKind.Standard, PickWatermark);
-            _pageNumbersBtn = PanelUi.Button(I18n.T("Page Numbers..."), 190,
-                ButtonKind.Standard, PickPageNumbers);
-            _compressBtn = PanelUi.Button(I18n.T("Compress PDF..."), 190,
-                ButtonKind.Primary, PickCompress);
-            Hover(_protectBtn,
-                "What it does: saves a copy protected with AES-256: optional open password, optional owner password, and print/copy/modify/annotate permissions.\n" +
-                "Caution: keep the passwords safe - they cannot be recovered. Passwords are never stored or logged. The original is never modified.",
-                "Lưu bản sao được bảo vệ AES-256: mật khẩu mở, mật khẩu chủ sở hữu và quyền in/sao chép/sửa/chú thích. Hãy giữ mật khẩu cẩn thận, không thể khôi phục. Mật khẩu không được lưu hay ghi log.");
-            Hover(_unlockBtn,
-                "What it does: saves an unprotected copy of a PDF you can open with the password you enter.\n" +
-                "Caution: a wrong password creates no file. The original is never modified.",
-                "Lưu bản sao không mật khẩu của PDF bạn mở được bằng mật khẩu đã nhập. Sai mật khẩu sẽ không tạo tệp. Tệp gốc không bị sửa.");
-            Hover(_watermarkBtn,
-                "What it does: draws a diagonal semi-transparent text watermark on selected pages (or all pages) and saves a new PDF.\n" +
-                "Caution: the original is never modified.",
-                "Vẽ watermark chữ chéo bán trong suốt lên các trang đã chọn (hoặc mọi trang) và lưu PDF mới. Tệp gốc không bị sửa.");
-            Hover(_pageNumbersBtn,
-                "What it does: stamps footer/header text such as Page {page} of {pages} on every page and saves a new PDF.\n" +
-                "Caution: the original is never modified.",
-                "Đóng dấu chữ chân trang/đầu trang như Trang {page}/{pages} lên mọi trang và lưu PDF mới. Tệp gốc không bị sửa.");
-            Hover(_compressBtn,
-                "What it does: recompresses embedded JPEG images (downscale + re-encode; Maximum also grayscales) and re-saves with stream compression. Optional target size retries stronger settings.\n" +
-                "Caution: images with transparency or non-JPEG formats are left untouched and counted. Before/after sizes are reported honestly; strong settings reduce image quality. The original is never modified.",
-                "Nén lại ảnh JPEG nhúng (giảm kích thước + mã hóa lại; Maximum còn chuyển xám) và lưu lại với nén stream. Có thể đặt kích thước mục tiêu. Ảnh có trong suốt hoặc không phải JPEG được giữ nguyên và đếm riêng. Kích thước trước/sau báo trung thực.");
-            bar4.Controls.AddRange(new Control[]
-                { _protectBtn, _unlockBtn, _watermarkBtn,
-                  _pageNumbersBtn, _compressBtn });
-            root.Controls.Add(bar4, 0, 3);
-
-            FlowLayoutPanel bar5 = PanelUi.Toolbar();
-            _addTextBtn = PanelUi.Button(I18n.T("Add Text..."), 150,
-                ButtonKind.Standard, PickAddText);
-            _highlightBtn = PanelUi.Button(I18n.T("Highlight Area..."), 190,
-                ButtonKind.Standard, PickHighlight);
-            _shapeBtn = PanelUi.Button(I18n.T("Draw Shape..."), 170,
-                ButtonKind.Standard, PickShape);
-            _noteBtn = PanelUi.Button(I18n.T("Sticky Note..."), 170,
-                ButtonKind.Standard, PickStickyNote);
-            _signatureBtn = PanelUi.Button(I18n.T("Signature Stamp..."), 210,
-                ButtonKind.Standard, PickSignature);
-            Hover(_addTextBtn,
-                "What it does: writes text onto a chosen page at a preset position, burned into the page. Vietnamese text is supported.\n" +
-                "Caution: burned-in text cannot be edited later. The original is never modified.",
-                "Viết chữ lên trang đã chọn ở vị trí đặt sẵn, in cứng vào trang. Hỗ trợ tiếng Việt. Chữ đã in cứng không sửa lại được. Tệp gốc không bị sửa.");
-            Hover(_highlightBtn,
-                "What it does: highlights a page area with a translucent rectangle, or underlines/strikes through an area.\n" +
-                "Caution: this marks a region you specify; it does not select underlying text. The original is never modified.",
-                "Tô sáng một vùng trang bằng hình chữ nhật bán trong suốt, hoặc gạch chân/gạch ngang vùng đó. Đây là đánh dấu vùng bạn chỉ định, không chọn chữ bên dưới. Tệp gốc không bị sửa.");
-            Hover(_shapeBtn,
-                "What it does: draws a rectangle, ellipse, line, arrow, check or cross on a chosen page.\n" +
-                "Caution: shapes are burned into the page. The original is never modified.",
-                "Vẽ hình chữ nhật, elip, đường thẳng, mũi tên, dấu tích hoặc dấu chéo lên trang đã chọn. Hình được in cứng vào trang.");
-            Hover(_noteBtn,
-                "What it does: adds a sticky-note annotation that readers can open, edit or delete.\n" +
-                "Caution: some readers hide annotations by default. The original is never modified.",
-                "Thêm ghi chú dính mà trình đọc có thể mở, sửa hoặc xóa. Một số trình đọc ẩn chú thích theo mặc định.");
-            Hover(_signatureBtn,
-                "What it does: stamps a PNG/JPG signature image onto a chosen page at a preset position.\n" +
-                "Caution: this is a picture of a signature, not a cryptographic digital signature. The original is never modified.",
-                "Đóng dấu ảnh chữ ký PNG/JPG lên trang đã chọn. Đây là hình ảnh chữ ký, không phải chữ ký số mật mã.");
-            bar5.Controls.AddRange(new Control[]
-                { _addTextBtn, _highlightBtn, _shapeBtn,
-                  _noteBtn, _signatureBtn });
-            root.Controls.Add(bar5, 0, 4);
-
-            TableLayoutPanel split = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                Margin = new Padding(0)
-            };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            _imageList = PanelUi.ListView(
-                new[] { "#", I18n.T("Image (one per PDF page, in order)") },
-                new[] { 44, 420 });
-            split.Controls.Add(_imageList, 0, 0);
             _output = PanelUi.LogBox(
-                I18n.T("PDF Tools - what works now (fully offline):\r\n" +
+                AboutContent.Pick(
+                "PDF Tools (basic, fully offline):\r\n" +
                 "- Merge PDFs: two or more files into one new PDF, in order.\r\n" +
-                "- Page tools: extract, split, delete, rotate, reorder pages\r\n" +
-                "  (ranges such as 1-3,5,8-) and edit metadata.\r\n" +
-                "- Protect (AES-256 passwords + permissions) and unlock\r\n" +
-                "  with a password you know. Watermark and page numbers.\r\n" +
-                "- Compress: embedded JPEG images downscaled/re-encoded\r\n" +
-                "  (Balanced/Strong/Maximum, optional target size). Images\r\n" +
-                "  with transparency or non-JPEG formats stay untouched.\r\n" +
-                "- Write: add text (Vietnamese OK), highlight area,\r\n" +
-                "  underline/strikethrough, shapes, sticky notes,\r\n" +
-                "  signature image stamp.\r\n" +
-                "- PDF Info, Images to PDF, Extract JPEG, drag and drop.\r\n\r\n" +
+                "- Extract / Split / Delete / Rotate / Reorder pages\r\n" +
+                "  (ranges such as 1-3,5,8-).\r\n" +
+                "- Edit metadata: title, author, subject, keywords.\r\n" +
+                "- Compress a PDF in File Compressor (same workspace).\r\n\r\n" +
                 "Originals are never modified and existing files are\r\n" +
-                "never overwritten."));
-            split.Controls.Add(_output, 1, 0);
-            root.Controls.Add(split, 0, 5);
+                "never overwritten. Password-protected PDFs are reported\r\n" +
+                "honestly instead of being forced open.",
+                "Công cụ PDF (cơ bản, hoàn toàn offline):\r\n" +
+                "- Gộp PDF: hai hoặc nhiều tệp thành một PDF mới, theo thứ tự.\r\n" +
+                "- Trích / Tách / Xóa / Xoay / Sắp xếp lại trang\r\n" +
+                "  (khoảng như 1-3,5,8-).\r\n" +
+                "- Sửa metadata: tiêu đề, tác giả, chủ đề, từ khóa.\r\n" +
+                "- Nén PDF trong Nén file (cùng nhóm).\r\n\r\n" +
+                "Tệp gốc không bao giờ bị sửa và không ghi đè tệp đã có.\r\n" +
+                "PDF có mật khẩu sẽ được báo rõ thay vì cố mở.",
+                "PDF 工具（基础版，完全离线）：\r\n" +
+                "- 合并 PDF：将两个或多个文件按顺序合并为一个新 PDF。\r\n" +
+                "- 提取 / 拆分 / 删除 / 旋转 / 重新排序页面\r\n" +
+                "  （范围如 1-3,5,8-）。\r\n" +
+                "- 编辑元数据：标题、作者、主题、关键词。\r\n" +
+                "- 在文件压缩中压缩 PDF（同一工作区）。\r\n\r\n" +
+                "永不修改原件，永不覆盖已有文件。\r\n" +
+                "有密码的 PDF 会如实报告，不会强行打开。"));
+            root.Controls.Add(_output, 0, 2);
 
             _status = PanelUi.Label(I18n.T("Ready. Originals are never modified or overwritten."),
                 9.5f, Typography.Weight.Regular, true);
-            root.Controls.Add(_status, 0, 6);
+            root.Controls.Add(_status, 0, 3);
             Controls.Add(root);
             WireDragDrop(this);
-            WireDragDrop(_imageList);
             WireDragDrop(_output);
         }
 
@@ -277,31 +150,11 @@ namespace Optimizer {
         void SetBusy(bool busy, string status)
         {
             _busy = busy;
-            _infoBtn.Enabled = !busy;
-            _extractBtn.Enabled = !busy;
-            _mergeBtn.Enabled = !busy;
-            _extractPagesBtn.Enabled = !busy;
-            _splitBtn.Enabled = !busy;
-            _deletePagesBtn.Enabled = !busy;
-            _rotateBtn.Enabled = !busy;
-            _reorderBtn.Enabled = !busy;
-            _metadataBtn.Enabled = !busy;
-            _protectBtn.Enabled = !busy;
-            _unlockBtn.Enabled = !busy;
-            _watermarkBtn.Enabled = !busy;
-            _pageNumbersBtn.Enabled = !busy;
-            _compressBtn.Enabled = !busy;
-            _addTextBtn.Enabled = !busy;
-            _highlightBtn.Enabled = !busy;
-            _shapeBtn.Enabled = !busy;
-            _noteBtn.Enabled = !busy;
-            _signatureBtn.Enabled = !busy;
-            _visualBtn.Enabled = !busy;
-            _addImagesBtn.Enabled = !busy;
-            _removeImageBtn.Enabled = !busy;
-            _clearImagesBtn.Enabled = !busy;
-            _makePdfBtn.Enabled = !busy;
-            _cancelBtn.Enabled = busy;
+            foreach (FluentButton button in new[] {
+                _mergeBtn, _extractPagesBtn, _splitBtn, _deletePagesBtn,
+                _rotateBtn, _reorderBtn, _metadataBtn })
+                if (button != null) button.Enabled = !busy;
+            if (_cancelBtn != null) _cancelBtn.Enabled = busy;
             if (status != null) _status.Text = status;
         }
 
@@ -378,6 +231,7 @@ namespace Optimizer {
 
         void RefreshImageList()
         {
+            if (_imageList == null) return;
             _imageList.BeginUpdate();
             try
             {
@@ -1485,27 +1339,15 @@ namespace Optimizer {
                 string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
                 if (files == null || files.Length == 0) return;
                 List<string> pdfs = new List<string>();
-                int images = 0;
                 foreach (string file in files)
-                {
-                    string ext = Path.GetExtension(file).ToLowerInvariant();
-                    if (ext == ".pdf") pdfs.Add(file);
-                    else if (ext == ".jpg" || ext == ".jpeg" || ext == ".png" ||
-                             ext == ".bmp" || ext == ".gif" || ext == ".tif" ||
-                             ext == ".tiff")
-                    {
-                        _imageQueue.Add(file);
-                        images++;
-                    }
-                }
-                if (images > 0)
-                {
-                    RefreshImageList();
-                    _status.Text = _imageQueue.Count +
-                        " image(s) queued for the PDF.";
-                }
+                    if (Path.GetExtension(file).ToLowerInvariant() == ".pdf")
+                        pdfs.Add(file);
                 if (pdfs.Count >= 2) MergeFiles(pdfs);
-                else if (pdfs.Count == 1 && images == 0) ShowPdfInfo(pdfs[0]);
+                else if (pdfs.Count == 1)
+                    _status.Text = AboutContent.Pick(
+                        "Drop at least two PDFs to merge, or use Extract/Split/Delete/Rotate/Reorder/Metadata above.",
+                        "Thả ít nhất hai PDF để gộp, hoặc dùng Trích/Tách/Xóa/Xoay/Sắp xếp/Metadata ở trên.",
+                        "拖入至少两个 PDF 进行合并，或使用上方的提取/拆分/删除/旋转/排序/元数据。");
             };
         }
 

@@ -10,7 +10,8 @@ namespace Optimizer {
     /// File Compressor sub-tab (Utilities, 1.0.2): drag-drop queue for
     /// images, PDF, Office documents, text/log files and folders with
     /// Email/Web/Archive presets, ZIP level choice, before/after table
-    /// and an About sub-tab explaining the theory and standards.
+    /// and an About sub-tab (first, per the standing rule; Compress
+    /// stays the default tab) explaining the theory and standards.
     /// Logic lives in FileCompressorHelper; originals never overwritten.
     /// </summary>
     public sealed class FileCompressorPanel : UserControl, IThemeable {
@@ -19,6 +20,8 @@ namespace Optimizer {
         PanelUi.BufferedListView _list;
         ComboBox _presetCombo;
         ComboBox _zipCombo;
+        ComboBox _formatCombo;
+        FluentButton _estimateBtn;
         CheckBox _stripCheck;
         Label _presetInfo;
         Label _status;
@@ -68,7 +71,9 @@ namespace Optimizer {
             compressPage.Controls.Add(BuildCompressTab());
             TabPage aboutPage = new TabPage(I18n.T("About"));
             aboutPage.Controls.Add(BuildAboutTab());
-            MoonTabs tabs = PanelUi.Tabs(compressPage, aboutPage);
+            // About first (standing rule), Compress landing tab.
+            MoonTabs tabs = PanelUi.Tabs(aboutPage, compressPage);
+            tabs.SelectedTab = compressPage;
             Controls.Add(tabs);
         }
 
@@ -95,6 +100,20 @@ namespace Optimizer {
                 Typography.Weight.Regular, true));
             _zipCombo = PanelUi.Combo(
                 new[] { I18n.T("Fast"), I18n.T("Balanced"), I18n.T("Maximum") }, 1, 130);
+            bar1.Controls.Add(PanelUi.Label(
+                AboutContent.Pick("Archive:", "Định dạng:", "归档格式："),
+                9.5f, Typography.Weight.Regular, true));
+            _formatCombo = PanelUi.Combo(
+                new[] { "ZIP", "TAR", "TAR.GZIP" }, 0, 110);
+            _estimateBtn = PanelUi.Button(
+                AboutContent.Pick("Estimate Size", "Ước lượng dung lượng", "估算大小"),
+                170, ButtonKind.Standard, EstimateQueue);
+            Hover(_formatCombo,
+                "Archive format for folders and plain files: ZIP (default), TAR (uncompressed, keeps structure), or TAR.GZIP (TAR + gzip). Images, PDF and Office files keep their own format.",
+                "Định dạng đóng gói cho thư mục và file thường: ZIP (mặc định), TAR (không nén, giữ cấu trúc), hoặc TAR.GZIP (TAR + gzip). Ảnh, PDF và Office giữ định dạng riêng.");
+            Hover(_estimateBtn,
+                "What it does: estimates the output size before compressing (sample-based for archives, dimension-based for images). PDF/Office show unknown instead of a made-up number.",
+                "Ước lượng dung lượng đầu ra trước khi nén (lấy mẫu cho archive, theo kích thước cho ảnh). PDF/Office hiện chưa rõ thay vì số bịa.");
             _stripCheck = PanelUi.Check(
                 I18n.T("Remove GPS/EXIF metadata"), false);
             Hover(_addBtn,
@@ -109,7 +128,8 @@ namespace Optimizer {
                 "Xóa vị trí GPS và metadata EXIF khỏi ảnh đã nén. Preset Email tự bật để bảo vệ riêng tư khi gửi file ra ngoài.");
             bar1.Controls.AddRange(new Control[]
                 { _addBtn, _addFolderBtn, _removeBtn, _clearBtn,
-                  _presetCombo, _zipCombo, _stripCheck });
+                  _presetCombo, _zipCombo, _formatCombo, _estimateBtn,
+                  _stripCheck });
             root.Controls.Add(bar1, 0, 0);
 
             FlowLayoutPanel bar2 = PanelUi.Toolbar();
@@ -199,6 +219,7 @@ namespace Optimizer {
             "- PDF: uses the built-in PDF compression (embedded JPEG images recompressed, content streams compressed). Scanned PDFs shrink a lot; text-only PDFs shrink little. The result row reports images recompressed/skipped honestly.\r\n" +
             "- Word/Excel/PowerPoint (docx/xlsx/pptx): these files are ZIP packages. Embedded images are recompressed in the same format and the preview thumbnail is removed. Digitally signed files are refused because any change invalidates the signature. Macro files keep their macros untouched and get a warning.\r\n" +
             "- ZIP: folders, text, log and other files are packed into ZIP at Fast/Balanced/Maximum level. .NET Framework exposes Fastest/Optimal compression only, so Maximum uses Optimal.\r\n" +
+            "- TAR / TAR.GZIP: folders and plain files can also be packed as TAR (ustar, uncompressed, structure and long/Unicode names kept) or TAR.GZIP (TAR plus gzip). Estimate Size samples the real data before running; batches run in limited parallel and every archive is re-read and checksum-verified.\r\n" +
             "- Presets: Email = smallest for attachments (GPS/EXIF removed by default), Web = balanced, Archive = keep quality.\r\n\r\n" +
             "THEORY, IN PLAIN WORDS\r\n" +
             "- Lossy vs lossless: lossy compression (JPEG) discards detail forever in the copy to get much smaller files; lossless (PNG, ZIP) keeps every byte and shrinks less. Originals here are never touched, so loss only affects the copy.\r\n" +
@@ -206,7 +227,7 @@ namespace Optimizer {
             "- JPEG suits photos; PNG suits diagrams, logos and screenshots with text. EXIF/GPS metadata can reveal where a photo was taken - remove it before sending files outside.\r\n" +
             "- Every output is reopened and verified (image decoded, archive entries read, Office XML parsed) before success is reported.\r\n\r\n" +
             "STANDARDS\r\n" +
-            "- JPEG: ISO/IEC 10918. PNG: ISO/IEC 15948. PDF: ISO 32000. ZIP: APPNOTE (PKWARE). Office Open XML: ISO/IEC 29500.\r\n" +
+            "- JPEG: ISO/IEC 10918. PNG: ISO/IEC 15948. PDF: ISO 32000. ZIP: APPNOTE (PKWARE). TAR: POSIX.1-1988 ustar. GZIP: RFC 1952 (DEFLATE RFC 1951). Office Open XML: ISO/IEC 29500.\r\n" +
             "- Not in this phase: WebP, animated GIF, 7z, AES-encrypted ZIP, video/audio compression.";
 
         const string AboutVi =
@@ -216,6 +237,7 @@ namespace Optimizer {
             "- PDF: dùng bộ nén PDF sẵn có (nén lại ảnh JPEG nhúng, nén luồng nội dung). PDF scan giảm mạnh; PDF toàn chữ giảm ít. Dòng kết quả báo rõ số ảnh đã nén/bị bỏ qua.\r\n" +
             "- Word/Excel/PowerPoint (docx/xlsx/pptx): các file này là gói ZIP. Ảnh nhúng được nén lại giữ nguyên định dạng, ảnh thumbnail xem trước bị bỏ. File có chữ ký số bị từ chối vì thay đổi sẽ làm chữ ký mất hiệu lực. File macro giữ nguyên macro và có cảnh báo kiểm tra lại.\r\n" +
             "- ZIP: thư mục, file chữ, log và file khác được đóng ZIP mức Nhanh/Cân bằng/Tối đa. .NET Framework chỉ có hai mức nén thật nên Tối đa dùng mức Optimal.\r\n" +
+            "- TAR / TAR.GZIP: thư mục và file thường cũng đóng được dạng TAR (ustar, không nén, giữ cấu trúc và tên dài/Unicode) hoặc TAR.GZIP (TAR cộng gzip). Ước lượng dung lượng lấy mẫu dữ liệu thật trước khi chạy; hàng loạt chạy song song có giới hạn và mọi archive được đọc lại kiểm tra checksum.\r\n" +
             "- Preset: Email nhỏ nhất để gửi đính kèm (mặc định xóa GPS/EXIF), Web cân bằng, Archive giữ chất lượng.\r\n\r\n" +
             "LÝ THUYẾT DỄ HIỂU\r\n" +
             "- Nén mất dữ liệu (JPEG) bỏ chi tiết vĩnh viễn ở bản sao để file nhỏ hơn nhiều; nén không mất dữ liệu (PNG, ZIP) giữ nguyên từng byte nên giảm ít hơn. File gốc ở đây không bao giờ bị đụng vào.\r\n" +
@@ -223,7 +245,7 @@ namespace Optimizer {
             "- JPEG hợp ảnh chụp; PNG hợp biểu đồ, logo, ảnh chụp màn hình có chữ. Metadata EXIF/GPS có thể lộ nơi chụp ảnh - hãy xóa trước khi gửi file ra ngoài.\r\n" +
             "- Mọi file ra đều được mở kiểm tra lại (giải mã ảnh, đọc từng mục ZIP, phân tích XML Office) trước khi báo thành công.\r\n\r\n" +
             "CHUẨN QUỐC TẾ\r\n" +
-            "- JPEG: ISO/IEC 10918. PNG: ISO/IEC 15948. PDF: ISO 32000. ZIP: APPNOTE (PKWARE). Office Open XML: ISO/IEC 29500.\r\n" +
+            "- JPEG: ISO/IEC 10918. PNG: ISO/IEC 15948. PDF: ISO 32000. ZIP: APPNOTE (PKWARE). TAR: POSIX.1-1988 ustar. GZIP: RFC 1952. Office Open XML: ISO/IEC 29500.\r\n" +
             "- Chưa có ở đợt này: WebP, GIF động, 7z, ZIP mật khẩu AES, nén video/âm thanh.";
 
         const string AboutZh =
@@ -233,6 +255,7 @@ namespace Optimizer {
             "- PDF：使用内置 PDF 压缩（重新压缩嵌入的 JPEG 图像、压缩内容流）。扫描 PDF 大幅缩小；纯文本 PDF 缩小较少。结果行如实报告已压缩/已跳过的图像数。\r\n" +
             "- Word/Excel/PowerPoint (docx/xlsx/pptx)：这些文件是 ZIP 包。嵌入图像以相同格式重新压缩，并移除预览缩略图。数字签名文件会被拒绝，因为任何更改都会使签名失效。宏文件保留宏不变并给出警告。\r\n" +
             "- ZIP：文件夹、文本、日志和其他文件以快速/平衡/最大级别打包为 ZIP。.NET Framework 只有两种真实压缩级别，因此最大使用 Optimal。\r\n" +
+            "- TAR / TAR.GZIP：文件夹和普通文件也可打包为 TAR（ustar，不压缩，保留结构和长/Unicode 名称）或 TAR.GZIP（TAR 加 gzip）。估算大小在运行前对真实数据采样；批量以有限并行运行，每个归档都会重新读取并校验校验和。\r\n" +
             "- 预设：Email 最小，适合附件（默认移除 GPS/EXIF）；Web 平衡；Archive 保持质量。\r\n\r\n" +
             "通俗原理\r\n" +
             "- 有损压缩 (JPEG) 在副本中永久丢弃细节以大幅减小文件；无损压缩 (PNG、ZIP) 保留每个字节，缩小较少。此处原始文件永不被修改。\r\n" +
@@ -240,7 +263,7 @@ namespace Optimizer {
             "- JPEG 适合照片；PNG 适合图表、标志和带文字的截图。EXIF/GPS 元数据可能暴露拍摄地点 - 发送文件前请移除。\r\n" +
             "- 每个输出都会重新打开验证（解码图像、读取 ZIP 条目、解析 Office XML）后才报告成功。\r\n\r\n" +
             "国际标准\r\n" +
-            "- JPEG：ISO/IEC 10918。PNG：ISO/IEC 15948。PDF：ISO 32000。ZIP：APPNOTE (PKWARE)。Office Open XML：ISO/IEC 29500。\r\n" +
+            "- JPEG：ISO/IEC 10918。PNG：ISO/IEC 15948。PDF：ISO 32000。ZIP：APPNOTE (PKWARE)。TAR：POSIX.1-1988 ustar。GZIP：RFC 1952。Office Open XML：ISO/IEC 29500。\r\n" +
             "- 本阶段不含：WebP、动画 GIF、7z、AES 加密 ZIP、视频/音频压缩。";
 
         void Hover(Control control, string english, string vietnamese)
@@ -363,7 +386,7 @@ namespace Optimizer {
                     try
                     {
                         size = Directory.Exists(path)
-                            ? 0
+                            ? FolderSize(path)
                             : new FileInfo(path).Length;
                     }
                     catch (IOException) { }
@@ -382,6 +405,95 @@ namespace Optimizer {
             finally { _list.EndUpdate(); }
         }
 
+        static long FolderSize(string folder)
+        {
+            long total = 0;
+            try
+            {
+                foreach (string file in Directory.GetFiles(folder, "*",
+                    SearchOption.AllDirectories))
+                {
+                    try { total += new FileInfo(file).Length; }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return total;
+        }
+
+        FileCompressorHelper.ArchiveFormat CurrentFormat()
+        {
+            if (_formatCombo.SelectedIndex == 1)
+                return FileCompressorHelper.ArchiveFormat.Tar;
+            if (_formatCombo.SelectedIndex == 2)
+                return FileCompressorHelper.ArchiveFormat.TarGzip;
+            return FileCompressorHelper.ArchiveFormat.Zip;
+        }
+
+        async void EstimateQueue()
+        {
+            if (_busy || _queue.Count == 0)
+            {
+                if (_queue.Count == 0)
+                    _status.Text = I18n.T("Add at least one file or folder first.");
+                return;
+            }
+            List<string> queue = new List<string>(_queue);
+            FileCompressorHelper.Options options =
+                new FileCompressorHelper.Options
+                {
+                    Preset = CurrentPreset(),
+                    ZipLevel = CurrentZipLevel(),
+                    Format = CurrentFormat(),
+                    StripMetadata = _stripCheck.Checked
+                };
+            _status.Text = AboutContent.Pick("Estimating...",
+                "Đang ước lượng...", "正在估算...");
+            try
+            {
+                List<FileCompressorHelper.Estimate> estimates =
+                    await Task.Run(() => FileCompressorHelper.EstimateBatch(
+                        queue, options, CancellationToken.None));
+                long before = 0, after = 0;
+                int known = 0;
+                foreach (FileCompressorHelper.Estimate estimate in estimates)
+                {
+                    int index = _queue.IndexOf(estimate.SourcePath);
+                    if (index >= 0 && index < _list.Items.Count)
+                    {
+                        ListViewItem item = _list.Items[index];
+                        item.SubItems[2].Text =
+                            PanelUi.FormatBytes(estimate.BeforeBytes);
+                        item.SubItems[3].Text =
+                            estimate.EstimatedAfterBytes >= 0
+                                ? "~" + PanelUi.FormatBytes(
+                                    estimate.EstimatedAfterBytes)
+                                : "?";
+                        item.SubItems[5].Text = AboutContent.Pick(
+                            "Estimate: ", "Ước lượng: ", "估算：") +
+                            estimate.Note;
+                    }
+                    before += estimate.BeforeBytes;
+                    if (estimate.EstimatedAfterBytes >= 0)
+                    { after += estimate.EstimatedAfterBytes; known++; }
+                }
+                _status.Text = AboutContent.Pick(
+                    "Estimate: ", "Ước lượng: ", "估算：") +
+                    PanelUi.FormatBytes(before) + " -> ~" +
+                    PanelUi.FormatBytes(after) + " (" + known + "/" +
+                    estimates.Count + AboutContent.Pick(
+                        " item(s) estimated; actual results are verified after compression.",
+                        " mục ước lượng được; kết quả thật được kiểm chứng sau khi nén.",
+                        " 项可估算；实际结果在压缩后验证。");
+            }
+            catch (Exception ex)
+            {
+                _status.Text = ex.Message;
+            }
+        }
+
         void SetBusy(bool busy)
         {
             _busy = busy;
@@ -393,6 +505,8 @@ namespace Optimizer {
             _runBtn.Enabled = !busy;
             _presetCombo.Enabled = !busy;
             _zipCombo.Enabled = !busy;
+            _formatCombo.Enabled = !busy;
+            _estimateBtn.Enabled = !busy;
             _stripCheck.Enabled = !busy;
             _cancelBtn.Enabled = busy;
         }
@@ -422,6 +536,7 @@ namespace Optimizer {
             {
                 Preset = CurrentPreset(),
                 ZipLevel = CurrentZipLevel(),
+                Format = CurrentFormat(),
                 StripMetadata = _stripCheck.Checked
             };
             _cts = new CancellationTokenSource();

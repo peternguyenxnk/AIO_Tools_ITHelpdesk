@@ -1126,6 +1126,10 @@ namespace Optimizer {
             public DateTime HotfixLatestLocal;
             public bool HotfixHasLatest;
             public string HotfixLatestId = string.Empty;
+            // Most recent recorded activity (scan/report/tweak).
+            public string RecentTitle = string.Empty;
+            public DateTime RecentLocal;
+            public bool RecentHas;
         }
 
         /// <summary>Collect widget data. Slow probes (YARA --version,
@@ -1141,6 +1145,7 @@ namespace Optimizer {
             try { CollectRestoreWidget(w); } catch { }
             try { CollectNetworkWidget(w); } catch { }
             try { CollectUpdatesWidget(w); } catch { }
+            try { CollectRecentWidget(w); } catch { }
             return w;
         }
 
@@ -1160,6 +1165,18 @@ namespace Optimizer {
                 w.DiagWarn = ParseCount(w.DiagStatus, "warn");
                 w.DiagFail = ParseCount(w.DiagStatus, "fail");
                 break; // LoadAll is newest first
+            }
+        }
+
+        static void CollectRecentWidget(WidgetData w)
+        {
+            foreach (ScanHistoryEntry e in ScanHistoryStore.LoadAll())
+            {
+                w.RecentHas = true;
+                w.RecentTitle = (e.Kind ?? string.Empty) + ": " +
+                    (e.Title ?? string.Empty);
+                w.RecentLocal = e.CreatedUtc.ToLocalTime();
+                break; // newest first
             }
         }
 

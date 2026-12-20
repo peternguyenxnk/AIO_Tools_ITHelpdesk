@@ -97,6 +97,10 @@ Làm mới đọc lại tóm tắt tĩnh và điểm. Tạm dừng đóng băng 
 @"两张图表保留最近 60 秒：CPU 负载与报告时钟，以及温度与内存、磁盘吞吐。用它们看模式而非瞬时值：每隔几秒重复冲高提示计划任务或同步客户端；平直的高线提示某个进程很耗资源；随点击变化的负载通常正常。
 
 刷新会重读静态摘要和分数。暂停冻结实时条和图表，方便阅读或截图；点继续恢复采样。快速清理跳转到 Cleaner 工作区；它不会在总览本身删除任何东西。管理员/标准用户徽章很重要，因为某些探测和修复需要提权；标准用户看到的信息较少是合理的。"),
+                S("Top risks, recent changes, shortcuts", "Rủi ro hàng đầu, thay đổi gần đây, lối tắt", "主要风险、最近更改、快捷方式",
+@"The subtitle under the health score counts probed deductions; click the score card for the full deduction list with reasons. No probed issues means the checks that could run found nothing - not a guarantee the machine is healthy, because unprobed items are listed as not counted. The Restore / Undo widget also shows the most recent recorded activity from scan/change history, so you can see what was done last before changing more. Ctrl+K opens the command palette from anywhere; Useful Commands is one click from Overview and from Hardware & Diagnostics. Theory: triage order matters - evidence first (score, deductions, recent changes), then the least invasive fix, then verify. This follows ISO/IEC 27001:2022 Annex A 8.16 (monitoring activities) and 8.9 (configuration management) in spirit: observe, record, change deliberately.",
+@"Dòng phụ dưới điểm sức khỏe đếm số khoản trừ đã đo; bấm thẻ điểm để xem danh sách trừ đầy đủ kèm lý do. Không có vấn đề đo được nghĩa là các kiểm tra chạy được không tìm thấy gì - không đảm bảo máy khỏe, vì mục chưa đo được liệt kê là không tính. Widget Khôi phục / Hoàn tác cũng hiện hoạt động ghi nhận gần nhất từ lịch sử quét/thay đổi, để bạn thấy việc cuối cùng đã làm trước khi đổi thêm. Ctrl+K mở bảng lệnh từ mọi nơi; Lệnh hữu ích cách Tổng quan một cú bấm và cũng ở Phần cứng & Chẩn đoán. Lý thuyết: thứ tự phân loại quan trọng - bằng chứng trước (điểm, khoản trừ, thay đổi gần đây), rồi sửa nhẹ nhất, rồi kiểm chứng. Điều này theo tinh thần ISO/IEC 27001:2022 Phụ lục A 8.16 (hoạt động giám sát) và 8.9 (quản lý cấu hình): quan sát, ghi nhận, thay đổi có chủ ý.",
+@"健康分数下的副标题统计已探测的扣分项；点击分数卡查看带原因的完整扣分列表。无已探测问题表示能运行的检查未发现问题——不保证机器健康，因为未探测项列为未计入。恢复/撤销小部件还显示扫描/更改历史中最近记录的活动，让你在进一步更改前看到上次做了什么。Ctrl+K 可在任何位置打开命令面板；实用命令距总览一次点击，也在硬件与诊断中。原理：分诊顺序很重要——先证据（分数、扣分、最近更改），再最轻修复，然后验证。这遵循 ISO/IEC 27001:2022 附录 A 8.16（监控活动）和 8.9（配置管理）的精神：观察、记录、审慎更改。"),
             };
             map["pingerTab"] = new[] {
                 S("About Network: the map", "Giới thiệu Mạng: bản đồ", "关于网络：全景图",
@@ -265,15 +269,21 @@ Kiểm tra tốc độ đo thông lượng thực tế bằng URL file test bạ
                 S("Wake-on-LAN and Scan History", "Wake-on-LAN và Lịch sử quét", "网络唤醒与扫描历史",
 @"Wake-on-LAN sends a magic packet - a broadcast frame containing the target MAC address repeated - to wake a sleeping or powered-off PC whose network adapter stays listening. Enter MAC, broadcast address (usually your subnet broadcast, e.g. 192.168.1.255) and port (normally UDP 9), or save devices by name for reuse.
 
+Configuration steps: 1) On the target PC, enable Wake on LAN / Power On by PCI-E in BIOS/UEFI. 2) In Windows Device Manager, open the wired adapter Properties: Power Management - allow this device to wake the computer and only allow a magic packet; Advanced - Wake on Magic Packet = Enabled. 3) Turn off Fast Startup if wake from shutdown fails. 4) Note the wired adapter MAC address (ipconfig /all) and keep standby power connected. 5) From this app on the same LAN, enter that MAC, the subnet broadcast address and UDP port 9, send, then ping to confirm.
+
 Requirements and limits: WoL must be enabled in BIOS/UEFI and in the adapter driver, the PC usually needs wired Ethernet and standby power, and broadcast normally does not cross routers, so waking over the internet needs VPN or router support. Sending the packet proves nothing; confirm by pinging afterwards. A MAC address is a hardware identifier, not a secret, but saved device lists still reveal your network layout - export with care.
 
 Scan History stores past LAN scans (time, subnet, hosts found, address, hostname, vendor, latency) for comparison and CSV export. Clear history deletes those records; it does not affect the network.",
 @"Wake-on-LAN gửi magic packet - khung broadcast chứa địa chỉ MAC đích lặp lại - để đánh thức PC đang ngủ hoặc tắt mà adapter mạng vẫn lắng nghe. Nhập MAC, địa chỉ broadcast (thường là broadcast subnet của bạn, ví dụ 192.168.1.255) và cổng (thường UDP 9), hoặc lưu thiết bị theo tên để dùng lại.
 
+Các bước cấu hình: 1) Trên PC đích, bật Wake on LAN / Power On by PCI-E trong BIOS/UEFI. 2) Trong Device Manager của Windows, mở Properties của adapter có dây: Power Management - cho phép thiết bị này đánh thức máy và chỉ cho phép magic packet; Advanced - Wake on Magic Packet = Enabled. 3) Tắt Fast Startup nếu đánh thức từ tắt máy không chạy. 4) Ghi địa chỉ MAC của adapter có dây (ipconfig /all) và giữ nguồn chờ. 5) Từ ứng dụng này trong cùng LAN, nhập MAC đó, địa chỉ broadcast của subnet và cổng UDP 9, gửi, rồi ping để xác nhận.
+
 Yêu cầu và giới hạn: WoL phải bật trong BIOS/UEFI và driver adapter, PC thường cần Ethernet có dây và nguồn chờ, và broadcast thường không qua router, nên đánh thức qua internet cần VPN hoặc router hỗ trợ. Gửi gói không chứng minh gì; xác nhận bằng ping sau đó. Địa chỉ MAC là định danh phần cứng, không phải bí mật, nhưng danh sách thiết bị đã lưu vẫn lộ bố cục mạng của bạn - xuất cẩn thận.
 
 Lịch sử quét lưu các lần quét LAN trước (thời gian, subnet, host tìm thấy, địa chỉ, hostname, hãng, độ trễ) để so sánh và xuất CSV. Xóa lịch sử xóa các bản ghi đó; nó không ảnh hưởng mạng.",
 @"网络唤醒发送魔术包——包含目标 MAC 地址重复内容的广播帧——唤醒睡眠或关机但网卡仍在监听的 PC。输入 MAC、广播地址（通常是子网广播，如 192.168.1.255）和端口（通常 UDP 9），或按名称保存设备以便复用。
+
+配置步骤：1) 在目标 PC 的 BIOS/UEFI 中启用 Wake on LAN / Power On by PCI-E。2) 在 Windows 设备管理器中打开有线网卡属性：电源管理 - 允许此设备唤醒计算机且只允许魔术包；高级 - Wake on Magic Packet = 已启用。3) 若关机唤醒失败，关闭快速启动。4) 记录有线网卡 MAC 地址（ipconfig /all）并保持待机电源。5) 在同一局域网的本应用中输入该 MAC、子网广播地址和 UDP 9 端口，发送后 ping 确认。
 
 要求与限制：WoL 必须在 BIOS/UEFI 和网卡驱动中启用，PC 通常需要有线以太网和待机电源，广播通常不跨路由器，所以经互联网唤醒需要 VPN 或路由器支持。发送包本身证明不了什么；之后 ping 确认。MAC 地址是硬件标识不是秘密，但保存的设备列表仍会暴露你的网络布局——导出时小心。
 
@@ -547,17 +557,17 @@ Test tốc độ ghi và đọc file test kích thước chọn trong thư mục
 
 GPU inventory/driver check confirms the adapter and driver Windows sees; 2D render smoke runs five seconds of drawing to catch gross driver/render failures. It is not a gaming benchmark and will not prove 3D stability.
 
-Peripherals check presence of keyboard, mouse and audio; play the 880 Hz tone and record heard/not heard honestly, click the mouse area and type in the box to count inputs. These guided results record what you observed - marking pass without hearing the tone only hides the fault from the next technician.",
+Peripherals check presence of keyboard, mouse and audio; play the speaker tones (left 440 Hz, right 1 kHz, or both) and record heard/not heard honestly, click the mouse area and type in the box to count inputs. These guided results record what you observed - marking pass without hearing the tone only hides the fault from the next technician.",
 @"Test độ trễ mạng cho đọc khả năng tới và độ trễ nhanh từ Chẩn đoán; cho lỗi mạng thật dùng workspace Mạng, nơi tách gateway, internet và DNS. Kiểm tra chai pin báo dung lượng thiết kế so sạc đầy như Kiểm kê.
 
 Kiểm tra kiểm kê/driver GPU xác nhận adapter và driver Windows thấy; smoke render 2D chạy năm giây vẽ để bắt lỗi driver/render thô. Nó không phải benchmark game và không chứng minh ổn định 3D.
 
-Ngoại vi kiểm tra hiện diện bàn phím, chuột và âm thanh; phát âm 880 Hz và ghi nghe/không nghe trung thực, bấm vùng chuột và gõ vào ô để đếm đầu vào. Kết quả hướng dẫn này ghi thứ bạn quan sát - đánh dấu đạt mà không nghe âm chỉ giấu lỗi khỏi kỹ thuật viên tiếp theo.",
+Ngoại vi kiểm tra hiện diện bàn phím, chuột và âm thanh; phát âm loa (trái 440 Hz, phải 1 kHz, hoặc cả hai) và ghi nghe/không nghe trung thực, bấm vùng chuột và gõ vào ô để đếm đầu vào. Kết quả hướng dẫn này ghi thứ bạn quan sát - đánh dấu đạt mà không nghe âm chỉ giấu lỗi khỏi kỹ thuật viên tiếp theo.",
 @"网络延迟测试在诊断中快速给出可达性和延迟读数；真正的网络故障用网络工作区，它区分网关、互联网和 DNS。电池损耗检查报告设计容量与满充容量，如清单中一样。
 
 GPU 清单/驱动检查确认 Windows 看到的适配器和驱动；2D 渲染冒烟运行五秒绘图，捕捉粗大的驱动/渲染故障。它不是游戏基准，也不能证明 3D 稳定性。
 
-外设检查键盘、鼠标和音频的存在；播放 880 Hz 音调并如实记录听到/没听到，点击鼠标区域并在框中打字以计数输入。这些引导结果记录你的观察——没听到音调却标通过，只会把故障藏给下一位技术员。"),
+外设检查键盘、鼠标和音频的存在；播放扬声器音调（左 440 Hz、右 1 kHz 或两者）并如实记录听到/没听到，点击鼠标区域并在框中打字以计数输入。这些引导结果记录你的观察——没听到音调却标通过，只会把故障藏给下一位技术员。"),
                 S("Results table, export and clear", "Bảng kết quả, xuất và xóa", "结果表、导出与清除",
 @"Every test appends a row: category, test, status, metric and detail. Read status with detail together - a WARN with a clear reason (for example wear high but working) needs a plan, while FAIL needs action before returning the machine. Export Results CSV saves evidence for the ticket; it may contain serials and machine names, so handle as internal. Clear Results empties the table for a fresh run; export first if the run matters. Overview widget later shows the last recorded suite pass rate from these results.",
 @"Mọi bài test thêm một hàng: hạng mục, bài test, trạng thái, chỉ số và chi tiết. Đọc trạng thái cùng chi tiết - WARN với lý do rõ (ví dụ mài mòn cao nhưng còn chạy) cần kế hoạch, trong khi FAIL cần hành động trước khi trả máy. Xuất kết quả CSV lưu bằng chứng cho ticket; nó có thể chứa serial và tên máy, nên xử lý như nội bộ. Xóa kết quả làm trống bảng cho lần chạy mới; xuất trước nếu lần chạy quan trọng. Widget Tổng quan sau hiện tỉ lệ đạt bộ test ghi nhận cuối từ các kết quả này.",
@@ -581,13 +591,13 @@ GPU 清单/驱动检查确认 Windows 看到的适配器和驱动；2D 渲染冒
             };
             map["deviceDriverTab"] = new[] {
                 S("About Devices and Drivers", "Giới thiệu Thiết bị và Driver", "关于设备与驱动",
-@"This workspace has four sub-tabs: Device Health (PnP), Driver Backup and Install, Wi-Fi Passwords and Backup, and System Health and Admin Tools. A driver is the translator between Windows and a piece of hardware; Plug and Play (PnP) is the Windows system that detects devices, matches them to drivers by hardware IDs, and reports problem codes when that fails.
+@"This workspace has five sub-tabs: Device Health (PnP), Driver Backup and Install, Wi-Fi Passwords and Backup, System Health and Admin Tools, and Printer & Print Spooler. A driver is the translator between Windows and a piece of hardware; Plug and Play (PnP) is the Windows system that detects devices, matches them to drivers by hardware IDs, and reports problem codes when that fails.
 
 Golden rules: back up drivers before changing them, prefer the PC vendor then the chip vendor then Microsoft Catalog, verify installer signatures, create a restore point before install/remove, and change one driver at a time with a retest. Newest is not always best on older hardware; the driver that works and is supported beats a newer one that breaks sleep or Wi-Fi.",
-@"Workspace này có bốn sub-tab: Sức khỏe thiết bị (PnP), Sao lưu và Cài driver, Mật khẩu Wi-Fi và Sao lưu, và Sức khỏe hệ thống và Công cụ quản trị. Driver là người dịch giữa Windows và phần cứng; Plug and Play (PnP) là hệ thống Windows phát hiện thiết bị, khớp chúng với driver bằng hardware ID, và báo mã vấn đề khi việc đó thất bại.
+@"Workspace này có năm sub-tab: Sức khỏe thiết bị (PnP), Sao lưu và Cài driver, Mật khẩu Wi-Fi và Sao lưu, Sức khỏe hệ thống và Công cụ quản trị, và Máy in & Print Spooler. Driver là người dịch giữa Windows và phần cứng; Plug and Play (PnP) là hệ thống Windows phát hiện thiết bị, khớp chúng với driver bằng hardware ID, và báo mã vấn đề khi việc đó thất bại.
 
 Quy tắc vàng: sao lưu driver trước khi đổi, ưu tiên hãng PC rồi hãng chip rồi Microsoft Catalog, xác minh chữ ký trình cài, tạo điểm khôi phục trước cài/gỡ, và đổi một driver mỗi lần kèm test lại. Mới nhất không luôn tốt nhất trên phần cứng cũ; driver chạy được và được hỗ trợ thắng driver mới hơn làm hỏng ngủ hoặc Wi-Fi.",
-@"本工作区有四个子标签：设备健康（PnP）、驱动备份与安装、Wi-Fi 密码与备份、系统健康与管理工具。驱动是 Windows 与硬件之间的翻译；即插即用（PnP）是 Windows 检测设备、按硬件 ID 匹配驱动、失败时报告问题代码的系统。
+@"本工作区有五个子标签：设备健康（PnP）、驱动备份与安装、Wi-Fi 密码与备份、系统健康与管理工具、打印机与打印后台处理程序。驱动是 Windows 与硬件之间的翻译；即插即用（PnP）是 Windows 检测设备、按硬件 ID 匹配驱动、失败时报告问题代码的系统。
 
 黄金规则：更改前备份驱动，优先 PC 厂商、其次芯片厂商、再其次 Microsoft 目录，验证安装程序签名，安装/移除前创建还原点，一次改一个驱动并复测。最新不总对旧硬件最好；能工作且受支持的驱动胜过弄坏睡眠或 Wi-Fi 的新驱动。"),
                 S("Device Health (PnP)", "Sức khỏe thiết bị (PnP)", "设备健康（PnP）",

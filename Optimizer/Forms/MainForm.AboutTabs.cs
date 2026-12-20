@@ -3,28 +3,36 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace Optimizer {
-    /// <summary>Standing rule: every workspace has an About tab that
-    /// explains all of its sub-tabs/features plus the underlying
+    /// <summary>Standing rule, no exceptions: every workspace has an
+    /// About / Giới thiệu tab, FIRST (leftmost) in its sub-tab strip,
+    /// explaining all of its sub-tabs/features plus the underlying
     /// theory and international standards, so a new user understands
     /// what they are doing. A new feature updates its workspace About
     /// content (AboutContent.*.cs) in the same change.
     ///
-    /// Injection is central so panels stay untouched: if a workspace
-    /// already hosts a sub-tab TabControl, About is appended beside
-    /// its sub-tabs; otherwise the existing content is wrapped into a
-    /// first tab and About becomes the second. A workspace that
-    /// already has its own About (its own AboutPanel, or a tab named
-    /// or titled About) is skipped, so About never appears twice.
+    /// About is never auto-opened: the default selection is always a
+    /// functional tab. Injection preserves the sub-tab that was
+    /// selected before it ran (for example History &amp; Recovery
+    /// landing on Restore &amp; Undo); if there was none, the first
+    /// non-About tab is selected. After that the TabControl itself
+    /// remembers the last sub-tab chosen in each workspace for the
+    /// rest of the session, and anything that selects a sub-tab
+    /// later - a user click or a Ctrl+K deep link - simply overrides
+    /// this initial selection. Nothing here hooks selection changes,
+    /// so deep links are never blocked or undone.
     ///
-    /// About is selected once, here at startup, so it is the first
-    /// thing seen when a workspace is first opened. After that the
-    /// TabControl itself remembers the last sub-tab chosen in each
-    /// workspace for the rest of the session, and anything that
-    /// selects a sub-tab later - a user click or a Ctrl+K deep link -
-    /// simply overrides this initial selection. Nothing here hooks
-    /// selection changes, so deep links are never blocked or undone.
-    /// Each workspace is isolated in try/catch: an About failure can
-    /// never break the workspace itself.</summary>
+    /// Injection is central so panels stay untouched: if a workspace
+    /// already hosts a sub-tab TabControl, About is rebuilt as the
+    /// first page of that strip (Clear + Add, never Insert - see
+    /// AddAboutTab); otherwise the existing content is wrapped as
+    /// About | Main and Main is selected. Only an About page that is
+    /// a DIRECT page of the host strip counts as an existing
+    /// workspace About; a feature-level About nested deeper inside a
+    /// sub-tab (Disk Health, Copy Queue, USB History, ...) does not
+    /// block the workspace About - those nested Abouts sit first in
+    /// their own strips instead. Each workspace is isolated in
+    /// try/catch: an About failure can never break the workspace
+    /// itself.</summary>
     public sealed partial class MainForm {
         void InitAboutTabs()
         {
@@ -39,19 +47,45 @@ namespace Optimizer {
         {
             AboutSection[] sections = AboutContent.For(workspace.Name);
             if (sections == null || sections.Length == 0) return;
-            if (HasExistingAbout(workspace)) return;
 
             TabControl host = FindSubTabHost(workspace);
             if (host != null)
             {
+                if (HasExistingAbout(host)) return;
+
+                // Preserve the pre-injection selection (the default
+                // functional tab); About must never become the
+                // landing tab just because it is first.
+                TabPage was = host.SelectedTab;
+                var existing = new List<TabPage>();
+                foreach (TabPage page in host.TabPages) existing.Add(page);
                 TabPage about = NewAboutPage(sections);
-                host.TabPages.Add(about);
-                // First-open default only; see class summary.
-                host.SelectedTab = about;
+
+                // Clear + Add (about first, then the existing pages
+                // in their original order), never Insert: inserting
+                // into a TabControl whose handle is not created yet
+                // produces a phantom page / index -1. Clear does not
+                // dispose the pages; the same page objects go back
+                // in, so controls, handlers and state are unchanged.
+                host.SuspendLayout();
+                try
+                {
+                    host.TabPages.Clear();
+                    host.TabPages.Add(about);
+                    foreach (TabPage page in existing)
+                        host.TabPages.Add(page);
+                }
+                finally { host.ResumeLayout(false); }
+
+                host.SelectedTab = was != null && !IsAboutTab(was) &&
+                        host.TabPages.Contains(was)
+                    ? was
+                    : FirstNonAboutPage(host);
                 return;
             }
 
-            // No sub-tabs yet: wrap current content as the first tab.
+            // No sub-tabs yet: wrap current content beside About,
+            // About first, Main selected.
             var tabs = new MoonTabs
             {
                 Dock = DockStyle.Fill,
@@ -60,7 +94,7 @@ namespace Optimizer {
             };
             var main = new TabPage(AboutContent.Pick("Main", "Chính", "主要"))
             {
-                Name = "aboutMainPage",
+                Name = "workspaceMainPage",
                 AutoScroll = true
             };
             TabPage aboutPage = NewAboutPage(sections);
@@ -74,33 +108,49 @@ namespace Optimizer {
                     workspace.Controls.Remove(child);
                     main.Controls.Add(child);
                 }
-                tabs.TabPages.Add(main);
                 tabs.TabPages.Add(aboutPage);
+                tabs.TabPages.Add(main);
                 workspace.Controls.Add(tabs);
-                // First-open default only; see class summary.
-                tabs.SelectedTab = aboutPage;
+                // About is first but never the landing tab.
+                tabs.SelectedTab = main;
             }
             finally { workspace.ResumeLayout(false); }
         }
 
-        // A workspace may already ship its own About (for example a
-        // hand-built catalog About tab). Detect it generically - an
-        // AboutPanel anywhere inside, or any nested tab whose name
-        // mentions About or whose title is About in EN/VI/zh-Hans -
-        // and leave that workspace exactly as it is.
-        bool HasExistingAbout(TabPage workspace)
+        // Only a DIRECT page of the host strip counts as the
+        // workspace About (a tab named or titled About in
+        // EN/VI/zh-Hans). A feature-level About nested inside one
+        // of the sub-tabs must not suppress the workspace About -
+        // that is what previously left the Hardware (indiciumTab)
+        // and Utilities workspace sections unreachable.
+        static bool HasExistingAbout(TabControl host)
         {
-            var queue = new Queue<Control>();
-            foreach (Control child in workspace.Controls) queue.Enqueue(child);
-            while (queue.Count > 0)
-            {
-                Control current = queue.Dequeue();
-                if (current is AboutPanel) return true;
-                TabPage page = current as TabPage;
-                if (page != null && IsAboutTab(page)) return true;
-                foreach (Control child in current.Controls) queue.Enqueue(child);
-            }
+            foreach (TabPage page in host.TabPages)
+                if (IsAboutTab(page)) return true;
             return false;
+        }
+
+        // First functional (non-About) page of a strip, or null when
+        // the strip holds only About. Removal fallbacks in the host
+        // wrappers use this instead of SelectedIndex = 0, which is
+        // About now that About is first.
+        static TabPage FirstNonAboutPage(TabControl tabs)
+        {
+            if (tabs == null) return null;
+            foreach (TabPage page in tabs.TabPages)
+                if (!IsAboutTab(page)) return page;
+            return null;
+        }
+
+        // Functional pages in a strip; About alone does not keep a
+        // host workspace alive after its sub-tabs are removed.
+        static int NonAboutTabCount(TabControl tabs)
+        {
+            if (tabs == null) return 0;
+            int count = 0;
+            foreach (TabPage page in tabs.TabPages)
+                if (!IsAboutTab(page)) count++;
+            return count;
         }
 
         static bool IsAboutTab(TabPage page)

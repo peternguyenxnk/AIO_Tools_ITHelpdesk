@@ -67,6 +67,7 @@ namespace Optimizer {
 
         // Home: Modern Overview dashboard (v1.0.3 Batch 5) - first tab
         TabPage overviewTab;
+        TabPage _projectAboutTab;
         OverviewPanel _overviewPanel;
         ToggleCatalogSection _catalogGeneral;
         ToggleCatalogSection _catalogWindows;
@@ -228,9 +229,6 @@ namespace Optimizer {
 
         List<PingReply> _pingResults;
         string _shodanIP = string.Empty;
-
-        int _tabHeaderHeightMargin = Draw.SI(18);
-        int _tabHeaderWidthMargin = Draw.SI(32);
 
         //NetworkMonitor _networkMonitor;
         //double uploadSpeed = 0;
@@ -1904,6 +1902,18 @@ namespace Optimizer {
             SafeInit("InitCloudTab", InitCloudTab);
             SafeInit("InitUtilitiesTab", InitUtilitiesTab);
             SafeInit("InitPortableAppsTab", InitPortableAppsTab);
+            // Grouping runs only now that Secure Erase, Software
+            // License, Utilities and Portable Apps all exist (it
+            // used to run inside InitModernTabs, before them, so
+            // the Apps group never formed and Secure Erase stayed
+            // top-level). Still before SuppC, SetupNavigation and
+            // About injection, which all expect the grouped hosts.
+            // Phase B lazy sub-tabs (Printer / Microsoft 365 /
+            // App Install Control): placeholder pages only, panels
+            // build on first selection. Before grouping so the
+            // Microsoft 365 page joins the Apps host.
+            SafeInit("InitPhaseBSubTabs", InitPhaseBSubTabs);
+            SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
             SafeInit("InitHardwarePanel", InitHardwarePanel);
             // Merge Hardware Diagnostics into the Hardware host
             // before navigation setup, so the sidebar/menu only
@@ -1988,9 +1998,16 @@ namespace Optimizer {
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
             // Supplementary batch C subtabs inside the regrouped
-            // hosts (CombineNavigationWorkspaces already ran in
-            // InitModernTabs), before About injection.
+            // hosts (CombineNavigationWorkspaces ran after the
+            // Secure Erase/License/Utilities/Portable tabs were
+            // created), before About injection.
             SafeInit("InitSuppC", InitSuppC);
+            // Approved 10-group navigation: group remaining
+            // workspaces into Security / Utilities & Files /
+            // Hardware & Diagnostics / Reports hosts. After SuppC
+            // so every sub-tab exists; before navigation + About.
+            SafeInit("CombineTenGroups", CombineTenGroups);
+            SafeInit("InitProjectAboutTab", InitProjectAboutTab);
             SafeInit("SetupNavigation", SetupNavigation);
             // About tab in every workspace (standing rule): appended
             // beside existing sub-tabs, or content wrapped so About
@@ -2032,7 +2049,7 @@ namespace Optimizer {
 
             if (Utilities.CurrentWindowsVersion == WindowsVersion.Unsupported)
             {
-                tabCollection.TabPages.Remove(universalTab);
+                RemoveWorkspacePage(universalTab);
                 RemoveInstalledAppsSubTab();
             }
 
@@ -2145,7 +2162,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(integratorTab);
+                RemoveWorkspacePage(integratorTab);
             }
 
             // APPS DOWNLOADER
@@ -2156,7 +2173,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(appsTab);
+                RemoveWorkspacePage(appsTab);
                 launcherMenu.Items.RemoveByKey("trayAD");
             }
 
@@ -2167,7 +2184,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(cleanerTab);
+                RemoveWorkspacePage(cleanerTab);
                 launcherMenu.Items.RemoveByKey("trayCleaner");
             }
 
@@ -2205,7 +2222,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(advancedTab);
+                RemoveWorkspacePage(advancedTab);
             }
 
             Program._MainForm = this;
@@ -2305,18 +2322,17 @@ namespace Optimizer {
 
         private void FixTabHeaderWidth(TabControl tabControl)
         {
+            if (tabControl == null) return;
+            MoonTabs moon = tabControl as MoonTabs;
+            if (moon != null) { moon.UpdateTabItemSize(); return; }
             int maxTextWidth = 0;
-            int maxTextHeight = 0;
-
             for (int i = 0; i < tabControl.TabPages.Count; i++)
-            {
-                var tabWidth = TextRenderer.MeasureText(tabControl.TabPages[i]?.Text, tabControl.TabPages[i]?.Font).Width;
-                var tabHeight = TextRenderer.MeasureText(tabControl.TabPages[i]?.Text, tabControl.TabPages[i]?.Font).Height;
-                if (tabWidth > maxTextWidth) maxTextWidth = tabWidth;
-                if (tabHeight > maxTextHeight) maxTextHeight = tabHeight;
-            }
-
-            tabControl.ItemSize = new Size(maxTextWidth + _tabHeaderWidthMargin, maxTextHeight + _tabHeaderHeightMargin);
+                maxTextWidth = Math.Max(maxTextWidth,
+                    TextRenderer.MeasureText(tabControl.TabPages[i].Text, tabControl.Font).Width);
+            tabControl.Multiline = true;
+            tabControl.SizeMode = TabSizeMode.Fixed;
+            tabControl.ItemSize = new Size(maxTextWidth + Draw.SI(34),
+                Math.Max(Draw.SI(36), tabControl.Font.Height + Draw.SI(16)));
         }
 
         private void LoadReadyMenusState()
@@ -3931,6 +3947,10 @@ namespace Optimizer {
             ToolStripMenuItem tools = MenuItem("Tools", "Công cụ",
                 "Jump to a tool tab. Opening a tab changes nothing by itself.",
                 "Chuyển nhanh tới một tab công cụ. Mở tab tự nó không thay đổi gì.");
+            tools.DropDownItems.Add(MenuItem("IT Quick Tools & Support Bundle...", "Tiện ích Nhanh IT & Gói Hỗ trợ...",
+                "Opens safe IT Helpdesk Quick Tools: 1-Click Support Bundle (.zip), Print Spooler reset, DNS flush, Domain/GPO check & MS Teams cache cleanup.",
+                "Mở bộ tiện ích IT Helpdesk an toàn: Xuất Gói Hỗ trợ (.zip), sửa kẹt máy in (Spooler), làm mới DNS, kiểm tra Domain/GPO & dọn cache MS Teams.",
+                () => OpenHelpdeskQuickTools()));
             tools.DropDownItems.Add(MenuItem("Cleaner", "Dọn dẹp",
                 "Opens Cleaner to preview and remove temporary/junk files.",
                 "Mở Dọn dẹp để xem trước và xóa file tạm/file rác.",
@@ -4031,8 +4051,8 @@ namespace Optimizer {
 
         void SelectTab(TabPage page)
         {
-            if (page != null && tabCollection.TabPages.Contains(page))
-                tabCollection.SelectedTab = page;
+            // Pages may live inside a 10-group host strip.
+            SelectWorkspacePage(page);
         }
 
         // TabPage.Text/Image setters call TabPage.UpdateParent(), which
@@ -4061,9 +4081,11 @@ namespace Optimizer {
                     page.Text = text;
                     return;
                 }
-                int index = tabCollection.TabPages.IndexOf(page);
-                if (page.Parent != tabCollection || index < 0 ||
-                    !tabCollection.Controls.Contains(page))
+                TabControl parent = page.Parent as TabControl;
+                int index = parent == null ? -1
+                    : parent.TabPages.IndexOf(page);
+                if (parent == null || index < 0 ||
+                    !parent.Controls.Contains(page))
                 {
                     AppLog.Warn("tabs", "SafeSetTabText skipped detached page " +
                         page.Name + " parent=" +
@@ -4158,26 +4180,69 @@ namespace Optimizer {
         // advancedTab is expected only in UNSAFE_MODE.
         void VerifyNavigationComplete()
         {
+            // Approved 10-group navigation: exactly ten sidebar
+            // groups (Advanced lives inside Security, /unsafe only).
             string[] expected =
             {
-                "overviewTab", "universalTab", "advancedTab",
-                "executionControlTab", "cisBenchmarkTab", "restoreUndoTab",
-                "browserAccountTab", "yaraScannerTab", "secureEraseTab",
-                "pingerTab", "diskActivityTab", "indiciumTab",
-                "deviceDriverTab", "appsTab", "modernAppsTab",
-                "cleanerTab", "fileHandlesTab", "registryFixerTab",
-                "integratorTab", "softwareLicenseTab", "playbooksTab",
-                "applicationConfigTab", "cloudTab", "utilitiesTab", "portableAppsTab",
-                "optionsTab"
+                "overviewTab", "securityHostTab", "appsHostTab",
+                "cleanupFilesHostTab", "pingerTab", "indiciumTab",
+                "deviceDriverTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab", "projectAboutTab"
             };
             List<string> present = new List<string>();
             foreach (TabPage page in tabCollection.TabPages) present.Add(page.Name);
             List<string> missing = new List<string>();
             foreach (string name in expected)
             {
-                if (name == "advancedTab" && !Program.UNSAFE_MODE) continue;
                 if (!present.Contains(name)) missing.Add(name);
             }
+            bool orphans = tabCollection.TabPages.Contains(registryFixerTab) ||
+                tabCollection.TabPages.Contains(integratorTab) ||
+                tabCollection.TabPages.Contains(universalTab) ||
+                tabCollection.TabPages.Contains(appsTab) ||
+                tabCollection.TabPages.Contains(modernAppsTab) ||
+                tabCollection.TabPages.Contains(softwareLicenseTab) ||
+                tabCollection.TabPages.Contains(portableAppsTab) ||
+                tabCollection.TabPages.Contains(cleanerTab);
+            if (missing.Count > 0 || orphans)
+            {
+                // Repair, never just log: a group host that exists
+                // but fell off the main strip is re-attached; a host
+                // that never formed is regrouped from its pages.
+                // Production screenshot 2026-12-20 showed Security /
+                // Apps / Utilities & Files missing while their pages
+                // were stranded or orphaned.
+                TabPage[] hosts = { _securityHostTab, _appsHostTab,
+                    _cleanupFilesHostTab };
+                foreach (TabPage host in hosts)
+                    if (host != null && !tabCollection.TabPages.Contains(host))
+                        tabCollection.TabPages.Add(host);
+                if (_cleanupFilesHostTab != null &&
+                    !tabCollection.TabPages.Contains(_cleanupFilesHostTab))
+                    _cleanupFilesHostTab = null;
+                if (_appsHostTab != null &&
+                    !tabCollection.TabPages.Contains(_appsHostTab))
+                    _appsHostTab = null;
+                if (_securityHostTab != null &&
+                    !tabCollection.TabPages.Contains(_securityHostTab))
+                    _securityHostTab = null;
+                try { CombineNavigationWorkspaces(); }
+                catch (Exception ex)
+                { AppLog.Error("MainForm.RegroupRepair", ex); }
+                try { CombineTenGroups(); }
+                catch (Exception ex)
+                { AppLog.Error("MainForm.RegroupRepair10", ex); }
+                ReorderTabsForNavigation();
+                present.Clear();
+                foreach (TabPage page in tabCollection.TabPages)
+                    present.Add(page.Name);
+                missing.Clear();
+                foreach (string name in expected)
+                    if (!present.Contains(name)) missing.Add(name);
+            }
+            // Translation may restore legacy group names; the
+            // approved group titles win.
+            RefreshTenGroupTitles();
             sidebarNav.RefreshItems();
             if (missing.Count == 0)
                 AppLog.Info("tabs", "navigation complete: " + present.Count +
@@ -4201,40 +4266,44 @@ namespace Optimizer {
             {
                 case "overviewTab":
                     return ModuleKind.Overview;
+                case "appsHostTab":
+                case "appsTab":
+                case "modernAppsTab":
+                case "softwareLicenseTab":
+                case "portableAppsTab":
+                    return ModuleKind.Maintenance;
+                case "cleanupFilesHostTab":
+                case "cleanerTab":
+                case "fileHandlesTab":
+                case "secureEraseTab":
+                case "registryFixerTab":
+                case "integratorTab":
+                case "utilitiesTab":
+                    return ModuleKind.Utilities;
+                case "pingerTab":
+                case "indiciumTab":
+                case "diskActivityTab":
+                case "deviceDriverTab":
+                    return ModuleKind.Monitoring;
+                case "securityHostTab":
                 case "universalTab":
                 case "advancedTab":
                 case "executionControlTab":
                 case "cisBenchmarkTab":
-                case "restoreUndoTab":
                 case "browserAccountTab":
-                    return ModuleKind.Hardening;
                 case "yaraScannerTab":
-                case "secureEraseTab":
-                    return ModuleKind.Security;
-                case "pingerTab":
-                case "diskActivityTab":
-                case "indiciumTab":
-                case "deviceDriverTab":
-                    return ModuleKind.Monitoring;
-                case "appsTab":
-                case "modernAppsTab":
-                case "cleanerTab":
-                case "fileHandlesTab":
-                case "registryFixerTab":
-                case "integratorTab":
-                case "softwareLicenseTab":
                 case "playbooksTab":
-                    return ModuleKind.Maintenance;
+                    return ModuleKind.Security;
+                case "restoreUndoTab":
+                    return ModuleKind.Hardening;
                 case "applicationConfigTab":
                 case "cloudTab":
                     return ModuleKind.Reporting;
-                case "utilitiesTab":
-                case "portableAppsTab":
+                case "projectAboutTab":
+                    return ModuleKind.Reporting;
                 case "optionsTab":
                     return ModuleKind.Utilities;
                 default:
-                    // Unknown/future page: last group, never an
-                    // orphan header inside another group.
                     return ModuleKind.Utilities;
             }
         }
@@ -4247,20 +4316,11 @@ namespace Optimizer {
         {
             string[] order =
             {
-                "overviewTab",
-                "universalTab", "advancedTab", "executionControlTab",
-                "cisBenchmarkTab", "restoreUndoTab", "browserAccountTab",
-                "yaraScannerTab", "secureEraseTab",
-                "pingerTab", "diskActivityTab",
-                "indiciumTab", "deviceDriverTab",
-                "appsTab", "modernAppsTab", "cleanerTab", "fileHandlesTab",
-                "registryFixerTab", "integratorTab",
-                "softwareLicenseTab", "playbooksTab",
-                // REPORTING & CONFIG: merged Reports, Alerts &
-                // Audit host (applicationConfigTab) + Cloud.
-                "applicationConfigTab", "cloudTab",
-                // UTILITIES & TOOLS: Utilities + Options last.
-                "utilitiesTab", "portableAppsTab", "optionsTab"
+                // Approved 10 groups; Security right after Overview.
+                "overviewTab", "securityHostTab", "appsHostTab",
+                "cleanupFilesHostTab", "pingerTab", "indiciumTab",
+                "deviceDriverTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab", "projectAboutTab"
             };
             List<TabPage> current = new List<TabPage>();
             foreach (TabPage page in tabCollection.TabPages) current.Add(page);
@@ -4270,8 +4330,18 @@ namespace Optimizer {
                 TabPage match = current.Find(page => page.Name == name);
                 if (match != null && !sorted.Contains(match)) sorted.Add(match);
             }
+            // Unknown/orphan pages (grouping fallback) go before
+            // Options, never below Options or main About (last).
+            List<TabPage> unknown = new List<TabPage>();
             foreach (TabPage page in current)
-                if (!sorted.Contains(page)) sorted.Add(page);
+                if (!sorted.Contains(page)) unknown.Add(page);
+            if (unknown.Count > 0)
+            {
+                int tail = sorted.FindIndex(page =>
+                    page.Name == "optionsTab");
+                if (tail < 0) sorted.AddRange(unknown);
+                else sorted.InsertRange(tail, unknown);
+            }
             if (sorted.Count != current.Count) return;
             bool same = true;
             for (int i = 0; i < sorted.Count; i++)
@@ -4324,7 +4394,7 @@ namespace Optimizer {
                 case "overviewTab": return "home health score tong quan trang chu suc khoe";
                 case "universalTab": return "general tweaks privacy performance tinh chinh cai dat";
                 case "advancedTab": return "advanced server policy nang cao may chu";
-                case "executionControlTab": return "block script lolbin chan script kiem soat thuc thi";
+                case "executionControlTab": return "block script lolbin app install control msi store winget applocker chan script kiem soat thuc thi cai dat";
                 case "cisBenchmarkTab": return "cis benchmark hardening score chuan bao mat";
                 case "restoreUndoTab": return "history undo restore point create system protection lich su hoan tac khoi phuc diem khoi phuc tao diem";
                 case "browserAccountTab": return "browser account password mfa trinh duyet tai khoan mat khau";
@@ -4333,8 +4403,8 @@ namespace Optimizer {
                 case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
                 case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
                 case "indiciumTab": return "hardware diagnostics smart cpu ram gpu disk benchmark partition memtest phan cung chan doan do toc do phan vung";
-                case "diagnosticsTab": return "diagnostics troubleshoot commands error catalog lenh xu ly su co thong bao loi khac phuc cmd powershell";
-                case "deviceDriverTab": return "device driver wifi profile backup restore export pnputil inf thiet bi trinh dieu khien sao luu khoi phuc driver";
+                case "diagnosticsTab": return "diagnostics useful commands troubleshoot error catalog lenh huu ich lenh xu ly su co thong bao loi khac phuc cmd powershell";
+                case "deviceDriverTab": return "device driver wifi profile backup restore export pnputil inf printer spooler thiet bi trinh dieu khien sao luu khoi phuc driver may in";
                 case "appsTab": return "apps download install ung dung tai cai dat";
                 case "modernAppsTab": return "installed apps uninstall startup export csv html xml excel group note inventory go cai dat khoi dong xuat danh sach nhom ghi chu";
                 case "cleanerTab": return "cleaner cleanup temp don dep rac";
@@ -4347,9 +4417,11 @@ namespace Optimizer {
                 case "cloudTab": return "cloud readiness dam may";
                 case "utilitiesTab": return "utilities tools pdf screenshot compression hash iso mount burn hex viewer tien ich cong cu gan iso ghi dia xem hex";
                 case "portableAppsTab": return "portable apps unikey evkey 7zip pinyin rime ultraviewer rufus sumatrapdf notepad vlc everything cpu-z hwinfo malwarebytes eset macrium bo go tieng viet tieng hoa nen remote usb mac";
+                case "projectAboutTab": return "about project features admin support readme gioi thieu tinh nang ho tro lien he";
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
-                case "cleanupFilesHostTab": return "cleanup files secure erase recovery recycle bin don dep tep xoa an toan khoi phuc thung rac";
-                case "appsHostTab": return "apps software license portable official links ung dung ban quyen danh muc link";
+                case "cleanupFilesHostTab": return "cleanup files utilities tools secure erase recovery recycle bin pdf compressor copy queue iso hex usb don dep tep tien ich cong cu xoa an toan khoi phuc thung rac 工具 清理 文件";
+                case "appsHostTab": return "software phan mem 软件 apps winget installed startup software license portable official links microsoft 365 office outlook teams ung dung ban quyen danh muc link 应用";
+                case "securityHostTab": return "security general advanced execution control cis browser account yara playbooks hardening bao mat chung nang cao kiem soat thuc thi trinh duyet tai khoan huong dan 安全 通用 高级";
                 default: return string.Empty;
             }
         }
@@ -4381,23 +4453,22 @@ namespace Optimizer {
                             _restoreUndoPanel.ShowRestorePointTab();
                     }
                 });
-            if (modernAppsTab != null && tabCollection.TabPages.Contains(modernAppsTab))
+            if (modernAppsTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Export Installed Software List"),
-                    Detail = I18n.T("Apps & Startup"),
+                    Detail = NavL3("Software / Installed & Startup", "Phần mềm / Đã cài & Khởi động", "软件 / 已安装与启动"),
                     Keywords = "installed software export csv html xml excel group note xuat danh sach phan mem nhom ghi chu",
                     Go = () =>
                     {
-                        tabCollection.SelectedTab = modernAppsTab;
-                        if (_appsStartupTabs != null && _installedAppsSubTab != null &&
-                            _appsStartupTabs.TabPages.Contains(_installedAppsSubTab))
-                            _appsStartupTabs.SelectedTab = _installedAppsSubTab;
+                        if (_installedAppsSubTab != null)
+                            SelectWorkspacePage(_installedAppsSubTab);
+                        else SelectWorkspacePage(modernAppsTab);
                     }
                 });
             if (deviceDriverTab != null && tabCollection.TabPages.Contains(deviceDriverTab))
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Driver Backup & Restore"),
-                    Detail = I18n.T("Devices & Drivers"),
+                    Detail = NavL3("Devices & Driver", "Thiết bị & Driver", "设备与驱动"),
                     Keywords = "driver backup restore export pnputil inf sao luu khoi phuc driver",
                     Go = () =>
                     {
@@ -4408,19 +4479,24 @@ namespace Optimizer {
                 });
             AddSuppPaletteEntries(entries);
             AddSuppCPaletteEntries(entries);
+            AddPhaseBPaletteEntries(entries);
             if (softwareLicenseTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Windows activation"),
-                    Detail = I18n.T("Software & License"),
+                    Detail = NavL3("Software / License", "Phần mềm / Giấy phép", "软件 / 许可证"),
                     Keywords = "windows activation license channel edition kms mak oem retail kich hoat ban quyen",
                     Go = () => SelectWorkspacePage(softwareLicenseTab)
                 });
             AddUtilityPaletteEntry(entries, "pdf", "PDF Tools",
-                "pdf merge split rotate metadata gop tach xoay");
+                "pdf basic merge split extract delete rotate reorder metadata gop tach trich xoa xoay sap xep lai");
+            AddUtilityPaletteEntry(entries, "compression", "File Compressor",
+                "file compressor compress image pdf office zip tar gzip estimate nen file anh giam dung luong uoc luong");
+            AddUtilityPaletteEntry(entries, "copy-queue", "Copy Queue",
+                "copy queue schedule sync hang cho sao chep lich dong bo");
+            AddUtilityPaletteEntry(entries, "usb-history", "USB Device History",
+                "usb history device lich su usb thiet bi");
             AddUtilityPaletteEntry(entries, "screenshot", "Screenshot / Capture",
                 "screenshot capture annotate chup man hinh");
-            AddUtilityPaletteEntry(entries, "compression", "File Compression",
-                "compress image resize nen anh giam dung luong");
             AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
                 "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
             AddUtilityPaletteEntry(entries, "iso", "ISO Mount & Burn",
@@ -4428,17 +4504,18 @@ namespace Optimizer {
             AddUtilityPaletteEntry(entries, "hex", "Hex Viewer (read-only)",
                 "hex viewer bytes offset magic xem hex chi doc");
             entries.Add(new CommandPaletteEntry {
-                Title = AboutContent.Pick("Troubleshoot Commands", "Lệnh xử lý sự cố", "故障排查命令"),
+                Title = AboutContent.Pick("Useful Commands", "Lệnh hữu ích", "实用命令"),
                 Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
-                Keywords = "troubleshoot commands cmd powershell admin lenh xu ly su co mang driver o cung may in",
-                Go = () => { if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab; if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); }
+                Keywords = "useful commands troubleshoot cmd powershell admin lenh huu ich lenh xu ly su co mang driver o cung may in",
+                Go = () => { SelectWorkspacePage(diagnosticsTab); if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); }
             });
             entries.Add(new CommandPaletteEntry {
                 Title = AboutContent.Pick("Error Catalog", "Thông báo lỗi & Khắc phục", "错误目录"),
                 Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
                 Keywords = "error catalog code bsod thong bao loi khac phuc ma loi code 43 0x80070005",
-                Go = () => { if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab; if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(true, null); }
+                Go = () => { SelectWorkspacePage(diagnosticsTab); if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(true, null); }
             });
+            AddDeepPaletteEntries(entries);
             entries.Add(new CommandPaletteEntry {
                 Title = I18n.T("Keyboard shortcuts"),
                 Detail = "Ctrl + /",
@@ -4468,17 +4545,189 @@ namespace Optimizer {
         void AddUtilityPaletteEntry(List<CommandPaletteEntry> entries, string key,
             string title, string keywords)
         {
-            if (utilitiesTab == null || !tabCollection.TabPages.Contains(utilitiesTab)) return;
+            if (_utilitiesPanel == null) return;
+            TabPage page = _utilitiesPanel.PageFor(key);
+            if (page == null) return;
             entries.Add(new CommandPaletteEntry {
                 Title = I18n.T(title),
-                Detail = I18n.T("Utilities"),
-                Keywords = keywords,
-                Go = () =>
-                {
-                    tabCollection.SelectedTab = utilitiesTab;
-                    if (_utilitiesPanel != null) _utilitiesPanel.SelectUtility(key);
-                }
+                Detail = NavL3("Utilities & Files",
+                    "Tiện ích & Tệp", "实用工具与文件"),
+                Keywords = keywords + " utilities tien ich cong cu 工具",
+                Go = () => SelectWorkspacePage(page)
             });
+        }
+
+        // Deep Ctrl+K entries (audit 2026-12-20): every entry routes
+        // through SelectWorkspacePage so nested sub-tabs land on
+        // host + sub-tab, never a dead top-level assignment.
+        void AddDeepPaletteEntries(List<CommandPaletteEntry> entries)
+        {
+            Action<string, string, string, string, string, Action> add =
+                (en, vi, zh, detail, keywords, go) =>
+                entries.Add(new CommandPaletteEntry {
+                    Title = AboutContent.Pick(en, vi, zh),
+                    Detail = detail, Keywords = keywords, Go = go });
+            string cleanup = NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件");
+            string diag = NavL3("Hardware / Diagnostics", "Phần cứng / Chẩn đoán", "硬件 / 诊断");
+            if (cleanerTab != null)
+                add("Cleanup", "Dọn dẹp", "清理", cleanup,
+                    "cleanup cleaner temp don dep rac",
+                    () => SelectWorkspacePage(cleanerTab));
+            if (fileHandlesTab != null)
+                add("File Unlock", "Mở khóa file", "解锁文件", cleanup,
+                    "file unlock locked handle process mo khoa file tep bi khoa",
+                    () => SelectWorkspacePage(fileHandlesTab));
+            if (appsTab != null)
+                add("Winget", "Winget", "Winget",
+                    NavL3("Software", "Phần mềm", "软件"),
+                    "winget install upgrade package cai dat nang cap ung dung",
+                    () => { SelectWorkspacePage(appsTab); SetAppsWingetMode(true); });
+            if (browserAccountTab != null && _browserAccountPanel != null)
+            {
+                add("Certificates", "Chứng chỉ", "证书",
+                    NavL3("Browser & Account Security", "Bảo mật trình duyệt & tài khoản", "浏览器与账户安全"),
+                    "certificate expiry ssl tls chung chi het han",
+                    () => { SelectWorkspacePage(browserAccountTab);
+                            _browserAccountPanel.SelectSecuritySubTab(true); });
+                add("Browser Quick Inspection", "Kiểm tra nhanh trình duyệt", "浏览器快速检查",
+                    NavL3("Security / Browser", "Bảo mật / Trình duyệt", "安全 / 浏览器"),
+                    "browser quick inspection history domains downloads cookies startup search hijack bookmark url kiem tra nhanh trinh duyet lich su tai xuong chiem trang khoi dong",
+                    () => { SelectWorkspacePage(browserAccountTab);
+                            _browserAccountPanel.SelectQuickInspectionTab(); });
+                add("BitLocker", "BitLocker", "BitLocker",
+                    NavL3("Browser & Account Security", "Bảo mật trình duyệt & tài khoản", "浏览器与账户安全"),
+                    "bitlocker encryption recovery key ma hoa o dia",
+                    () => { SelectWorkspacePage(browserAccountTab);
+                            _browserAccountPanel.SelectSecuritySubTab(false); });
+            }
+            if (diagnosticsTab != null && _diagnosticsPanel != null)
+            {
+                add("BSOD / Blue Screen", "BSOD / Màn hình xanh", "蓝屏 BSOD", diag,
+                    "bsod blue screen crash stop code man hinh xanh treo may",
+                    () => { SelectWorkspacePage(diagnosticsTab);
+                            _diagnosticsPanel.SelectTroubleshootTab(true, "BSOD"); });
+                add("Printer Troubleshooting", "Xử lý sự cố máy in", "打印机故障排查", diag,
+                    "printer spooler print queue may in hang doi in",
+                    () => { SelectWorkspacePage(diagnosticsTab);
+                            _diagnosticsPanel.SelectTroubleshootTab(false, "printer"); });
+                add("Windows Update Troubleshooting", "Xử lý sự cố Windows Update", "Windows 更新故障排查", diag,
+                    "windows update wuauserv cap nhat loi update",
+                    () => { SelectWorkspacePage(diagnosticsTab);
+                            _diagnosticsPanel.SelectTroubleshootTab(false, "update"); });
+                add("Hardware Test", "Kiểm phần cứng", "硬件测试", diag,
+                    "hardware test keyboard mouse camera microphone kiem phan cung ban phim chuot",
+                    () => { SelectWorkspacePage(diagnosticsTab);
+                            _diagnosticsPanel.SelectDiagnosticsSubTab(7); });
+                add("Battery Test", "Kiểm tra pin", "电池测试", diag,
+                    "battery health charge pin suc khoe pin",
+                    () => { SelectWorkspacePage(diagnosticsTab);
+                            _diagnosticsPanel.SelectDiagnosticsSubTab(4); });
+                add("Speaker Test (Left / Right)", "Test loa (trái / phải)", "扬声器测试（左/右）", diag,
+                    "speaker audio sound left right loa am thanh trai phai",
+                    () => { SelectWorkspacePage(diagnosticsTab);
+                            _diagnosticsPanel.SelectDiagnosticsSubTab(6); });
+            }
+            if (_diskHealthSubTab != null)
+                add("Disk Health", "Sức khỏe ổ cứng", "磁盘健康",
+                    NavL3("Hardware & Diagnostics", "Phần cứng & Chẩn đoán", "硬件与诊断"),
+                    "disk health smart ssd hdd wear suc khoe o cung",
+                    () => SelectWorkspacePage(_diskHealthSubTab));
+            add("Quick Report", "Báo cáo nhanh", "快速报告",
+                NavL3("Reports", "Báo cáo", "报告"),
+                "quick report export bao cao nhanh xuat",
+                () => ShowReportsDispatchSubTab());
+            add("CMDB Export (CSV/JSON)", "Xuất CMDB (CSV/JSON)", "CMDB 导出 (CSV/JSON)",
+                NavL3("Reports", "Báo cáo", "报告"),
+                "cmdb export csv json asset inventory xuat kiem ke tai san",
+                () => ShowReportsDispatchSubTab());
+            add("Diagnostic Bundle / Snapshots", "Gói chẩn đoán / Ảnh chụp", "诊断包 / 快照",
+                NavL3("Reports", "Báo cáo", "报告"),
+                "diagnostic bundle snapshot support package goi chan doan anh chup",
+                () => { ShowAlertsAuditSubTab();
+                        if (_alertsAuditPanel != null)
+                            _alertsAuditPanel.SelectDiagnosticsSnapshots(); });
+            string security = NavL3("Security", "Bảo mật", "安全");
+            if (universalTab != null)
+                add("General Tweaks", "Tinh chỉnh chung", "通用调整", security,
+                    "general tweaks privacy performance tinh chinh chung cai dat",
+                    () => SelectWorkspacePage(universalTab));
+            if (advancedTab != null && Program.UNSAFE_MODE)
+                add("Advanced Tweaks", "Tinh chỉnh nâng cao", "高级调整", security,
+                    "advanced server policy nang cao may chu",
+                    () => SelectWorkspacePage(advancedTab));
+            if (executionControlTab != null)
+                add("Execution Control", "Kiểm soát thực thi", "执行控制", security,
+                    "execution control block script lolbin app install kiem soat thuc thi",
+                    () => SelectWorkspacePage(executionControlTab));
+            if (cisBenchmarkTab != null)
+                add("CIS Benchmark", "CIS Benchmark", "CIS 基准", security,
+                    "cis benchmark hardening score chuan bao mat",
+                    () => SelectWorkspacePage(cisBenchmarkTab));
+            if (yaraScannerTab != null)
+                add("URL / File Check (offline)", "Kiểm tra URL / Tệp (offline)", "URL / 文件检查（离线）", security,
+                    "url file check offline virus defender yara hash signature blocklist virustotal kiem tra url tep virus chu ky danh sach chan",
+                    () => { SelectWorkspacePage(yaraScannerTab);
+                            if (_yaraScannerPanel != null)
+                                _yaraScannerPanel.SelectUrlFileCheckTab(); });
+                add("YARA Scanner", "Quét YARA", "YARA 扫描", security,
+                    "yara malware virus scan quet virus ma doc",
+                    () => SelectWorkspacePage(yaraScannerTab));
+            if (playbooksTab != null)
+                add("Playbooks", "Hướng dẫn xử lý", "操作手册", security,
+                    "playbooks guide incident huong dan xu ly su co",
+                    () => SelectWorkspacePage(playbooksTab));
+            if (registryFixerTab != null)
+                add("Registry Fixer", "Sửa Registry", "注册表修复", cleanup,
+                    "registry fix repair sua registry",
+                    () => SelectWorkspacePage(registryFixerTab));
+            if (integratorTab != null)
+                add("Integrator", "Tích hợp Explorer", "资源管理器集成", cleanup,
+                    "integrator context menu take ownership menu chuot phai",
+                    () => SelectWorkspacePage(integratorTab));
+            if (diskActivityTab != null)
+                add("Folder Activity", "Hoạt động thư mục", "文件夹活动",
+                    NavL3("Hardware & Diagnostics", "Phần cứng & Chẩn đoán", "硬件与诊断"),
+                    "folder disk activity usage thu muc o dia dung luong",
+                    () => SelectWorkspacePage(diskActivityTab));
+            if (cloudTab != null)
+                add("Cloud Readiness", "Sẵn sàng đám mây", "云就绪",
+                    NavL3("Reports", "Báo cáo", "报告"),
+                    "cloud readiness dam may",
+                    () => SelectWorkspacePage(cloudTab));
+            add("IT Quick Tools & Support Bundle", "Tiện ích Nhanh IT & Gói Hỗ trợ", "IT 快速工具与支持包",
+                NavL3("Reports", "Báo cáo", "报告"),
+                "quick tools support bundle golden profile baseline drift workbench goi ho tro tien ich nhanh",
+                () => OpenHelpdeskQuickTools());
+            if (optionsTab != null)
+                add("Export / Import Settings", "Xuất / nhập cài đặt", "导出 / 导入设置",
+                    NavL3("Options", "Tùy chọn", "选项"),
+                    "export import settings backup config xuat nhap cai dat sao luu cau hinh",
+                    () => SelectWorkspacePage(optionsTab));
+        }
+
+        void OpenHelpdeskQuickTools()
+        {
+            using (HelpdeskQuickToolsForm dlg = new HelpdeskQuickToolsForm())
+            {
+                dlg.ShowDialog(this);
+            }
+        }
+
+        // Main About page: in-app README (all feature groups,
+        // admin intro, support links), sidebar item LAST, below
+        // Options (approved sample). Static text only;
+        // building it cannot block startup.
+        void InitProjectAboutTab()
+        {
+            if (_projectAboutTab != null) return;
+            _projectAboutTab = new TabPage(
+                AboutContent.Pick("About", "Giới thiệu", "关于"))
+            {
+                Name = "projectAboutTab",
+                AutoScroll = false
+            };
+            _projectAboutTab.Controls.Add(new ProjectAboutPanel());
+            tabCollection.TabPages.Add(_projectAboutTab);
         }
 
         private void SetupNavigation()
@@ -4487,8 +4736,9 @@ namespace Optimizer {
             // launch (owner: restore the menu as before). This does
             // not change sidebar/tab order in any way.
             sidebarNav.Visible = true;
+            sidebarNav.ShowGroupHeaders = false;
             sidebarNav.Collapsed = false;
-            sidebarNav.Width = Draw.SI(240);
+            sidebarNav.Width = Draw.SI(225); // approved sample sidebar
             sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Home);
             sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Windows);
             sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Sliders);
@@ -4503,6 +4753,7 @@ namespace Optimizer {
             sidebarNav.SetGlyph(registryFixerTab, SidebarNav.Glyph.Database);
             sidebarNav.SetGlyph(indiciumTab, SidebarNav.Glyph.Chip);
             sidebarNav.SetGlyph(integratorTab, SidebarNav.Glyph.Puzzle);
+            sidebarNav.SetGlyph(_projectAboutTab, SidebarNav.Glyph.Book);
             sidebarNav.SetGlyph(optionsTab, SidebarNav.Glyph.Options);
             sidebarNav.SetGlyph(executionControlTab, SidebarNav.Glyph.Eye);
             sidebarNav.SetGlyph(cisBenchmarkTab, SidebarNav.Glyph.Checklist);
@@ -4525,6 +4776,11 @@ namespace Optimizer {
             sidebarNav.SetGlyph(cloudTab, SidebarNav.Glyph.Cloud);
             sidebarNav.SetGlyph(utilitiesTab, SidebarNav.Glyph.Toolbox);
             sidebarNav.SetGlyph(portableAppsTab, SidebarNav.Glyph.Download);
+            // Grouped hosts (constituent glyphs above stay harmless
+            // fallbacks if grouping ever fails).
+            sidebarNav.SetGlyph(_cleanupFilesHostTab, SidebarNav.Glyph.Broom);
+            sidebarNav.SetGlyph(_appsHostTab, SidebarNav.Glyph.Apps);
+            sidebarNav.SetGlyph(_securityHostTab, SidebarNav.Glyph.Eye);
 
             // Feature-family accents (Palette.ModuleColor) + logical navigation order:
             // Overview -> Hardening -> Security -> Monitoring -> Maintenance -> Reporting -> Utilities (Options last).
@@ -4540,6 +4796,9 @@ namespace Optimizer {
 
             ThemeManager.SetRole(lblPageTitle, TextRole.Title);
             Typography.Pin(lblPageTitle, Typography.TitlePt, Typography.Weight.Display);
+            // Compact measured title bar: height follows the actual
+            // font/DPI so VN diacritics never clip, no fixed banner.
+            lblPageTitle.Height = lblPageTitle.Font.Height + Draw.SI(16);
             lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
             lblPageTitle.AutoEllipsis = true;
             _titleIconInset = lblPageTitle.Padding.Left;
@@ -4745,7 +5004,10 @@ namespace Optimizer {
             lblPageTitle.ForeColor = ThemeManager.Current.TextPrimary;
             if (_generalFilterBox != null)
             {
-                bool showFilter = selected == universalTab;
+                bool showFilter = selected == universalTab ||
+                    (selected == _securityHostTab &&
+                     InnerTabsOf(_securityHostTab) != null &&
+                     InnerTabsOf(_securityHostTab).SelectedTab == universalTab);
                 _generalFilterBox.Visible = showFilter;
                 if (showFilter)
                 {
@@ -6980,7 +7242,7 @@ namespace Optimizer {
 
         private void cleanerItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = cleanerTab;
+            SelectWorkspacePage(cleanerTab);
             RestoreWindow();
         }
 
@@ -7000,13 +7262,13 @@ namespace Optimizer {
 
         private void appsItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = appsTab;
+            SelectWorkspacePage(appsTab);
             RestoreWindow();
         }
 
         private void executionControlItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = executionControlTab;
+            SelectWorkspacePage(executionControlTab);
             RestoreWindow();
         }
 
@@ -7132,7 +7394,7 @@ namespace Optimizer {
 
         private void trayRegistry_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = registryFixerTab;
+            SelectWorkspacePage(registryFixerTab);
             RestoreWindow();
         }
 
@@ -7684,7 +7946,7 @@ namespace Optimizer {
 
         private void trayUnlocker_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = fileHandlesTab;
+            SelectWorkspacePage(fileHandlesTab);
             RestoreWindow();
         }
 
@@ -8045,17 +8307,60 @@ namespace Optimizer {
             // existing owning tabs only; sidebar/tab order untouched.
             _overviewPanel.NavigateRequested += target =>
             {
+                if (target == "useful-commands") { SelectWorkspacePage(diagnosticsTab); if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); return; }
                 if (target == "diagnostics") { ShowDiagnosticsSubTab(); return; }
                 if (target == "hardware") { ShowHardwareInventorySubTab(); return; }
                 if (target == "network") { ShowNetworkMonitorSubTab(); return; }
+                if (target == "cleaner")
+                {
+                    // Direct route, verified after grouping:
+                    // repair grouping if needed, select the
+                    // Utilities & Files host on the main strip,
+                    // then Cleanup on its inner strip.
+                    try { VerifyNavigationComplete(); } catch { }
+                    if (_cleanupFilesHostTab != null &&
+                        tabCollection.TabPages.Contains(_cleanupFilesHostTab))
+                    {
+                        TabControl inner = InnerTabsOf(_cleanupFilesHostTab);
+                        if (inner != null && cleanerTab != null &&
+                            !inner.TabPages.Contains(cleanerTab))
+                            inner.TabPages.Add(cleanerTab);
+                        tabCollection.SelectedTab = _cleanupFilesHostTab;
+                        if (inner != null && cleanerTab != null)
+                            inner.SelectedTab = cleanerTab;
+                        sidebarNav.RefreshItems();
+                        UpdatePageTitle();
+                        AppLog.Info("tabs", "Quick Cleanup -> Utilities & Files / Cleanup");
+                        return;
+                    }
+                    if (cleanerTab != null &&
+                        tabCollection.TabPages.Contains(cleanerTab))
+                    {
+                        tabCollection.SelectedTab = cleanerTab;
+                        sidebarNav.RefreshItems();
+                        return;
+                    }
+                    AppLog.Warn("tabs", "Quick Cleanup route missing: host=" +
+                        (_cleanupFilesHostTab == null ? "null" : _cleanupFilesHostTab.Name) +
+                        " cleanerParent=" + (cleanerTab == null || cleanerTab.Parent == null
+                            ? "null" : cleanerTab.Parent.Name));
+                    return;
+                }
                 TabPage page = null;
-                if (target == "cleaner") page = cleanerTab;
-                else if (target == "yara") page = yaraScannerTab;
+                if (target == "yara") page = yaraScannerTab;
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
-                else if (target == "security") page = browserAccountTab;
-                if (page != null && tabCollection.TabPages.Contains(page))
-                    tabCollection.SelectedTab = page;
+                else if (target == "security") page = _securityHostTab ?? browserAccountTab; // Overview Security opens Security group
+                if (page != null && !SelectWorkspacePage(page) &&
+                    target == "cleaner" && _cleanupFilesHostTab != null)
+                {
+                    // Quick Cleanup must land on Cleanup inside
+                    // Utilities & Files even if grouping repaired late.
+                    SelectWorkspacePage(_cleanupFilesHostTab);
+                    TabControl inner = InnerTabsOf(_cleanupFilesHostTab);
+                    if (inner != null && inner.TabPages.Contains(cleanerTab))
+                        inner.SelectedTab = cleanerTab;
+                }
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";
@@ -8127,19 +8432,21 @@ namespace Optimizer {
             else if (target == "diagnostics") return ShowDiagnosticsSubTab();
             else if (target == "hardware") return ShowHardwareInventorySubTab();
             else if (target == "drivers") page = deviceDriverTab;
+            else if (target == "printer") return ShowPrinterSubTab();
             else if (target == "software") page = softwareLicenseTab;
             else if (target == "alerts") return ShowAlertsAuditSubTab();
             else if (target == "reports") return ShowReportsDispatchSubTab();
             else if (target == "yara") page = yaraScannerTab;
             else if (target == "cis") page = cisBenchmarkTab;
             else if (target == "restore") return ShowRestoreUndoSubTab();
-            else if (target == "security") page = browserAccountTab;
-            else if (target == "utilities") page = utilitiesTab;
+            else if (target == "security") page = _securityHostTab ?? browserAccountTab; // Overview Security opens Security group
+            else if (target == "utilities") page = _cleanupFilesHostTab ?? utilitiesTab;
             else if (target == "cloud") page = cloudTab;
             else if (target == "options") page = optionsTab;
-            if (page == null || !tabCollection.TabPages.Contains(page)) return false;
-            tabCollection.SelectedTab = page;
-            return tabCollection.SelectedTab == page;
+            if (page == null) return false;
+            // Nested pages select their host on the main strip, so
+            // success is SelectWorkspacePage's own verdict.
+            return SelectWorkspacePage(page);
         }
 
         void InitDeviceDriverTab()

@@ -4,6 +4,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json.Linq;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -80,6 +81,28 @@ namespace Optimizer.CoreTests {
                 Run("RecoveryDiskHelper unique restore names", TestUniqueFileName);
                 Run("RecoveryDiskHelper benchmark limits and math", TestBenchmarkLimits);
                 Run("PortableAppsCatalog official link entries", TestOfficialLinkCatalog);
+                Run("PortableAppsCatalog links-only for every entry", TestPortableLinksOnly);
+                Run("FileCompressor TAR and TAR.GZIP round-trip", TestTarGzip);
+                Run("FileCompressor estimate before run", TestCompressorEstimate);
+                Run("FileCompressor parallel batch unique outputs", TestCompressorParallel);
+                Run("Navigation grouping and Ctrl+K text rules", TestNavigationTextRules);
+                Run("Approved 10-group navigation mapping", TestTenGroupNavigation);
+                Run("Browser Quick Inspection safety and heuristics", TestBrowserQuickInspection);
+                Run("URL/File Check offline and About audit", TestUrlFileCheckAndAboutAudit);
+                Run("UI Variant A short tab names, no ellipsis", TestUiShortTabs);
+                Run("UI compact banner description not red", TestUiBanner);
+                Run("Startup MoonTabs resize no feedback loop", TestMoonTabsResizeStable);
+                Run("PrinterHelper port host and job name parsing", TestPrinterParsing);
+                Run("PrinterHelper status text mapping", TestPrinterStatus);
+                Run("Microsoft365Helper email masking everywhere", TestM365Masking);
+                Run("Microsoft365Helper cache backup selection", TestM365BackupSelection);
+                Run("AppInstallControl policy backup merge incl unset", TestAppInstallBackupMerge);
+                Run("AppInstallControl restore plan allowlist", TestAppInstallRestorePlan);
+                Run("AppInstallControl AppLocker AuditOnly export", TestAppLockerAuditOnly);
+                Run("Phase B placement, lazy, safety text rules", TestPhaseBTextRules);
+                Run("Monitoring HTTPS URL validation", TestMonitoringUrlValidation);
+                Run("Monitoring masking, default off, no token in payload", TestMonitoringMaskingDefaults);
+                Run("Phase C placement, lazy, safety and rename text rules", TestPhaseCTextRules);
             }
             finally
             {
@@ -1196,7 +1219,8 @@ namespace Optimizer.CoreTests {
 
         static void TestOfficialLinkCatalog()
         {
-            string[] ids = { "rufus-win", "sumatrapdf-win", "notepadpp-win",
+            string[] ids = { "unikey-win", "7zip-win",
+                "rufus-win", "sumatrapdf-win", "notepadpp-win",
                 "vlc-win", "everything-win", "cpuz-win", "hwinfo-win",
                 "malwarebytes-win", "eset-online-win", "macrium-win" };
             foreach (string id in ids)
@@ -1219,5 +1243,1047 @@ namespace Optimizer.CoreTests {
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 True(seen.Add(entry.Id), "unique catalog id " + entry.Id);
         }
-    }
+
+        static void TestPortableLinksOnly()
+        {
+            True(PortableAppsCatalog.Entries.Length >= 15, "catalog size");
+            foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
+            {
+                True(entry.Kind == PortableAppsCatalog.Kind.Link ||
+                     entry.Kind == PortableAppsCatalog.Kind.Guide,
+                    entry.Id + " link/guide only");
+                True(entry.OfficialPage != null &&
+                     entry.OfficialPage.StartsWith("https://"),
+                    entry.Id + " official https page");
+                True(!PortableAppsCatalog.IsCopyable(entry) &&
+                     !PortableAppsCatalog.IsDownloadable(entry),
+                    entry.Id + " never copied/downloaded");
+            }
+        }
+
+        static string MakeTextFolder(string name)
+        {
+            string folder = Path.Combine(root, name);
+            Directory.CreateDirectory(Path.Combine(folder, "sub"));
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < 4000; i++)
+                text.Append("helpdesk log line with repeated words 0123456789\r\n");
+            File.WriteAllText(Path.Combine(folder, "a.log"), text.ToString());
+            File.WriteAllText(Path.Combine(folder, "sub", "b.txt"),
+                text.ToString());
+            return folder;
+        }
+
+        static void TestTarGzip()
+        {
+            string folder = MakeTextFolder("tar-src");
+            string outDir = Path.Combine(root, "tar-out");
+            var tarOptions = new FileCompressorHelper.Options {
+                Format = FileCompressorHelper.ArchiveFormat.Tar };
+            var tarResults = FileCompressorHelper.CompressBatch(
+                new[] { folder }, outDir, tarOptions,
+                CancellationToken.None, null, null);
+            Equal("OK", tarResults[0].Status, "tar status " + tarResults[0].Detail);
+            True(tarResults[0].OutputPath.EndsWith(".tar"), "tar extension");
+            Equal(null, FileCompressorHelper.VerifyOutput(
+                tarResults[0].OutputPath), "tar verifies");
+            using (FileStream fs = File.OpenRead(tarResults[0].OutputPath))
+            {
+                string error;
+                int entries = FileCompressorHelper.VerifyTarStream(fs, out error);
+                Equal(2, entries, "tar entry count");
+                Equal(null, error, "tar verify error");
+            }
+            var gzOptions = new FileCompressorHelper.Options {
+                Format = FileCompressorHelper.ArchiveFormat.TarGzip };
+            var gzResults = FileCompressorHelper.CompressBatch(
+                new[] { folder }, outDir, gzOptions,
+                CancellationToken.None, null, null);
+            Equal("OK", gzResults[0].Status, "tar.gz status " + gzResults[0].Detail);
+            True(gzResults[0].OutputPath.EndsWith(".tar.gz"), "tar.gz extension");
+            True(gzResults[0].AfterBytes < gzResults[0].BeforeBytes,
+                "tar.gz smaller for repetitive text");
+            Equal(null, FileCompressorHelper.VerifyOutput(
+                gzResults[0].OutputPath), "tar.gz verifies");
+            // Originals untouched.
+            True(File.Exists(Path.Combine(folder, "a.log")), "source kept");
+        }
+
+        static void TestCompressorEstimate()
+        {
+            string folder = MakeTextFolder("estimate-src");
+            var tar = FileCompressorHelper.EstimateBatch(new[] { folder },
+                new FileCompressorHelper.Options {
+                    Format = FileCompressorHelper.ArchiveFormat.Tar },
+                CancellationToken.None)[0];
+            True(tar.BeforeBytes > 0, "estimate before");
+            True(tar.EstimatedAfterBytes >= tar.BeforeBytes,
+                "tar estimate includes headers");
+            var gz = FileCompressorHelper.EstimateBatch(new[] { folder },
+                new FileCompressorHelper.Options {
+                    Format = FileCompressorHelper.ArchiveFormat.TarGzip },
+                CancellationToken.None)[0];
+            True(gz.EstimatedAfterBytes > 0 &&
+                 gz.EstimatedAfterBytes < gz.BeforeBytes,
+                "tar.gz estimate smaller for repetitive text");
+            string pdf = Path.Combine(root, "estimate.pdf");
+            File.WriteAllBytes(pdf, new byte[] { 37, 80, 68, 70 });
+            var pdfEstimate = FileCompressorHelper.EstimateBatch(
+                new[] { pdf }, new FileCompressorHelper.Options(),
+                CancellationToken.None)[0];
+            Equal(-1L, pdfEstimate.EstimatedAfterBytes,
+                "pdf estimate honestly unknown");
+        }
+
+        static void TestCompressorParallel()
+        {
+            string outDir = Path.Combine(root, "parallel-out");
+            var sources = new List<string>();
+            for (int i = 0; i < 6; i++)
+            {
+                string dir = Path.Combine(root, "parallel-" + i);
+                Directory.CreateDirectory(dir);
+                string file = Path.Combine(dir, "same-name.log");
+                StringBuilder text = new StringBuilder();
+                for (int j = 0; j < 2000; j++)
+                    text.Append("parallel batch line ").Append(i).Append("\r\n");
+                File.WriteAllText(file, text.ToString());
+                sources.Add(file);
+            }
+            var results = FileCompressorHelper.CompressBatch(sources,
+                outDir, new FileCompressorHelper.Options { MaxParallel = 3 },
+                CancellationToken.None, null, null);
+            Equal(6, results.Count, "parallel result count");
+            var outputs = new HashSet<string>();
+            foreach (var result in results)
+            {
+                Equal("OK", result.Status, "parallel status " + result.Detail);
+                True(outputs.Add(result.OutputPath),
+                    "unique output " + result.OutputPath);
+                Equal(null, FileCompressorHelper.VerifyOutput(
+                    result.OutputPath), "parallel output verifies");
+            }
+            Equal(3, FileCompressorHelper.EffectiveParallelism(
+                new FileCompressorHelper.Options { MaxParallel = 3 }),
+                "parallelism honoured");
+            Equal(8, FileCompressorHelper.EffectiveParallelism(
+                new FileCompressorHelper.Options { MaxParallel = 99 }),
+                "parallelism clamped");
+        }
+
+
+        // ------------------------------------------------------ Phase B
+
+        static void TestPrinterParsing()
+        {
+            Equal("192.168.1.50",
+                PrinterHelper.HostFromPort("IP_192.168.1.50"), "IP_ port");
+            Equal("192.168.1.50",
+                PrinterHelper.HostFromPort("IP_192.168.1.50_1"),
+                "duplicate IP port suffix");
+            Equal("printer-host",
+                PrinterHelper.HostFromPort("printer-host"), "hostname port");
+            Equal(null, PrinterHelper.HostFromPort("USB001"), "USB no host");
+            Equal(null, PrinterHelper.HostFromPort("WSD-abc"), "WSD no host");
+            Equal(null, PrinterHelper.HostFromPort("LPT1"), "LPT no host");
+            Equal(null, PrinterHelper.HostFromPort("FILE:"), "FILE no host");
+            Equal(null, PrinterHelper.HostFromPort(""), "empty port");
+            Equal("HP LaserJet",
+                PrinterHelper.PrinterNameFromJobName("HP LaserJet, 12"),
+                "job name printer");
+            Equal("Office, Floor 2 Printer",
+                PrinterHelper.PrinterNameFromJobName(
+                    "Office, Floor 2 Printer, 7"),
+                "printer name with comma");
+            Equal("", PrinterHelper.PrinterNameFromJobName(""),
+                "empty job name");
+        }
+
+        static void TestPrinterStatus()
+        {
+            Equal("Idle", PrinterHelper.StatusText(3, 0, false), "idle");
+            Equal("Printing", PrinterHelper.StatusText(4, 0, false),
+                "printing");
+            Contains(PrinterHelper.StatusText(3, 8, false), "Paper jam",
+                "error state appended");
+            Contains(PrinterHelper.StatusText(3, 0, true), "offline",
+                "offline flag appended");
+            Equal("Offline", PrinterHelper.StatusText(7, 0, true),
+                "offline not duplicated");
+            Equal("", PrinterHelper.ErrorStateText(0), "no error");
+            Equal("No paper", PrinterHelper.ErrorStateText(4), "no paper");
+        }
+
+        static void TestM365Masking()
+        {
+            Equal("p***@example.com",
+                Microsoft365Helper.MaskEmail("peter.nguyen@example.com"),
+                "mask keeps first char and domain");
+            Equal("a***@example.com",
+                Microsoft365Helper.MaskEmail("a@example.com"),
+                "single char local part");
+            Equal("***", Microsoft365Helper.MaskEmail("not-an-email"),
+                "malformed masked fully");
+            Equal("", Microsoft365Helper.MaskEmail(""), "empty email");
+            string report = "Accounts: peter@example.com, " +
+                "admin@contoso.co.uk\r\n" +
+                "C:\\Users\\<user>\\AppData\\peter@example.com.ost";
+            string masked = Microsoft365Helper.MaskEmails(report);
+            NotContains(masked, "peter@example.com",
+                "report has no full address");
+            NotContains(masked, "admin@contoso.co.uk",
+                "report has no full admin address");
+            Contains(masked, "p***@example.com", "masked form present");
+            Contains(masked, "a***@contoso.co.uk", "masked admin present");
+            Equal("no addresses here",
+                Microsoft365Helper.MaskEmails("no addresses here"),
+                "plain text untouched");
+        }
+
+        static void TestM365BackupSelection()
+        {
+            string dir = Sub("m365cache");
+            Directory.CreateDirectory(Path.Combine(dir, "Cache"));
+            Directory.CreateDirectory(
+                Path.Combine(dir, "Cache.bak-20260101-100000"));
+            Directory.CreateDirectory(
+                Path.Combine(dir, "Cache.bak-20261220-120000"));
+            Directory.CreateDirectory(
+                Path.Combine(dir, "Other.bak-20261221-120000"));
+            string latest = Microsoft365Helper.LatestBackupFolder(
+                dir, "Cache");
+            True(latest != null &&
+                 latest.EndsWith("Cache.bak-20261220-120000",
+                     StringComparison.Ordinal),
+                "latest timestamped backup chosen: " + latest);
+            Equal(null, Microsoft365Helper.LatestBackupFolder(
+                dir, "Missing"), "no backup is null");
+            Equal(Path.Combine("sub", "sig.htm"),
+                Microsoft365Helper.RelativePath(dir,
+                    Path.Combine(dir, "sub", "sig.htm")),
+                "relative signature path");
+        }
+
+        static void TestAppInstallBackupMerge()
+        {
+            JObject root = new JObject();
+            string key = @"SOFTWARE\Policies\Microsoft\Windows\Installer";
+            True(AppInstallControlHelper.MergeBackupEntry(
+                root, key, "DisableMSI", null), "first merge changes");
+            Equal(JTokenType.Null,
+                root[key + "\\DisableMSI"].Type,
+                "unset recorded as explicit null");
+            True(!AppInstallControlHelper.MergeBackupEntry(
+                root, key, "DisableMSI", 1),
+                "first value wins over later change");
+            Equal(JTokenType.Null,
+                root[key + "\\DisableMSI"].Type,
+                "original unset preserved");
+            JObject root2 = new JObject();
+            AppInstallControlHelper.MergeBackupEntry(
+                root2, key, "DisableMSI", 2);
+            Equal(2, root2[key + "\\DisableMSI"].Value<int>(),
+                "previous dword recorded");
+        }
+
+        static void TestAppInstallRestorePlan()
+        {
+            JObject backup = JObject.Parse(
+                "{\"savedUtc\":\"2026-12-20T00:00:00Z\"," +
+                "\"SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows\\\\Installer\\\\DisableMSI\":null," +
+                "\"SOFTWARE\\\\Policies\\\\Microsoft\\\\WindowsStore\\\\RemoveWindowsStore\":1," +
+                "\"SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows\\\\WindowsUpdate\\\\DisableWindowsUpdateAccess\":1," +
+                "\"SOFTWARE\\\\Evil\\\\Run\":1," +
+                "\"malformed\":1}");
+            List<string> rejected;
+            List<AppInstallControlHelper.PolicyValue> plan =
+                AppInstallControlHelper.ParseBackup(backup, out rejected);
+            Equal(2, plan.Count, "only known policies planned");
+            Equal(3, rejected.Count,
+                "windows update, unknown key and malformed rejected");
+            bool sawUnset = false;
+            foreach (AppInstallControlHelper.PolicyValue entry in plan)
+                if (entry.ValueName == "DisableMSI")
+                    sawUnset = !entry.Value.HasValue;
+            True(sawUnset, "unset restores as delete (null value)");
+            True(!AppInstallControlHelper.IsKnownPolicy(
+                @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
+                "DisableWindowsUpdateAccess"),
+                "windows update blocking not a known policy");
+            True(AppInstallControlHelper.IsKnownPolicy(
+                @"SOFTWARE\Policies\Microsoft\Windows\AppInstaller",
+                "EnableAppInstaller"), "winget policy known");
+        }
+
+        static void TestAppLockerAuditOnly()
+        {
+            string xml = AppInstallControlHelper.BuildAppLockerPolicy();
+            Contains(xml, "<AppLockerPolicy", "applocker root");
+            int collections = 0;
+            int at = 0;
+            while ((at = xml.IndexOf("EnforcementMode=",
+                       at, StringComparison.Ordinal)) >= 0)
+            {
+                collections++;
+                True(xml.Substring(at).StartsWith(
+                    "EnforcementMode=\"AuditOnly\"",
+                    StringComparison.Ordinal),
+                    "every collection AuditOnly at " + at);
+                at++;
+            }
+            True(collections >= 4, "exe/msi/script/appx collections");
+            NotContains(xml, "Enforce\"", "never enforces");
+            Equal("Allowed", AppInstallControlHelper.MsiStatus(null),
+                "msi absent allowed");
+            Contains(AppInstallControlHelper.EnforcementName(0),
+                "AuditOnly", "mode 0 audit");
+            Contains(AppInstallControlHelper.EnforcementName(1),
+                "Enforce", "mode 1 enforce");
+        }
+
+        static void TestPhaseBTextRules()
+        {
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            Contains(modern, "MakeLazyPage(\"printerTab\"",
+                "printer lazy page");
+            Contains(modern, "MakeLazyPage(\"microsoft365Tab\"",
+                "m365 lazy page");
+            Contains(modern, "MakeLazyPage(\"appInstallControlTab\"",
+                "app install lazy page");
+            Contains(modern, "AddPrinterTab(_printerTab)",
+                "printer in Devices & Drivers");
+            Contains(modern, "AddAppInstallTab(_appInstallTab)",
+                "app install in Execution Control");
+            Contains(modern, "apps.Add(_microsoft365Tab)",
+                "m365 in Software group");
+            Contains(modern, "AddPhaseBPaletteEntries",
+                "ctrl+k deep entries");
+
+            string appHelper = RepoFile(Path.Combine(
+                "Optimizer", "AppInstallControlHelper.cs"));
+            NotContains(appHelper, "SetWindowsUpdateBlocked",
+                "no windows update blocking in first version");
+            Contains(appHelper, "IsKnownPolicy",
+                "restore allowlist present");
+            Contains(appHelper, "SaveBackupEntry",
+                "backup before policy change");
+
+            string m365 = RepoFile(Path.Combine(
+                "Optimizer", "Microsoft365Helper.cs"));
+            Contains(m365, "MaskEmails(item.Detail)",
+                "report masks emails at boundary");
+            Contains(m365, "OutlookAccountEmails",
+                "masked accounts source");
+
+            string printerPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PrinterPanel.cs"));
+            Contains(printerPanel, "Cancel every queued job",
+                "cancel jobs confirms");
+            Contains(printerPanel, "Restart the Print Spooler",
+                "restart spooler confirms");
+
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.PhaseB.cs"));
+            Contains(about, "\"deviceDriverTab\"", "printer about host");
+            Contains(about, "\"microsoft365Tab\"", "m365 about host");
+            Contains(about, "\"executionControlTab\"",
+                "app install about host");
+
+            string csproj = RepoFile(Path.Combine(
+                "Optimizer", "Optimizer.csproj"));
+            foreach (string file in new[] { "PrinterHelper.cs",
+                "Controls\\PrinterPanel.cs", "Microsoft365Helper.cs",
+                "Controls\\Microsoft365Panel.cs",
+                "AppInstallControlHelper.cs",
+                "Controls\\AppInstallControlPanel.cs",
+                "Controls\\GroupedPanelUi.cs",
+                "AboutContent.PhaseB.cs" })
+            {
+                string needle = "Compile Include=\"" + file + "\"";
+                int first = csproj.IndexOf(needle,
+                    StringComparison.Ordinal);
+                True(first >= 0, "csproj has " + file);
+                True(csproj.IndexOf(needle, first + 1,
+                    StringComparison.Ordinal) < 0,
+                    "csproj unique " + file);
+            }
+        }
+
+        static void TestMonitoringUrlValidation()
+        {
+            string error;
+            True(MonitoringHelper.ValidateHttpsUrl(
+                "https://monitor.example.com/api/v1/inventory",
+                out error), "https endpoint accepted");
+            True(MonitoringHelper.ValidateHttpsUrl(
+                "https://192.0.2.10:8443/api/v1/inventory",
+                out error), "https IP endpoint accepted");
+            foreach (string bad in new[] {
+                "http://monitor.example.com/api/v1/inventory",
+                "http://localhost:8088/api/v1/inventory",
+                "http://127.0.0.1:8088/api/v1/inventory",
+                "ftp://monitor.example.com/inventory",
+                "monitor.example.com/api/v1/inventory",
+                "https://user:pass@monitor.example.com/inventory",
+                "https://monitor.example.com/inventory#frag",
+                "", "   ", null })
+            {
+                True(!MonitoringHelper.ValidateHttpsUrl(bad, out error),
+                    "rejected: " + (bad ?? "<null>"));
+                True(!string.IsNullOrEmpty(error),
+                    "honest error for: " + (bad ?? "<null>"));
+            }
+            True(MonitoringHelper.SendTimeoutSeconds > 0 &&
+                 MonitoringHelper.SendTimeoutSeconds <= 60,
+                "bounded send timeout");
+        }
+
+        static void TestMonitoringMaskingDefaults()
+        {
+            MonitoringHelper.Settings d =
+                MonitoringHelper.DefaultSettings();
+            Equal("", d.Endpoint, "blank default endpoint");
+            Equal("", d.GrafanaUrl, "blank default grafana");
+            True(!d.Enabled, "monitoring default off");
+            True(string.IsNullOrEmpty(d.TokenProtected),
+                "no default token");
+
+            Equal("****3456",
+                MonitoringHelper.MaskSerial("ABC123456"),
+                "serial keeps last 4");
+            Equal("****", MonitoringHelper.MaskSerial("AB12"),
+                "short serial fully masked");
+            Equal(null, MonitoringHelper.MaskSerial(""),
+                "empty serial stays empty");
+            Equal(null, MonitoringHelper.MaskSerial(null),
+                "null serial stays null");
+            Equal("192.168.1.*", MonitoringHelper.MaskIp("192.168.1.50"),
+                "ipv4 last octet masked");
+            Equal("10.0.0.*", MonitoringHelper.MaskIp("10.0.0.5"),
+                "ipv4 masked shape");
+            NotContains(MonitoringHelper.MaskIp("2001:db8:85a3::1"),
+                "85a3", "ipv6 groups masked");
+            Equal("***", MonitoringHelper.MaskIp("not-an-ip"),
+                "invalid ip masked");
+
+            // Payload skeleton (what Preview shows and Send posts)
+            // never carries a token, even if one is saved.
+            d.TokenProtected = "SENTINEL-PROTECTED-TOKEN";
+            string payload = MonitoringHelper.SkeletonPayload(d)
+                .ToString();
+            NotContains(payload, "SENTINEL-PROTECTED-TOKEN",
+                "token not in payload preview");
+            NotContains(payload.ToLowerInvariant(), "\"token\"",
+                "no token field in payload");
+            NotContains(payload, "192.168.1.50",
+                "no unmasked ip in payload");
+
+            Equal("server said *** ok",
+                MonitoringHelper.Redact(
+                    "server said SECRET-TOKEN ok", "SECRET-TOKEN"),
+                "token redacted from server text");
+            Equal("plain", MonitoringHelper.Redact("plain", null),
+                "redact without secret is identity");
+        }
+
+        static void TestPhaseCTextRules()
+        {
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            Contains(modern, "MakeLazyPage(\"monitoringTab\"",
+                "monitoring lazy page");
+            Contains(modern, "AttachMonitoringTab",
+                "monitoring attached to existing host");
+            Contains(modern, "ShowMonitoringSubTab",
+                "monitoring ctrl+k routing");
+            string reports = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ReportsAlerts.cs"));
+            Contains(reports, "AttachMonitoringTab();",
+                "monitoring in Reports, Alerts & Audit host");
+
+            string helper = RepoFile(Path.Combine(
+                "Optimizer", "MonitoringHelper.cs"));
+            string panel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "MonitoringPanel.cs"));
+            foreach (string text in new[] { helper, panel })
+            {
+                NotContains(text, "10.10.10.10",
+                    "no hardcoded internal address");
+                NotContains(text, "http://",
+                    "no plain-http address or example");
+            }
+            Contains(helper, "Uri.UriSchemeHttps",
+                "https required");
+            Contains(helper, "DataProtectionScope.CurrentUser",
+                "token DPAPI current user");
+            Contains(helper, "DeleteConfig",
+                "delete configuration supported");
+            Contains(helper, "MaskSerial(Text(o, \"SerialNumber\"))",
+                "bios serial masked in payload");
+            Contains(helper, "MaskIp(ip.Address.ToString())",
+                "ip masked in payload");
+            Contains(panel, "Delete Configuration",
+                "delete config button");
+            Contains(panel, "Preview Payload",
+                "preview payload button");
+            Contains(panel, "if (!Save()) return;",
+                "failed save never falls through to send");
+            Contains(panel, "Confirm(string.Format(",
+                "confirm before send");
+            NotContains(panel, "_enabled",
+                "no auto-send toggle");
+            NotContains(helper, "AuditChainHelper.Append(\"MonitoringSend\",\n                            token",
+                "token never audit-logged");
+
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.PhaseC.cs"));
+            Contains(about, "\"applicationConfigTab\"",
+                "monitoring about in reports workspace");
+            Contains(about, "集中监控", "monitoring about zh-Hans");
+
+            string csproj = RepoFile(Path.Combine(
+                "Optimizer", "Optimizer.csproj"));
+            foreach (string file in new[] { "MonitoringHelper.cs",
+                "Controls\\MonitoringPanel.cs",
+                "AboutContent.PhaseC.cs" })
+            {
+                string needle = "Compile Include=\"" + file + "\"";
+                int first = csproj.IndexOf(needle,
+                    StringComparison.Ordinal);
+                True(first >= 0, "csproj has " + file);
+                True(csproj.IndexOf(needle, first + 1,
+                    StringComparison.Ordinal) < 0,
+                    "csproj unique " + file);
+            }
+
+            // Rename: Utilities & Files everywhere user-visible,
+            // internal host name may stay.
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            foreach (string text in new[] { modern, main, reports })
+                NotContains(text, "Cleanup & Files",
+                    "old group name gone from UI/Ctrl+K");
+            Contains(modern, "Utilities & Files",
+                "new group name in navigation");
+            Contains(modern, "Tiện ích & Tệp", "new group name VI");
+            Contains(modern, "实用工具与文件", "new group name zh-Hans");
+            Contains(modern, "cleanupFilesHostTab",
+                "internal host name unchanged");
+        }
+
+        static string RepoFile(string relative)
+        {
+            DirectoryInfo dir = new DirectoryInfo(
+                AppDomain.CurrentDomain.BaseDirectory);
+            while (dir != null)
+            {
+                string candidate = Path.Combine(dir.FullName, relative);
+                if (File.Exists(candidate)) return File.ReadAllText(candidate);
+                dir = dir.Parent;
+            }
+            throw new Exception("source file not found: " + relative);
+        }
+
+        static void TestNavigationTextRules()
+        {
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            int portable = main.IndexOf(
+                "SafeInit(\"InitPortableAppsTab\"", StringComparison.Ordinal);
+            int combine = main.IndexOf(
+                "SafeInit(\"CombineNavigationWorkspaces\"",
+                StringComparison.Ordinal);
+            int supp = main.IndexOf("SafeInit(\"InitSuppC\"",
+                StringComparison.Ordinal);
+            int setup = main.IndexOf("SafeInit(\"SetupNavigation\"",
+                StringComparison.Ordinal);
+            int about = main.IndexOf("SafeInit(\"InitAboutTabs\"",
+                StringComparison.Ordinal);
+            True(portable >= 0 && combine > portable,
+                "grouping after Portable/License/Secure/Utilities exist");
+            True(supp > combine && setup > supp && about > setup,
+                "grouping before SuppC/SetupNavigation/About");
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            int initModern = modern.IndexOf("void InitModernTabs()",
+                StringComparison.Ordinal);
+            int initEnd = modern.IndexOf("TabPage _cleanupFilesHostTab;",
+                StringComparison.Ordinal);
+            True(initModern >= 0 && initEnd > initModern &&
+                 modern.Substring(initModern, initEnd - initModern)
+                     .IndexOf("SafeInit(\"CombineNavigationWorkspaces\"",
+                         StringComparison.Ordinal) < 0,
+                "grouping not inside InitModernTabs");
+            Contains(main, "SelectWorkspacePage(diagnosticsTab)",
+                "Ctrl+K commands/errors nested routing");
+            Contains(main, "AddDeepPaletteEntries(entries)",
+                "Ctrl+K deep entries registered");
+            string pdfPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PdfToolsPanel.cs"));
+            int build = pdfPanel.IndexOf("void BuildUi()",
+                StringComparison.Ordinal);
+            int hover = pdfPanel.IndexOf("void Hover(Control",
+                StringComparison.Ordinal);
+            string buildUi = pdfPanel.Substring(build, hover - build);
+            foreach (string kept in new[] { "Merge PDFs...",
+                "Extract Pages...", "Split PDF...", "Delete Pages...",
+                "Rotate Pages...", "Reorder Pages...", "Edit Metadata..." })
+                Contains(buildUi, kept, "PDF basic keeps " + kept);
+            foreach (string removed in new[] { "Visual Editor...",
+                "Protect PDF...", "Unlock PDF...", "Watermark...",
+                "Page Numbers...", "Compress PDF...", "Add Text...",
+                "Signature Stamp..." })
+                True(buildUi.IndexOf(removed, StringComparison.Ordinal) < 0,
+                    "PDF basic hides " + removed);
+            string portablePanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PortableAppsPanel.cs"));
+            True(portablePanel.IndexOf("Copy Offline",
+                    StringComparison.Ordinal) < 0 &&
+                 portablePanel.IndexOf("portable_apps",
+                    StringComparison.Ordinal) < 0,
+                "Portable panel links-only");
+            Contains(portablePanel, "Official Page",
+                "Portable official page button");
+            string packageScript = RepoFile(Path.Combine(
+                "scripts", "package-release.ps1"));
+            foreach (string removed in new[] { "IncludePortable",
+                "portable.txt", "README-PORTABLE", "_portable.zip" })
+                True(packageScript.IndexOf(removed,
+                    StringComparison.Ordinal) < 0,
+                    "no portable ZIP packaging: " + removed);
+            string coreHelper = RepoFile(Path.Combine(
+                "Optimizer", "CoreHelper.cs"));
+            True(coreHelper.IndexOf("PortableMode",
+                    StringComparison.Ordinal) < 0,
+                "no portable data mode");
+            string diagnostics = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "DiagnosticsPanel.cs"));
+            Contains(diagnostics, "Lệnh hữu ích",
+                "Useful Commands tab visible");
+            Contains(diagnostics, "Useful Commands",
+                "Useful Commands EN tab");
+        }
+
+        static void TestTenGroupNavigation()
+        {
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.cs"));
+            string sidebar = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "SidebarNav.cs"));
+
+            // Exactly ten sidebar groups, approved sample order.
+            string[] groups = { "overviewTab", "securityHostTab",
+                "appsHostTab", "cleanupFilesHostTab", "pingerTab",
+                "indiciumTab", "deviceDriverTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab", "projectAboutTab" };
+            int orderAt = main.IndexOf("Approved 10 groups; Security right after Overview",
+                StringComparison.Ordinal);
+            True(orderAt >= 0, "10-group order present");
+            int cursor = orderAt;
+            foreach (string group in groups)
+            {
+                int at = main.IndexOf("\"" + group + "\"", cursor,
+                    StringComparison.Ordinal);
+                True(at > cursor, "group order contains " + group);
+                cursor = at;
+            }
+            Contains(main, "ShowGroupHeaders = false",
+                "sidebar entries are the groups, no module headers");
+            Contains(sidebar, "ShowGroupHeaders",
+                "sidebar header switch exists");
+            // Sidebar mirrors TabPages (approved order), never
+            // Controls creation order (orphans below Options bug).
+            Contains(sidebar, "foreach (TabPage p in _tabs.TabPages)",
+                "sidebar uses TabPages order");
+            True(!sidebar.Contains("foreach (Control c in _tabs.Controls)"),
+                "sidebar never uses Controls order");
+            Contains(main, "never below Options",
+                "orphan pages inserted before About/Options");
+            // Main About page before Options: in-app README with
+            // every group, admin intro and support links, 3 langs.
+            string projectAbout = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "ProjectAboutPanel.cs"));
+            foreach (string marker in new[] {
+                "About the project and its admin",
+                "Về dự án và người quản trị",
+                "Feature tree and architecture",
+                "1 · Overview", "2 · Security", "3 · Software",
+                "4 · Utilities & Files", "5 · Network",
+                "6 · Hardware & Diagnostics", "7 · Devices & Driver",
+                "8 · History & Recovery", "9 · Reports",
+                "10 · Options, About and Ctrl+K",
+                "Safety by design", "SUPPORT_WHATSAPP_URL",
+                "SUPPORT_TELEGRAM_URL", "SUPPORT_EMAIL_URL",
+                "GITHUB_REPO" })
+                Contains(projectAbout, marker,
+                    "main About contains " + marker);
+            Contains(main, "InitProjectAboutTab",
+                "main About tab created before navigation");
+            // Approved sample: main About LAST below Options, ISO
+            // vertical About, balanced Portable grid, main features.
+            Contains(projectAbout, "IsoSections", "ISO vertical About");
+            Contains(projectAbout, "chapter.feature",
+                "hierarchical About numbering");
+            Contains(projectAbout, "\"Contents\"", "About contents TOC");
+            Contains(projectAbout, "below Options", "About below Options");
+            string portable = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PortableAppsPanel.cs"));
+            Contains(portable, "Draw.SI(1240) ? 3", "Portable 3 columns");
+            Contains(portable, "MatchesChip", "Portable filter chips");
+            Contains(portable, "Short card (approved sample)",
+                "Portable short cards, details on hover");
+            True(portable.IndexOf("Label desc = WrapLabel",
+                StringComparison.Ordinal) < 0,
+                "Portable cards carry no long description");
+            // Production matches approved sample tokens/geometry.
+            string palette = RepoFile(Path.Combine(
+                "Optimizer", "Theme", "Palette.cs"));
+            foreach (string token in new[] { "#F6F8FC", "#EEF3FB",
+                "#DDE6F4", "#2F6BFF", "CardRadius = 14",
+                "ControlRadius = 10" })
+                Contains(palette, token, "approved sample token " + token);
+            string moonTabs = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "MoonTabs.cs"));
+            Contains(moonTabs, "selected filled accent with white text",
+                "approved sample selected tab");
+            Contains(sidebar, "_expandedWidth = 225",
+                "approved sample sidebar width");
+            string overview = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "OverviewPanel.cs"));
+            // Owner 2026-12-20: Security shortcut removed; action
+            // cluster spreads full width (6 equal columns, 3 narrow).
+            True(!overview.Contains("Navigate(\"security\")"),
+                "Overview Security button removed");
+            Contains(overview, "overview-actions-fullwidth",
+                "Overview actions full width");
+            Contains(overview, "mode == 0 ? 3 : 6",
+                "Overview actions equal columns");
+            Contains(main, "OpenHelpdeskQuickTools",
+                "main Quick Tools wired");
+            Contains(main, "IT Quick Tools & Support Bundle",
+                "main Quick Tools entry");
+
+            // Grouping runs after SuppC, before navigation + About.
+            int supp = main.IndexOf("SafeInit(\"InitSuppC\"",
+                StringComparison.Ordinal);
+            int ten = main.IndexOf("SafeInit(\"CombineTenGroups\"",
+                StringComparison.Ordinal);
+            int setup = main.IndexOf("SafeInit(\"SetupNavigation\"",
+                StringComparison.Ordinal);
+            int aboutAt = main.IndexOf("SafeInit(\"InitAboutTabs\"",
+                StringComparison.Ordinal);
+            True(supp >= 0 && ten > supp && setup > ten &&
+                 aboutAt > setup,
+                "10-group pass order SuppC -> groups -> nav -> About");
+
+            // Inventory mapping: every moved workspace has a home.
+            foreach (string moved in new[] {
+                "MovePageToGroup(_cleanupFilesHostTab, registryFixerTab",
+                "MovePageToGroup(_cleanupFilesHostTab, integratorTab",
+                "MovePageToGroup(applicationConfigTab, cloudTab",
+                "_hardwareTabs.TabPages.Add(diskActivityTab)",
+                "universalTab, advancedTab, executionControlTab",
+                "cisBenchmarkTab, browserAccountTab, yaraScannerTab",
+                "playbooksTab" })
+                Contains(modern, moved, "inventory mapping " + moved);
+
+            // Group titles EN/VI/zh-Hans, short, no ellipsis.
+            foreach (string title in new[] {
+                "Hardware & Diagnostics", "Phần cứng & Chẩn đoán",
+                "硬件与诊断", "Devices & Driver", "Thiết bị & Driver",
+                "设备与驱动", "Security", "Bảo mật", "安全",
+                "History & Recovery", "Lịch sử & Khôi phục", "历史与恢复",
+                "Reports", "Báo cáo", "报告", "Network", "Mạng", "网络" })
+            {
+                Contains(modern, title, "group title " + title);
+                True(title.Length <= 24 && !title.Contains("...") &&
+                     !title.Contains("\u2026"),
+                    "group title short, no ellipsis: " + title);
+            }
+
+            // About constituents merge into one About per host.
+            foreach (string host in new[] { "securityHostTab",
+                "cleanupFilesHostTab", "indiciumTab",
+                "applicationConfigTab" })
+                Contains(about, "\"" + host + "\"",
+                    "about constituents for " + host);
+            Contains(about, "\"registryFixerTab\", \"integratorTab\"",
+                "registry/integrator about merged");
+            Contains(about, "\"diskActivityTab\"",
+                "folder activity about merged");
+            Contains(about, "\"cloudTab\"", "cloud about merged");
+
+            // Ctrl+K deep entries for moved pages + nested removal.
+            foreach (string entry in new[] { "General Tweaks",
+                "Advanced Tweaks", "Execution Control", "CIS Benchmark",
+                "YARA Scanner", "Playbooks", "Registry Fixer",
+                "Integrator", "Folder Activity", "Cloud Readiness" })
+                Contains(main, entry, "Ctrl+K entry " + entry);
+            foreach (string removal in new[] {
+                "RemoveWorkspacePage(universalTab)",
+                "RemoveWorkspacePage(integratorTab)",
+                "RemoveWorkspacePage(advancedTab)" })
+                Contains(main, removal, "nested removal " + removal);
+            Contains(modern, "return tabCollection;",
+                "main strip is always the sidebar strip");
+            Contains(modern, "securityInner.SelectedIndexChanged",
+                "security inner selection refreshes title/filter");
+        }
+
+        static void TestBrowserQuickInspection()
+        {
+            // URL heuristics: HTTPS clean, HTTP/shortlink/IP/brand flagged.
+            UrlVerdict clean = BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://www.google.com/search?q=test", null);
+            Equal("LOW", clean.Level, "https known domain low");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "http://example.com/login", null).Score >= 30,
+                "plain http flagged");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://bit.ly/abc123", null).Score >= 30,
+                "shortlink flagged");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://192.168.1.50/login", null).Score >= 30,
+                "ip host flagged");
+            True(BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://paypal-secure.example.xyz/login", null)
+                    .Score >= 60,
+                "brand look-alike high attention");
+            Equal("HIGH-ATTENTION", BrowserQuickInspectionHelper
+                .EvaluateUrl("javascript:alert(1)", null).Level,
+                "non-http scheme rejected");
+
+            // Local allow/block policy wins over heuristics.
+            UrlPolicy policy = new UrlPolicy();
+            policy.Block.Add("evil.example.com");
+            policy.Allow.Add("intranet.example.com");
+            Equal("BLOCKED", BrowserQuickInspectionHelper.EvaluateUrl(
+                "https://login.evil.example.com/", policy).Level,
+                "block policy matches subdomain");
+            Equal("ALLOWED", BrowserQuickInspectionHelper.EvaluateUrl(
+                "http://intranet.example.com/", policy).Level,
+                "allow policy matches subdomain");
+            Equal("example.com", BrowserQuickInspectionHelper
+                .NormalizeDomain("https://www.example.com/path"),
+                "normalize domain from url");
+            Equal("example.com.vn", BrowserQuickInspectionHelper
+                .RegistrableDomain("login.example.com.vn"),
+                "registrable domain com.vn");
+
+            // Bookmark export escapes and drops unsafe schemes;
+            // import preview dedupes without changing anything.
+            List<BookmarkItem> items = new List<BookmarkItem> {
+                new BookmarkItem { Title = "A <b>", Url =
+                    "https://example.com/?a=1&b=2" },
+                new BookmarkItem { Title = "Bad", Url =
+                    "javascript:alert(1)" }
+            };
+            string html = BrowserQuickInspectionHelper
+                .ExportBookmarksHtml(items);
+            Contains(html, "https://example.com/?a=1&amp;b=2",
+                "bookmark export escapes url");
+            NotContains(html, "javascript:",
+                "bookmark export drops unsafe scheme");
+            string file = Path.Combine(root, "bookmarks.html");
+            File.WriteAllText(file, html);
+            List<BookmarkItem> parsed = BrowserQuickInspectionHelper
+                .ParseBookmarkFile(file);
+            Equal(1, parsed.Count, "bookmark html parse count");
+
+            // Hard safety boundary in source: metadata columns only,
+            // never password tables or cookie values/tokens.
+            string helper = RepoFile(Path.Combine(
+                "Optimizer", "BrowserQuickInspectionHelper.cs"));
+            foreach (string forbidden in new[] {
+                "encrypted_value", "FROM logins", "moz_logins",
+                "password_value", "SELECT value", "value FROM cookies",
+                "value FROM moz_cookies" })
+                NotContains(helper, forbidden,
+                    "never reads secrets: " + forbidden);
+            Contains(helper, "host_key, expires_utc, is_secure",
+                "chromium cookie metadata only");
+            Contains(helper, "host, expiry, isSecure, isHttpOnly",
+                "firefox cookie metadata only");
+            Contains(helper, "IsBrowserRunning(profile)",
+                "writes require browser closed");
+            Contains(helper, "BackupFile(dbPath, profile)",
+                "cookie delete backs up first");
+            string panel = RepoFile(Path.Combine(
+                "Optimizer", "Controls",
+                "BrowserQuickInspectionPanel.cs"));
+            Contains(panel, "Confirm cookie deletion",
+                "cookie delete confirms");
+            Contains(panel, "Import preview",
+                "bookmark import preview");
+            string browserPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls",
+                "BrowserAccountSecurityPanel.cs"));
+            Contains(browserPanel, "_quickLoadedOnce",
+                "quick inspection lazy");
+            Contains(browserPanel, "SelectQuickInspectionTab",
+                "ctrl+k target exists");
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            Contains(main, "Browser Quick Inspection",
+                "ctrl+k entry registered");
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.Hardening.cs"));
+            Contains(about, "Browser Quick Inspection",
+                "about section EN");
+            Contains(about, "Kiểm tra nhanh trình duyệt",
+                "about section VI");
+            Contains(about, "浏览器快速检查", "about section zh-Hans");
+            string csproj = RepoFile(Path.Combine(
+                "Optimizer", "Optimizer.csproj"));
+            foreach (string fileName in new[] {
+                "BrowserQuickInspectionHelper.cs",
+                "Controls\\BrowserQuickInspectionPanel.cs" })
+            {
+                string needle = "Compile Include=\"" + fileName + "\"";
+                int first = csproj.IndexOf(needle,
+                    StringComparison.Ordinal);
+                True(first >= 0, "csproj has " + fileName);
+                True(csproj.IndexOf(needle, first + 1,
+                    StringComparison.Ordinal) < 0,
+                    "csproj unique " + fileName);
+            }
+        }
+
+        static void TestUiShortTabs()
+        {
+            string[] samples = { "1 \u00b7 Browser & Extensions", "2 \u00b7 Trình duyệt & Tiện ích",
+                "9 \u00b7 Lệnh hữu ích", "10 \u00b7 Thông báo lỗi & Khắc phục", "Giới thiệu" };
+            foreach (string sample in samples)
+            {
+                string shortText = MoonTabs.ShortTabText(sample);
+                if (string.IsNullOrEmpty(shortText) || shortText.Contains("...") || shortText.Contains("\u2026"))
+                    throw new Exception("ellipsis/empty tab: " + sample);
+                if (shortText.Length > 22) throw new Exception("tab too long: " + shortText);
+            }
+        }
+
+        static void TestMoonTabsResizeStable()
+        {
+            // Build 166 startup hang guard: repeated resize +
+            // UpdateTabItemSize must settle, never feedback-loop.
+            using (MoonTabs tabs = new MoonTabs())
+            {
+                for (int i = 1; i <= 9; i++)
+                    tabs.TabPages.Add(new System.Windows.Forms.TabPage(i + " \u00b7 Tab " + i));
+                tabs.Width = 800;
+                tabs.UpdateTabItemSize();
+                System.Drawing.Size first = tabs.ItemSize;
+                for (int i = 0; i < 50; i++)
+                {
+                    tabs.Width = 800 + (i % 2);
+                    tabs.UpdateTabItemSize();
+                }
+                tabs.Width = 800;
+                tabs.UpdateTabItemSize();
+                if (tabs.ItemSize != first)
+                    throw new Exception("ItemSize not stable: " + first + " -> " + tabs.ItemSize);
+                if (!tabs.Multiline) throw new Exception("tabs must stay multiline");
+            }
+        }
+
+        static void TestUiBanner()
+        {
+            using (System.Windows.Forms.Panel header = PanelUi.Header("Cat", "Title", "Description text wraps"))
+            {
+                foreach (System.Windows.Forms.Control c in header.Controls)
+                {
+                    System.Windows.Forms.Label label = c as System.Windows.Forms.Label;
+                    if (label != null && label.ForeColor == ThemeManager.Current.Danger)
+                        throw new Exception("description must not be red");
+                    if (label != null && label.AutoEllipsis)
+                        throw new Exception("description must not ellipsis");
+                }
+            }
+        }
+
+        static void TestUrlFileCheckAndAboutAudit()
+        {
+            Equal("bad.example.com", UrlFileCheckHelper.ParseHostLine("0.0.0.0 bad.example.com"), "hostfile parse");
+            True(UrlFileCheckHelper.ParseHostLine("# comment").Length == 0, "hostfile comment");
+            True(UrlFileCheckHelper.ParseHostLine("127.0.0.1 localhost").Length == 0, "hostfile localhost skipped");
+            string vt = UrlFileCheckHelper.VirusTotalSearchUrl("abc def");
+            True(vt.StartsWith("https://www.virustotal.com/gui/search/") && vt.Contains("abc%20def"), "VT manual link");
+            Equal("PE executable (MZ)", UrlFileCheckHelper.DetectType(new byte[] { 0x4D, 0x5A, 0x90, 0 }), "magic PE");
+            Equal("PDF document", UrlFileCheckHelper.DetectType(new byte[] { 0x25, 0x50, 0x44, 0x46 }), "magic PDF");
+            True(UrlFileCheckHelper.IsExecutableExtension(".exe") && !UrlFileCheckHelper.IsExecutableExtension(".pdf"), "exec ext");
+            string disguised = Path.Combine(root, "invoice.pdf.exe");
+            File.WriteAllBytes(disguised, new byte[] { 0x4D, 0x5A, 1, 2, 3 });
+            var r = UrlFileCheckHelper.CheckFile(disguised, false, false, CancellationToken.None);
+            True(r.Score >= 30 && r.Findings.Count > 0, "double-extension disguise flagged");
+            string clean = Path.Combine(root, "note.txt");
+            File.WriteAllText(clean, "hello");
+            var r2 = UrlFileCheckHelper.CheckFile(clean, false, false, CancellationToken.None);
+            Equal(64, r2.Sha256.Length, "hash computed");
+            bool honest = false;
+            foreach (string f in r2.Findings) if (f.Contains("not a guarantee")) honest = true;
+            True(honest || r2.Score > 0, "honest not-guarantee");
+            string helper = RepoFile(Path.Combine("Optimizer", "UrlFileCheckHelper.cs"));
+            NotContains(helper, "virustotal.com/api", "no VT API");
+            NotContains(helper, "x-apikey", "no VT key");
+            Contains(helper, "DisableRemediation", "Defender no auto-remediate");
+            string yaraPanel = RepoFile(Path.Combine("Optimizer", "Controls", "YaraScannerPanel.cs"));
+            Contains(yaraPanel, "SelectUrlFileCheckTab", "lazy URL/File tab");
+            string main = RepoFile(Path.Combine("Optimizer", "Forms", "MainForm.cs"));
+            Contains(main, "URL / File Check (offline)", "Ctrl+K URL/File");
+            string[] groups = { "overviewTab", "appsHostTab", "cleanupFilesHostTab", "pingerTab",
+                "indiciumTab", "deviceDriverTab", "securityHostTab", "restoreUndoTab",
+                "applicationConfigTab", "optionsTab" };
+            foreach (string g in groups)
+            {
+                var sections = AboutContent.For(g);
+                True(sections != null && sections.Length >= 3, "About sections " + g);
+                foreach (var sec in sections)
+                {
+                    True(!string.IsNullOrEmpty(sec.TitleEn) && !string.IsNullOrEmpty(sec.TitleVi)
+                        && !string.IsNullOrEmpty(sec.TitleZh), "About titles EN/VI/zh " + g);
+                    True(!string.IsNullOrEmpty(sec.BodyEn) && !string.IsNullOrEmpty(sec.BodyVi)
+                        && !string.IsNullOrEmpty(sec.BodyZh), "About bodies EN/VI/zh " + g);
+                }
+            }
+            string hardening = RepoFile(Path.Combine("Optimizer", "AboutContent.Hardening.cs"));
+            Contains(hardening, "6 · URL / File Check", "URL/File About");
+            Contains(hardening, "6 · Browser Quick Inspection", "Browser About");
+            Contains(hardening, "5 · Certificates", "Certificates About numbered");
+            NotContains(hardening, "The five tabs follow", "YARA count current");
+            string allAbout = hardening
+                + RepoFile(Path.Combine("Optimizer", "AboutContent.Maintenance.cs"))
+                + RepoFile(Path.Combine("Optimizer", "AboutContent.PhaseB.cs"))
+                + RepoFile(Path.Combine("Optimizer", "AboutContent.PhaseC.cs"));
+            NotContains(allAbout, "Reports, Alerts & Audit", "About group names current");
+            NotContains(allAbout, "Devices & Drivers", "About device group current");
+            Contains(allAbout, "no visual editor", "PDF basic-only About");
+            Contains(allAbout, "HTTPS is required", "Monitoring HTTPS About");
+            // Inventory has no nested About; group About covers it.
+            string hwPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "HardwarePanel.cs"));
+            Contains(hwPanel, "No nested About inside Inventory",
+                "Inventory nested About removed");
+            string networkTools = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "NetworkToolsPanel.cs"));
+            Contains(networkTools, "Open Cloudflare Speed Test",
+                "official speed test one click");
+            NotContains(networkTools, "speed.cloudflare.com/__down",
+                "no unauthorized speed download endpoint");
+            NotContains(networkTools, "speed.cloudflare.com/__up",
+                "no unauthorized speed upload endpoint");
+            foreach (string nested in new[] { "CopyQueuePanel.cs", "DiskHealthPanel.cs",
+                "FileCompressorPanel.cs", "HardwareTestPanel.cs",
+                "UsbHistoryPanel.cs" })
+            {
+                string src = RepoFile(Path.Combine("Optimizer", "Controls", nested));
+                Contains(src, "About first", "nested About first " + nested);
+                Contains(src, "SelectedTab", "nested landing functional " + nested);
+            }
+        }
+}
 }

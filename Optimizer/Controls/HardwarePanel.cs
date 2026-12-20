@@ -79,7 +79,6 @@ namespace Optimizer {
             new Dictionary<string, PanelUi.BufferedListView>();
         readonly Dictionary<string, Label> _summaries = new Dictionary<string, Label>();
         FlowLayoutPanel _cards;
-        TextBox _aboutBox;
         Label _storageSummary;
         Label _status;
         Inventory _last;
@@ -128,12 +127,12 @@ namespace Optimizer {
                 }
                 pages.Add(page);
             }
-            TabPage aboutPage = new TabPage(I18n.T("About Hardware")) { Padding = new Padding(Draw.SI(6)) };
-            _aboutBox = PanelUi.LogBox(AboutText());
-            _aboutBox.Font = Typography.Get(10f, Typography.Weight.Regular);
-            aboutPage.Controls.Add(_aboutBox);
-            pages.Add(aboutPage);
-            root.Controls.Add(PanelUi.Tabs(pages.ToArray()), 0, 2);
+            // No nested About inside Inventory: the Hardware &
+            // Diagnostics group About (first, not auto-opened)
+            // covers Inventory, battery theory and every sub-tab.
+            MoonTabs inventoryTabs = PanelUi.Tabs(pages.ToArray());
+            if (pages.Count > 0) inventoryTabs.SelectedTab = pages[0];
+            root.Controls.Add(inventoryTabs, 0, 2);
 
             _status = PanelUi.Label(I18n.T("Loading hardware inventory..."), 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 3);
@@ -245,7 +244,6 @@ namespace Optimizer {
                         lv.EndUpdate();
                     }
                     _storageSummary.Text = data.StorageSummary;
-                    if (_aboutBox != null) _aboutBox.Text = AboutText();
                     RenderCards(data.Partitions);
                     _status.Text = "Updated " + DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
                         ". PASS = healthy, INFO = not exposed/neutral, WARN/FAIL need attention.";
@@ -692,28 +690,6 @@ namespace Optimizer {
                     Add(data, "Network & Devices", string.Empty, "Mouse / pointing device",
                         Clean(pd.Name) + " (" + Clean(pd.Manufacturer) + ", " + Clean(pd.Status) + ")");
             data.Summaries["Network & Devices"] = physical + " physical network adapter(s)";
-        }
-
-        // About tab: what each Hardware sub-tab shows, plus the battery
-        // theory behind the Battery & Power numbers, in the UI language.
-        // Rebuilt on every Refresh so a language switch is picked up.
-        static string AboutText()
-        {
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine(I18n.T("About Hardware"));
-            sb.AppendLine();
-            sb.AppendLine(I18n.T("Hardware about: Overview shows the machine name, signed-in user, Windows edition/build, form factor, last boot time and uptime. CPU lists the processor, cores/threads, virtualization and DEP support and cache sizes. RAM lists each memory module (slot, capacity, type, speed) and commit charge, which is RAM plus pagefile, not physical RAM alone."));
-            sb.AppendLine();
-            sb.AppendLine(I18n.T("Hardware about: Storage shows physical disks (model, interface such as SATA or NVMe, capacity, firmware, serial, health), partitions with used/free space, and SSD temperature, wear and power-on hours when the disk exposes them. Graphics & Board shows the GPU, video memory, display mode, driver, motherboard and BIOS/UEFI. Network & Devices shows network adapters with MAC address and link speed, plus audio, keyboard and mouse devices. Sizes are GiB (1 GiB = 2^30 bytes) unless decimal GB is stated; PASS is healthy, INFO is neutral or not exposed, WARN/FAIL need attention."));
-            sb.AppendLine();
-            sb.AppendLine(I18n.T("Hardware about: Battery & Power is the detailed battery health report. It shows the battery name, manufacturer and chemistry, design capacity, current full-charge capacity, health and wear percent, cycle count, current charge percent and charge status. Copy battery health summary and Export battery health summary on the toolbar save the same information as plain text for a support ticket."));
-            sb.AppendLine();
-            sb.AppendLine(I18n.T("Hardware about: Battery theory. Design capacity is the energy the battery was built to hold when new, measured in milliwatt-hours (mWh). Full-charge capacity is the energy it can actually hold today after aging. Health percent = full-charge capacity divided by design capacity, times 100; wear percent is 100 minus health. At or above 80% health is normal service life, 60-79% means plan a replacement, and below 60% means replace soon, because runtime drops roughly in proportion to health."));
-            sb.AppendLine();
-            sb.AppendLine(I18n.T("Hardware about: A charge cycle is one full discharge and recharge worth of energy, which can be split over several partial charges; a higher cycle count generally means more wear, but capacity health is the deciding number. Chemistry describes the cell type, most commonly lithium-ion or lithium polymer in modern laptops. Current charge and charge status describe this moment only (charging, discharging, on AC power, fully charged) and say nothing about long-term health by themselves."));
-            sb.AppendLine();
-            sb.AppendLine(I18n.T("Hardware about: Battery data comes from read-only Windows Management Instrumentation (WMI): Win32_Battery plus the root\\WMI battery classes BatteryStaticData, BatteryFullChargedCapacity and BatteryCycleCount. Nothing on the machine is changed. N/A means the firmware does not expose that value, which is normal on desktops and virtual machines with no battery; no number is ever estimated. For the authoritative Windows report, run powercfg /batteryreport."));
-            return sb.ToString();
         }
 
         // Detailed battery health (design vs full-charge capacity, cycle

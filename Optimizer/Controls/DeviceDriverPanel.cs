@@ -28,6 +28,26 @@ namespace Optimizer {
             if (_tabs != null && _tabDrivers != null)
                 _tabs.SelectedTab = _tabDrivers;
         }
+
+        TabPage _tabPrinter;
+
+        // Printer & Print Spooler (1.1) lives here as a sub-tab of
+        // Devices & Drivers. MainForm owns the lazy placeholder
+        // page; this panel only hosts and selects it.
+        internal void AddPrinterTab(TabPage page)
+        {
+            if (page == null || _tabs == null || _tabPrinter != null)
+                return;
+            _tabPrinter = page;
+            _tabs.TabPages.Add(page);
+        }
+
+        internal void ShowPrinterTab()
+        {
+            if (_tabs != null && _tabPrinter != null &&
+                _tabs.TabPages.Contains(_tabPrinter))
+                _tabs.SelectedTab = _tabPrinter;
+        }
         sealed class BufferedListView : ListView {
             public BufferedListView()
             {
@@ -97,13 +117,14 @@ namespace Optimizer {
             _tabs.TabPages.AddRange(new[] { _tabDevices, _tabDrivers, _tabWifi, _tabHealth });
             _tabs.SelectedIndexChanged += (s, e) =>
             {
-                switch (_tabs.SelectedIndex)
-                {
-                    case 0: LoadDevicesTab(); break;
-                    case 1: LoadDriversTab(); break;
-                    case 2: LoadWifiTab(); break;
-                    case 3: LoadHealthTab(); break;
-                }
+                // Page references, not indices: the workspace About
+                // tab is injected first into this strip, shifting
+                // indices; About itself loads nothing.
+                TabPage opened = _tabs.SelectedTab;
+                if (opened == _tabDevices) LoadDevicesTab();
+                else if (opened == _tabDrivers) LoadDriversTab();
+                else if (opened == _tabWifi) LoadWifiTab();
+                else if (opened == _tabHealth) LoadHealthTab();
             };
             Controls.Add(_tabs);
         }
@@ -378,23 +399,17 @@ namespace Optimizer {
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = Typography.Get(10F, Typography.Weight.Regular)
             };
-            for (int i = 0; i < headers.Length; i++) lv.Columns.Add(headers[i], Draw.SI(widths[i]));
-            lv.Resize += (s, e) => StretchLastColumn(lv);
-            lv.HandleCreated += (s, e) => StretchLastColumn(lv);
+            int[] baseWidths = new int[widths.Length];
+            for (int i = 0; i < headers.Length; i++) { baseWidths[i] = Draw.SI(widths[i]); lv.Columns.Add(headers[i], baseWidths[i]); }
+            lv.Tag = baseWidths;
+            lv.Resize += (s, e) => PanelUi.FitColumns(lv);
+            lv.HandleCreated += (s, e) => PanelUi.FitColumns(lv);
             lv.DrawColumnHeader += DrawHeader;
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += DrawSubItem;
             return lv;
         }
 
-        static void StretchLastColumn(ListView lv)
-        {
-            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
-            if (last > Draw.SI(80)) lv.Columns[lv.Columns.Count - 1].Width = last;
-        }
 
         void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
@@ -1006,8 +1021,9 @@ namespace Optimizer {
             ForeColor = palette.TextPrimary;
 
             _tabs.ApplyTheme(palette);
-            foreach (TabPage tp in new[] { _tabDevices, _tabDrivers, _tabWifi, _tabHealth })
+            foreach (TabPage tp in new[] { _tabDevices, _tabDrivers, _tabWifi, _tabHealth, _tabPrinter })
             {
+                if (tp == null) continue;
                 tp.BackColor = palette.WindowBg;
                 tp.ForeColor = palette.TextPrimary;
             }

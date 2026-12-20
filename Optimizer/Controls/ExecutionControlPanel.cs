@@ -42,8 +42,10 @@ namespace Optimizer {
         CheckBox _hkcuMode;
         Label _summaryBadgeLabel;
 
+        TableLayoutPanel _root;
         MoonTabs _categoryTabs;
         TabPage _extTab, _intTab, _lolTab;
+        TabPage _appInstallTab;
         DoubleBufferedListView _extTable, _intTable, _lolTable;
 
         Panel _inspectorCard;
@@ -115,7 +117,7 @@ namespace Optimizer {
 
         void BuildUi()
         {
-            var root = new TableLayoutPanel
+            var root = _root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
@@ -257,10 +259,13 @@ namespace Optimizer {
             _categoryTabs.TabPages.AddRange(new[] { _extTab, _intTab, _lolTab });
             _categoryTabs.SelectedIndexChanged += (s, e) =>
             {
-                bool isExt = _categoryTabs.SelectedIndex == 0;
+                // Page reference, not index: the workspace About tab
+                // is injected first into this strip, shifting indices.
+                bool isExt = _categoryTabs.SelectedTab == _extTab;
                 _actionLabel.Enabled = isExt;
                 _actionSelect.Enabled = isExt;
                 _hkcuMode.Enabled = isExt;
+                UpdateAppInstallChrome();
                 UpdateInspectorForCurrentSelection();
             };
             root.Controls.Add(_categoryTabs, 0, 1);
@@ -782,21 +787,24 @@ namespace Optimizer {
 
         DoubleBufferedListView GetActiveTable(out List<RuleItem> rules, out bool isExtension)
         {
-            switch (_categoryTabs.SelectedIndex)
+            // Page references, not indices: About sits first in
+            // this strip. About (and Extensions) fall through to
+            // the extensions table for the inspector.
+            if (_categoryTabs.SelectedTab == _intTab)
             {
-                case 1:
-                    rules = _intRules;
-                    isExtension = false;
-                    return _intTable;
-                case 2:
-                    rules = _lolRules;
-                    isExtension = false;
-                    return _lolTable;
-                default:
-                    rules = _extRules;
-                    isExtension = true;
-                    return _extTable;
+                rules = _intRules;
+                isExtension = false;
+                return _intTable;
             }
+            if (_categoryTabs.SelectedTab == _lolTab)
+            {
+                rules = _lolRules;
+                isExtension = false;
+                return _lolTable;
+            }
+            rules = _extRules;
+            isExtension = true;
+            return _extTable;
         }
 
         void UpdateInspectorForCurrentSelection()
@@ -1253,6 +1261,46 @@ namespace Optimizer {
             public string Action { get; set; }
         }
 
+        // App Install Control (1.1) is a sub-tab of this Security
+        // workspace: install policy beside execution policy, no new
+        // top-level tab. MainForm owns the lazy placeholder page.
+        internal void AddAppInstallTab(TabPage page)
+        {
+            if (page == null || _categoryTabs == null ||
+                _appInstallTab != null) return;
+            _appInstallTab = page;
+            _categoryTabs.TabPages.Add(page);
+        }
+
+        internal void ShowAppInstallTab()
+        {
+            if (_categoryTabs != null && _appInstallTab != null &&
+                _categoryTabs.TabPages.Contains(_appInstallTab))
+                _categoryTabs.SelectedTab = _appInstallTab;
+        }
+
+        // The rule toolbar, registry inspector and apply bar belong
+        // to the three rule categories only; on the App Install tab
+        // their rows collapse so the panel gets the full height.
+        void UpdateAppInstallChrome()
+        {
+            if (_root == null || _categoryTabs == null) return;
+            bool appInstall = _appInstallTab != null &&
+                _categoryTabs.SelectedTab == _appInstallTab;
+            _topToolbar.Visible = !appInstall;
+            _inspectorCard.Visible = !appInstall;
+            _bottomBar.Visible = !appInstall;
+            _root.RowStyles[0] = appInstall
+                ? new RowStyle(SizeType.Absolute, 0)
+                : new RowStyle(SizeType.AutoSize);
+            _root.RowStyles[2] = appInstall
+                ? new RowStyle(SizeType.Absolute, 0)
+                : new RowStyle(SizeType.Absolute, Draw.SI(186));
+            _root.RowStyles[3] = appInstall
+                ? new RowStyle(SizeType.Absolute, 0)
+                : new RowStyle(SizeType.AutoSize);
+        }
+
         public void ApplyTheme(Palette palette)
         {
             BackColor = palette.WindowBg;
@@ -1269,8 +1317,9 @@ namespace Optimizer {
             _hkcuMode.ForeColor = palette.TextSecondary;
 
             _categoryTabs.ApplyTheme(palette);
-            foreach (TabPage tp in new[] { _extTab, _intTab, _lolTab })
+            foreach (TabPage tp in new[] { _extTab, _intTab, _lolTab, _appInstallTab })
             {
+                if (tp == null) continue;
                 tp.BackColor = palette.WindowBg;
                 tp.ForeColor = palette.TextPrimary;
             }

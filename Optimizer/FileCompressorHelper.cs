@@ -5,18 +5,22 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Xml;
 
 namespace Optimizer {
     /// <summary>
-    /// File Compressor phase 1 (1.0.2): certain-only compression with
-    /// built-in Windows/.NET codecs, no new dependency.
-    /// Images JPEG/PNG/BMP/TIFF via GDI+, PDF via the existing
-    /// PdfEngine.CompressPdf, Office docx/xlsx/pptx by recompressing
-    /// embedded images inside the ZIP package, and ZIP creation for
-    /// folders/text/log/other files. No WebP, animated GIF, 7z, AES
-    /// ZIP or video/audio in this phase; those are reported honestly.
+    /// File Compressor: certain-only compression with built-in
+    /// Windows/.NET codecs, no new dependency. Images JPEG/PNG/BMP/
+    /// TIFF via GDI+, PDF via PdfEngine.CompressPdf, Office
+    /// docx/xlsx/pptx by recompressing embedded images, and
+    /// ZIP/TAR/TAR.GZIP archives for folders/text/log/other files
+    /// (TAR is a manual ustar writer; GZIP is System.IO.Compression).
+    /// Size estimate before running, limited-parallel batch, and a
+    /// before/after report per item. No WebP, animated GIF, 7z, AES
+    /// ZIP or video/audio; those are reported honestly.
     /// Guarantees: originals are never overwritten or modified, output
     /// is verified to open before success is reported, and an output
     /// that is not smaller is deleted and reported as not compressible
@@ -25,11 +29,31 @@ namespace Optimizer {
     internal static class FileCompressorHelper {
         internal enum Preset { Email, Web, Archive }
         internal enum ZipLevel { Fast, Balanced, Maximum }
+        internal enum ArchiveFormat { Zip, Tar, TarGzip }
 
         internal sealed class Options {
             public Preset Preset = Preset.Web;
             public ZipLevel ZipLevel = ZipLevel.Balanced;
+            public ArchiveFormat Format = ArchiveFormat.Zip;
             public bool StripMetadata = true;
+            // 0 = auto (min(4, CPU cores)); clamped to 1..8.
+            public int MaxParallel = 0;
+        }
+
+        internal sealed class Estimate {
+            public string SourcePath;
+            public long BeforeBytes;
+            // -1 = cannot estimate honestly (PDF/Office content).
+            public long EstimatedAfterBytes = -1;
+            public string Note;
+        }
+
+        internal static int EffectiveParallelism(Options options)
+        {
+            int wanted = options == null ? 0 : options.MaxParallel;
+            if (wanted <= 0)
+                wanted = Math.Min(4, Environment.ProcessorCount);
+            return Math.Max(1, Math.Min(8, wanted));
         }
 
         internal sealed class ItemResult {
@@ -115,28 +139,200 @@ namespace Optimizer {
             Action<string> onProgress)
         {
             if (options == null) options = new Options();
-            List<ItemResult> results = new List<ItemResult>();
             Directory.CreateDirectory(outputFolder);
-            foreach (string source in sources)
+            ItemResult[] results = new ItemResult[sources.Count];
+            int parallelism = EffectiveParallelism(options);
+            using (SemaphoreSlim gate = new SemaphoreSlim(parallelism))
             {
-                token.ThrowIfCancellationRequested();
-                ItemResult item = CompressOne(source, outputFolder, options,
-                    token, onProgress);
-                results.Add(item);
-                if (onItem != null) onItem(item);
+                List<Task> tasks = new List<Task>();
+                for (int i = 0; i < sources.Count; i++)
+                {
+                    int index = i;
+                    string source = sources[i];
+                    tasks.Add(Task.Run(() =>
+                    {
+                        gate.Wait(token);
+                        try
+                        {
+                            ItemResult item = CompressOne(source,
+                                outputFolder, options, token, onProgress);
+                            results[index] = item;
+                            if (onItem != null) onItem(item);
+                        }
+                        finally { gate.Release(); }
+                    }, token));
+                }
+                try { Task.WaitAll(tasks.ToArray()); }
+                catch (AggregateException ex)
+                {
+                    foreach (Exception inner in ex.Flatten().InnerExceptions)
+                        if (inner is OperationCanceledException)
+                            throw new OperationCanceledException();
+                    throw;
+                }
             }
+            token.ThrowIfCancellationRequested();
+            List<ItemResult> list = new List<ItemResult>(results);
             int ok = 0;
             long before = 0;
             long after = 0;
-            foreach (ItemResult r in results)
+            foreach (ItemResult r in list)
             {
-                if (r.Status == "OK") { ok++; before += r.BeforeBytes; after += r.AfterBytes; }
+                if (r != null && r.Status == "OK")
+                { ok++; before += r.BeforeBytes; after += r.AfterBytes; }
             }
             if (ok > 0)
                 AuditChainHelper.Append("FileCompressor",
-                    "Compressed " + ok + " item(s) at " + options.Preset + ": " +
-                    PanelUi.FormatBytes(before) + " -> " + PanelUi.FormatBytes(after));
-            return results;
+                    "Compressed " + ok + " item(s) at " + options.Preset +
+                    "/" + options.Format + " (parallel x" + parallelism +
+                    "): " + PanelUi.FormatBytes(before) + " -> " +
+                    PanelUi.FormatBytes(after));
+            return list;
+        }
+
+        /// <summary>Pre-run size estimate. Archive-bound items are
+        /// sampled (up to 512 KiB deflated in memory) so the ratio
+        /// reflects the real data; images use a pixels x quality
+        /// heuristic; PDF/Office return -1 (unknown) instead of a
+        /// made-up number. Estimates are labelled as estimates.</summary>
+        internal static List<Estimate> EstimateBatch(
+            IList<string> sources, Options options, CancellationToken token)
+        {
+            if (options == null) options = new Options();
+            List<Estimate> list = new List<Estimate>();
+            foreach (string source in sources)
+            {
+                token.ThrowIfCancellationRequested();
+                list.Add(EstimateOne(source, options));
+            }
+            return list;
+        }
+
+        static Estimate EstimateOne(string source, Options options)
+        {
+            Estimate estimate = new Estimate { SourcePath = source };
+            try
+            {
+                bool isFolder = Directory.Exists(source);
+                if (!isFolder && !File.Exists(source))
+                { estimate.Note = "File not found"; return estimate; }
+                estimate.BeforeBytes = isFolder
+                    ? FolderBytes(source) : new FileInfo(source).Length;
+                string ext = Ext(source);
+                if (!isFolder && (ext == ".pdf" || IsOffice(source)))
+                {
+                    estimate.Note = "Depends on embedded images; " +
+                        "measured honestly after compression";
+                    return estimate;
+                }
+                if (!isFolder && IsImage(source))
+                {
+                    estimate.EstimatedAfterBytes =
+                        EstimateImageBytes(source, options);
+                    estimate.Note = "Estimate from dimensions x preset quality";
+                    return estimate;
+                }
+                if (!isFolder && (ext == ".zip" || ext == ".7z" ||
+                    ext == ".rar" || ext == ".gz" || ext == ".webp"))
+                {
+                    estimate.EstimatedAfterBytes = estimate.BeforeBytes;
+                    estimate.Note = "Already compressed; will be skipped";
+                    return estimate;
+                }
+                List<string> files = ArchiveFiles(source, isFolder);
+                long headers = 0;
+                foreach (string file in files)
+                    headers += 512 + ((new FileInfo(file).Length + 511) / 512) * 512
+                        - new FileInfo(file).Length;
+                if (options.Format == ArchiveFormat.Tar)
+                {
+                    estimate.EstimatedAfterBytes =
+                        estimate.BeforeBytes + headers + 1024;
+                    estimate.Note = "TAR stores uncompressed (headers added)";
+                    return estimate;
+                }
+                double ratio = SampleDeflateRatio(files, options.ZipLevel);
+                long payload = options.Format == ArchiveFormat.TarGzip
+                    ? estimate.BeforeBytes + headers + 1024
+                    : estimate.BeforeBytes + files.Count * 100L + 22;
+                estimate.EstimatedAfterBytes =
+                    Math.Max(64, (long)(payload * ratio));
+                estimate.Note = "Estimate from a deflate sample of the real data";
+                return estimate;
+            }
+            catch (Exception ex)
+            {
+                estimate.Note = "Estimate failed: " + ex.Message;
+                return estimate;
+            }
+        }
+
+        static long EstimateImageBytes(string source, Options options)
+        {
+            using (FileStream fs = new FileStream(source, FileMode.Open,
+                FileAccess.Read, FileShare.Read))
+            using (Image img = Image.FromStream(fs))
+            {
+                int maxSide = MaxSideFor(options.Preset);
+                double scale = 1.0;
+                int longest = Math.Max(img.Width, img.Height);
+                if (maxSide > 0 && longest > maxSide)
+                    scale = (double)maxSide / longest;
+                double pixels = img.Width * scale * img.Height * scale;
+                int quality = JpegQualityFor(options.Preset);
+                double bytesPerPixel = quality <= 62 ? 0.22
+                    : quality <= 80 ? 0.38 : 0.65;
+                long estimate = (long)(pixels * bytesPerPixel) + 1024;
+                long before = new FileInfo(source).Length;
+                return Math.Min(before, Math.Max(1024, estimate));
+            }
+        }
+
+        static double SampleDeflateRatio(List<string> files, ZipLevel level)
+        {
+            const int SampleCap = 512 * 1024;
+            byte[] sample = new byte[SampleCap];
+            int filled = 0;
+            foreach (string file in files)
+            {
+                if (filled >= SampleCap) break;
+                try
+                {
+                    using (FileStream fs = new FileStream(file, FileMode.Open,
+                        FileAccess.Read, FileShare.Read))
+                    {
+                        int read;
+                        while (filled < SampleCap &&
+                            (read = fs.Read(sample, filled,
+                                SampleCap - filled)) > 0)
+                            filled += read;
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            if (filled == 0) return 1.0;
+            using (MemoryStream output = new MemoryStream())
+            {
+                using (GZipStream gzip = new GZipStream(output,
+                    level == ZipLevel.Fast
+                        ? CompressionLevel.Fastest
+                        : CompressionLevel.Optimal, true))
+                    gzip.Write(sample, 0, filled);
+                double ratio = (double)output.Length / filled;
+                return Math.Max(0.01, Math.Min(1.05, ratio));
+            }
+        }
+
+        static List<string> ArchiveFiles(string source, bool isFolder)
+        {
+            List<string> files = new List<string>();
+            if (!isFolder) { files.Add(source); return files; }
+            foreach (string file in Directory.GetFiles(source, "*",
+                SearchOption.AllDirectories))
+                files.Add(file);
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            return files;
         }
 
         static ItemResult CompressOne(string source, string outputFolder,
@@ -167,7 +363,9 @@ namespace Optimizer {
                 if (onProgress != null)
                     onProgress("Compressing " + Path.GetFileName(source) + "...");
 
-                if (isFolder)
+                if (isFolder && options.Format != ArchiveFormat.Zip)
+                    produced = CompressToTar(source, true, outputFolder, options, item);
+                else if (isFolder)
                     produced = CompressFolderToZip(source, outputFolder, options, item);
                 else if (IsImage(source))
                     produced = CompressImage(source, outputFolder, options, item);
@@ -175,6 +373,8 @@ namespace Optimizer {
                     produced = CompressPdfFile(source, outputFolder, options, token, onProgress, item);
                 else if (IsOffice(source))
                     produced = CompressOffice(source, outputFolder, options, item);
+                else if (options.Format != ArchiveFormat.Zip)
+                    produced = CompressToTar(source, false, outputFolder, options, item);
                 else
                     produced = CompressFileToZip(source, outputFolder, options, item);
 
@@ -192,7 +392,11 @@ namespace Optimizer {
                 }
 
                 item.AfterBytes = new FileInfo(produced).Length;
-                if (item.AfterBytes >= item.BeforeBytes)
+                bool explicitArchive = produced.EndsWith(".tar",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    produced.EndsWith(".tar.gz",
+                        StringComparison.OrdinalIgnoreCase);
+                if (item.AfterBytes >= item.BeforeBytes && !explicitArchive)
                 {
                     TryDelete(produced);
                     item.AfterBytes = 0;
@@ -200,6 +404,9 @@ namespace Optimizer {
                         "Not smaller after compression (already optimized); no output kept. " +
                         item.Detail);
                 }
+                if (item.AfterBytes >= item.BeforeBytes)
+                    item.Detail += "; archive is not smaller than the " +
+                        "source (kept because TAR/TAR.GZIP was chosen)";
                 item.OutputPath = produced;
                 item.Status = "OK";
                 return item;
@@ -245,9 +452,31 @@ namespace Optimizer {
             return total;
         }
 
+        static readonly HashSet<string> _reservedOutputs =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static readonly object _reservedLock = new object();
+
+        // Parallel items with the same file name must never pick the
+        // same output path (check-then-create race). The reservation
+        // is in-memory only; writers still use CreateNew / verified
+        // moves, so an existing file is never overwritten.
         static string UniqueOutput(string outputFolder, string fileName)
         {
-            return PdfToolsHelper.UniquePath(Path.Combine(outputFolder, fileName));
+            lock (_reservedLock)
+            {
+                string candidate = PdfToolsHelper.UniquePath(
+                    Path.Combine(outputFolder, fileName));
+                while (_reservedOutputs.Contains(candidate))
+                {
+                    string dir = Path.GetDirectoryName(candidate);
+                    string name = Path.GetFileNameWithoutExtension(candidate);
+                    string ext = Path.GetExtension(candidate);
+                    candidate = PdfToolsHelper.UniquePath(Path.Combine(dir,
+                        name + " (copy)" + ext));
+                }
+                _reservedOutputs.Add(candidate);
+                return candidate;
+            }
         }
 
         // ---- Images ----------------------------------------------------
@@ -375,7 +604,7 @@ namespace Optimizer {
                             using (EncoderParameters parameters = new EncoderParameters(1))
                             {
                                 parameters.Param[0] = new EncoderParameter(
-                                    Encoder.Quality,
+                                    System.Drawing.Imaging.Encoder.Quality,
                                     (long)Math.Max(1, Math.Min(100, quality)));
                                 flat.Save(ms, encoder, parameters);
                                 return ms.ToArray();
@@ -602,6 +831,200 @@ namespace Optimizer {
             return outPath;
         }
 
+        // ---- TAR / TAR.GZIP (manual ustar) ------------------------------
+
+        static string CompressToTar(string source, bool isFolder,
+            string outputFolder, Options options, ItemResult item)
+        {
+            bool gzip = options.Format == ArchiveFormat.TarGzip;
+            string baseName = isFolder
+                ? Path.GetFileName(source.TrimEnd(
+                    Path.DirectorySeparatorChar,
+                    Path.AltDirectorySeparatorChar))
+                : Path.GetFileName(source);
+            string outPath = UniqueOutput(outputFolder,
+                baseName + (gzip ? ".tar.gz" : ".tar"));
+            List<string> files = ArchiveFiles(source, isFolder);
+            string root = isFolder
+                ? source.TrimEnd(Path.DirectorySeparatorChar,
+                    Path.AltDirectorySeparatorChar)
+                : Path.GetDirectoryName(Path.GetFullPath(source));
+            using (FileStream fs = new FileStream(outPath, FileMode.CreateNew,
+                FileAccess.Write, FileShare.None))
+            {
+                Stream sink = fs;
+                GZipStream gz = null;
+                if (gzip)
+                {
+                    gz = new GZipStream(fs,
+                        options.ZipLevel == ZipLevel.Fast
+                            ? CompressionLevel.Fastest
+                            : CompressionLevel.Optimal, true);
+                    sink = gz;
+                }
+                try
+                {
+                    foreach (string file in files)
+                    {
+                        string entryName = isFolder
+                            ? baseName + "/" + file.Substring(root.Length)
+                                .TrimStart(Path.DirectorySeparatorChar,
+                                    Path.AltDirectorySeparatorChar)
+                                .Replace('\\', '/')
+                            : Path.GetFileName(file);
+                        WriteTarEntry(sink, entryName, file);
+                    }
+                    // End of archive: two zero blocks.
+                    sink.Write(new byte[1024], 0, 1024);
+                    sink.Flush();
+                }
+                finally { if (gz != null) gz.Dispose(); }
+            }
+            item.Detail = (gzip ? "TAR.GZIP" : "TAR (ustar)") + ", " +
+                files.Count + " file(s)";
+            return outPath;
+        }
+
+        static void WriteTarEntry(Stream sink, string entryName, string file)
+        {
+            byte[] nameBytes = Encoding.UTF8.GetBytes(entryName);
+            if (nameBytes.Length > 100)
+            {
+                // GNU long-name entry, understood by tar/7-Zip/bsdtar.
+                WriteTarHeader(sink, "././@LongLink", nameBytes.Length + 1,
+                    DateTime.UtcNow, 'L');
+                sink.Write(nameBytes, 0, nameBytes.Length);
+                sink.WriteByte(0);
+                PadTar(sink, nameBytes.Length + 1);
+                entryName = entryName.Substring(0, Math.Min(100, entryName.Length));
+            }
+            FileInfo info = new FileInfo(file);
+            WriteTarHeader(sink, entryName, info.Length,
+                info.LastWriteTimeUtc, '0');
+            using (FileStream input = new FileStream(file, FileMode.Open,
+                FileAccess.Read, FileShare.Read))
+                input.CopyTo(sink);
+            PadTar(sink, info.Length);
+        }
+
+        static void PadTar(Stream sink, long length)
+        {
+            int pad = (int)((512 - (length % 512)) % 512);
+            if (pad > 0) sink.Write(new byte[pad], 0, pad);
+        }
+
+        static void WriteTarHeader(Stream sink, string name, long size,
+            DateTime modifiedUtc, char typeFlag)
+        {
+            byte[] header = new byte[512];
+            WriteTarField(header, 0, 100, Encoding.UTF8.GetBytes(name));
+            WriteTarOctal(header, 100, 8, 420);          // 0644
+            WriteTarOctal(header, 108, 8, 0);            // uid
+            WriteTarOctal(header, 116, 8, 0);            // gid
+            WriteTarOctal(header, 124, 12, size);
+            long mtime = (long)(modifiedUtc -
+                new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+                .TotalSeconds;
+            WriteTarOctal(header, 136, 12, Math.Max(0, mtime));
+            for (int i = 148; i < 156; i++) header[i] = (byte)' ';
+            header[156] = (byte)typeFlag;
+            WriteTarField(header, 257, 6, Encoding.ASCII.GetBytes("ustar"));
+            header[263] = (byte)'0';
+            header[264] = (byte)'0';
+            long checksum = 0;
+            foreach (byte b in header) checksum += b;
+            string sum = Convert.ToString(checksum, 8).PadLeft(6, '0');
+            WriteTarField(header, 148, 6, Encoding.ASCII.GetBytes(sum));
+            header[154] = 0;
+            header[155] = (byte)' ';
+            sink.Write(header, 0, header.Length);
+        }
+
+        static void WriteTarField(byte[] header, int offset, int length,
+            byte[] value)
+        {
+            Array.Copy(value, 0, header, offset,
+                Math.Min(length, value.Length));
+        }
+
+        static void WriteTarOctal(byte[] header, int offset, int length,
+            long value)
+        {
+            string text = Convert.ToString(value, 8)
+                .PadLeft(length - 1, '0');
+            byte[] bytes = Encoding.ASCII.GetBytes(text);
+            Array.Copy(bytes, 0, header, offset,
+                Math.Min(length - 1, bytes.Length));
+            header[offset + length - 1] = 0;
+        }
+
+        /// <summary>Parses a TAR stream: every header checksum must
+        /// match and every entry's data must be present. Returns the
+        /// entry count, or -1 with an error message.</summary>
+        internal static int VerifyTarStream(Stream stream, out string error)
+        {
+            error = null;
+            int entries = 0;
+            byte[] header = new byte[512];
+            while (true)
+            {
+                int read = ReadFully(stream, header);
+                if (read == 0) break;
+                if (read < 512) { error = "truncated TAR header"; return -1; }
+                bool zero = true;
+                foreach (byte b in header) if (b != 0) { zero = false; break; }
+                if (zero) break;
+                long stored = ParseTarOctal(header, 148, 8);
+                long sum = 0;
+                for (int i = 0; i < 512; i++)
+                    sum += i >= 148 && i < 156 ? (byte)' ' : header[i];
+                if (stored != sum)
+                { error = "TAR header checksum mismatch"; return -1; }
+                long size = ParseTarOctal(header, 124, 12);
+                if (size < 0) { error = "bad TAR entry size"; return -1; }
+                long skip = ((size + 511) / 512) * 512;
+                byte[] buffer = new byte[81920];
+                while (skip > 0)
+                {
+                    int chunk = stream.Read(buffer, 0,
+                        (int)Math.Min(buffer.Length, skip));
+                    if (chunk <= 0)
+                    { error = "truncated TAR entry data"; return -1; }
+                    skip -= chunk;
+                }
+                if (header[156] != (byte)'L') entries++;
+            }
+            if (entries == 0) { error = "archive is empty"; return -1; }
+            return entries;
+        }
+
+        static int ReadFully(Stream stream, byte[] buffer)
+        {
+            int total = 0;
+            while (total < buffer.Length)
+            {
+                int read = stream.Read(buffer, total, buffer.Length - total);
+                if (read <= 0) break;
+                total += read;
+            }
+            return total;
+        }
+
+        static long ParseTarOctal(byte[] header, int offset, int length)
+        {
+            long value = 0;
+            bool any = false;
+            for (int i = offset; i < offset + length; i++)
+            {
+                byte b = header[i];
+                if (b == 0 || b == (byte)' ') { if (any) break; continue; }
+                if (b < (byte)'0' || b > (byte)'7') return -1;
+                value = value * 8 + (b - (byte)'0');
+                any = true;
+            }
+            return any ? value : 0;
+        }
+
         // ---- Verification ------------------------------------------------
 
         /// <summary>Reopens the produced file with the matching reader.
@@ -625,6 +1048,28 @@ namespace Optimizer {
                 }
                 if (ext == ".pdf")
                     return null; // PdfEngine already reopened and page-checked it
+                if (path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) ||
+                    ext == ".tar")
+                {
+                    using (FileStream fs = new FileStream(path, FileMode.Open,
+                        FileAccess.Read, FileShare.Read))
+                    {
+                        Stream stream = fs;
+                        GZipStream gz = null;
+                        if (ext == ".gz")
+                        {
+                            gz = new GZipStream(fs, CompressionMode.Decompress, true);
+                            stream = gz;
+                        }
+                        try
+                        {
+                            string error;
+                            VerifyTarStream(stream, out error);
+                            return error;
+                        }
+                        finally { if (gz != null) gz.Dispose(); }
+                    }
+                }
                 // ZIP and Office packages.
                 using (FileStream fs = new FileStream(path, FileMode.Open,
                     FileAccess.Read, FileShare.Read))

@@ -88,7 +88,7 @@ namespace Optimizer {
                 }
                 if (border.A > 0)
                 {
-                    using (Pen pen = new Pen(border)) g.DrawPath(pen, path);
+                    using (Pen pen = new Pen(border, Draw.S(1.5f))) g.DrawPath(pen, path);
                 }
             }
 
@@ -148,8 +148,8 @@ namespace Optimizer {
                     break;
                 default:
                     fill = _pressed ? p.ControlPressed : (_hover ? p.ControlHover : p.ControlFill);
-                    border = _pressed ? p.Stroke : ColorMath.Blend(p.Stroke, p.StrokeStrong, p.IsDark ? 0.25 : 0.35);
-                    text = _pressed ? p.TextSecondary : p.TextPrimary;
+                    border = p.StrokeStrong; // approved sample ghost button #B9CBE8
+                    text = p.AccentText;
                     break;
             }
         }

@@ -96,21 +96,32 @@ Logs are written to `<exe folder>\logs\`, with `%APPDATA%\AIO_Helpdesk\logs` as 
 
 Use **Options → Troubleshooting → Open logs folder** for `app.log`, `startup-trace.log` and `crash.log`.
 
-## 🧭 25 Workspaces
+## 🧭 10 Groups
 
-The interface is organized into **25 workspaces** (24 visible by default, plus the
-Advanced workspace shown only with `/unsafe`). Related tools are grouped with subtabs
-instead of spreading every function across the sidebar.
+The sidebar shows **10 groups** in this order: Overview, Security,
+Apps, Utilities & Files, Network, Hardware & Diagnostics,
+Devices & Driver, History & Recovery, Reports and Options, followed
+by About last (in-app README: feature tree, architecture, admin intro
+and support links). Existing workspaces
+live unchanged as sub-tabs inside their group; no feature was removed.
+Advanced appears inside Security only with `/unsafe`. Every group has
+one About tab first (leftmost) that is never auto-opened; the functional
+tab is the landing tab. Option A tabs wrap to a second row with full
+labels instead of ellipsis.
 
-| Area | Workspaces |
+| Group | Sub-tabs |
 |---|---|
-| **Overview** | Overview |
-| **System & hardening** | General · Advanced (`/unsafe`) · Execution Control · CIS Benchmark · History & Recovery · Browser & Account Security |
-| **Security & audit** | YARA Scanner · Secure Erase |
-| **Network & hardware** | Network (Toolbox \| Monitor \| Hosts) · Folder Activity · Hardware (Inventory \| Diagnostics) · Devices & Drivers |
-| **Apps & maintenance** | Apps · Apps & Startup · Cleaner · File Handles · Registry · Integrator · Software & License · Playbooks |
-| **Reporting & config** | Reports, Alerts & Audit · Cloud Readiness |
-| **Utilities & tools** | Utilities · Options |
+| **Overview** | Rich health dashboard: score with deductions, identity, live load, charts, recent activity and shortcuts |
+| **Security** | General · Advanced (`/unsafe`) · Execution/App Install Control · CIS · Browser & Account · YARA · Playbooks |
+| **Apps** | Download/Winget · Installed & Startup · Microsoft 365 · Software & License · Portable Apps (official links only) |
+| **Utilities & Files** | Cleanup · File Unlock · Secure Erase (warning strip) · PDF basic · File Compressor · Copy Queue · ISO · Hex · USB history · Screenshot · Hash · File Recovery/Search · Registry · Integrator |
+| **Network** | Toolbox · Monitor · Hosts · Wi-Fi Analyzer |
+| **Hardware & Diagnostics** | Inventory · Diagnostics (incl. Useful Commands and Error Catalog) · Disk Health · Folder Activity |
+| **Devices & Driver** | Devices/drivers · Printer |
+| **History & Recovery** | System & Scan History · Restore & Undo |
+| **Reports** | Reports & Dispatch · Alerts & Audit · Monitoring · Cloud Readiness |
+| **Options** | Application settings |
+| **About** | Feature tree, architecture, safety, requirements, administrator and support information |
 
 ## 📋 Feature Table
 
@@ -139,7 +150,7 @@ instead of spreading every function across the sidebar.
 | Playbooks | 13 guided playbooks, troubleshooters, BSOD analysis | Step-by-step help for common incidents, starting with read-only checks, then confirmed changes with restore point, verification and rollback notes; printer and Windows Update troubleshooters; BSOD minidump list with bugcheck explanation | Available; guidance, not silent auto-fix; no crash root cause is claimed |
 | Reports, Alerts & Audit | Reports, Quick Report, diagnostics, snapshots, dispatch, alerts and audit | Offline HTML report in the app language with Computer Health Report, ISO/IEC 27001 mapping aid, risk register, asset inventory, change diff, redaction, SHA-256 digest, dispatch to Teams/Slack/Discord/Telegram/SMTP, threshold alerts, hash-chained audit log, scheduled reports; one-page Quick Report; redacted diagnostic bundle; before/after snapshots with diff | Available; mapping aid, not ISO certification; secrets protected with DPAPI |
 | Cloud Readiness | Cloud readiness checks | Local readiness settings, payload schemas and signed-script verification | Not deployed; no server, fleet management, RBAC, remote control or script push |
-| Utilities | Screenshot, PDF, image, hash and duplicate tools; Ctrl+K palette | Screenshot with annotation; PDF merge, page tools, metadata, password protection/unlock, watermark, page numbers, strong compression and markup; batch image compression; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K command palette | Available; no OCR, no true in-place PDF text editing, highlight is area-based; duplicates are never auto-deleted |
+| Utilities & Files | Cleanup, File Unlock, Secure Erase, PDF basic, File Compressor, Copy Queue, ISO, Hex, USB history, screenshot, hash, recovery, file search; Ctrl+K palette | PDF merge/extract/split/delete/rotate/reorder/metadata only (compress PDF via File Compressor); File Compressor with estimate, ZIP/TAR/TAR.GZIP, limited-parallel batches and verified outputs; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K deep links | Available; no OCR, no visual PDF editor/password/stamps/annotations; duplicates are never auto-deleted; Portable Apps (in Apps) is official links only, nothing bundled/downloaded |
 | Options | Application settings | Language, light/dark theme and accent, app settings, logs folder access | Available; English default, Vietnamese and Simplified Chinese full UI, other languages use documented English fallback for code-built panels |
 
 ## 🛡️ Safety by Design
@@ -242,6 +253,18 @@ not the product name.
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI tokens, typography, cards and layout rules |
 | [docs/YARA_BEST_PRACTICE.md](docs/YARA_BEST_PRACTICE.md) | YARA architecture, rules and smoke checks |
 | [FAQ.md](FAQ.md) | Frequently asked questions |
+
+## 🤝 Working Agreement
+
+- Present a plan first and implement only after the project owner confirms it.
+- Production must match the approved frontend sample; a real screenshot is
+  the evidence, and green CI alone does not prove the interface matches.
+- Do not change the current font or interface style unless the owner asks
+  for a specific change; fix grouping, menu order, overlap and clipping
+  under the existing rules.
+- Verify one screen at a time against the approved sample before moving to
+  the next group, and merge or release only after the owner approves real
+  screenshots.
 
 ## 🙏 Attribution & License
 

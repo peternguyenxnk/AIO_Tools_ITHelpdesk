@@ -133,6 +133,27 @@
     <Compile Include="Controls\DeviceDriverPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="PrinterHelper.cs" />
+    <Compile Include="Controls\PrinterPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Microsoft365Helper.cs" />
+    <Compile Include="Controls\Microsoft365Panel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="AppInstallControlHelper.cs" />
+    <Compile Include="Controls\AppInstallControlPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="MonitoringHelper.cs" />
+    <Compile Include="Controls\MonitoringPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\GroupedPanelUi.cs" />
+    <Compile Include="Forms\HelpdeskQuickToolsForm.cs" />
+    <Compile Include="GoldenProfileHelper.cs" />
+    <Compile Include="HelpdeskRepairHelper.cs" />
+    <Compile Include="SupportBundleHelper.cs" />
     <Compile Include="Controls\PanelUi.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -162,6 +183,10 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="BrowserAccountPostureHelper.cs" />
+    <Compile Include="BrowserQuickInspectionHelper.cs" />
+    <Compile Include="Controls\BrowserQuickInspectionPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="BitLockerStatusHelper.cs" />
     <Compile Include="CertificateExpiryHelper.cs" />
     <Compile Include="Controls\SecureErasePanel.cs">
@@ -197,7 +222,12 @@
     <Compile Include="AboutContent.Monitoring.cs" />
     <Compile Include="AboutContent.Hardening.cs" />
     <Compile Include="AboutContent.Maintenance.cs" />
+    <Compile Include="AboutContent.PhaseB.cs" />
+    <Compile Include="AboutContent.PhaseC.cs" />
     <Compile Include="Controls\AboutPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\ProjectAboutPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Forms\MainForm.AboutTabs.cs" />
@@ -213,6 +243,10 @@
     <Compile Include="DeviceDriverHelper.cs" />
     <Compile Include="SystemDashboardHelper.cs" />
     <Compile Include="YaraScannerHelper.cs" />
+    <Compile Include="UrlFileCheckHelper.cs" />
+    <Compile Include="Controls\UrlFileCheckPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="YaraQuarantineHelper.cs" />
     <Compile Include="YaraRulePackHelper.cs" />
     <Compile Include="ScheduledYaraScanHelper.cs" />

@@ -193,7 +193,7 @@ namespace Optimizer {
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header(
-                L("CLEANUP & FILES", "DỌN DẸP & TỆP", "清理与文件"),
+                L("UTILITIES & FILES", "TIỆN ÍCH & TỆP", "实用工具与文件"),
                 L("File Recovery", "Khôi phục file", "文件恢复"),
                 L("Basic, honest recovery: Recycle Bin and Shadow Copy only. No sector scanning - a file already overwritten on disk cannot be brought back here.",
                   "Khôi phục cơ bản, trung thực: chỉ Thùng rác và Shadow Copy. Không quét sector - file đã bị ghi đè trên đĩa thì không cứu được ở đây.",

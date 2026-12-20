@@ -83,15 +83,23 @@ namespace Optimizer {
                 AddHardening(map);
                 AddMaintenance(map);
                 AddTroubleshoot(map);
+                AddPhaseB(map);
+                AddPhaseC(map);
                 _map = map;
             }
-            // Combined navigation hosts (issues 8-10) show the About
+            // Approved 10-group hosts show the About
             // sections of every constituent workspace, in order.
             string[] constituents = null;
             if (workspaceName == "cleanupFilesHostTab")
-                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab", "recoveryTab" };
+                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab", "utilitiesTab", "recoveryTab", "registryFixerTab", "integratorTab" };
             else if (workspaceName == "appsHostTab")
-                constituents = new[] { "appsTab", "softwareLicenseTab", "portableAppsTab" };
+                constituents = new[] { "appsTab", "modernAppsTab", "microsoft365Tab", "softwareLicenseTab", "portableAppsTab" };
+            else if (workspaceName == "securityHostTab")
+                constituents = new[] { "universalTab", "advancedTab", "executionControlTab", "cisBenchmarkTab", "browserAccountTab", "yaraScannerTab", "playbooksTab" };
+            else if (workspaceName == "indiciumTab")
+                constituents = new[] { "indiciumTab", "diskActivityTab" };
+            else if (workspaceName == "applicationConfigTab")
+                constituents = new[] { "applicationConfigTab", "cloudTab" };
             if (constituents != null)
             {
                 var all = new List<AboutSection>();

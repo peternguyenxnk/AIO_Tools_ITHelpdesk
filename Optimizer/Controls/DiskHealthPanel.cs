@@ -10,7 +10,8 @@ namespace Optimizer {
     /// <summary>
     /// Disk Health workspace (Hardware host subtab): per-drive cards,
     /// attribute detail table, partitions, export HTML/JSON/CSV and
-    /// an About tab. Read-only V1; data comes from DiskHealthHelper.
+    /// an About tab (first, per the standing rule; Disk Health stays
+    /// the default tab). Read-only V1; data comes from DiskHealthHelper.
     /// Layout uses PanelUi factories + wrap toolbars so text cannot
     /// overlap/clip at 100-200% DPI or narrow windows.
     /// </summary>
@@ -26,6 +27,7 @@ namespace Optimizer {
         readonly ComboBox _filter;
         readonly FluentButton _refreshBtn;
         MoonTabs _tabs;
+        TabPage _healthPage, _performancePage, _partitionsPage;
         List<DiskHealthInfo> _disks = new List<DiskHealthInfo>();
         DiskHealthInfo _selected;
         bool _busy;
@@ -37,7 +39,7 @@ namespace Optimizer {
             Dock = DockStyle.Fill;
             Padding = new Padding(Draw.SI(14), Draw.SI(10), Draw.SI(14), Draw.SI(10));
 
-            var healthPage = new TabPage(L("Disk Health", "Sức khỏe ổ cứng", "磁盘健康"));
+            _healthPage = new TabPage(L("Disk Health", "Sức khỏe ổ cứng", "磁盘健康"));
             var aboutPage = new TabPage(L("About", "Giới thiệu", "关于"));
             aboutPage.Controls.Add(BuildAbout());
 
@@ -116,13 +118,15 @@ namespace Optimizer {
             detail.Controls.Add(_status, 0, 3);
             split.Controls.Add(detail, 0, 1);
             root.Controls.Add(split, 0, 2);
-            healthPage.Controls.Add(root);
+            _healthPage.Controls.Add(root);
 
-            var performancePage = new TabPage(L("Performance", "Hiệu năng", "性能"));
-            performancePage.Controls.Add(new DiskBenchmarkPanel());
-            var partitionsPage = new TabPage(L("Partitions", "Phân vùng", "分区"));
-            partitionsPage.Controls.Add(new PartitionViewerPanel());
-            _tabs = PanelUi.Tabs(healthPage, performancePage, partitionsPage, aboutPage);
+            _performancePage = new TabPage(L("Performance", "Hiệu năng", "性能"));
+            _performancePage.Controls.Add(new DiskBenchmarkPanel());
+            _partitionsPage = new TabPage(L("Partitions", "Phân vùng", "分区"));
+            _partitionsPage.Controls.Add(new PartitionViewerPanel());
+            // About first (standing rule), Disk Health landing tab.
+            _tabs = PanelUi.Tabs(aboutPage, _healthPage, _performancePage, _partitionsPage);
+            _tabs.SelectedTab = _healthPage;
             Controls.Add(_tabs);
             ApplyTheme(ThemeManager.Current);
             VisibleChanged += (s, e) => {
@@ -130,11 +134,19 @@ namespace Optimizer {
             };
         }
 
-        // Ctrl+K deep links: 0 health, 1 performance, 2 partitions.
+        // Ctrl+K deep links: functional index, About excluded -
+        // 0 health, 1 performance, 2 partitions. Page-based so the
+        // About tab sitting first never shifts the callers
+        // (MainForm.ModernTabs passes 1 / 2 unchanged).
         internal void SelectSubTab(int index)
         {
-            if (_tabs != null && index >= 0 && index < _tabs.TabPages.Count)
-                _tabs.SelectedIndex = index;
+            if (_tabs == null) return;
+            TabPage page = index == 0 ? _healthPage
+                : index == 1 ? _performancePage
+                : index == 2 ? _partitionsPage
+                : null;
+            if (page != null && _tabs.TabPages.Contains(page))
+                _tabs.SelectedTab = page;
         }
 
         void RefreshDisks()

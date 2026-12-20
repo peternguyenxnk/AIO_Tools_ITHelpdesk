@@ -22,7 +22,7 @@ namespace Optimizer {
 
     internal sealed class CommandPaletteForm : Form {
         // Deep links into pages that now live inside a combined host
-        // tab (Cleanup & Files / Apps). MainForm registers host+inner
+        // tab (Utilities & Files / Apps). MainForm registers host+inner
         // navigation here; Choose() prefers it over a stale entry
         // action that still points at the inner page directly.
         static readonly List<KeyValuePair<string, Action>> DeepLinks =

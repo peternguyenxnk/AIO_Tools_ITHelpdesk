@@ -1246,10 +1246,22 @@ namespace Optimizer {
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(0, 0, 0, Draw.SI(6)),
-                Padding = new Padding(Draw.SI(12), Draw.SI(8), Draw.SI(12), Draw.SI(8)),
+                Margin = new Padding(0, 0, 0, Draw.SI(10)),
+                Padding = new Padding(Draw.SI(16), Draw.SI(12), Draw.SI(16), Draw.SI(12)),
                 AccessibleName = nameText
             };
+            panel.Paint += (s, e) =>
+            {
+                Palette p = ThemeManager.Current;
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                RectangleF r = new RectangleF(0.5f, 0.5f, Math.Max(2, panel.Width - 1.5f), Math.Max(2, panel.Height - 1.5f));
+                using (System.Drawing.Drawing2D.GraphicsPath path = Draw.RoundedRect(r, Draw.S(10)))
+                using (Pen borderPen = new Pen(p.Stroke, 1f))
+                {
+                    e.Graphics.DrawPath(borderPen, path);
+                }
+            };
+
             TableLayoutPanel grid = new TableLayoutPanel
             {
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,

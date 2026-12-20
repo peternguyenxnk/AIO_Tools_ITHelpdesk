@@ -17,12 +17,21 @@ namespace Optimizer {
     /// Tab 3: findings, hashes, ISO/IEC 27001 report export, quarantine action.
     /// Tab 4: quarantine list (restore / permanent delete) - Batch D item 11.
     /// Tab 5: versioned rule-pack update + weekly scheduled scan - items 12-13.
+    /// Tab 6: offline URL/file check (lazy): heuristics, hash/signature/
+    /// disguise, bundled YARA, targeted Defender, manual VirusTotal link.
     /// UI only: logic lives in YaraScannerHelper / YaraQuarantineHelper /
     /// YaraRulePackHelper / ScheduledYaraScanHelper.
     /// </summary>
     public sealed class YaraScannerPanel : UserControl, IThemeable {
         MoonTabs _tabs;
-        TabPage _tabScan, _tabRules, _tabFindings, _tabQuarantine, _tabPackSchedule;
+        TabPage _tabScan, _tabRules, _tabFindings, _tabQuarantine, _tabPackSchedule, _tabUrlFile;
+        bool _urlFileLoadedOnce;
+        internal void SelectUrlFileCheckTab()
+        {
+            if (_tabs != null && _tabUrlFile != null &&
+                _tabs.TabPages.Contains(_tabUrlFile))
+                _tabs.SelectedTab = _tabUrlFile;
+        }
         readonly ToolTip _toolTip = new ToolTip();
 
         // Scan tab
@@ -222,11 +231,38 @@ namespace Optimizer {
             _tabFindings = BuildFindingsTab();
             _tabQuarantine = BuildQuarantineTab();
             _tabPackSchedule = BuildPackScheduleTab();
-            _tabs = PanelUi.Tabs(_tabScan, _tabRules, _tabFindings, _tabQuarantine, _tabPackSchedule);
+            _tabUrlFile = BuildUrlFileCheckTab();
+            _tabs = PanelUi.Tabs(_tabScan, _tabRules, _tabFindings, _tabQuarantine, _tabPackSchedule, _tabUrlFile);
+            _tabs.SelectedIndexChanged += (s, e) =>
+            {
+                if (_tabs.SelectedTab == _tabUrlFile && !_urlFileLoadedOnce)
+                {
+                    _urlFileLoadedOnce = true;
+                    _tabUrlFile.Controls.Clear();
+                    UrlFileCheckPanel panel = new UrlFileCheckPanel();
+                    panel.Dock = DockStyle.Fill;
+                    _tabUrlFile.Controls.Add(panel);
+                }
+            };
             Controls.Add(_tabs);
         }
 
         // ------------------------------------------------------------------ tab 1: scan
+
+        TabPage BuildUrlFileCheckTab()
+        {
+            TabPage page = new TabPage(AboutContent.Pick(
+                "6 · URL / File Check", "6 · Kiểm tra URL / Tệp",
+                "6 · URL / 文件检查"));
+            Label placeholder = new Label {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Text = AboutContent.Pick("Loading...",
+                    "Đang tải...", "正在加载...")
+            };
+            page.Controls.Add(placeholder);
+            return page;
+        }
 
         TabPage BuildScanTab()
         {

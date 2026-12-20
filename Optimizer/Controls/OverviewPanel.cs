@@ -88,7 +88,7 @@ namespace Optimizer {
             }
         }
 
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         public OverviewPanel()
         {
@@ -162,7 +162,8 @@ namespace Optimizer {
                 BorderStyle = BorderStyle.FixedSingle,
                 Padding = new Padding(Draw.SI(14), 0, 0, 0),
                 Text = L("Overview - machine health at a glance",
-                    "Tổng quan - sức khỏe máy trong một màn hình")
+                    "Tổng quan - sức khỏe máy trong một màn hình"),
+                Visible = false
             };
             Controls.Add(_plainHeader);
             _root = new TableLayoutPanel
@@ -203,6 +204,24 @@ namespace Optimizer {
             Hover(_scoreCard,
                 "Health score: starts at 100 and subtracts only for probed problems (shutdowns, nearly-full system drive, disk SMART/health, battery wear, driver errors, RAM pressure, high temperature, disabled TPM). Anything the hardware does not expose is listed as not counted, never guessed.",
                 "Điểm sức khỏe: bắt đầu từ 100 và chỉ trừ khi có bằng chứng đo được (tắt máy bất ngờ, ổ hệ thống gần đầy, SMART/sức khỏe ổ đĩa, chai pin, lỗi driver, RAM quá tải, nhiệt độ cao, TPM bị tắt). Phần cứng không cung cấp thông tin sẽ ghi là không tính, không đoán.");
+            _scoreCard.Cursor = Cursors.Hand;
+            _scoreCard.Click += (sender, e) =>
+            {
+                string body = L(
+                    "Score starts at 100 and subtracts only for measured problems. Unavailable readings are not counted, never guessed.",
+                    "Điểm bắt đầu từ 100 và chỉ trừ khi có vấn đề đo được. Thông tin không đọc được sẽ không tính, không đoán.");
+                if (_snapshot != null && _snapshot.Deductions.Count > 0)
+                {
+                    body += "\r\n\r\n" + L("Deductions:", "Khoản trừ điểm:");
+                    foreach (OverviewHealthHelper.Deduction d in _snapshot.Deductions)
+                        body += "\r\n-" + d.Points + "  " +
+                            (Vn ? d.TitleVn : d.TitleEn) + " - " +
+                            (Vn ? d.DetailVn : d.DetailEn);
+                }
+                MessageBox.Show(body,
+                    L("Health score", "Điểm sức khỏe"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
             _healthGrid = Grid();
             _healthCards = new OverviewCard[6];
             for (int i = 0; i < _healthCards.Length; i++)
@@ -331,13 +350,16 @@ namespace Optimizer {
             titles.Controls.Add(_titleLabel, 0, 1);
             titles.Controls.Add(_subtitleLabel, 0, 2);
 
-            FlowLayoutPanel actions = new FlowLayoutPanel
+            // Screenshot-driven fix (owner 2026-12-20): the action
+            // cluster must spread horizontally across the full header
+            // width, not bunch into a fixed right-hand column. Equal
+            // percent columns, one row; narrow mode wraps to 3x2.
+            TableLayoutPanel actions = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
                 Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(8), Draw.SI(10), 0, 0)
+                Padding = new Padding(0, Draw.SI(6), 0, 0),
+                Name = "overview-actions-fullwidth"
             };
             _adminBadge = new Label
             {
@@ -365,10 +387,22 @@ namespace Optimizer {
             Hover(_pauseBtn,
                 "Pause freezes the live bars and charts. Resume re-baselines so rates never span the paused period.",
                 "Tạm dừng sẽ đóng băng thanh và biểu đồ trực tiếp. Tiếp tục sẽ lấy mốc mới để tốc độ không tính qua thời gian tạm dừng.");
-            actions.Controls.Add(_adminBadge);
-            actions.Controls.Add(_cleanupBtn);
-            actions.Controls.Add(_refreshBtn);
-            actions.Controls.Add(_pauseBtn);
+            // Security shortcut removed per owner: it did not
+            // navigate reliably and duplicated the sidebar group.
+            Control[] actionItems =
+            {
+                _adminBadge,
+                PanelUi.Button(L("Useful Commands", "Lệnh hữu ích"), 150, ButtonKind.Standard, () => Navigate("useful-commands")),
+                PanelUi.Button(L("Restore Point", "Điểm khôi phục"), 140, ButtonKind.Standard, () => Navigate("restore")),
+                _cleanupBtn, _refreshBtn, _pauseBtn
+            };
+            foreach (Control item in actionItems)
+            {
+                item.Dock = DockStyle.Fill;
+                item.Margin = new Padding(Draw.SI(4), Draw.SI(2), Draw.SI(4), Draw.SI(2));
+                actions.Controls.Add(item);
+            }
+            actions.Tag = actionItems;
 
             header.Tag = new Control[] { titles, actions };
             return header;
@@ -441,17 +475,22 @@ namespace Optimizer {
                 _header.ColumnStyles.Clear();
                 _header.RowStyles.Clear();
                 int headerH, summaryH, scoreHealthH, widgetsH, barsH, chartsH;
+                // Header is always two full-width rows: titles, then
+                // the action cluster spread across the whole width
+                // (owner screenshot: cluster bunched at right).
+                _header.ColumnCount = 1;
+                _header.RowCount = 2;
+                _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                _header.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+                _header.Controls.Add(headerParts[0], 0, 0);
+                _header.Controls.Add(headerParts[1], 0, 1);
+                FillGrid((TableLayoutPanel)headerParts[1],
+                    (Control[])headerParts[1].Tag, mode == 0 ? 3 : 6);
                 if (mode == 0)
                 {
-                    _header.ColumnCount = 1;
-                    _header.RowCount = 2;
-                    _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    _header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    _header.Controls.Add(headerParts[0], 0, 0);
-                    _header.Controls.Add(headerParts[1], 0, 1);
-                    // Titles + up to two wrapped action-button rows.
-                    headerH = 156;
+                    // Titles + two action rows (3 columns).
+                    headerH = 170;
                     FillGrid(_summaryGrid, _summaryCards, 2);
                     summaryH = 4 * 98;
                     FillScoreHealth(1);
@@ -466,16 +505,8 @@ namespace Optimizer {
                 }
                 else
                 {
-                    _header.ColumnCount = 2;
-                    _header.RowCount = 1;
-                    _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    _header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Draw.SI(560)));
-                    _header.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-                    _header.Controls.Add(headerParts[0], 0, 0);
-                    _header.Controls.Add(headerParts[1], 1, 0);
-                    // Room for titles plus a second wrapped action row
-                    // (measured buttons / VN labels at high DPI).
-                    headerH = 96;
+                    // Titles row + one full-width action row.
+                    headerH = 132;
                     if (mode == 2)
                     {
                         FillGrid(_summaryGrid, _summaryCards, 8);
@@ -530,19 +561,18 @@ namespace Optimizer {
             if (width < Draw.SI(400)) width = Draw.SI(1100);
             int rootWidth = Math.Max(Draw.SI(600),
                 width - Padding.Horizontal);
-            _root.Location = new Point(Padding.Left,
-                Padding.Top + Draw.SI(42));
+            _root.Location = new Point(Padding.Left, Padding.Top);
             _root.Size = new Size(rootWidth, Draw.SI(totalLogical));
             _root.Visible = true;
             AutoScrollMinSize = new Size(0,
-                Draw.SI(totalLogical + 24) + Draw.SI(42));
+                Draw.SI(totalLogical + 24));
         }
 
         static int[] RowHeights(int mode)
         {
-            if (mode == 0) return new[] { 156, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
-            if (mode == 2) return new[] { 96, 118, 272, 158, 118, 248, 30 };
-            return new[] { 96, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
+            if (mode == 0) return new[] { 170, 4 * 98, 258 + 3 * 132, 3 * 150, 3 * 104, 2 * 232, 30 };
+            if (mode == 2) return new[] { 132, 118, 272, 158, 118, 248, 30 };
+            return new[] { 132, 2 * 104, 288, 2 * 150, 2 * 108, 248, 30 };
         }
 
         void FillScoreHealth(int columns)
@@ -730,19 +760,7 @@ namespace Optimizer {
                 _root.BringToFront();
                 if (_plainHeader != null)
                 {
-                    _plainHeader.ForeColor = Color.FromArgb(15, 23, 42);
-                    _plainHeader.BackColor = Color.FromArgb(224, 242, 254);
-                    _plainHeader.Visible = true;
-                    _plainHeader.BringToFront();
-                    _plainHeader.Text = L(
-                        "Overview - machine health at a glance",
-                        "Tổng quan - sức khỏe máy trong một màn hình") +
-                        "  |  " + ClientSize.Width + "x" + ClientSize.Height +
-                        "  ·  " + CountControls(this) +
-                        L(" controls  ·  ", " điều khiển  ·  ") +
-                        (Visible ? L("visible", "đang hiển thị")
-                                 : L("hidden - send logs: ", "đang ẩn - gửi log: ") +
-                                   AppLog.LogDirectory);
+                    _plainHeader.Visible = false;
                 }
                 if (Visible && !_timer.Enabled) _timer.Start();
                 EnsureStatic();
@@ -856,8 +874,7 @@ namespace Optimizer {
                     {
                         AppLog.Error("OverviewPanel.RenderWidgets", ex);
                     }
-                    if (manual)
-                        _statusLabel.Text = L("Refreshed ", "Đã làm mới ") +
+                    _statusLabel.Text = L("Data updated ", "Dữ liệu cập nhật ") +
                             snap.CollectedLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
                 });
             });
@@ -1089,6 +1106,13 @@ namespace Optimizer {
                   "  ·  bắt đầu 100, chỉ trừ vấn đề đo được"),
                 lines.ToArray(), notText);
             _lastScore = s.Score;
+            _subtitleLabel.Text = L(
+                "Machine health at a glance - score, live load and what needs attention.",
+                "Sức khỏe máy trong một màn hình - điểm, tải trực tiếp và việc cần chú ý.") +
+                (s.Deductions.Count > 0
+                    ? "  ·  " + s.Deductions.Count +
+                      L(" item(s) need attention", " mục cần chú ý")
+                    : L("  ·  no probed issues", "  ·  không có vấn đề đo được"));
         }
 
 
@@ -1214,7 +1238,13 @@ namespace Optimizer {
                     (w.UndoableCount >= 0
                         ? w.UndoableCount + L(" undoable tweak change(s).",
                               " thay đổi tweak có thể hoàn tác.")
-                        : L("Undo history unknown.", "Không rõ lịch sử hoàn tác.")),
+                        : L("Undo history unknown.", "Không rõ lịch sử hoàn tác.")) +
+                    (w.RecentHas
+                        ? L(" Recent: ", " Gần đây: ") + w.RecentTitle +
+                          " · " + w.RecentLocal.ToString(
+                              "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "."
+                        : L(" No recorded activity yet.",
+                            " Chưa có hoạt động ghi nhận.")),
                     sev == 1 ? "WARN" : "PASS", sev, null);
             }
 
@@ -1534,10 +1564,7 @@ namespace Optimizer {
             {
                 // Diagnostic header keeps fixed high contrast in both
                 // themes (never recolored into invisibility).
-                _plainHeader.ForeColor = Color.FromArgb(15, 23, 42);
-                _plainHeader.BackColor = Color.FromArgb(224, 242, 254);
-                _plainHeader.Visible = true;
-                _plainHeader.BringToFront();
+                _plainHeader.Visible = false;
             }
             UpdateAdminBadge(_snapshot != null
                 ? _snapshot.IsAdministrator
@@ -1900,6 +1927,9 @@ namespace Optimizer {
         {
             try
             {
+                if (OptionsHelper.CurrentOptions != null &&
+                    OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN)
+                    return "健康分";
                 return OptionsHelper.CurrentOptions != null &&
                     OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN
                     ? "ĐIỂM SỨC KHỎE" : "HEALTH SCORE";

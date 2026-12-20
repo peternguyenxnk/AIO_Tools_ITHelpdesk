@@ -12,8 +12,10 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// Interactive hardware test workspace (keyboard / display / speaker note /
-    /// microphone / webcam / mouse-touchpad) with per-card spec loading.
+    /// Interactive hardware test workspace (About first per the
+    /// standing rule, then keyboard / display / speaker note /
+    /// microphone / webcam / mouse-touchpad / summary; Keyboard is
+    /// the default tab) with per-card spec loading.
     /// Spec cards load independently with a timeout: one slow WMI query can
     /// never leave every card stuck on "Loading..." (owner screenshot
     /// 2026-12-20); a failed card shows its own honest error + Retry.
@@ -89,15 +91,18 @@ namespace Optimizer {
         {
             TableLayoutPanel root = PanelUi.Rows(92, 0, 28);
             root.Controls.Add(BuildSpecCards(), 0, 0);
+            TabPage keyboardPage = Page(I18n.T("Keyboard"), BuildKeyboardTab());
             MoonTabs tabs = PanelUi.Tabs(
-                Page(I18n.T("Keyboard"), BuildKeyboardTab()),
+                Page(I18n.T("About"), BuildAboutTab()),
+                keyboardPage,
                 Page(I18n.T("Display"), BuildDisplayTab()),
                 Page(I18n.T("Speaker"), BuildSpeakerTab()),
                 Page(I18n.T("Microphone"), BuildMicTab()),
                 Page(I18n.T("Webcam"), BuildCamTab()),
                 Page(I18n.T("Mouse / Touchpad"), BuildMouseTab()),
-                Page(I18n.T("Summary"), BuildSummaryTab()),
-                Page(I18n.T("About"), BuildAboutTab()));
+                Page(I18n.T("Summary"), BuildSummaryTab()));
+            // About first but never the landing tab.
+            tabs.SelectedTab = keyboardPage;
             root.Controls.Add(tabs, 0, 1);
             _status = PanelUi.Label(I18n.T("Spec cards load independently; a failed card can be retried without reloading the rest."),
                 9f, Typography.Weight.Regular, true);

@@ -46,7 +46,7 @@ namespace Optimizer {
                     "phân tích wi-fi", "phan tich wifi", "kênh wi-fi", "Wi-Fi 分析");
             } else AppLog.Warn("ui", "SuppC: Network host missing; Wi-Fi analyzer skipped");
 
-            // Fast file search -> Cleanup & Files host subtabs.
+            // Fast file search -> Utilities & Files host subtabs.
             TabControl cleanupInner = InnerTabsOf(_cleanupFilesHostTab);
             if (cleanupInner != null) {
                 _fileSearchPanel = new FastFileSearchPanel();
@@ -55,7 +55,7 @@ namespace Optimizer {
                 RegisterSuppCLinks(_fileSearchPage,
                     "file search", "fast file search", "find file",
                     "tìm file", "tim file", "tìm tệp", "文件搜索");
-            } else AppLog.Warn("ui", "SuppC: Cleanup & Files host missing; file search skipped");
+            } else AppLog.Warn("ui", "SuppC: Utilities & Files host missing; file search skipped");
 
             RefreshSuppCLanguage();
         }
@@ -82,7 +82,7 @@ namespace Optimizer {
             if (_fileSearchPage != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = SuppCPanelBase.L3("File Search", "Tìm file", "文件搜索"),
-                    Detail = SuppCPanelBase.L3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"),
+                    Detail = SuppCPanelBase.L3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"),
                     Keywords = "file search fast file search find file tim file tim tep",
                     Go = () => SelectWorkspacePage(_fileSearchPage)
                 });

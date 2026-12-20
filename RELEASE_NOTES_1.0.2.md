@@ -8,7 +8,7 @@
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-0078D4?style=for-the-badge)
 ![.NET](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?style=for-the-badge)
 
-**One portable toolkit for IT helpdesk diagnosis, hardening, security triage, recovery, and reporting.**
+**One toolkit for IT helpdesk diagnosis, hardening, security triage, recovery, and reporting.**
 
 </div>
 
@@ -24,7 +24,7 @@ OCR and ticketing are intentionally not included.
 
 | | Feature | Description |
 |---|---|---|
-| 📄 | **PDF Tools** | Merge, page tools, metadata, AES-256 password protection/unlock, watermark, page numbers, strong JPEG compression, markup and signature stamp |
+| 📄 | **PDF Tools (basic)** | Merge, extract/split/delete/rotate/reorder pages, metadata. Compress PDF via File Compressor (estimate, ZIP/TAR/TAR.GZIP, parallel, verified) |
 | 🧹 | **Secure Erase** | Completed NIST SP 800-88 Clear, guided Purge for eligible secondary drives, Destroy guidance and attested records |
 | ⌨️ | **Ctrl+K + hash tools** | Command palette, SHA-256/SHA-1/MD5 hashing, duplicate finder (never auto-deletes) |
 | 🩺 | **Diagnostics & snapshots** | Redacted diagnostic bundle and before/after snapshots with diff |
@@ -32,7 +32,7 @@ OCR and ticketing are intentionally not included.
 | 🖨️ | **Troubleshooters + BSOD** | Printer and Windows Update checks/fixes, minidump bugcheck explanations |
 | 🔐 | **BitLocker status** | Read-only protection state and protector types; recovery key never shown by default |
 | 📋 | **Quick Report** | One-page offline HTML verdict, KPIs, top risks/actions, copy-paste summary |
-| 🛠️ | **Troubleshoot Commands + Error Catalog** | Reviewed command library (copy, run with output, or PowerShell/CMD as administrator) and plain-language error fixes, easiest first |
+| 🛠️ | **Useful Commands + Error Catalog** | Reviewed command library (copy, run with output, or PowerShell/CMD as administrator) and plain-language error fixes, easiest first |
 | 🧰 | **Supplementary tools** | Activation card, ISO mount/burn, hex viewer, software catalog export, driver backup preview, Autoruns-lite, Wi-Fi analyzer, fast file search, Recycle Bin/Shadow Copy recovery, disk benchmark/partitions, RAM guidance, official-link catalog |
 
 Full feature table: [FEATURES_1.0.2.md](FEATURES_1.0.2.md). Version history:
@@ -62,10 +62,8 @@ at the old exe name/path; re-register them from the 1.0.2 executable.
 
 ## New in 1.0.2 (final)
 
-Visual PDF editor · File Compressor · Copy Queue with scheduled SMB copy ·
-Hardware Test and Disk Health · Portable Apps catalog (bundled UniKey/7-Zip,
-official-page links for other entries, Chinese input guidance; not a portable package
-of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
+PDF Tools (basic) · File Compressor (estimate, ZIP/TAR/TAR.GZIP, parallel) · Copy Queue with scheduled SMB copy ·
+Hardware Test and Disk Health · Portable Apps catalog (official-page links only for every entry incl. UniKey/7-Zip, Chinese input guidance; nothing bundled or downloaded; not a portable package of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
 (Ctrl+/) · certificate expiry viewer · speaker left/right/both test · battery
 health · settings export/import JSON · USB device history · HTML report
 verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded
@@ -95,7 +93,7 @@ verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded
   Microsoft Learn and NIST references on CIS-related pages), and
   About is shown first when a workspace is opened, then the last
   sub-tab is remembered for the session.
-- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+- Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;
   Ctrl+K deep links route to the grouped sub-tabs.

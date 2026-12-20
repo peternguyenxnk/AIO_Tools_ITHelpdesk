@@ -327,7 +327,7 @@ Kiểm soát thay đổi: trong ISO/IEC 27001:2022 Phụ lục A 8.32 (quản l�
             };
             map["executionControlTab"] = new[] {
                 S("About Execution Control", "Giới thiệu Kiểm soát thực thi", "关于执行控制",
-@"Execution Control decides which programs and scripts are allowed to run on this PC. Attackers love built-in Windows tools and script files because they look legitimate: a user double-clicks an attachment, or a macro downloads a script, and Windows itself does the damage. This workspace lets a helpdesk block the usual launch paths in three groups: file extensions, script interpreters, and LOLBins.
+@"Execution Control decides which programs and scripts are allowed to run on this PC. Attackers love built-in Windows tools and script files because they look legitimate: a user double-clicks an attachment, or a macro downloads a script, and Windows itself does the damage. This workspace lets a helpdesk block the usual launch paths in three groups: file extensions, script interpreters, and LOLBins, plus an App Install Control sub-tab for install policy.
 
 How it works here:
 • Tick what should be blocked, review the pending count, then Apply. Nothing changes until you apply; the summary shows Live Blocked versus Pending.
@@ -336,7 +336,7 @@ How it works here:
 • Administrator rights are normally required for machine-wide blocks. Rows still showing PENDING after Apply are not enforced.
 
 Start narrow: block what the user does not need, test their real apps and scripts, and widen only with evidence. Blocking PowerShell on a PC whose logon script or management agent needs it will break IT's own tooling.",
-@"Kiểm soát thực thi quyết định chương trình và script nào được chạy trên máy này. Kẻ tấn công thích công cụ Windows tích hợp và file script vì chúng trông hợp lệ: người dùng nhấp đúp đính kèm, hoặc macro tải script, và chính Windows gây hại. Khu vực này cho helpdesk chặn các đường khởi chạy thường gặp theo ba nhóm: phần mở rộng file, trình thông dịch script, và LOLBins.
+@"Kiểm soát thực thi quyết định chương trình và script nào được chạy trên máy này. Kẻ tấn công thích công cụ Windows tích hợp và file script vì chúng trông hợp lệ: người dùng nhấp đúp đính kèm, hoặc macro tải script, và chính Windows gây hại. Khu vực này cho helpdesk chặn các đường khởi chạy thường gặp theo ba nhóm: phần mở rộng file, trình thông dịch script, và LOLBins, cộng sub-tab Kiểm soát cài ứng dụng cho policy cài đặt.
 
 Cách hoạt động tại đây:
 • Tick thứ cần chặn, xem số đang chờ, rồi Áp dụng. Không gì thay đổi đến khi bạn áp dụng; tóm tắt hiện Đang chặn thật so với Đang chờ.
@@ -345,7 +345,7 @@ Cách hoạt động tại đây:
 • Chặn toàn máy thường cần quyền quản trị. Hàng vẫn hiện ĐANG CHỜ sau Áp dụng là chưa được ép.
 
 Bắt đầu hẹp: chặn thứ người dùng không cần, kiểm tra ứng dụng và script thật của họ, và chỉ mở rộng khi có bằng chứng. Chặn PowerShell trên máy mà script đăng nhập hoặc agent quản lý cần nó sẽ hỏng chính công cụ của IT.",
-@"执行控制决定哪些程序和脚本可以在这台电脑上运行。攻击者喜欢内置 Windows 工具和脚本文件，因为它们看起来合法：用户双击附件，或宏下载脚本，Windows 本身造成损害。此工作区让服务台按三组阻断常见启动路径：文件扩展名、脚本解释器和 LOLBins。
+@"执行控制决定哪些程序和脚本可以在这台电脑上运行。攻击者喜欢内置 Windows 工具和脚本文件，因为它们看起来合法：用户双击附件，或宏下载脚本，Windows 本身造成损害。此工作区让服务台按三组阻断常见启动路径：文件扩展名、脚本解释器和 LOLBins，另有应用安装控制子标签用于安装策略。
 
 这里的工作方式：
 • 勾选要阻断的内容，查看待处理数量，然后应用。在应用前什么都不会改变；摘要显示实际已阻断与待处理。
@@ -492,43 +492,43 @@ Windows cung cấp danh sách cho phép qua AppLocker (theo quy tắc nhà phát
 
 Khu vực này là bước trung gian thực dụng cho một máy hoặc site nhỏ không có chính sách tập trung: nó đóng nhanh, quay lui được các đường script và LOLBin bị lạm dụng nhất. Giới hạn của nó từ danh sách chặn: bản sao đổi tên của công cụ, trình thông dịch khác, hoặc kẻ tấn công có quyền admin có thể vượt qua. Đừng trình bày nó tương đương AppLocker/WDAC trong kiểm toán.
 
-Ánh xạ chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.7 (chống mã độc), 8.9 (quản lý cấu hình), 8.19 (cài đặt phần mềm) và 5.15 (kiểm soát truy cập). CIS Benchmarks cũng khuyên hạn chế script host và PowerShell cho người dùng thường khi khả thi.",
+Ánh xạ chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.7 (chống mã độc), 8.9 (quản lý cấu hình), 8.31 (cài đặt phần mềm) và 5.15 (kiểm soát truy cập). CIS Benchmarks cũng khuyên hạn chế script host và PowerShell cho người dùng thường khi khả thi.",
 @"有两种相反的理念。阻断列表（此工作区）列出已知不良启动路径并阻断它们；其他一切都运行。允许列表列出可运行的并阻断其他一切。允许列表更强，因为新恶意工具默认被阻断，但每次软件变化都需要维护。
 
 Windows 通过 AppLocker（基于规则，按发布者、路径或哈希，在较高版本可用并由组策略管理）和 WDAC/Windows Defender 应用程序控制（代码完整性策略，更强，甚至可对管理员强制，通常集中管理）提供允许列表。成熟组织通过策略使用 WDAC 或 AppLocker，先用审计模式看什么会损坏，再用强制模式。
 
 此工作区是单台电脑或无中央策略的小站点的务实中间步骤：它快速、可逆地关闭最常被滥用的脚本和 LOLBin 路径。其限制源于阻断列表：工具的改名副本、不同的解释器，或有管理员权限的攻击者可绕过它。不要在审计中将其说成等同于 AppLocker/WDAC。
 
-标准映射：ISO/IEC 27001:2022 附录 A 8.7（恶意软件防护）、8.9（配置管理）、8.19（软件安装）和 5.15（访问控制）。CIS Benchmarks 也建议在可行时限制标准用户的脚本宿主和 PowerShell。"),
+标准映射：ISO/IEC 27001:2022 附录 A 8.7（恶意软件防护）、8.9（配置管理）、8.31（软件安装）和 5.15（访问控制）。CIS Benchmarks 也建议在可行时限制标准用户的脚本宿主和 PowerShell。"),
             };
             map["cisBenchmarkTab"] = new[] {
                 S("About CIS Benchmark checklist", "Giới thiệu Danh sách CIS Benchmark", "关于 CIS Benchmark 清单",
-@"The CIS Benchmarks, published by the Center for Internet Security, are consensus hardening guides: for each Windows version they list hundreds of settings (password policy, audit logging, services, firewall, user rights) with a recommended value and a rationale. This workspace probes a 19-control subset of that idea on this PC and shows, per control, the expected value, the actual value, and PASS, FAIL or N/A.
+@"The CIS Benchmarks, published by the Center for Internet Security, are consensus hardening guides: for each Windows version they list hundreds of settings (password policy, audit logging, services, firewall, user rights) with a recommended value and a rationale. This workspace probes a 31-control subset of that idea on this PC and shows, per control, the expected value, the actual value, and PASS, FAIL or N/A.
 
 Important honesty limits:
-• This is a 19-control subset, not the full CIS Benchmark for any Windows version. A high score here does not mean 'CIS compliant', and must not be reported that way in an audit.
+• This is a 31-control subset, not the full CIS Benchmark for any Windows version. A high score here does not mean 'CIS compliant', and must not be reported that way in an audit.
 • Scored versus not-scored status from the official Benchmark is not recorded in the app data and is labelled as such instead of being invented.
 • CIS IDs are shown as recorded in the app data; numbering in the official Windows 10 Benchmark may differ from Windows 11.
 
 Use this workspace to find and fix the most valuable misconfigurations on one PC, in a measured order, with per-item explanation. Fleet-wide CIS hardening belongs in Group Policy or MDM, where one change reaches every PC and drift can be reported centrally.",
-@"CIS Benchmarks, do Center for Internet Security xuất bản, là hướng dẫn tăng cường bảo mật đồng thuận: cho mỗi bản Windows chúng liệt kê hàng trăm cài đặt (chính sách mật khẩu, ghi nhật ký kiểm toán, dịch vụ, tường lửa, quyền người dùng) kèm giá trị khuyên dùng và lý do. Khu vực này kiểm tra tập con 19 kiểm soát của ý tưởng đó trên máy này và hiện, cho từng kiểm soát, giá trị kỳ vọng, giá trị thực tế, và ĐẠT, KHÔNG ĐẠT hoặc N/A.
+@"CIS Benchmarks, do Center for Internet Security xuất bản, là hướng dẫn tăng cường bảo mật đồng thuận: cho mỗi bản Windows chúng liệt kê hàng trăm cài đặt (chính sách mật khẩu, ghi nhật ký kiểm toán, dịch vụ, tường lửa, quyền người dùng) kèm giá trị khuyên dùng và lý do. Khu vực này kiểm tra tập con 31 kiểm soát của ý tưởng đó trên máy này và hiện, cho từng kiểm soát, giá trị kỳ vọng, giá trị thực tế, và ĐẠT, KHÔNG ĐẠT hoặc N/A.
 
 Giới hạn trung thực quan trọng:
-• Đây là tập con 19 kiểm soát, không phải toàn bộ CIS Benchmark cho bất kỳ bản Windows nào. Điểm cao tại đây không nghĩa 'tuân thủ CIS', và không được báo cáo như vậy trong kiểm toán.
+• Đây là tập con 31 kiểm soát, không phải toàn bộ CIS Benchmark cho bất kỳ bản Windows nào. Điểm cao tại đây không nghĩa 'tuân thủ CIS', và không được báo cáo như vậy trong kiểm toán.
 • Trạng thái tính điểm hay không tính điểm từ Benchmark chính thức không ghi trong dữ liệu ứng dụng và được ghi nhãn như vậy thay vì bịa ra.
 • Mã CIS hiện như dữ liệu ứng dụng đã ghi; cách đánh số trong Benchmark Windows 10 chính thức có thể khác Windows 11.
 
 Dùng khu vực này để tìm và sửa cấu hình sai giá trị nhất trên một máy, theo thứ tự có đo lường, kèm giải thích từng mục. Tăng cường CIS toàn đội thuộc về Group Policy hoặc MDM, nơi một thay đổi tới mọi máy và độ lệch báo cáo tập trung được.",
-@"CIS Benchmarks 由互联网安全中心发布，是共识加固指南：对每个 Windows 版本列出数百项设置（密码策略、审计日志、服务、防火墙、用户权限），附推荐值和理由。此工作区在此电脑上探测其中 19 项控制的子集，并为每项显示期望值、实际值和通过、未通过或不适用。
+@"CIS Benchmarks 由互联网安全中心发布，是共识加固指南：对每个 Windows 版本列出数百项设置（密码策略、审计日志、服务、防火墙、用户权限），附推荐值和理由。此工作区在此电脑上探测其中 31 项控制的子集，并为每项显示期望值、实际值和通过、未通过或不适用。
 
 重要的诚实限制：
-• 这是 19 项控制的子集，不是任何 Windows 版本的完整 CIS Benchmark。这里的高分不意味着“CIS 合规”，审计中不得如此报告。
+• 这是 31 项控制的子集，不是任何 Windows 版本的完整 CIS Benchmark。这里的高分不意味着“CIS 合规”，审计中不得如此报告。
 • 官方 Benchmark 的计分与不计分状态未记录在应用数据中，并如此标注，而不是编造。
 • CIS 编号按应用数据记录显示；官方 Windows 10 Benchmark 的编号可能与 Windows 11 不同。
 
 用此工作区以可测量的顺序、带逐项解释地查找并修复一台电脑上最有价值的错误配置。全队 CIS 加固属于组策略或 MDM，那里一个更改可到达每台电脑，偏差可集中报告。"),
                 S("Scoring profile and score", "Hồ sơ chấm điểm và điểm số", "评分配置文件与分数",
-@"Choose the scoring profile first: Windows 11 (default) counts all 19 probed controls; Windows 10 counts 18 and shows the Windows Copilot control as N/A, excluded from the score and never counted as PASS. The profile is saved for the next launch. Pick the profile matching the PC in front of you, or the score will mislead.
+@"Choose the scoring profile first: Windows 11 (default) counts all 31 probed controls; Windows 10 counts 18 and shows the Windows Copilot control as N/A, excluded from the score and never counted as PASS. The profile is saved for the next launch. Pick the profile matching the PC in front of you, or the score will mislead.
 
 The score is transparent and equal-weight: each applicable control is worth the same percentage, shown as passed over counted, with Level 1 and Level 2 subtotals. N/A items are excluded, not rewarded.
 
@@ -537,8 +537,8 @@ How to read it:
 • A score can drop after a Windows update or policy change without anyone touching this app. Re-scan and compare expected versus actual before blaming a user.
 • Do not chase 100% blindly. Some controls are Level 2 or Medium/High risk precisely because they can break legacy apps, printers or sharing. A documented exception is better than a broken business process.
 
-Report the score with its profile and subset size, for example '15 of 19 counted controls PASS (Windows 11 profile, app subset)'.",
-@"Chọn hồ sơ chấm điểm trước: Windows 11 (mặc định) tính cả 19 kiểm soát được kiểm tra; Windows 10 tính 18 và hiện kiểm soát Windows Copilot là N/A, loại khỏi điểm và không bao giờ tính ĐẠT. Hồ sơ được lưu cho lần mở sau. Chọn hồ sơ khớp máy trước mặt, kẻo điểm gây hiểu lầm.
+Report the score with its profile and subset size, for example '15 of 31 counted controls PASS (Windows 11 profile, app subset)'.",
+@"Chọn hồ sơ chấm điểm trước: Windows 11 (mặc định) tính cả 31 kiểm soát được kiểm tra; Windows 10 tính 18 và hiện kiểm soát Windows Copilot là N/A, loại khỏi điểm và không bao giờ tính ĐẠT. Hồ sơ được lưu cho lần mở sau. Chọn hồ sơ khớp máy trước mặt, kẻo điểm gây hiểu lầm.
 
 Điểm minh bạch và trọng số bằng nhau: mỗi kiểm soát áp dụng được đáng cùng phần trăm, hiện dạng đạt trên tổng tính, kèm tổng phụ Cấp 1 và Cấp 2. Mục N/A bị loại, không được thưởng.
 
@@ -547,8 +547,8 @@ Cách đọc:
 • Điểm có thể giảm sau cập nhật Windows hoặc đổi chính sách mà không ai đụng ứng dụng này. Quét lại và so kỳ vọng với thực tế trước khi trách người dùng.
 • Đừng đuổi 100% mù quáng. Một số kiểm soát là Cấp 2 hoặc rủi ro Trung bình/Cao chính vì chúng có thể hỏng ứng dụng cũ, máy in hoặc chia sẻ. Ngoại lệ có ghi chép tốt hơn quy trình nghiệp vụ hỏng.
 
-Báo cáo điểm kèm hồ sơ và kích thước tập con, ví dụ '15 trên 19 kiểm soát được tính ĐẠT (hồ sơ Windows 11, tập con ứng dụng)'.",
-@"先选择评分配置文件：Windows 11（默认）计全部 19 项探测控制；Windows 10 计 18 项，并将 Windows Copilot 控制显示为不适用，排除在分数外且永不计为通过。配置文件会保存供下次启动。选择与面前电脑匹配的配置文件，否则分数会误导。
+Báo cáo điểm kèm hồ sơ và kích thước tập con, ví dụ '15 trên 31 kiểm soát được tính ĐẠT (hồ sơ Windows 11, tập con ứng dụng)'.",
+@"先选择评分配置文件：Windows 11（默认）计全部 31 项探测控制；Windows 10 计 18 项，并将 Windows Copilot 控制显示为不适用，排除在分数外且永不计为通过。配置文件会保存供下次启动。选择与面前电脑匹配的配置文件，否则分数会误导。
 
 分数透明且等权重：每项适用控制价值相同百分比，以通过数/计数数显示，并有 1 级和 2 级小计。不适用项被排除，不给予奖励。
 
@@ -557,7 +557,7 @@ Báo cáo điểm kèm hồ sơ và kích thước tập con, ví dụ '15 trên
 • Windows 更新或策略更改后分数可能下降，而无人动过此应用。责备用户前重新扫描并比较期望与实际。
 • 不要盲目追求 100%。一些控制是 2 级或中/高风险，正因为它们可能破坏旧应用、打印机或共享。有记录的例外优于损坏的业务流程。
 
-报告分数时附配置文件和子集大小，例如“19 项计数控制中 15 项通过（Windows 11 配置文件，应用子集）”。"),
+报告分数时附配置文件和子集大小，例如“31 项计数控制中 15 项通过（Windows 11 配置文件，应用子集）”。"),
                 S("Reading PASS, FAIL and N/A; filters", "Đọc ĐẠT, KHÔNG ĐẠT và N/A; bộ lọc", "读懂通过、未通过与不适用；筛选",
 @"Each row is one control with category, level, risk, expected value and actual value. Select a row to read its plain-language meaning, blind-tick risk (what may break), impact note, and the registry or service behind it, in the app language only.
 
@@ -738,7 +738,7 @@ Giới hạn: thay đổi trước tính năng này, thay đổi trong Windows S
 
 限制：此功能存在前的更改、在 Windows 设置、组策略、其他工具中或由更新做的更改未记录在此，无法在此撤销。目录开关仅列出供手动审查，永不被全局恢复自动翻转，因为自动重新启用远程桌面或共享不安全。对于未记录的损坏，使用系统还原点或直接修复设置。"),
                 S("System Restore Points: one-click safety net", "Điểm khôi phục hệ thống: lưới an toàn một cú bấm", "系统还原点：一键安全网",
-@"Create Restore Point is one click: preflight first reads whether System Protection is on for the system drive, Group Policy (DisableSR/DisableConfig), the VSS and shadow-copy provider services, free disk space, shadow-storage used/allocated/max, and the creation-frequency window. The point is named for you with date and time (edit the name if you like), and success is verified by a new sequence number appearing - if Windows skips creation inside its frequency window or policy blocks it, that failure is reported honestly, never as success. If protection is off, you are offered Enable System Protection with an allocation choice; this app never disables protection and refuses to shrink an existing allocation because shrinking can delete points. The same workspace is one click away from Devices & Drivers > System Health & Admin Tools (first admin button) and from Ctrl+K.
+@"Create Restore Point is one click: preflight first reads whether System Protection is on for the system drive, Group Policy (DisableSR/DisableConfig), the VSS and shadow-copy provider services, free disk space, shadow-storage used/allocated/max, and the creation-frequency window. The point is named for you with date and time (edit the name if you like), and success is verified by a new sequence number appearing - if Windows skips creation inside its frequency window or policy blocks it, that failure is reported honestly, never as success. If protection is off, you are offered Enable System Protection with an allocation choice; this app never disables protection and refuses to shrink an existing allocation because shrinking can delete points. The same workspace is one click away from Devices & Driver > System Health & Admin Tools (first admin button) and from Ctrl+K.
 
 Theory: System Restore uses Volume Shadow Copy (VSS) snapshots of system files, registry and drivers. It does not back up documents and is not a substitute for a data backup; shadow storage is capped by its allocation, so old points disappear as new ones arrive.",
 @"Tạo điểm khôi phục chỉ một cú bấm: kiểm tra trước đọc System Protection có bật cho ổ hệ thống không, Group Policy (DisableSR/DisableConfig), dịch vụ VSS và nhà cung cấp shadow copy, dung lượng đĩa trống, shadow storage đã dùng/đã cấp/tối đa, và cửa sổ tần suất tạo điểm. Điểm được đặt tên sẵn kèm ngày giờ (bạn sửa tên nếu muốn), và thành công được xác minh bằng sequence number mới xuất hiện - nếu Windows bỏ qua việc tạo trong cửa sổ tần suất hoặc policy chặn, thất bại đó được báo trung thực, không bao giờ báo là thành công. Nếu protection đang tắt, bạn được đề nghị Bật System Protection với lựa chọn dung lượng cấp; ứng dụng này không bao giờ tắt protection và từ chối giảm dung lượng hiện có vì giảm có thể xóa điểm. Cùng khu vực này cách một cú bấm từ Thiết bị & Driver > Sức khỏe hệ thống & Công cụ quản trị (nút quản trị đầu tiên) và từ Ctrl+K.
@@ -828,7 +828,7 @@ Thứ tự thực tế khi hỏng: hoàn tác thay đổi đã ghi cuối; nếu
             };
             map["browserAccountTab"] = new[] {
                 S("About Browser & Account Security", "Giới thiệu Bảo mật Trình duyệt & Tài khoản", "关于浏览器与帐户安全",
-@"This workspace is a read-only posture check in four tabs: Browsers & Extensions, Accounts & Sign-in, Guidance, and BitLocker. It audits and explains; it does not modify browser profiles, and it never reads cookies, passwords or history. Badges are review prompts, not accusations and never malware verdicts.
+@"This workspace is a posture check in six tabs: Browsers & Extensions, Accounts & Sign-in, Guidance, BitLocker, Certificates and Quick Inspection. Saved passwords are never extracted or restored, and cookie values/session tokens are never read; Quick Inspection uses cookie metadata counts only. Badges are review prompts, not accusations and never malware verdicts.
 
 Why browsers and accounts together: most account takeovers today do not break encryption; they steal a session cookie, trick a user with a malicious extension, reuse a leaked password, or bypass a missing second factor. The browser is where work happens, and the account is the key to it, so a helpdesk checks both.
 
@@ -838,7 +838,7 @@ How to use it:
 • Anything the app cannot verify locally is labelled not verifiable, never guessed. Cloud MFA status is the main example.
 
 This supports ISO/IEC 27001:2022 Annex A 5.15/5.17 (access control and authentication information), 8.7 (malware), 8.9 (configuration) and 8.13/8.24 where BitLocker recovery keys are concerned.",
-@"Khu vực này là kiểm tra tư thế chỉ đọc trong bốn tab: Trình duyệt & Extension, Tài khoản & Đăng nhập, Hướng dẫn, và BitLocker. Nó kiểm toán và giải thích; nó không sửa profile trình duyệt, và không bao giờ đọc cookie, mật khẩu hay lịch sử. Huy hiệu là nhắc xem xét, không phải cáo buộc và không bao giờ là phán quyết mã độc.
+@"Khu vực này là kiểm tra tư thế trong sáu tab: Trình duyệt & Extension, Tài khoản & Đăng nhập, Hướng dẫn, BitLocker, Chứng chỉ và Kiểm tra nhanh. Không bao giờ trích xuất hay khôi phục mật khẩu đã lưu, và không bao giờ đọc giá trị cookie/token phiên; Kiểm tra nhanh chỉ dùng đếm metadata cookie. Huy hiệu là nhắc xem xét, không phải cáo buộc và không bao giờ là phán quyết mã độc.
 
 Vì sao trình duyệt và tài khoản cùng nhau: hầu hết chiếm tài khoản ngày nay không phá mã hóa; chúng trộm cookie phiên, lừa người dùng bằng extension độc, dùng lại mật khẩu rò rỉ, hoặc vượt qua yếu tố thứ hai còn thiếu. Trình duyệt là nơi công việc diễn ra, và tài khoản là chìa khóa, nên helpdesk kiểm tra cả hai.
 
@@ -848,7 +848,7 @@ Cách dùng:
 • Mọi thứ ứng dụng không xác minh cục bộ được ghi không xác minh được, không bao giờ đoán. Trạng thái MFA đám mây là ví dụ chính.
 
 Việc này hỗ trợ ISO/IEC 27001:2022 Phụ lục A 5.15/5.17 (kiểm soát truy cập và thông tin xác thực), 8.7 (mã độc), 8.9 (cấu hình) và 8.13/8.24 nơi liên quan recovery key BitLocker.",
-@"此工作区是四个选项卡的只读态势检查：浏览器与扩展、帐户与登录、指导和 BitLocker。它审计和解释；不修改浏览器配置文件，永不读取 cookie、密码或历史。徽章是审查提示，不是控诉，也永不是恶意软件判定。
+@"此工作区是六个选项卡的态势检查：浏览器与扩展、帐户与登录、指导、BitLocker、证书和快速检查。永不提取或恢复已保存密码，永不读取 cookie 值/会话令牌；快速检查仅使用 cookie 元数据计数。徽章是审查提示，不是控诉，也永不是恶意软件判定。
 
 为何浏览器和帐户在一起：今天大多数帐户接管不破解加密；它们窃取会话 cookie、用恶意扩展欺骗用户、重用泄露密码，或绕过缺失的第二因素。浏览器是工作发生的地方，帐户是其钥匙，因此服务台两者都查。
 
@@ -967,6 +967,44 @@ Sao lưu recovery password từng ổ riêng khỏi máy: tài khoản Microsoft
 • “查看恢复密钥”仅在明确确认和管理员权限后显示所选卷的恢复密码，在 30 秒后自清除并关闭的遮罩对话框中。应用永不复制或记录它。任何看到或复制该密钥的人都能解锁卷，因此确保无人观看或共享屏幕，永不将密钥放入工单、邮件或聊天。
 
 将每卷恢复密码与电脑分开备份：Microsoft 帐户、工作电脑的 Active Directory 或 Entra ID 托管，或打印/USB 分开存放。重新密钥或主板/TPM 更换后重新检查。退役或转让电脑：见安全擦除 Purge/Destroy，因为移除密钥保护器仅当密钥的每个副本都被销毁时才是加密擦除。"),
+                S("6 · Browser Quick Inspection", "6 · Kiểm tra nhanh trình duyệt", "6 · 浏览器快速检查",
+@"Quick Inspection is lazy: it is built and reads profile data only when opened. Databases are copied to a temp folder and the copies are opened read-only, so a running browser is not locked and the live profile is not modified by inspection.
+
+What it shows: history URL/visit counts and top domains (full history URLs stay out of the list), recent downloads with source domain, extension count, startup pages/homepage and default search provider, and cookie metadata by host: counts, Secure/HttpOnly/persistent flags, expired count, latest expiry, and a third-party-like estimate (cookie domain never seen in history domains; a heuristic, not proof of tracking).
+
+Hijack checks flag startup/search URLs that are plain HTTP, IP hosts, shortlinks, punycode or brand look-alikes, and unusual search providers. Confirm with the user before changing anything; many legitimate company portals and search tools look unusual.
+
+URL checker: paste a URL for heuristic scoring (HTTPS, shortlink, IP host, @ trick, many subdomains, high-abuse TLD, brand-in-wrong-domain, long URL, odd port) plus your local allow/block domain policy. It is not a reputation service and LOW is not a safety guarantee.
+
+Writes, both confirmed and backup-first with the browser closed: delete cookies for one selected host (you are signed out of that host), and merge previewed bookmarks into Chrome/Edge. Bookmark export writes standard HTML; import preview counts new/duplicate/unsafe items before anything changes.
+
+Hard boundary: saved passwords are never extracted, restored, listed or queried. Cookie values and session tokens are never selected, displayed, exported or logged; only host/expiry/flag metadata is counted. This follows ISO/IEC 27001:2022 Annex A 5.17/8.5 (authentication information), 8.7 (malware) and 8.9 (configuration).",
+@"Kiểm tra nhanh là lazy: chỉ dựng và đọc dữ liệu profile khi mở. Cơ sở dữ liệu được sao chép sang thư mục tạm và bản sao mở chỉ đọc, nên trình duyệt đang chạy không bị khóa và profile thật không bị sửa khi kiểm tra.
+
+Nó hiện: số URL/lượt thăm lịch sử và tên miền hàng đầu (URL lịch sử đầy đủ không vào danh sách), tải xuống gần đây kèm tên miền nguồn, số extension, trang khởi động/trang chủ và nhà cung cấp tìm kiếm mặc định, và metadata cookie theo host: số lượng, cờ Secure/HttpOnly/bền, số hết hạn, hạn muộn nhất, và ước lượng giống bên thứ ba (tên miền cookie chưa từng thấy trong tên miền lịch sử; heuristic, không phải bằng chứng theo dõi).
+
+Kiểm tra chiếm trang gắn cờ URL khởi động/tìm kiếm là HTTP thường, host IP, link rút gọn, punycode hoặc giả mạo thương hiệu, và nhà cung cấp tìm kiếm lạ. Xác nhận với người dùng trước khi thay đổi; nhiều cổng công ty và công cụ tìm kiếm hợp lệ trông lạ.
+
+Kiểm tra URL: dán URL để chấm heuristic (HTTPS, link rút gọn, host IP, mẹo @, nhiều subdomain, TLD lạm dụng cao, thương hiệu trong tên miền sai, URL dài, cổng lạ) cộng chính sách cho phép/chặn tên miền cục bộ. Nó không phải dịch vụ uy tín và LOW không đảm bảo an toàn.
+
+Ghi, cả hai đều xác nhận và sao lưu trước khi đóng trình duyệt: xóa cookie của một host đã chọn (bạn bị đăng xuất khỏi host đó), và gộp bookmark đã xem trước vào Chrome/Edge. Xuất bookmark ghi HTML chuẩn; xem trước nhập đếm mục mới/trùng/không an toàn trước khi thay đổi.
+
+Ranh giới cứng: mật khẩu đã lưu không bao giờ bị trích xuất, khôi phục, liệt kê hay truy vấn. Giá trị cookie và token phiên không bao giờ bị chọn, hiện, xuất hay ghi log; chỉ metadata host/hạn/cờ được đếm. Điều này theo ISO/IEC 27001:2022 Phụ lục A 5.17/8.5 (thông tin xác thực), 8.7 (mã độc) và 8.9 (cấu hình).",
+@"快速检查是懒加载：仅在打开时构建并读取配置文件数据。数据库复制到临时文件夹，副本只读打开，因此运行中的浏览器不被锁定，检查不修改真实配置文件。
+
+它显示：历史 URL/访问计数和热门域名（完整历史 URL 不进入列表）、带来源域名的最近下载、扩展数量、启动页/主页和默认搜索引擎，以及按主机的 cookie 元数据：计数、Secure/HttpOnly/持久标志、过期计数、最晚过期，以及疑似第三方估计（cookie 域名从未出现在历史域名中；启发式，不是跟踪证明）。
+
+劫持检查标记纯 HTTP、IP 主机、短链接、punycode 或品牌仿冒的启动/搜索 URL，以及异常搜索引擎。更改前与用户确认；许多合法公司门户和搜索工具看起来异常。
+
+URL 检查器：粘贴 URL 进行启发式评分（HTTPS、短链接、IP 主机、@ 技巧、许多子域名、高滥用 TLD、错误域名中的品牌、长 URL、异常端口）加你的本地允许/阻止域名策略。它不是信誉服务，LOW 不是安全保证。
+
+写入，两者都需确认、关闭浏览器并先备份：删除一个所选主机的 cookie（你将退出该主机），以及将已预览书签合并到 Chrome/Edge。书签导出写入标准 HTML；导入预览在更改前计数新增/重复/不安全项。
+
+硬边界：已保存密码永不被提取、恢复、列出或查询。Cookie 值和会话令牌永不被选择、显示、导出或记录；仅计数主机/过期/标志元数据。这遵循 ISO/IEC 27001:2022 附录 A 5.17/8.5（身份验证信息）、8.7（恶意软件）和 8.9（配置）。"),
+                S("5 · Certificates (read-only)", "5 · Chứng chỉ (chỉ đọc)", "5 · 证书（只读）",
+@"The Certificates tab lists CurrentUser and LocalMachine certificates soonest-expiry first, highlighting expired and 30/60/90-day windows for VPN, Wi-Fi and code-signing renewal planning. It is read-only and never reads, shows or exports private keys. Expired root/CA entries are common; removal is an IT trust decision in certmgr, not here.",
+@"Tab Chứng chỉ liệt kê chứng chỉ CurrentUser và LocalMachine, hết hạn sớm nhất ở trên, tô màu đã hết hạn và mốc 30/60/90 ngày để lên kế hoạch gia hạn VPN, Wi-Fi, ký số. Chỉ đọc, không bao giờ đọc, hiện hay xuất khóa riêng. Chứng chỉ root/CA hết hạn là bình thường; gỡ bỏ là quyết định tin cậy của IT trong certmgr, không phải tại đây.",
+@"证书选项卡按到期先后列出 CurrentUser 和 LocalMachine 证书，高亮已过期及 30/60/90 天窗口，以便规划 VPN、Wi-Fi 和代码签名续订。它是只读的，永远不会读取、显示或导出私钥。过期的根/CA 条目很常见；删除是 IT 在 certmgr 中的信任决策，不在此处。"),
                 S("Theory: credential stores, sessions and disk encryption", "Lý thuyết: kho thông tin xác thực, phiên và mã hóa đĩa", "理论：凭据存储、会话与磁盘加密",
 @"Browsers store passwords, cookies and session tokens in profile databases, protected by the operating system user account and, on Windows, DPAPI (Data Protection API) encryption tied to that user. That protection stops another user or a copied profile folder being read casually; it does not stop malware or a malicious extension running as the signed-in user, which is why extension hygiene and not running unknown programs matter more than the store's encryption.
 
@@ -989,10 +1027,6 @@ Chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.24 (mật mã), 8.10/7.10 (xử lý 
 BitLocker 使用 AES 加密（128 位或 256 位，现代 Windows 上 XTS 模式），卷主密钥受密钥保护器保护：TPM（主板芯片，仅当启动测量看起来未被篡改时释放密钥）、可选 PIN 和 48 位恢复密码。加密保护静止数据，关机或移除驱动器时。它不保护正在运行、解锁、已登录的电脑免受恶意软件或拿走唤醒电脑的窃贼。这就是屏幕锁定、Hello/PIN 和旅行时关机（不只是睡眠）完善图景的原因。
 
 标准：ISO/IEC 27001:2022 附录 A 8.24（密码学）、8.10/7.10（介质处理与处置，关联安全擦除）、5.17/8.5（身份验证）、8.7（恶意软件）。"),
-                S("Certificate expiry (read-only)", "Chứng chỉ sắp hết hạn (chỉ đọc)", "证书到期（只读）",
-@"The Certificates tab lists CurrentUser and LocalMachine certificates soonest-expiry first, highlighting expired and 30/60/90-day windows for VPN, Wi-Fi and code-signing renewal planning. It is read-only and never reads, shows or exports private keys. Expired root/CA entries are common; removal is an IT trust decision in certmgr, not here.",
-@"Tab Chứng chỉ liệt kê chứng chỉ CurrentUser và LocalMachine, hết hạn sớm nhất ở trên, tô màu đã hết hạn và mốc 30/60/90 ngày để lên kế hoạch gia hạn VPN, Wi-Fi, ký số. Chỉ đọc, không bao giờ đọc, hiện hay xuất khóa riêng. Chứng chỉ root/CA hết hạn là bình thường; gỡ bỏ là quyết định tin cậy của IT trong certmgr, không phải tại đây.",
-@"证书选项卡按到期先后列出 CurrentUser 和 LocalMachine 证书，高亮已过期及 30/60/90 天窗口，以便规划 VPN、Wi-Fi 和代码签名续订。它是只读的，永远不会读取、显示或导出私钥。过期的根/CA 条目很常见；删除是 IT 在 certmgr 中的信任决策，不在此处。"),
             };
             map["yaraScannerTab"] = new[] {
                 S("About YARA Scanner (Threat Triage)", "Giới thiệu Quét YARA (Phân loại mối đe dọa)", "关于 YARA 扫描器（威胁分诊）",
@@ -1003,7 +1037,7 @@ Set expectations correctly:
 • No match on a completed scan is not a guarantee of safety. An incomplete, cancelled or timed-out scan is not clean at all; the verdict says Incomplete and you must rescan.
 • YARA complements, and does not replace, Defender/antivirus, patching, execution control and backups. Think of it as a targeted second opinion and evidence collector for a ticket.
 
-The five tabs follow the workflow: 1 Scan Targets, 2 Rules & Engine, 3 Findings & Report, 4 Quarantine, 5 Rule Pack & Weekly Scan. Start at tab 2 once to confirm the engine and rules exist, then scan from tab 1.",
+The six tabs follow the workflow: 1 Scan Targets, 2 Rules & Engine, 3 Findings & Report, 4 Quarantine, 5 Rule Pack & Weekly Scan, 6 URL / File Check. Start at tab 2 once to confirm the engine and rules exist, then scan from tab 1.",
 @"YARA là công cụ khớp mẫu nhà nghiên cứu bảo mật dùng mô tả họ mã độc: quy tắc nói 'file hoặc bộ nhớ tiến trình chứa chuỗi, mẫu byte hoặc điều kiện này là đáng chú ý'. Khu vực này chạy engine yara64.exe chính thức với quy tắc bạn chọn, chống thư mục, file, mục tiêu nhanh hoặc tiến trình đang chạy, và giúp phân loại kết quả khớp: điều tra, cách ly, báo cáo.
 
 Đặt kỳ vọng đúng:
@@ -1011,7 +1045,7 @@ The five tabs follow the workflow: 1 Scan Targets, 2 Rules & Engine, 3 Findings 
 • Không khớp trên lần quét hoàn tất không đảm bảo an toàn. Quét chưa hoàn tất, hủy hoặc hết thời gian không sạch chút nào; kết luận ghi Chưa hoàn tất và bạn phải quét lại.
 • YARA bổ sung, không thay, Defender/antivirus, vá lỗi, kiểm soát thực thi và sao lưu. Coi nó là ý kiến thứ hai có mục tiêu và thu thập bằng chứng cho ticket.
 
-Năm tab theo quy trình: 1 Mục tiêu quét, 2 Quy tắc & Engine, 3 Phát hiện & Báo cáo, 4 Cách ly, 5 Gói quy tắc & Quét hàng tuần. Bắt đầu tab 2 một lần xác nhận engine và quy tắc tồn tại, rồi quét từ tab 1.",
+Sáu tab theo quy trình: 1 Mục tiêu quét, 2 Quy tắc & Engine, 3 Phát hiện & Báo cáo, 4 Cách ly, 5 Gói quy tắc & Quét hàng tuần, 6 Kiểm tra URL / Tệp. Bắt đầu tab 2 một lần xác nhận engine và quy tắc tồn tại, rồi quét từ tab 1.",
 @"YARA 是安全研究人员用来描述恶意软件家族的模式匹配工具：规则说“包含这些字符串、字节模式或条件的文件或进程内存值得关注”。此工作区用你选择的规则运行官方 yara64.exe 引擎，针对文件夹、文件、快速目标或正在运行的进程，并帮助你分诊匹配：调查、隔离、报告。
 
 正确设定预期：
@@ -1019,7 +1053,7 @@ Năm tab theo quy trình: 1 Mục tiêu quét, 2 Quy tắc & Engine, 3 Phát hi�
 • 完成扫描无匹配不保证安全。未完成、取消或超时的扫描根本不干净；判定为未完成，你必须重新扫描。
 • YARA 补充而不替代 Defender/杀毒、补丁、执行控制和备份。把它看作有针对性的第二意见和工单证据收集器。
 
-五个选项卡遵循流程：1 扫描目标、2 规则与引擎、3 发现与报告、4 隔离、5 规则包与每周扫描。先在选项卡 2 确认引擎和规则存在，然后从选项卡 1 扫描。"),
+六个选项卡遵循流程：1 扫描目标、2 规则与引擎、3 发现与报告、4 隔离、5 规则包与每周扫描、6 URL / 文件检查。先在选项卡 2 确认引擎和规则存在，然后从选项卡 1 扫描。"),
                 S("1 · Scan Targets", "1 · Mục tiêu quét", "1 · 扫描目标",
 @"Choose what to scan: type or browse to a folder or file, then Scan Selected Target; use a quick target (Downloads, Temp, Startup) which starts immediately; or double-click a running process to scan its memory. Scan options include skipping files larger than a set size; skipped files are reported as notes, never silently treated as clean.
 
@@ -1145,6 +1179,22 @@ Quét hàng tuần theo lịch tạo tác vụ Windows Task Scheduler quét thư
 • 仅从可信来源导入包，并检查来源和许可证确认。规则包是类代码输入：坏规则导致隔离业务文件的误报，或错过真实恶意软件的盲点。
 
 每周计划扫描创建 Windows 任务计划程序任务，在选定日期和时间用 rules\\ 中的规则扫描下载和启动文件夹。它仅在用户登录时运行、不存储密码、不唤醒电脑，因此选择电脑通常开启并登录的时间。创建、移除和检查状态管理它；确切 schtasks 命令显示以透明。之后将应用保留在其文件夹中，或重新创建任务。审查计划结果；无人阅读的每周扫描是表演，不是控制。"),
+                S("6 · URL / File Check (offline)", "6 · Kiểm tra URL / Tệp (offline)", "6 · URL / 文件检查（离线）",
+@"Paste a URL or drop a file for an offline second opinion. URL checks are heuristics: brand spoofing, punycode look-alikes, shortlinks hiding the target, IP-address hosts, plain HTTP, @ tricks, many subdomains and high-abuse TLDs, plus your local allow/block domain policy and an optional cached public blocklist (URLhaus hostfile, updated only when you click, over HTTPS). File checks compute SHA-256/SHA-1/MD5, detect the real type from magic bytes, flag disguises (executable content with a document extension, double extensions, right-to-left override names, shortcuts, disk images), read Mark-of-the-Web, verify Authenticode trust and signer, scan with the bundled YARA rules, and run a targeted Microsoft Defender scan with remediation disabled so nothing is auto-removed.
+
+VirusTotal is a manual web search link only: this app has no VirusTotal API key and uploads nothing. Clicking opens your browser with the hash or URL as the search term; on that site you decide whether to search or upload, and never upload customer or sensitive files without approval - a hash lookup shares far less.
+
+Honest limits: heuristics and blocklists miss new phishing domains, YARA only finds described patterns, Defender only finds known/detected threats, and a trusted signature proves who signed a file, not that it is safe or wanted. No signal found is not a guarantee of safety. Do not open a suspicious file to test it; escalate with the hash, source and this result. Standards: ISO/IEC 27001:2022 Annex A 8.7 (malware), 8.9 (configuration), 5.17/8.5 (authentication, for phishing), and NIST SP 800-83 phishing guidance in spirit.",
+@"Dán URL hoặc thả tệp để có ý kiến thứ hai offline. Kiểm tra URL là heuristic: giả mạo thương hiệu, punycode giống thật, link rút gọn giấu đích, host địa chỉ IP, HTTP thường, mẹo @, nhiều subdomain và TLD lạm dụng cao, cộng chính sách cho phép/chặn tên miền cục bộ và blocklist công khai lưu tùy chọn (hostfile URLhaus, chỉ cập nhật khi bạn bấm, qua HTTPS). Kiểm tra tệp tính SHA-256/SHA-1/MD5, nhận diện loại thật từ magic bytes, gắn cờ ngụy trang (nội dung chương trình với đuôi tài liệu, đuôi kép, tên đảo phải-trái, shortcut, ảnh đĩa), đọc Mark-of-the-Web, xác minh tin cậy Authenticode và người ký, quét bằng quy tắc YARA đi kèm, và chạy quét Microsoft Defender có mục tiêu với remediation tắt để không tự gỡ gì.
+
+VirusTotal chỉ là link tìm kiếm web thủ công: ứng dụng này không có khóa API VirusTotal và không tải lên gì. Bấm mở trình duyệt với hash hoặc URL làm từ khóa; trên trang đó bạn quyết định tìm hay tải lên, và không bao giờ tải tệp khách hàng hay nhạy cảm không phê duyệt - tra hash chia sẻ ít hơn nhiều.
+
+Giới hạn trung thực: heuristic và blocklist bỏ sót tên miền phishing mới, YARA chỉ tìm mẫu đã mô tả, Defender chỉ tìm mối đe dọa đã biết/phát hiện, và chữ ký đáng tin chứng minh ai ký tệp, không chứng minh nó an toàn hay mong muốn. Không thấy tín hiệu không đảm bảo an toàn. Đừng mở tệp đáng ngờ để thử; chuyển cấp kèm hash, nguồn và kết quả này. Chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.7 (mã độc), 8.9 (cấu hình), 5.17/8.5 (xác thực, cho phishing), và tinh thần hướng dẫn phishing NIST SP 800-83.",
+@"粘贴 URL 或拖放文件，获得离线第二意见。URL 检查是启发式：品牌仿冒、punycode 仿冒、隐藏目标的短链接、IP 地址主机、明文 HTTP、@ 技巧、许多子域名和高滥用 TLD，加你的本地允许/阻止域名策略和可选缓存公共阻止列表（URLhaus hostfile，仅在你点击时通过 HTTPS 更新）。文件检查计算 SHA-256/SHA-1/MD5、从魔术字节检测真实类型、标记伪装（文档扩展名的可执行内容、双扩展名、从右到左覆盖名称、快捷方式、磁盘镜像）、读取 Mark-of-the-Web、验证 Authenticode 信任和签名者、用捆绑 YARA 规则扫描，并运行禁用修复的 Defender 定向扫描，以免自动移除任何内容。
+
+VirusTotal 仅是手动网页搜索链接：此应用没有 VirusTotal API 密钥，不上传任何内容。点击会在浏览器中以哈希或 URL 为搜索词打开；在该站点由你决定搜索还是上传，未经批准永不上传客户或敏感文件——哈希查询共享少得多。
+
+诚实限制：启发式和阻止列表会漏掉新钓鱼域名，YARA 仅找到已描述模式，Defender 仅找到已知/检测到的威胁，受信任签名证明谁签了文件，不证明它安全或被需要。未发现信号不保证安全。不要打开可疑文件测试；带哈希、来源和此结果上报。标准：ISO/IEC 27001:2022 附录 A 8.7（恶意软件）、8.9（配置）、5.17/8.5（身份验证，针对钓鱼），以及 NIST SP 800-83 钓鱼指导精神。"),
                 S("Theory: signatures, heuristics and false positives", "Lý thuyết: chữ ký, heuristic và dương tính giả", "理论：签名、启发式与误报",
 @"YARA rules are mostly signature and pattern based: known strings, byte sequences, file structure conditions, sometimes with metadata about author and family. That makes them fast, explainable and shareable, and also brittle: packing, encryption, recompiling or changing a string can evade a rule, and a broad string can match innocent files.
 

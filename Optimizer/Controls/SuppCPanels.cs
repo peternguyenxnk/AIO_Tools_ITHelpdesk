@@ -94,24 +94,22 @@ namespace Optimizer {
                 Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
                 WrapContents = false, AutoSize = true, Margin = new Padding(0)
             };
-            Label chip = PanelUi.Label(string.Empty, 9f, Typography.Weight.Semibold, false);
-            chip.Tag = "module:" + module;
-            chip.Margin = new Padding(0);
-            Label title = PanelUi.Label(string.Empty, Typography.TitlePt,
-                Typography.Weight.Display, false);
+            // Compact single title + subtitle (approved mockup):
+            // no category chip banner row.
+            Label title = PanelUi.Label(string.Empty, Typography.SectionPt,
+                Typography.Weight.Semibold, false);
+            title.Tag = "module:" + module;
             title.Margin = new Padding(0);
             Label sub = PanelUi.Label(string.Empty, Typography.DescPt,
                 Typography.Weight.Regular, true);
             sub.Margin = new Padding(0, 0, 0, Draw.SI(6));
-            Reg(chip, categoryEn, categoryVi, categoryZh);
             Reg(title, titleEn, titleVi, titleZh);
             Reg(sub, subEn, subVi, subZh);
-            bar.Controls.Add(chip);
             bar.Controls.Add(title);
             bar.Controls.Add(sub);
             Resize += (s, e) => {
                 int w = Math.Max(Draw.SI(160), ClientSize.Width - Padding.Horizontal);
-                foreach (Label label in new[] { chip, title, sub })
+                foreach (Label label in new[] { title, sub })
                     if (label.MaximumSize.Width != w)
                         label.MaximumSize = new System.Drawing.Size(w, 0);
             };
@@ -543,7 +541,7 @@ namespace Optimizer {
         {
             TableLayoutPanel root = Root(4);
             root.Controls.Add(HeaderBar(
-                "CLEANUP & FILES", "DỌN DẸP & TỆP", "清理与文件",
+                "UTILITIES & FILES", "TIỆN ÍCH & TỆP", "实用工具与文件",
                 "Fast file search", "Tìm file nhanh", "快速文件搜索",
                 "Search by name (accents optional) in a folder you choose, with type, size and date filters. Honest limited scan: no index service is installed, results are capped, and skipped folders are counted.",
                 "Tìm theo tên (không cần dấu) trong thư mục bạn chọn, lọc theo loại, dung lượng và ngày. Quét giới hạn trung thực: không cài dịch vụ lập chỉ mục, kết quả có trần, thư mục bỏ qua được đếm rõ.",
