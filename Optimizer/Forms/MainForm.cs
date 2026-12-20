@@ -4184,9 +4184,9 @@ namespace Optimizer {
             // groups (Advanced lives inside Security, /unsafe only).
             string[] expected =
             {
-                "overviewTab", "appsHostTab", "cleanupFilesHostTab",
-                "pingerTab", "indiciumTab", "deviceDriverTab",
-                "securityHostTab", "restoreUndoTab",
+                "overviewTab", "securityHostTab", "appsHostTab",
+                "cleanupFilesHostTab", "pingerTab", "indiciumTab",
+                "deviceDriverTab", "restoreUndoTab",
                 "applicationConfigTab", "optionsTab", "projectAboutTab"
             };
             List<string> present = new List<string>();
@@ -4196,6 +4196,45 @@ namespace Optimizer {
             {
                 if (!present.Contains(name)) missing.Add(name);
             }
+            if (missing.Count > 0)
+            {
+                // Repair, never just log: a group host that exists
+                // but fell off the main strip is re-attached; a host
+                // that never formed is regrouped from its pages.
+                // Production screenshot 2026-12-20 showed Security /
+                // Apps / Utilities & Files missing while their pages
+                // were stranded or orphaned.
+                TabPage[] hosts = { _securityHostTab, _appsHostTab,
+                    _cleanupFilesHostTab };
+                foreach (TabPage host in hosts)
+                    if (host != null && !tabCollection.TabPages.Contains(host))
+                        tabCollection.TabPages.Add(host);
+                if (_cleanupFilesHostTab != null &&
+                    !tabCollection.TabPages.Contains(_cleanupFilesHostTab))
+                    _cleanupFilesHostTab = null;
+                if (_appsHostTab != null &&
+                    !tabCollection.TabPages.Contains(_appsHostTab))
+                    _appsHostTab = null;
+                if (_securityHostTab != null &&
+                    !tabCollection.TabPages.Contains(_securityHostTab))
+                    _securityHostTab = null;
+                try { CombineNavigationWorkspaces(); }
+                catch (Exception ex)
+                { AppLog.Error("MainForm.RegroupRepair", ex); }
+                try { CombineTenGroups(); }
+                catch (Exception ex)
+                { AppLog.Error("MainForm.RegroupRepair10", ex); }
+                ReorderTabsForNavigation();
+                present.Clear();
+                foreach (TabPage page in tabCollection.TabPages)
+                    present.Add(page.Name);
+                missing.Clear();
+                foreach (string name in expected)
+                    if (!present.Contains(name)) missing.Add(name);
+            }
+            // Translation may restore legacy group names; the
+            // approved group titles win.
+            RefreshTenGroupTitles();
             sidebarNav.RefreshItems();
             if (missing.Count == 0)
                 AppLog.Info("tabs", "navigation complete: " + present.Count +
@@ -4269,10 +4308,10 @@ namespace Optimizer {
         {
             string[] order =
             {
-                // Approved 10 groups, sample order.
-                "overviewTab", "appsHostTab", "cleanupFilesHostTab",
-                "pingerTab", "indiciumTab", "deviceDriverTab",
-                "securityHostTab", "restoreUndoTab",
+                // Approved 10 groups; Security right after Overview.
+                "overviewTab", "securityHostTab", "appsHostTab",
+                "cleanupFilesHostTab", "pingerTab", "indiciumTab",
+                "deviceDriverTab", "restoreUndoTab",
                 "applicationConfigTab", "optionsTab", "projectAboutTab"
             };
             List<TabPage> current = new List<TabPage>();
@@ -8270,7 +8309,16 @@ namespace Optimizer {
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
                 else if (target == "security") page = _securityHostTab ?? browserAccountTab; // Overview Security opens Security group
-                if (page != null) SelectWorkspacePage(page);
+                if (page != null && !SelectWorkspacePage(page) &&
+                    target == "cleaner" && _cleanupFilesHostTab != null)
+                {
+                    // Quick Cleanup must land on Cleanup inside
+                    // Utilities & Files even if grouping repaired late.
+                    SelectWorkspacePage(_cleanupFilesHostTab);
+                    TabControl inner = InnerTabsOf(_cleanupFilesHostTab);
+                    if (inner != null && inner.TabPages.Contains(cleanerTab))
+                        inner.SelectedTab = cleanerTab;
+                }
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";

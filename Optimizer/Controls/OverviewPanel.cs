@@ -88,7 +88,7 @@ namespace Optimizer {
             }
         }
 
-        static string L(string en, string vn) { return Vn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         public OverviewPanel()
         {
@@ -1927,6 +1927,9 @@ namespace Optimizer {
         {
             try
             {
+                if (OptionsHelper.CurrentOptions != null &&
+                    OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN)
+                    return "健康分";
                 return OptionsHelper.CurrentOptions != null &&
                     OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN
                     ? "ĐIỂM SỨC KHỎE" : "HEALTH SCORE";

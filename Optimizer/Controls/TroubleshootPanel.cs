@@ -254,8 +254,8 @@ namespace Optimizer {
             bool runnable = e != null && !_errorsMode && e.Risk < 3 && e.Shell != "none";
             _copyBtn.Enabled = e != null;
             _runBtn.Enabled = runnable && _running == null;
-            _psBtn.Enabled = runnable;
-            _cmdBtn.Enabled = runnable;
+            _psBtn.Enabled = runnable && e.Shell == "ps";
+            _cmdBtn.Enabled = runnable && e.Shell == "cmd";
             _relatedBtn.Enabled = e != null;
             if (e == null) { _detail.Text = string.Empty; return; }
             var sb = new StringBuilder();
@@ -410,31 +410,105 @@ namespace Optimizer {
             try { Process.Start("https://support.microsoft.com/windows"); } catch { }
         }
 
+        static bool ShellBlockedByIfeo(bool powershell)
+        {
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.LocalMachine
+                    .OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\" +
+                        @"CurrentVersion\Image File Execution Options\" +
+                        (powershell ? "powershell.exe" : "cmd.exe")))
+                {
+                    string debugger = key == null ? null
+                        : key.GetValue("Debugger") as string;
+                    return !string.IsNullOrEmpty(debugger) &&
+                        debugger.IndexOf("taskkill",
+                            StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        bool ReportShellBlocked(bool powershell)
+        {
+            if (!ShellBlockedByIfeo(powershell)) return false;
+            string shell = powershell ? "PowerShell" : "CMD";
+            string detail = Pick(
+                shell + " is blocked by Execution Control (IFEO). Unblock it in Security > Execution Control, or use Copy and run the command in an approved terminal.",
+                shell + " đang bị Kiểm soát thực thi chặn (IFEO). Bỏ chặn trong Bảo mật > Kiểm soát thực thi, hoặc dùng Sao chép và chạy lệnh trong terminal được phê duyệt.",
+                shell + " 被执行控制阻止（IFEO）。在安全 > 执行控制中解除阻止，或复制命令到获批准的终端运行。");
+            _status.Text = Pick("Not started: ", "Chưa chạy: ", "未启动：") + detail;
+            Log("NOT STARTED: " + detail);
+            return true;
+        }
+
+        static bool IsElevated()
+        {
+            try
+            {
+                using (var identity = System.Security.Principal
+                    .WindowsIdentity.GetCurrent())
+                    return new System.Security.Principal
+                        .WindowsPrincipal(identity).IsInRole(
+                        System.Security.Principal
+                            .WindowsBuiltInRole.Administrator);
+            }
+            catch { return false; }
+        }
+
         void OpenAdminShell(bool powershell)
         {
             TroubleshootEntry e = Selected();
             if (e == null || e.Risk >= 3) return;
             string cmd = ResolveParameters(e.Command);
             if (cmd == null || !ConfirmRun(e, cmd)) return;
+            if (ReportShellBlocked(powershell)) return;
             try
             {
+                // Full System32 path: a broken PATH or a policy that
+                // blocks the bare name must not look like a dead
+                // button. The app already runs elevated, so only ask
+                // for elevation when it is not (runas from an elevated
+                // process can fail silently on some policies).
+                string shell = powershell
+                    ? Path.Combine(Environment.SystemDirectory,
+                        "WindowsPowerShell", "v1.0", "powershell.exe")
+                    : Path.Combine(Environment.SystemDirectory, "cmd.exe");
+                if (!File.Exists(shell))
+                    throw new FileNotFoundException(
+                        Pick("Shell not found: ", "Không tìm thấy shell: ",
+                            "未找到 shell：") + shell);
                 var psi = new ProcessStartInfo {
-                    FileName = powershell ? "powershell.exe" : "cmd.exe",
+                    FileName = shell,
                     Arguments = powershell
                         ? "-NoProfile -NoExit -Command \"" + cmd.Replace("\"", "\\\"") + "\""
                         : "/k " + cmd,
-                    UseShellExecute = true,
-                    Verb = "runas"
+                    UseShellExecute = true
                 };
+                if (!IsElevated()) psi.Verb = "runas";
                 Process.Start(psi);
                 Log("[" + DateTime.Now.ToString("HH:mm:ss") + "] " +
                     (powershell ? "PS Admin" : "CMD Admin") + ": " + cmd);
             }
             catch (Exception ex)
             {
-                // UAC declined etc: report honestly, never fake success.
-                _status.Text = Pick("Not started: ", "Chưa chạy: ", "未启动：") + ex.Message;
-                Log("NOT STARTED: " + ex.Message);
+                // UAC declined / policy block etc: name the cause
+                // honestly, never fake success.
+                string detail = ex.Message;
+                var win32 = ex as System.ComponentModel.Win32Exception;
+                if (win32 != null && win32.NativeErrorCode == 1223)
+                    detail = Pick("UAC was declined.",
+                        "UAC đã bị từ chối.", "UAC 已被拒绝。");
+                else if (win32 != null && win32.NativeErrorCode == 1260)
+                    detail = Pick(
+                        "Blocked by Windows policy (error 1260). Ask IT to allow PowerShell, or use Copy and run the command in an approved terminal.",
+                        "Bị chính sách Windows chặn (lỗi 1260). Nhờ IT cho phép PowerShell, hoặc dùng Sao chép và chạy lệnh trong terminal được phê duyệt.",
+                        "被 Windows 策略阻止（错误 1260）。请 IT 允许 PowerShell，或复制命令到获批准的终端运行。");
+                else if (win32 != null && win32.NativeErrorCode == 5)
+                    detail = Pick("Access denied (error 5).",
+                        "Bị từ chối truy cập (lỗi 5).", "访问被拒绝（错误 5）。");
+                _status.Text = Pick("Not started: ", "Chưa chạy: ", "未启动：") + detail;
+                Log("NOT STARTED: " + detail);
             }
         }
 
@@ -445,8 +519,12 @@ namespace Optimizer {
             string cmd = ResolveParameters(e.Command);
             if (cmd == null || !ConfirmRun(e, cmd)) return;
             bool ps = e.Shell == "ps";
+            if (ReportShellBlocked(ps)) return;
             var psi = new ProcessStartInfo {
-                FileName = ps ? "powershell.exe" : "cmd.exe",
+                FileName = ps
+                    ? Path.Combine(Environment.SystemDirectory,
+                        "WindowsPowerShell", "v1.0", "powershell.exe")
+                    : Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                 Arguments = ps ? "-NoProfile -Command \"" + cmd.Replace("\"", "\\\"") + "\"" : "/c " + cmd,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

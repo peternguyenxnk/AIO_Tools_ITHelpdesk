@@ -98,10 +98,11 @@ Use **Options → Troubleshooting → Open logs folder** for `app.log`, `startup
 
 ## 🧭 10 Groups
 
-The sidebar shows **10 groups** in this order: Overview, Apps,
-Utilities & Files, Network, Hardware & Diagnostics, Devices & Driver,
-Security, History & Recovery, Reports, About (in-app README:
-all feature groups, admin intro and support links) and Options last. Existing workspaces
+The sidebar shows **10 groups** in this order: Overview, Security,
+Apps, Utilities & Files, Network, Hardware & Diagnostics,
+Devices & Driver, History & Recovery, Reports and Options, followed
+by About last (in-app README: feature tree, architecture, admin intro
+and support links). Existing workspaces
 live unchanged as sub-tabs inside their group; no feature was removed.
 Advanced appears inside Security only with `/unsafe`. Every group has
 one About tab first (leftmost) that is never auto-opened; the functional
@@ -111,15 +112,16 @@ labels instead of ellipsis.
 | Group | Sub-tabs |
 |---|---|
 | **Overview** | Rich health dashboard: score with deductions, identity, live load, charts, recent activity and shortcuts |
+| **Security** | General · Advanced (`/unsafe`) · Execution/App Install Control · CIS · Browser & Account · YARA · Playbooks |
 | **Apps** | Download/Winget · Installed & Startup · Microsoft 365 · Software & License · Portable Apps (official links only) |
 | **Utilities & Files** | Cleanup · File Unlock · Secure Erase (warning strip) · PDF basic · File Compressor · Copy Queue · ISO · Hex · USB history · Screenshot · Hash · File Recovery/Search · Registry · Integrator |
-| **Network** | Toolbox · Monitor · Hosts |
+| **Network** | Toolbox · Monitor · Hosts · Wi-Fi Analyzer |
 | **Hardware & Diagnostics** | Inventory · Diagnostics (incl. Useful Commands and Error Catalog) · Disk Health · Folder Activity |
 | **Devices & Driver** | Devices/drivers · Printer |
-| **Security** | General · Advanced (`/unsafe`) · Execution/App Install Control · CIS · Browser & Account · YARA · Playbooks |
 | **History & Recovery** | System & Scan History · Restore & Undo |
 | **Reports** | Reports & Dispatch · Alerts & Audit · Monitoring · Cloud Readiness |
 | **Options** | Application settings |
+| **About** | Feature tree, architecture, safety, requirements, administrator and support information |
 
 ## 📋 Feature Table
 
@@ -251,6 +253,18 @@ not the product name.
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI tokens, typography, cards and layout rules |
 | [docs/YARA_BEST_PRACTICE.md](docs/YARA_BEST_PRACTICE.md) | YARA architecture, rules and smoke checks |
 | [FAQ.md](FAQ.md) | Frequently asked questions |
+
+## 🤝 Working Agreement
+
+- Present a plan first and implement only after the project owner confirms it.
+- Production must match the approved frontend sample; a real screenshot is
+  the evidence, and green CI alone does not prove the interface matches.
+- Do not change the current font or interface style unless the owner asks
+  for a specific change; fix grouping, menu order, overlap and clipping
+  under the existing rules.
+- Verify one screen at a time against the approved sample before moving to
+  the next group, and merge or release only after the owner approves real
+  screenshots.
 
 ## 🙏 Attribution & License
 

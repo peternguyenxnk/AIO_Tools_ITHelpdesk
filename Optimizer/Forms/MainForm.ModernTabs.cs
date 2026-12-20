@@ -210,7 +210,7 @@ namespace Optimizer {
 
         void CombineNavigationWorkspaces()
         {
-            if (_cleanupFilesHostTab != null || _appsHostTab != null) return;
+            if (_cleanupFilesHostTab != null && _appsHostTab != null) return;
             TabControl main = MainTabControl();
             if (main == null) return;
 
@@ -246,10 +246,14 @@ namespace Optimizer {
             // Erase - never an orphan top-level tab. Its About
             // sections merge into this host's single global About
             // (AboutContent constituents: recoveryTab).
+            if (_recoveryTab == null)
+            {
             _recoveryTab = new TabPage(NavL3("File Recovery",
                 "Khôi phục file", "文件恢复")) { Name = "recoveryTab" };
             _recoveryTab.Controls.Add(new FileRecoveryPanel());
-            cleanup.Add(_recoveryTab);
+            }
+            if (!cleanup.Contains(_recoveryTab)) cleanup.Add(_recoveryTab);
+            if (_cleanupFilesHostTab == null)
             _cleanupFilesHostTab = CombineGroup(main, "cleanupFilesHostTab",
                 NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"),
                 cleanup, secure);
@@ -272,6 +276,7 @@ namespace Optimizer {
             // InitPhaseBSubTabs and is not on the main strip.
             if (_microsoft365Tab != null &&
                 !apps.Contains(_microsoft365Tab)) apps.Add(_microsoft365Tab);
+            if (_appsHostTab == null)
             _appsHostTab = CombineGroup(main, "appsHostTab",
                 NavL3("Apps", "Ứng dụng", "应用"), apps, null);
         }

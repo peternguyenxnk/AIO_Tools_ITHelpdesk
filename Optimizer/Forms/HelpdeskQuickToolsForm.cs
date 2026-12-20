@@ -31,7 +31,7 @@ namespace Optimizer {
             get { return OptionsHelper.CurrentOptions != null && OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; }
         }
 
-        static string L(string en, string vn) { return IsVn ? vn : en; }
+        static string L(string en, string vn) { return I18n.Pick(en, vn); }
 
         static string BaselineFilePath
         {

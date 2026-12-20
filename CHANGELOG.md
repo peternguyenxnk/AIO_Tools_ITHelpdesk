@@ -2,6 +2,22 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Final-plan batch (owner-confirmed): Security group now sits right
+  after Overview; navigation verification repairs missing group hosts
+  instead of only logging them, so Security / Apps / Utilities & Files
+  always appear with every feature reachable by menu and Ctrl+K.
+  Quick Cleanup lands on Cleanup inside Utilities & Files. Network
+  Speed Test is pre-filled with Cloudflare measurement endpoints plus
+  an official-page button, and the Network About now gives step-by-step
+  Wake-on-LAN configuration. The nested About inside Hardware
+  Inventory is removed (the group About covers it). Useful Commands
+  PS/CMD Admin buttons follow the command shell, use full System32
+  paths, and diagnose IFEO/policy/UAC blocks honestly. Main About
+  gains a visual feature tree and architecture section in README
+  format; Overview and Quick Tools route Simplified Chinese through
+  the shared language table. README records the working agreement:
+  plan first, owner confirms, then implement.
+
 - Overview: removed the Security shortcut button; the action cluster
   (Administrator, Useful Commands, Restore Point, Quick Cleanup,
   Refresh, Pause) now spreads horizontally across the full header

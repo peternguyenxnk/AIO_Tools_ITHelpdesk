@@ -1877,11 +1877,11 @@ namespace Optimizer.CoreTests {
                 "Optimizer", "Controls", "SidebarNav.cs"));
 
             // Exactly ten sidebar groups, approved sample order.
-            string[] groups = { "overviewTab", "appsHostTab",
-                "cleanupFilesHostTab", "pingerTab", "indiciumTab",
-                "deviceDriverTab", "securityHostTab", "restoreUndoTab",
+            string[] groups = { "overviewTab", "securityHostTab",
+                "appsHostTab", "cleanupFilesHostTab", "pingerTab",
+                "indiciumTab", "deviceDriverTab", "restoreUndoTab",
                 "applicationConfigTab", "optionsTab", "projectAboutTab" };
-            int orderAt = main.IndexOf("Approved 10 groups, sample order",
+            int orderAt = main.IndexOf("Approved 10 groups; Security right after Overview",
                 StringComparison.Ordinal);
             True(orderAt >= 0, "10-group order present");
             int cursor = orderAt;
@@ -1911,9 +1911,10 @@ namespace Optimizer.CoreTests {
             foreach (string marker in new[] {
                 "About the project and its admin",
                 "Về dự án và người quản trị",
-                "1 · Overview", "2 · Apps", "3 · Utilities & Files",
-                "4 · Network", "5 · Hardware & Diagnostics",
-                "6 · Devices & Driver", "7 · Security",
+                "Feature tree and architecture",
+                "1 · Overview", "2 · Security", "3 · Apps",
+                "4 · Utilities & Files", "5 · Network",
+                "6 · Hardware & Diagnostics", "7 · Devices & Driver",
                 "8 · History & Recovery", "9 · Reports",
                 "10 · Options, About and Ctrl+K",
                 "Safety by design", "SUPPORT_WHATSAPP_URL",
@@ -2260,8 +2261,13 @@ namespace Optimizer.CoreTests {
             NotContains(allAbout, "Devices & Drivers", "About device group current");
             Contains(allAbout, "no visual editor", "PDF basic-only About");
             Contains(allAbout, "HTTPS is required", "Monitoring HTTPS About");
+            // Inventory has no nested About; group About covers it.
+            string hwPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "HardwarePanel.cs"));
+            Contains(hwPanel, "No nested About inside Inventory",
+                "Inventory nested About removed");
             foreach (string nested in new[] { "CopyQueuePanel.cs", "DiskHealthPanel.cs",
-                "FileCompressorPanel.cs", "HardwarePanel.cs", "HardwareTestPanel.cs",
+                "FileCompressorPanel.cs", "HardwareTestPanel.cs",
                 "UsbHistoryPanel.cs" })
             {
                 string src = RepoFile(Path.Combine("Optimizer", "Controls", nested));

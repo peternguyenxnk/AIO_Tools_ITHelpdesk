@@ -108,8 +108,26 @@ namespace Optimizer {
         // chapter. Content itself is unchanged.
         static AboutSection[] IsoSections(AboutSection[] sections)
         {
-            string[] riskEn = { "Read-only", "Low - confirmed changes", "Medium - destructive tools confirm first", "Low - network changes confirm first", "Low - diagnostics read-only", "Medium - driver/printer changes confirm first", "Medium - hardening changes confirm first", "Medium - restore confirms first", "Low - sending is manual only", "Low", "Low", "Low" };
-            string[] stdEn = { "GPL-3.0", "ISO/IEC 27001 mapping aid", "NIST SP 800-88, ISO 32000", "RFC 1034/1035, RFC 792, RFC 826", "NVMe/ATA SMART, FIPS 180-4", "Microsoft driver signing", "CIS Benchmarks, NIST SP 800-53", "Windows restore points", "ISO/IEC 27001 Annex A", "EN/VI/zh-Hans UI", "ISO/IEC 27001 Annex A", ".NET Framework 4.8" };
+            // Aligned to Sections() order: admin, tree, groups
+            // 1-10, Safety, Requirements.
+            string[] riskEn = { "Read-only", "Read-only", "Read-only",
+                "Medium - hardening changes confirm first",
+                "Low - confirmed changes",
+                "Medium - destructive tools confirm first",
+                "Low - network changes confirm first",
+                "Low - diagnostics read-only",
+                "Medium - driver/printer changes confirm first",
+                "Medium - restore confirms first",
+                "Low - sending is manual only", "Low", "Low", "Low" };
+            string[] stdEn = { "GPL-3.0", "ISO/IEC 27001 mapping aid",
+                "ISO/IEC 27001 mapping aid",
+                "CIS Benchmarks, NIST SP 800-53", "Winget / Microsoft Store",
+                "NIST SP 800-88, ISO 32000",
+                "RFC 1034/1035, RFC 792, RFC 826",
+                "NVMe/ATA SMART, FIPS 180-4",
+                "Microsoft driver signing", "Windows restore points",
+                "ISO/IEC 27001 Annex A", "EN/VI/zh-Hans UI",
+                "ISO/IEC 27001 Annex A", ".NET Framework 4.8" };
             System.Collections.Generic.List<AboutSection> outList =
                 new System.Collections.Generic.List<AboutSection>();
             System.Text.StringBuilder tocEn = new System.Text.StringBuilder();
@@ -130,9 +148,7 @@ namespace Optimizer {
                 string risk = i < riskEn.Length ? riskEn[i] : "Low";
                 string std = i < stdEn.Length ? stdEn[i] : "-";
                 outList.Add(new AboutSection(
-                    (i + 1) + " · " + StripNumber(sec.TitleEn),
-                    (i + 1) + " · " + StripNumber(sec.TitleVi),
-                    (i + 1) + " · " + StripNumber(sec.TitleZh),
+                    sec.TitleEn, sec.TitleVi, sec.TitleZh,
                     Vertical(sec.BodyEn) + "\n\nPurpose: see feature lines above.\nInput: real Windows state / your selection.\nResult: shown, logged or exported in the owning group.\nRisk: " + risk + ".\nStandard: " + std + ".",
                     Vertical(sec.BodyVi) + "\n\nMục đích: xem các dòng tính năng ở trên.\nĐầu vào: trạng thái thật của Windows / lựa chọn của bạn.\nKết quả: hiển thị, ghi nhật ký hoặc xuất trong nhóm sở hữu.\nRủi ro: " + risk + ".\nChuẩn: " + std + ".",
                     Vertical(sec.BodyZh) + "\n\n目的：见上方功能行。\n输入：Windows 真实状态 / 您的选择。\n结果：在所属组中显示、记录或导出。\n风险：" + risk + "。\n标准：" + std + "。"));
@@ -194,6 +210,48 @@ namespace Optimizer {
                   "支持：WhatsApp/Telegram " + Constants.CONTACT_WHATSAPP +
                   "，邮箱 " + Constants.CONTACT_EMAIL + "，或通过 GitHub Issues 报告问题与建议功能。" +
                   "应用不收集数据；报告仅在你主动发送时离开本机。"),
+                S("Feature tree and architecture",
+                  "Cây tính năng và kiến trúc",
+                  "功能树与架构",
+                  "AIO Tools IT Helpdesk\n" +
+                  "├─ 1 Overview - health dashboard and shortcuts\n" +
+                  "├─ 2 Security - General toggles, Advanced, Execution/App Install Control, CIS, Browser & Account, YARA + URL/File check, Playbooks\n" +
+                  "├─ 3 Apps - Download/Winget, Installed & Startup, Microsoft 365, Software & License, Portable Apps\n" +
+                  "├─ 4 Utilities & Files - Cleanup, File Unlock, Secure Erase, PDF, File Compressor, Copy Queue, ISO, Hex, USB history, Screenshot, Hash, File Recovery/Search, Registry, Integrator\n" +
+                  "├─ 5 Network - Toolbox (DNS, Pinger, Tools), Monitor, Hosts, Wi-Fi Analyzer\n" +
+                  "├─ 6 Hardware & Diagnostics - Inventory, Diagnostics, Useful Commands, Error Catalog, Disk Health, Folder Activity\n" +
+                  "├─ 7 Devices & Driver - devices/drivers, Printer\n" +
+                  "├─ 8 History & Recovery - history, undo, restore points\n" +
+                  "├─ 9 Reports - HTML/Quick Report, CMDB, bundle, snapshots, Monitoring, Cloud Readiness\n" +
+                  "├─ 10 Options - language, theme and application settings\n" +
+                  "└─ 11 About - this in-app README\n\n" +
+                  "Architecture: sidebar group -> sub-tabs -> feature panel. Every group has one About tab first (never auto-opened) explaining its sub-tabs, theory and standards. Ctrl+K jumps straight to a feature. Dangerous actions confirm first and keep an undo or quarantine path where Windows allows one.",
+                  "AIO Tools IT Helpdesk\n" +
+                  "├─ 1 Tổng quan - bảng sức khỏe và lối tắt\n" +
+                  "├─ 2 Bảo mật - công tắc Chung, Nâng cao, Kiểm soát thực thi/cài ứng dụng, CIS, Trình duyệt & Tài khoản, YARA + Kiểm tra URL/Tệp, Playbook\n" +
+                  "├─ 3 Ứng dụng - Tải/Winget, Đã cài & Khởi động, Microsoft 365, Phần mềm & Giấy phép, Portable Apps\n" +
+                  "├─ 4 Tiện ích & Tệp - Dọn dẹp, Mở khóa tệp, Xóa an toàn, PDF, Nén tệp, Hàng chờ sao chép, ISO, Hex, Lịch sử USB, Chụp màn hình, Băm, Khôi phục/Tìm tệp, Registry, Integrator\n" +
+                  "├─ 5 Mạng - Hộp công cụ (DNS, Pinger, Công cụ), Giám sát, Hosts, Phân tích Wi-Fi\n" +
+                  "├─ 6 Phần cứng & Chẩn đoán - Kiểm kê, Chẩn đoán, Lệnh hữu ích, Danh mục lỗi, Sức khỏe ổ cứng, Hoạt động thư mục\n" +
+                  "├─ 7 Thiết bị & Driver - thiết bị/driver, Máy in\n" +
+                  "├─ 8 Lịch sử & Khôi phục - lịch sử, hoàn tác, điểm khôi phục\n" +
+                  "├─ 9 Báo cáo - HTML/Báo cáo nhanh, CMDB, gói chẩn đoán, ảnh chụp, Giám sát, Sẵn sàng đám mây\n" +
+                  "├─ 10 Tùy chọn - ngôn ngữ, giao diện và cài đặt ứng dụng\n" +
+                  "└─ 11 Giới thiệu - README trong ứng dụng này\n\n" +
+                  "Kiến trúc: nhóm ở thanh bên -> tab con -> bảng tính năng. Mỗi nhóm có một tab Giới thiệu đầu tiên (không tự mở) giải thích tab con, lý thuyết và chuẩn. Ctrl+K nhảy thẳng tới tính năng. Thao tác nguy hiểm luôn xác nhận trước và giữ đường hoàn tác hoặc cách ly khi Windows cho phép.",
+                  "AIO Tools IT Helpdesk\n" +
+                  "├─ 1 总览 - 健康仪表板与快捷方式\n" +
+                  "├─ 2 安全 - 通用开关、高级、执行/应用安装控制、CIS、浏览器与账户、YARA + URL/文件检查、Playbook\n" +
+                  "├─ 3 应用 - 下载/Winget、已安装与启动、Microsoft 365、软件与许可、Portable Apps\n" +
+                  "├─ 4 实用工具与文件 - 清理、文件解锁、安全擦除、PDF、文件压缩、复制队列、ISO、Hex、USB 历史、截图、哈希、文件恢复/搜索、注册表、Integrator\n" +
+                  "├─ 5 网络 - 工具箱（DNS、Pinger、工具）、监控、Hosts、Wi-Fi 分析\n" +
+                  "├─ 6 硬件与诊断 - 清单、诊断、实用命令、错误目录、磁盘健康、文件夹活动\n" +
+                  "├─ 7 设备与驱动 - 设备/驱动、打印机\n" +
+                  "├─ 8 历史与恢复 - 历史、撤销、还原点\n" +
+                  "├─ 9 报告 - HTML/快速报告、CMDB、诊断包、快照、监控、云就绪\n" +
+                  "├─ 10 选项 - 语言、主题与应用设置\n" +
+                  "└─ 11 关于 - 本应用内 README\n\n" +
+                  "架构：侧边栏组 -> 子标签 -> 功能面板。每组有一个置于首位（不自动打开）的关于标签，说明子标签、理论与标准。Ctrl+K 直达功能。危险操作先确认，并在 Windows 允许时保留撤销或隔离路径。"),
                 S("1 · Overview",
                   "1 · Tổng quan",
                   "1 · 总览",
@@ -210,9 +268,41 @@ namespace Optimizer {
                   "丰富的健康仪表板：带计算方法与具体扣分项的健康分、机器/用户/域身份、保护状态、" +
                   "CPU/内存/磁盘/电池/驱动实时卡片、性能图表、优先事项、最近变更与快捷方式" +
                   "（含实用命令与 Ctrl+K）。缺失传感器显示 N/A，绝不编造。"),
-                S("2 · Apps",
-                  "2 · Ứng dụng",
-                  "2 · 应用",
+                S("2 · Security",
+                  "2 · Bảo mật",
+                  "2 · 安全",
+                  "General hardening toggles read from real Windows state (Advanced only " +
+                  "with /unsafe); Execution & App Install Control (script/LOLBin blocking, " +
+                  "install policy with backup/restore, AppLocker AuditOnly export); CIS " +
+                  "Benchmark (31 probed controls, expected-vs-actual, per-item restore); " +
+                  "Browser & Account (extension audit, Quick Inspection of history/" +
+                  "downloads/cookies metadata - never saved passwords or cookie values - " +
+                  "bookmark export/import preview, BitLocker status, certificate expiry); " +
+                  "YARA triage (bundled hash-verified engine and rules, manual quarantine " +
+                  "only) plus offline URL/File check (heuristics, YARA, Defender targeted " +
+                  "scan, signature and disguise checks, manual VirusTotal web link - no " +
+                  "API, no upload); 13 guided Playbooks with BSOD analysis.",
+                  "Công tắc tăng cứng chung đọc từ trạng thái Windows thật (Nâng cao chỉ với " +
+                  "/unsafe); Kiểm soát thực thi & cài ứng dụng (chặn script/LOLBin, chính " +
+                  "sách cài đặt có sao lưu/khôi phục, xuất AppLocker AuditOnly); CIS " +
+                  "Benchmark (31 kiểm soát được dò, kỳ vọng so thực tế, khôi phục từng mục); " +
+                  "Trình duyệt & Tài khoản (kiểm tra tiện ích, Kiểm tra nhanh lịch sử/tải " +
+                  "xuống/siêu dữ liệu cookie - không bao giờ mật khẩu đã lưu hay giá trị " +
+                  "cookie - xem trước xuất/nhập dấu trang, trạng thái BitLocker, hạn chứng " +
+                  "chỉ); Phân loại YARA (động cơ và luật đi kèm đã kiểm chứng băm, chỉ cách " +
+                  "ly thủ công) cùng Kiểm tra URL/Tệp ngoại tuyến (heuristic, YARA, Defender " +
+                  "quét mục tiêu, kiểm tra chữ ký và ngụy trang, liên kết VirusTotal thủ " +
+                  "công - không API, không tải lên); 13 Playbook hướng dẫn kèm phân tích BSOD.",
+                  "从真实 Windows 状态读取的通用加固开关（高级仅 /unsafe）；执行与应用安装控制（脚本/" +
+                  "LOLBin 阻止、带备份/恢复的安装策略、AppLocker AuditOnly 导出）；CIS 基准（31 项探测" +
+                  "控制、期望与实际对比、逐项恢复）；浏览器与账户（扩展审计、历史/下载/cookie 元数据快速" +
+                  "检查 - 绝不读取已保存密码或 cookie 值 - 书签导出/导入预览、BitLocker 状态、证书到期）；" +
+                  "YARA 分诊（内置经哈希验证的引擎与规则、仅手动隔离）及离线 URL/文件检查（启发式、YARA、" +
+                  "Defender 定向扫描、签名与伪装检查、手动 VirusTotal 网页链接 - 无 API、不上传）；" +
+                  "13 个引导式 Playbook 与蓝屏分析。"),
+                S("3 · Apps",
+                  "3 · Ứng dụng",
+                  "3 · 应用",
                   "Download/Winget (curated installers plus Winget search, upgrade list and " +
                   "confirmed install/upgrade with exact package IDs, company standard-list " +
                   "import/export); Installed & Startup (installed-app inventory with " +
@@ -239,9 +329,9 @@ namespace Optimizer {
                   "Autoruns-lite）；Microsoft 365 修复（账号脱敏、缓存改名清理可恢复、绝不读取邮件/" +
                   "文档/密码）；软件与许可（Windows/Office 许可状态、正版激活检查、仅复制的许可命令）；" +
                   "便携应用（仅官方下载链接 - 应用不打包也不代下载）。"),
-                S("3 · Utilities & Files",
-                  "3 · Tiện ích & Tệp",
-                  "3 · 实用工具与文件",
+                S("4 · Utilities & Files",
+                  "4 · Tiện ích & Tệp",
+                  "4 · 实用工具与文件",
                   "Cleanup (analyze first, per-category guidance); File Unlock (which " +
                   "process locks a file); Secure Erase (NIST SP 800-88 Clear with " +
                   "verification and hash-chained records, guided Purge/Destroy - behind a " +
@@ -272,9 +362,9 @@ namespace Optimizer {
                   "移动/删除，含预览、哈希验证、隔离与 Windows 任务计划作业）；ISO 挂载/弹出；只读 Hex " +
                   "查看；USB 设备历史；截图；哈希与重复文件（SHA-256/SHA-1/MD5）；文件恢复（回收站 + " +
                   "卷影副本）与快速文件搜索；注册表修复；Explorer 集成（右键菜单，可撤销）。"),
-                S("4 · Network",
-                  "4 · Mạng",
-                  "4 · 网络",
+                S("5 · Network",
+                  "5 · Mạng",
+                  "5 · 网络",
                   "Toolbox, Monitor and Hosts in one workspace: adapters, connections and " +
                   "listening ports, ARP, DNS cache/lookup, Wi-Fi analysis (including " +
                   "surrounding networks), LAN scan, traceroute, port check, ping, DNS " +
@@ -290,9 +380,9 @@ namespace Optimizer {
                   "（含周边网络）、LAN 扫描、traceroute、端口检查、ping、DNS 切换、Wake-on-LAN 以及带备份的 " +
                   "HOSTS 编辑器。关于标签页讲解 DNS、Ping/ICMP、TCP/UDP、端口、ARP、DHCP、NAT 与 Wi-Fi " +
                   "及其 RFC/IEEE 标准。"),
-                S("5 · Hardware & Diagnostics",
-                  "5 · Phần cứng & Chẩn đoán",
-                  "5 · 硬件与诊断",
+                S("6 · Hardware & Diagnostics",
+                  "6 · Phần cứng & Chẩn đoán",
+                  "6 · 硬件与诊断",
                   "Inventory (machine, CPU, RAM, disk, GPU, battery - each card loads " +
                   "independently with its own timeout and retry); Diagnostics (interactive " +
                   "keyboard/display/speaker/microphone/webcam/mouse tests, battery health, " +
@@ -315,9 +405,9 @@ namespace Optimizer {
                   "（231 条白名单排障命令，18 组，由基础到高级，可复制或以管理员 PowerShell/CMD 运行）与" +
                   "错误目录（102 个常见 Windows 错误，含原因与修复步骤）；磁盘健康（NVMe 健康日志、" +
                   "ATA SMART、磨损、温度、通电小时、基准测试、分区查看）；文件夹活动。"),
-                S("6 · Devices & Driver",
-                  "6 · Thiết bị & Driver",
-                  "6 · 设备与驱动",
+                S("7 · Devices & Driver",
+                  "7 · Thiết bị & Driver",
+                  "7 · 设备与驱动",
                   "PnP device health with problem-device highlighting, driver backup / " +
                   "install / remove assistance with Authenticode signature checks, Wi-Fi " +
                   "profile export/import (including encrypted export), standard Windows " +
@@ -332,38 +422,6 @@ namespace Optimizer {
                   "PnP 设备健康并高亮问题设备，驱动备份/安装/移除辅助并校验 Authenticode 签名，" +
                   "Wi-Fi 配置导出/导入（含加密导出），标准 Windows 驱动备份/恢复，以及完整打印机面板" +
                   "（后台处理程序、默认打印机、离线/端口/驱动检查、卡队列处理含确认与回读验证）。"),
-                S("7 · Security",
-                  "7 · Bảo mật",
-                  "7 · 安全",
-                  "General hardening toggles read from real Windows state (Advanced only " +
-                  "with /unsafe); Execution & App Install Control (script/LOLBin blocking, " +
-                  "install policy with backup/restore, AppLocker AuditOnly export); CIS " +
-                  "Benchmark (31 probed controls, expected-vs-actual, per-item restore); " +
-                  "Browser & Account (extension audit, Quick Inspection of history/" +
-                  "downloads/cookies metadata - never saved passwords or cookie values - " +
-                  "bookmark export/import preview, BitLocker status, certificate expiry); " +
-                  "YARA triage (bundled hash-verified engine and rules, manual quarantine " +
-                  "only) plus offline URL/File check (heuristics, YARA, Defender targeted " +
-                  "scan, signature and disguise checks, manual VirusTotal web link - no " +
-                  "API, no upload); 13 guided Playbooks with BSOD analysis.",
-                  "Công tắc tăng cứng chung đọc từ trạng thái Windows thật (Nâng cao chỉ với " +
-                  "/unsafe); Kiểm soát thực thi & cài ứng dụng (chặn script/LOLBin, chính " +
-                  "sách cài đặt có sao lưu/khôi phục, xuất AppLocker AuditOnly); CIS " +
-                  "Benchmark (31 kiểm soát được dò, kỳ vọng so thực tế, khôi phục từng mục); " +
-                  "Trình duyệt & Tài khoản (kiểm tra tiện ích, Kiểm tra nhanh lịch sử/tải " +
-                  "xuống/siêu dữ liệu cookie - không bao giờ mật khẩu đã lưu hay giá trị " +
-                  "cookie - xem trước xuất/nhập dấu trang, trạng thái BitLocker, hạn chứng " +
-                  "chỉ); Phân loại YARA (động cơ và luật đi kèm đã kiểm chứng băm, chỉ cách " +
-                  "ly thủ công) cùng Kiểm tra URL/Tệp ngoại tuyến (heuristic, YARA, Defender " +
-                  "quét mục tiêu, kiểm tra chữ ký và ngụy trang, liên kết VirusTotal thủ " +
-                  "công - không API, không tải lên); 13 Playbook hướng dẫn kèm phân tích BSOD.",
-                  "从真实 Windows 状态读取的通用加固开关（高级仅 /unsafe）；执行与应用安装控制（脚本/" +
-                  "LOLBin 阻止、带备份/恢复的安装策略、AppLocker AuditOnly 导出）；CIS 基准（31 项探测" +
-                  "控制、期望与实际对比、逐项恢复）；浏览器与账户（扩展审计、历史/下载/cookie 元数据快速" +
-                  "检查 - 绝不读取已保存密码或 cookie 值 - 书签导出/导入预览、BitLocker 状态、证书到期）；" +
-                  "YARA 分诊（内置经哈希验证的引擎与规则、仅手动隔离）及离线 URL/文件检查（启发式、YARA、" +
-                  "Defender 定向扫描、签名与伪装检查、手动 VirusTotal 网页链接 - 无 API、不上传）；" +
-                  "13 个引导式 Playbook 与蓝屏分析。"),
                 S("8 · History & Recovery",
                   "8 · Lịch sử & Khôi phục",
                   "8 · 历史与恢复",

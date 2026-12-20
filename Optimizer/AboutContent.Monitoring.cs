@@ -269,15 +269,21 @@ Kiểm tra tốc độ đo thông lượng thực tế bằng URL file test bạ
                 S("Wake-on-LAN and Scan History", "Wake-on-LAN và Lịch sử quét", "网络唤醒与扫描历史",
 @"Wake-on-LAN sends a magic packet - a broadcast frame containing the target MAC address repeated - to wake a sleeping or powered-off PC whose network adapter stays listening. Enter MAC, broadcast address (usually your subnet broadcast, e.g. 192.168.1.255) and port (normally UDP 9), or save devices by name for reuse.
 
+Configuration steps: 1) On the target PC, enable Wake on LAN / Power On by PCI-E in BIOS/UEFI. 2) In Windows Device Manager, open the wired adapter Properties: Power Management - allow this device to wake the computer and only allow a magic packet; Advanced - Wake on Magic Packet = Enabled. 3) Turn off Fast Startup if wake from shutdown fails. 4) Note the wired adapter MAC address (ipconfig /all) and keep standby power connected. 5) From this app on the same LAN, enter that MAC, the subnet broadcast address and UDP port 9, send, then ping to confirm.
+
 Requirements and limits: WoL must be enabled in BIOS/UEFI and in the adapter driver, the PC usually needs wired Ethernet and standby power, and broadcast normally does not cross routers, so waking over the internet needs VPN or router support. Sending the packet proves nothing; confirm by pinging afterwards. A MAC address is a hardware identifier, not a secret, but saved device lists still reveal your network layout - export with care.
 
 Scan History stores past LAN scans (time, subnet, hosts found, address, hostname, vendor, latency) for comparison and CSV export. Clear history deletes those records; it does not affect the network.",
 @"Wake-on-LAN gửi magic packet - khung broadcast chứa địa chỉ MAC đích lặp lại - để đánh thức PC đang ngủ hoặc tắt mà adapter mạng vẫn lắng nghe. Nhập MAC, địa chỉ broadcast (thường là broadcast subnet của bạn, ví dụ 192.168.1.255) và cổng (thường UDP 9), hoặc lưu thiết bị theo tên để dùng lại.
 
+Các bước cấu hình: 1) Trên PC đích, bật Wake on LAN / Power On by PCI-E trong BIOS/UEFI. 2) Trong Device Manager của Windows, mở Properties của adapter có dây: Power Management - cho phép thiết bị này đánh thức máy và chỉ cho phép magic packet; Advanced - Wake on Magic Packet = Enabled. 3) Tắt Fast Startup nếu đánh thức từ tắt máy không chạy. 4) Ghi địa chỉ MAC của adapter có dây (ipconfig /all) và giữ nguồn chờ. 5) Từ ứng dụng này trong cùng LAN, nhập MAC đó, địa chỉ broadcast của subnet và cổng UDP 9, gửi, rồi ping để xác nhận.
+
 Yêu cầu và giới hạn: WoL phải bật trong BIOS/UEFI và driver adapter, PC thường cần Ethernet có dây và nguồn chờ, và broadcast thường không qua router, nên đánh thức qua internet cần VPN hoặc router hỗ trợ. Gửi gói không chứng minh gì; xác nhận bằng ping sau đó. Địa chỉ MAC là định danh phần cứng, không phải bí mật, nhưng danh sách thiết bị đã lưu vẫn lộ bố cục mạng của bạn - xuất cẩn thận.
 
 Lịch sử quét lưu các lần quét LAN trước (thời gian, subnet, host tìm thấy, địa chỉ, hostname, hãng, độ trễ) để so sánh và xuất CSV. Xóa lịch sử xóa các bản ghi đó; nó không ảnh hưởng mạng.",
 @"网络唤醒发送魔术包——包含目标 MAC 地址重复内容的广播帧——唤醒睡眠或关机但网卡仍在监听的 PC。输入 MAC、广播地址（通常是子网广播，如 192.168.1.255）和端口（通常 UDP 9），或按名称保存设备以便复用。
+
+配置步骤：1) 在目标 PC 的 BIOS/UEFI 中启用 Wake on LAN / Power On by PCI-E。2) 在 Windows 设备管理器中打开有线网卡属性：电源管理 - 允许此设备唤醒计算机且只允许魔术包；高级 - Wake on Magic Packet = 已启用。3) 若关机唤醒失败，关闭快速启动。4) 记录有线网卡 MAC 地址（ipconfig /all）并保持待机电源。5) 在同一局域网的本应用中输入该 MAC、子网广播地址和 UDP 9 端口，发送后 ping 确认。
 
 要求与限制：WoL 必须在 BIOS/UEFI 和网卡驱动中启用，PC 通常需要有线以太网和待机电源，广播通常不跨路由器，所以经互联网唤醒需要 VPN 或路由器支持。发送包本身证明不了什么；之后 ping 确认。MAC 地址是硬件标识不是秘密，但保存的设备列表仍会暴露你的网络布局——导出时小心。
 
