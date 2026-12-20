@@ -4264,7 +4264,7 @@ namespace Optimizer {
                 "pingerTab", "diskActivityTab",
                 "indiciumTab", "deviceDriverTab",
                 // APPS (Download/Winget, Installed/Startup, License,
-                // Portable link catalog) and CLEANUP & FILES
+                // Portable link catalog) and UTILITIES & FILES
                 // (Cleanup, File Unlock, Secure Erase, utility
                 // tools, File Recovery, File Search) are grouped
                 // hosts; their constituent pages are sub-tabs.
@@ -4494,8 +4494,8 @@ namespace Optimizer {
             if (page == null) return;
             entries.Add(new CommandPaletteEntry {
                 Title = I18n.T(title),
-                Detail = NavL3("Cleanup & Files / Utilities",
-                    "Dọn dẹp & Tệp / Tiện ích", "清理与文件 / 工具"),
+                Detail = NavL3("Utilities & Files",
+                    "Tiện ích & Tệp", "实用工具与文件"),
                 Keywords = keywords + " utilities tien ich cong cu 工具",
                 Go = () => SelectWorkspacePage(page)
             });
@@ -4511,7 +4511,7 @@ namespace Optimizer {
                 entries.Add(new CommandPaletteEntry {
                     Title = AboutContent.Pick(en, vi, zh),
                     Detail = detail, Keywords = keywords, Go = go });
-            string cleanup = NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件");
+            string cleanup = NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件");
             string diag = NavL3("Hardware / Diagnostics", "Phần cứng / Chẩn đoán", "硬件 / 诊断");
             if (cleanerTab != null)
                 add("Cleanup", "Dọn dẹp", "清理", cleanup,

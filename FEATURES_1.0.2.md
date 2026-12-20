@@ -33,7 +33,7 @@ for code-built panels.
 | Playbooks | 13 guided playbooks, troubleshooters, BSOD analysis | Step-by-step help for common incidents, starting with read-only checks, then confirmed changes with restore point, verification and rollback notes; printer and Windows Update troubleshooters; BSOD minidump list with bugcheck explanation | Available; guidance, not silent auto-fix; no crash root cause is claimed |
 | Reports, Alerts & Audit | Reports, Quick Report, diagnostics, snapshots, dispatch, alerts and audit | Offline HTML report in the app language with Computer Health Report, ISO/IEC 27001 mapping aid, risk register, asset inventory, change diff, redaction, SHA-256 digest, dispatch to Teams/Slack/Discord/Telegram/SMTP, threshold alerts, hash-chained audit log, scheduled reports; one-page Quick Report; redacted diagnostic bundle; before/after snapshots with diff | Available; mapping aid, not ISO certification; secrets protected with DPAPI |
 | Cloud Readiness | Cloud readiness checks | Local readiness settings, payload schemas and signed-script verification | Not deployed; no server, fleet management, RBAC, remote control or script push |
-| Cleanup & Files (incl. Utilities) | Cleanup, File Unlock, Secure Erase, PDF basic, File Compressor, Copy Queue, ISO, Hex, USB history, screenshot, hash, recovery, file search; Ctrl+K palette | PDF merge/extract/split/delete/rotate/reorder/metadata only (compress PDF via File Compressor); File Compressor with estimate, ZIP/TAR/TAR.GZIP, limited-parallel batches and verified outputs; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K deep links | Available; no OCR, no visual PDF editor/password/stamps/annotations; duplicates are never auto-deleted; Portable Apps (in Apps) is official links only, nothing bundled/downloaded |
+| Utilities & Files | Cleanup, File Unlock, Secure Erase, PDF basic, File Compressor, Copy Queue, ISO, Hex, USB history, screenshot, hash, recovery, file search; Ctrl+K palette | PDF merge/extract/split/delete/rotate/reorder/metadata only (compress PDF via File Compressor); File Compressor with estimate, ZIP/TAR/TAR.GZIP, limited-parallel batches and verified outputs; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K deep links | Available; no OCR, no visual PDF editor/password/stamps/annotations; duplicates are never auto-deleted; Portable Apps (in Apps) is official links only, nothing bundled/downloaded |
 | Options | Application settings | Language, light/dark theme and accent, app settings, logs folder access | Available; English default, Vietnamese and Simplified Chinese full UI, other languages use documented English fallback for code-built panels |
 
 ## Cross-cutting behaviour
@@ -97,7 +97,7 @@ phuong.nguyenxnk@gmail.com · WhatsApp/Telegram: 0968677889
   Microsoft Learn and NIST references on CIS-related pages), and
   About is shown first when a workspace is opened, then the last
   sub-tab is remembered for the session.
-- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+- Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;
   Ctrl+K deep links route to the grouped sub-tabs.
@@ -126,10 +126,10 @@ phuong.nguyenxnk@gmail.com · WhatsApp/Telegram: 0968677889
   backup & restore preview (Devices & Drivers, pnputil + manifest);
   restore-point entry points (History & Recovery).
 - Autoruns-lite (Apps & Startup), Wi-Fi Analyzer (Network) and Fast
-  File Search (Cleanup & Files): autostart review with protected
+  File Search (Utilities & Files): autostart review with protected
   entries read-only, channel-congestion advice with weak-security
   flags, and capped accent-insensitive folder search.
-- File Recovery (Cleanup & Files): Recycle Bin restore without
+- File Recovery (Utilities & Files): Recycle Bin restore without
   overwriting and read-only Shadow Copy browsing/copy-out; no
   sector scanning. Disk Health Performance (benchmark, read-only by
   default) and Partitions (read-only) tabs; RAM Test Guidance

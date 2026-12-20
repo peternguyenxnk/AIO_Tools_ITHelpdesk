@@ -145,6 +145,10 @@
     <Compile Include="Controls\AppInstallControlPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="MonitoringHelper.cs" />
+    <Compile Include="Controls\MonitoringPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\GroupedPanelUi.cs" />
     <Compile Include="Controls\PanelUi.cs">
       <SubType>Component</SubType>
@@ -211,6 +215,7 @@
     <Compile Include="AboutContent.Hardening.cs" />
     <Compile Include="AboutContent.Maintenance.cs" />
     <Compile Include="AboutContent.PhaseB.cs" />
+    <Compile Include="AboutContent.PhaseC.cs" />
     <Compile Include="Controls\AboutPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

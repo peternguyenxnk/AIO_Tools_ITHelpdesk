@@ -229,7 +229,7 @@ namespace Optimizer {
                 new[] { "secureEraseTab", "secureErasePage", "eraserTab" },
                 new[] { "secure", "erase" }, cleanup);
             if (secure != null) cleanup.Add(secure);
-            // Utilities tools as visible Cleanup & Files sub-tabs
+            // Utilities tools as visible Utilities & Files sub-tabs
             // (PDF basic, File Compressor, Copy Queue, ISO, Hex,
             // USB History, Screenshot, Hash) instead of a hidden
             // separate Utilities workspace. Only extracted when the
@@ -243,7 +243,7 @@ namespace Optimizer {
                     main.TabPages.Remove(utilitiesTab);
             }
             // File Recovery (Recycle Bin + Shadow Copy) belongs to
-            // Cleanup & Files, beside Cleanup/File handling/Secure
+            // Utilities & Files, beside Cleanup/File handling/Secure
             // Erase - never an orphan top-level tab. Its About
             // sections merge into this host's single global About
             // (AboutContent constituents: recoveryTab).
@@ -252,7 +252,7 @@ namespace Optimizer {
             _recoveryTab.Controls.Add(new FileRecoveryPanel());
             cleanup.Add(_recoveryTab);
             _cleanupFilesHostTab = CombineGroup(main, "cleanupFilesHostTab",
-                NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"),
+                NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"),
                 cleanup, secure);
 
             // Issues 9+10: Apps + Software/License + Portable Apps.
@@ -448,7 +448,7 @@ namespace Optimizer {
 
         // Ctrl+K entries for supplementary batch D, each jumping to
         // its real host + sub-tab (placement map: File Recovery ->
-        // Cleanup & Files; Disk Benchmark + Partitions -> Hardware /
+        // Utilities & Files; Disk Benchmark + Partitions -> Hardware /
         // Disk Health; RAM guidance -> Hardware / Diagnostics;
         // official link catalog -> Apps / Portable Apps).
         void AddSuppPaletteEntries(List<CommandPaletteEntry> entries)
@@ -456,7 +456,7 @@ namespace Optimizer {
             if (_cleanupFilesHostTab != null && _recoveryTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = NavL3("File Recovery", "Khôi phục file", "文件恢复"),
-                    Detail = NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"),
+                    Detail = NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"),
                     Keywords = "file recovery recycle bin shadow copy previous versions restore deleted khoi phuc tep thung rac ban sao bong phien ban truoc",
                     Go = () => SelectWorkspacePage(_recoveryTab)
                 });
@@ -491,19 +491,23 @@ namespace Optimizer {
                 });
         }
 
-        // ---- Phase B (1.1) lazy sub-tabs ----
+        // ---- Phase B/C (1.1) lazy sub-tabs ----
         // Printer -> Devices & Drivers, Microsoft 365 -> Apps,
-        // App Install Control -> Execution Control (Security).
-        // Monitoring is deferred and deliberately not added.
-        // Each page starts as a placeholder; the real panel is
-        // constructed on first selection (or first Ctrl+K jump),
-        // so startup never pays for WMI/registry diagnostics.
+        // App Install Control -> Execution Control (Security),
+        // Central Monitoring -> Reports, Alerts & Audit (Phase C,
+        // manual HTTPS send only; see MonitoringHelper safety
+        // rules). Each page starts as a placeholder; the real
+        // panel is constructed on first selection (or first
+        // Ctrl+K jump), so startup never pays for WMI/registry
+        // diagnostics.
         TabPage _printerTab;
         TabPage _microsoft365Tab;
         TabPage _appInstallTab;
+        TabPage _monitoringTab;
         Action _ensurePrinterPanel;
         Action _ensureMicrosoft365Panel;
         Action _ensureAppInstallPanel;
+        Action _ensureMonitoringPanel;
 
         TabPage MakeLazyPage(string name, string title,
             Func<Control> factory, out Action ensure)
@@ -593,6 +597,39 @@ namespace Optimizer {
             return opened;
         }
 
+        // Phase C: Monitoring joins the existing Reports, Alerts
+        // & Audit host as its third sub-tab. Called by
+        // InitReportsAlertsHost only after that host really
+        // formed, so the page can never become an orphan; if the
+        // host failed to build, Monitoring is simply absent (and
+        // its Ctrl+K entries are skipped) instead of stranded.
+        void AttachMonitoringTab()
+        {
+            if (_monitoringTab != null || _reportsAlertsTabs == null)
+                return;
+            _monitoringTab = MakeLazyPage("monitoringTab",
+                NavL3("Monitoring", "Giám sát", "监控"),
+                () => new MonitoringPanel(),
+                out _ensureMonitoringPanel);
+            _reportsAlertsTabs.TabPages.Add(_monitoringTab);
+        }
+
+        bool ShowMonitoringSubTab()
+        {
+            if (!_reportsAlertsHostReady || _monitoringTab == null ||
+                _reportsAlertsTabs == null ||
+                !_reportsAlertsTabs.TabPages.Contains(_monitoringTab) ||
+                applicationConfigTab == null ||
+                !tabCollection.TabPages.Contains(applicationConfigTab))
+                return false;
+            tabCollection.SelectedTab = applicationConfigTab;
+            _reportsAlertsTabs.SelectedTab = _monitoringTab;
+            if (_ensureMonitoringPanel != null)
+                _ensureMonitoringPanel();
+            return tabCollection.SelectedTab == applicationConfigTab &&
+                   _reportsAlertsTabs.SelectedTab == _monitoringTab;
+        }
+
         void AddPhaseBPaletteEntries(List<CommandPaletteEntry> entries)
         {
             if (_printerTab != null)
@@ -672,6 +709,31 @@ namespace Optimizer {
                     Go = () => ShowAppInstallSubTab()
                 });
             }
+            if (_monitoringTab != null)
+            {
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Central Monitoring / Grafana",
+                        "Giám sát tập trung / Grafana",
+                        "集中监控 / Grafana"),
+                    Detail = NavL3(
+                        "Reports, Alerts & Audit / Monitoring",
+                        "Báo cáo, Cảnh báo & Kiểm toán / Giám sát",
+                        "报告、警报与审计 / 监控"),
+                    Keywords = "monitoring grafana central inventory https endpoint token send payload preview giam sat tap trung gui thong tin may 监控 清单 发送",
+                    Go = () => ShowMonitoringSubTab()
+                });
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Preview Monitoring Payload",
+                        "Xem trước dữ liệu giám sát",
+                        "预览监控数据"),
+                    Detail = NavL3(
+                        "Reports, Alerts & Audit / Monitoring",
+                        "Báo cáo, Cảnh báo & Kiểm toán / Giám sát",
+                        "报告、警报与审计 / 监控"),
+                    Keywords = "monitoring payload preview json privacy masked serial ip xem truoc du lieu gui 监控 预览",
+                    Go = () => ShowMonitoringSubTab()
+                });
+            }
         }
 
         void RefreshModernTabStrings()
@@ -723,7 +785,7 @@ namespace Optimizer {
             // subtab titles (guarded until the host is built).
             RefreshReportsAlertsLanguage();
             if (_cleanupFilesHostTab != null)
-                SafeSetTabText(_cleanupFilesHostTab, NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"));
+                SafeSetTabText(_cleanupFilesHostTab, NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"));
             if (_appsHostTab != null)
                 SafeSetTabText(_appsHostTab, NavL3("Apps", "Ứng dụng", "应用"));
             if (_secureEraseWarning != null)
@@ -752,6 +814,9 @@ namespace Optimizer {
                 SafeSetTabText(_appInstallTab,
                     NavL3("App Install", "Kiểm soát cài đặt",
                         "应用安装控制"));
+            if (_monitoringTab != null)
+                SafeSetTabText(_monitoringTab,
+                    NavL3("Monitoring", "Giám sát", "监控"));
         }
     }
 }

@@ -2,11 +2,12 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
-Phase B feature merge, in order. Each panel is a lazy sub-tab inside an
-existing workspace (placeholder page, built on first selection), with
-EN/VI/zh-Hans text, an About section in its workspace's single About
-tab, and Ctrl+K deep entries. Central Monitoring/Grafana is deferred
-to the fleet work and is not included.
+Phase B/C feature merge, in order. Each panel is a lazy sub-tab inside
+an existing workspace (placeholder page, built on first selection),
+with EN/VI/zh-Hans text, an About section in its workspace's single
+About tab, and Ctrl+K deep entries. The Cleanup & Files group is
+renamed Utilities & Files (Tiện ích & Tệp / 实用工具与文件)
+everywhere user-visible; its internal host name is unchanged.
 
 - **Printer & Print Spooler** (Devices & Drivers / Printer): WMI
   printer/queue/spooler inventory, set default and cancel jobs and
@@ -31,6 +32,16 @@ to the fleet work and is not included.
   never blocked. AppLocker is an AuditOnly starter-policy export for
   IT review, never applied by the app. A local administrator can undo
   all of this; daily users must be standard accounts.
+
+- **Central Monitoring / Grafana** (Reports, Alerts & Audit /
+  Monitoring): manual HTTPS inventory send to your own monitoring
+  server for Grafana. No built-in server address (blank default),
+  plain HTTP rejected including localhost, off by default with no
+  automatic/scheduled sending, exact payload preview with serial
+  numbers and IP addresses masked in the payload itself, product
+  keys last-5 only, DPAPI-encrypted token never shown or logged,
+  confirm before send, 30-second timeout with honest errors, and
+  Delete Configuration to remove endpoint/URL/token.
 
 ## [1.0.2] — Preview
 
@@ -102,7 +113,7 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 ### Recovery, disk tools and official links
 
-- File Recovery in Cleanup & Files: list the Recycle Bin on every drive and
+- File Recovery in Utilities & Files: list the Recycle Bin on every drive and
   restore to a chosen folder (or the original folder) without overwriting;
   browse Shadow Copy / Previous Versions snapshots read-only and copy files
   out. No sector scanning; overwritten files are honestly out of scope.
@@ -178,10 +189,10 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   channel, status, masked partial key, grace/evaluation end, plus
   links to Activation Settings and Microsoft help. Read-only and
   legitimate-status only; no key is installed, changed or bypassed.
-- ISO Mount & Burn in Cleanup & Files: mount/eject an ISO as a read-only
+- ISO Mount & Burn in Utilities & Files: mount/eject an ISO as a read-only
   virtual drive with the built-in Windows storage tools, open the
   drive, verify SHA-256, or burn with the Windows disc image burner.
-- Hex Viewer (read-only) in Cleanup & Files: offset/hex/ASCII pages for
+- Hex Viewer (read-only) in Utilities & Files: offset/hex/ASCII pages for
   files of any size, offset jump and text/hex-pattern search. No
   edit or save path.
 - Installed-software catalog in Apps & Startup: diacritics-insensitive
@@ -201,7 +212,7 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 - Wi-Fi Analyzer in Network: nearby networks with signal, channel,
   band and security (weak security flagged) plus least-congested
   channel advice for 2.4 GHz (1/6/11) and 5 GHz. Read-only.
-- Fast File Search in Cleanup & Files: accent-insensitive name
+- Fast File Search in Utilities & Files: accent-insensitive name
   search in a chosen folder with extension/size/date filters,
   capped results, cancel, and no background indexing service.
 
@@ -291,7 +302,7 @@ Release package: `AIO_Helpdesk_Tools_1.0.1.zip` containing
   Microsoft Learn and NIST references on CIS-related pages), and
   About is shown first when a workspace is opened, then the last
   sub-tab is remembered for the session.
-- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+- Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;
   Ctrl+K deep links route to the grouped sub-tabs.

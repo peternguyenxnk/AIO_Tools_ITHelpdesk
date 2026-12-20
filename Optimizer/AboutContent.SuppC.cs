@@ -39,9 +39,9 @@ namespace Optimizer {
                   "限制：结果取决于 Wi-Fi 网卡和驱动；没有 Wi-Fi 的虚拟机如实显示无网络。信号百分比是驱动的估计值，并非校准的 dBm RSSI。隐藏网络可能无名称。BSSID 详情见“网络 > 监控”。")
             };
             if (workspaceName == "cleanerTab") return new[] {
-                S("Fast file search (Cleanup & Files)",
-                  "Tìm file nhanh (Dọn dẹp & Tệp)",
-                  "快速文件搜索（清理与文件）",
+                S("Fast file search (Utilities & Files)",
+                  "Tìm file nhanh (Tiện ích & Tệp)",
+                  "快速文件搜索（实用工具与文件）",
                   "What it does: searches file names inside a folder you choose. Matching ignores accents and case, so 'bao cao' finds 'Báo cáo'. Filters: extension, size range and modified date. Double-click a result (or Open location) to show it in Explorer; Copy path puts the full path on the clipboard.\n\n" +
                   "Honest limits: this is a limited live scan, not an index. No background indexing service is installed, searching a whole drive can take a while, results stop at 500 (narrow the filters), folders without permission are skipped and counted, and links/junctions are never followed so the scan cannot loop. Cancel works at any time. Content inside files is not searched - only names and metadata.\n\n" +
                   "Theory: an indexed search (like Windows Search) pre-builds a catalog and answers instantly but costs disk, CPU and freshness; a direct scan is always current and needs no service, at the price of walking the folder tree each time. For helpdesk work - find that log, installer or document - the direct scan is the safer trade-off.",

@@ -6,7 +6,8 @@ namespace Optimizer {
     /// Install Control in Execution Control. Appended to the
     /// existing workspace About content so each workspace still has
     /// exactly one global About tab, first on the left, never
-    /// auto-opened. Monitoring is deferred and has no section.</summary>
+    /// auto-opened. (Monitoring arrived in Phase C; see
+    /// AboutContent.PhaseC.cs.)</summary>
     internal static partial class AboutContent {
         internal static void AddPhaseB(Dictionary<string, AboutSection[]> map)
         {

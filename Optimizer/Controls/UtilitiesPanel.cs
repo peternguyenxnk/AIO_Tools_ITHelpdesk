@@ -85,10 +85,10 @@ namespace Optimizer {
             ApplyTheme(ThemeManager.Current);
         }
 
-        // Tool pages in Cleanup & Files order (plan section 6):
+        // Tool pages in Utilities & Files order (plan section 6):
         // PDF, File Compressor, Copy Queue, ISO, Hex, USB History,
         // then Screenshot and Hash. MainForm moves these pages into
-        // the Cleanup & Files host so every utility tool is a
+        // the Utilities & Files host so every utility tool is a
         // visible sub-tab there instead of hiding behind a separate
         // Utilities entry; the pages/panels move unchanged.
         public TabPage[] ExtractToolPages()

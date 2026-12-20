@@ -1,8 +1,10 @@
 # Features — 1.1 (in development, not released)
 
-Phase B merges three panels from the 1.1 feature package, in order.
-Central Monitoring/Grafana is deferred to the fleet (2.0) work and is
-not included. Every panel is a lazy sub-tab inside an existing
+Phase B merges three panels from the 1.1 feature package, in order
+(Printer, then Microsoft 365, then App Install Control); Phase C
+adds Central Monitoring with the safety rules below and renames the
+Utilities & Files group (formerly Cleanup & Files; internal host
+name unchanged). Every panel is a lazy sub-tab inside an existing
 workspace (placeholder page, constructed on first selection), uses the
 approved Option A layout with no redesign, and ships EN/VI/zh-Hans
 text, an About section in its workspace's single About tab, and
@@ -51,3 +53,27 @@ Ctrl+K deep entries.
   pilot import; the app never applies or enforces AppLocker.
 - A local administrator can undo all of this and install anyway;
   daily users must be standard accounts.
+
+## Central Monitoring / Grafana — Reports, Alerts & Audit / Monitoring
+
+- Manual inventory send to your own monitoring server: hostname,
+  group, logged-on user, masked IP addresses, manufacturer/model,
+  masked BIOS/disk serials, OS, CPU/RAM/disks/GPU, installed
+  software, Windows/Office license status (last 5 key characters
+  only), volumes, uptime, pending reboot, Print Spooler state.
+  The server stores it for Grafana dashboards; server operation
+  (ingestion API, database, Grafana, token issuing, retention) is
+  IT's, not this app's.
+- No server address is built in: endpoint and Grafana URL start
+  blank and come from IT. HTTPS is required — plain HTTP is
+  rejected, including localhost — and URLs with embedded
+  passwords/fragments are refused.
+- Off by default, manual send only: no automatic or scheduled
+  sending in this version. Save, Preview Payload (the exact JSON
+  that will be sent; serials masked to last 4, IPs to first three
+  octets inside the payload itself), then Send Now and confirm.
+- API token is stored DPAPI-encrypted for the current Windows
+  user, never shown, never logged/audit-logged, and not part of
+  the payload. Delete Configuration removes the saved endpoint,
+  Grafana URL and token. Sends time out after 30 seconds and
+  report rejection/unreachable/timeout honestly.

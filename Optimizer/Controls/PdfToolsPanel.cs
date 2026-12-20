@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// PDF Tools sub-tab (Cleanup & Files), basic only: merge,
+    /// PDF Tools sub-tab (Utilities & Files), basic only: merge,
     /// extract/split/delete/rotate/reorder pages and edit metadata
     /// via PdfEngine (PDFsharp-GDI pinned to the MIT 6.2.4 release).
     /// Visual editor, password, stamps, annotations, watermark,

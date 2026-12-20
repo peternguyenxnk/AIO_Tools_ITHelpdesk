@@ -84,6 +84,7 @@ namespace Optimizer {
                 AddMaintenance(map);
                 AddTroubleshoot(map);
                 AddPhaseB(map);
+                AddPhaseC(map);
                 _map = map;
             }
             // Combined navigation hosts (issues 8-10) show the About

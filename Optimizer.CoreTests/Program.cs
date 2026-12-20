@@ -97,6 +97,9 @@ namespace Optimizer.CoreTests {
                 Run("AppInstallControl restore plan allowlist", TestAppInstallRestorePlan);
                 Run("AppInstallControl AppLocker AuditOnly export", TestAppLockerAuditOnly);
                 Run("Phase B placement, lazy, safety text rules", TestPhaseBTextRules);
+                Run("Monitoring HTTPS URL validation", TestMonitoringUrlValidation);
+                Run("Monitoring masking, default off, no token in payload", TestMonitoringMaskingDefaults);
+                Run("Phase C placement, lazy, safety and rename text rules", TestPhaseCTextRules);
             }
             finally
             {
@@ -1553,8 +1556,6 @@ namespace Optimizer.CoreTests {
                 "m365 in Apps group");
             Contains(modern, "AddPhaseBPaletteEntries",
                 "ctrl+k deep entries");
-            NotContains(modern, "MonitoringPanel",
-                "monitoring deferred, not wired");
 
             string appHelper = RepoFile(Path.Combine(
                 "Optimizer", "AppInstallControlHelper.cs"));
@@ -1604,10 +1605,168 @@ namespace Optimizer.CoreTests {
                     StringComparison.Ordinal) < 0,
                     "csproj unique " + file);
             }
-            NotContains(csproj, "MonitoringPanel.cs",
-                "monitoring not in csproj");
-            NotContains(csproj, "MonitoringHelper.cs",
-                "monitoring helper not in csproj");
+        }
+
+        static void TestMonitoringUrlValidation()
+        {
+            string error;
+            True(MonitoringHelper.ValidateHttpsUrl(
+                "https://monitor.example.com/api/v1/inventory",
+                out error), "https endpoint accepted");
+            True(MonitoringHelper.ValidateHttpsUrl(
+                "https://192.0.2.10:8443/api/v1/inventory",
+                out error), "https IP endpoint accepted");
+            foreach (string bad in new[] {
+                "http://monitor.example.com/api/v1/inventory",
+                "http://localhost:8088/api/v1/inventory",
+                "http://127.0.0.1:8088/api/v1/inventory",
+                "ftp://monitor.example.com/inventory",
+                "monitor.example.com/api/v1/inventory",
+                "https://user:pass@monitor.example.com/inventory",
+                "https://monitor.example.com/inventory#frag",
+                "", "   ", null })
+            {
+                True(!MonitoringHelper.ValidateHttpsUrl(bad, out error),
+                    "rejected: " + (bad ?? "<null>"));
+                True(!string.IsNullOrEmpty(error),
+                    "honest error for: " + (bad ?? "<null>"));
+            }
+            True(MonitoringHelper.SendTimeoutSeconds > 0 &&
+                 MonitoringHelper.SendTimeoutSeconds <= 60,
+                "bounded send timeout");
+        }
+
+        static void TestMonitoringMaskingDefaults()
+        {
+            MonitoringHelper.Settings d =
+                MonitoringHelper.DefaultSettings();
+            Equal("", d.Endpoint, "blank default endpoint");
+            Equal("", d.GrafanaUrl, "blank default grafana");
+            True(!d.Enabled, "monitoring default off");
+            True(string.IsNullOrEmpty(d.TokenProtected),
+                "no default token");
+
+            Equal("****3456",
+                MonitoringHelper.MaskSerial("ABC123456"),
+                "serial keeps last 4");
+            Equal("****", MonitoringHelper.MaskSerial("AB12"),
+                "short serial fully masked");
+            Equal(null, MonitoringHelper.MaskSerial(""),
+                "empty serial stays empty");
+            Equal(null, MonitoringHelper.MaskSerial(null),
+                "null serial stays null");
+            Equal("192.168.1.*", MonitoringHelper.MaskIp("192.168.1.50"),
+                "ipv4 last octet masked");
+            Equal("10.0.0.*", MonitoringHelper.MaskIp("10.0.0.5"),
+                "ipv4 masked shape");
+            NotContains(MonitoringHelper.MaskIp("2001:db8:85a3::1"),
+                "85a3", "ipv6 groups masked");
+            Equal("***", MonitoringHelper.MaskIp("not-an-ip"),
+                "invalid ip masked");
+
+            // Payload skeleton (what Preview shows and Send posts)
+            // never carries a token, even if one is saved.
+            d.TokenProtected = "SENTINEL-PROTECTED-TOKEN";
+            string payload = MonitoringHelper.SkeletonPayload(d)
+                .ToString();
+            NotContains(payload, "SENTINEL-PROTECTED-TOKEN",
+                "token not in payload preview");
+            NotContains(payload.ToLowerInvariant(), "\"token\"",
+                "no token field in payload");
+            NotContains(payload, "192.168.1.50",
+                "no unmasked ip in payload");
+
+            Equal("server said *** ok",
+                MonitoringHelper.Redact(
+                    "server said SECRET-TOKEN ok", "SECRET-TOKEN"),
+                "token redacted from server text");
+            Equal("plain", MonitoringHelper.Redact("plain", null),
+                "redact without secret is identity");
+        }
+
+        static void TestPhaseCTextRules()
+        {
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            Contains(modern, "MakeLazyPage(\"monitoringTab\"",
+                "monitoring lazy page");
+            Contains(modern, "AttachMonitoringTab",
+                "monitoring attached to existing host");
+            Contains(modern, "ShowMonitoringSubTab",
+                "monitoring ctrl+k routing");
+            string reports = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ReportsAlerts.cs"));
+            Contains(reports, "AttachMonitoringTab();",
+                "monitoring in Reports, Alerts & Audit host");
+
+            string helper = RepoFile(Path.Combine(
+                "Optimizer", "MonitoringHelper.cs"));
+            string panel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "MonitoringPanel.cs"));
+            foreach (string text in new[] { helper, panel })
+            {
+                NotContains(text, "10.10.10.10",
+                    "no hardcoded internal address");
+                NotContains(text, "http://",
+                    "no plain-http address or example");
+            }
+            Contains(helper, "Uri.UriSchemeHttps",
+                "https required");
+            Contains(helper, "DataProtectionScope.CurrentUser",
+                "token DPAPI current user");
+            Contains(helper, "DeleteConfig",
+                "delete configuration supported");
+            Contains(helper, "MaskSerial(Text(o, \"SerialNumber\"))",
+                "bios serial masked in payload");
+            Contains(helper, "MaskIp(ip.Address.ToString())",
+                "ip masked in payload");
+            Contains(panel, "Delete Configuration",
+                "delete config button");
+            Contains(panel, "Preview Payload",
+                "preview payload button");
+            Contains(panel, "if (!Save()) return;",
+                "failed save never falls through to send");
+            Contains(panel, "Confirm(string.Format(",
+                "confirm before send");
+            NotContains(panel, "_enabled",
+                "no auto-send toggle");
+            NotContains(helper, "AuditChainHelper.Append(\"MonitoringSend\",\n                            token",
+                "token never audit-logged");
+
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.PhaseC.cs"));
+            Contains(about, "\"applicationConfigTab\"",
+                "monitoring about in reports workspace");
+            Contains(about, "集中监控", "monitoring about zh-Hans");
+
+            string csproj = RepoFile(Path.Combine(
+                "Optimizer", "Optimizer.csproj"));
+            foreach (string file in new[] { "MonitoringHelper.cs",
+                "Controls\\MonitoringPanel.cs",
+                "AboutContent.PhaseC.cs" })
+            {
+                string needle = "Compile Include=\"" + file + "\"";
+                int first = csproj.IndexOf(needle,
+                    StringComparison.Ordinal);
+                True(first >= 0, "csproj has " + file);
+                True(csproj.IndexOf(needle, first + 1,
+                    StringComparison.Ordinal) < 0,
+                    "csproj unique " + file);
+            }
+
+            // Rename: Utilities & Files everywhere user-visible,
+            // internal host name may stay.
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            foreach (string text in new[] { modern, main, reports })
+                NotContains(text, "Cleanup & Files",
+                    "old group name gone from UI/Ctrl+K");
+            Contains(modern, "Utilities & Files",
+                "new group name in navigation");
+            Contains(modern, "Tiện ích & Tệp", "new group name VI");
+            Contains(modern, "实用工具与文件", "new group name zh-Hans");
+            Contains(modern, "cleanupFilesHostTab",
+                "internal host name unchanged");
         }
 
         static string RepoFile(string relative)

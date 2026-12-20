@@ -93,7 +93,7 @@ verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded
   Microsoft Learn and NIST references on CIS-related pages), and
   About is shown first when a workspace is opened, then the last
   sub-tab is remembered for the session.
-- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+- Navigation is grouped: Utilities & Files (Cleanup, File handling,
   Secure Erase with its own warning strip) and Apps (Apps/Winget,
   Software & License, Portable Apps). Inner features are unchanged;
   Ctrl+K deep links route to the grouped sub-tabs.

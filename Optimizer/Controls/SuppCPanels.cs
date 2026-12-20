@@ -541,7 +541,7 @@ namespace Optimizer {
         {
             TableLayoutPanel root = Root(4);
             root.Controls.Add(HeaderBar(
-                "CLEANUP & FILES", "DỌN DẸP & TỆP", "清理与文件",
+                "UTILITIES & FILES", "TIỆN ÍCH & TỆP", "实用工具与文件",
                 "Fast file search", "Tìm file nhanh", "快速文件搜索",
                 "Search by name (accents optional) in a folder you choose, with type, size and date filters. Honest limited scan: no index service is installed, results are capped, and skipped folders are counted.",
                 "Tìm theo tên (không cần dấu) trong thư mục bạn chọn, lọc theo loại, dung lượng và ngày. Quét giới hạn trung thực: không cài dịch vụ lập chỉ mục, kết quả có trần, thư mục bỏ qua được đếm rõ.",

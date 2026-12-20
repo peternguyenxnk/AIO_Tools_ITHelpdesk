@@ -8,7 +8,9 @@ namespace Optimizer {
     /// the former standalone "Report &amp; Dispatch" and "Alerts &amp;
     /// Audit" tabs live in ONE sidebar entry,
     /// "Reports, Alerts &amp; Audit" (nav 26 -&gt; 25), with subtabs
-    /// "Reports &amp; Dispatch" | "Alerts &amp; Audit".
+    /// "Reports &amp; Dispatch" | "Alerts &amp; Audit" |
+    /// "Monitoring" (Phase C lazy page, attached by
+    /// AttachMonitoringTab only once this host exists).
     ///
     /// Architecture (host wrapper, no feature rewrite, same pattern
     /// as MainForm.HistoryRecovery.cs / MainForm.Network.cs):
@@ -109,6 +111,10 @@ namespace Optimizer {
             alertsAuditTab.Text = AlertsAuditSubTabText();
             _reportsAlertsTabs.TabPages.Add(_reportsDispatchSubTab);
             _reportsAlertsTabs.TabPages.Add(alertsAuditTab);
+            // Phase C Monitoring as third sub-tab (lazy page;
+            // panel builds on first selection, nothing is sent
+            // automatically - manual HTTPS send only).
+            AttachMonitoringTab();
             _reportsAlertsTabs.SelectedTab = _reportsDispatchSubTab;
             _reportsAlertsTabs.SelectedIndexChanged += (s, e) =>
             {
@@ -160,6 +166,10 @@ namespace Optimizer {
                 _reportsDispatchSubTab.Text = ReportsDispatchSubTabText();
             if (_reportsAlertsTabs.TabPages.Contains(alertsAuditTab))
                 alertsAuditTab.Text = AlertsAuditSubTabText();
+            if (_monitoringTab != null &&
+                _reportsAlertsTabs.TabPages.Contains(_monitoringTab))
+                _monitoringTab.Text =
+                    NavL3("Monitoring", "Giám sát", "监控");
             if (_reportsAlertsTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_reportsAlertsTabs);
             UpdatePageTitle();
