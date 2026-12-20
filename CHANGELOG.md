@@ -2,6 +2,8 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Removed the portable version entirely: no portable ZIP, marker file or beside-exe data mode; app data always uses ProgramData, so CI artifacts carry one standard ZIP only. Portable Apps remains an official-links-only catalog. Diagnostics command library is now named Useful Commands (Lệnh hữu ích / 实用命令), with an Overview shortcut and Ctrl+K keywords.
+
 Phase B/C feature merge, in order. Each panel is a lazy sub-tab inside
 an existing workspace (placeholder page, built on first selection),
 with EN/VI/zh-Hans text, an About section in its workspace's single
@@ -42,10 +44,6 @@ everywhere user-visible; its internal host name is unchanged.
   keys last-5 only, DPAPI-encrypted token never shown or logged,
   confirm before send, 30-second timeout with honest errors, and
   Delete Configuration to remove endpoint/URL/token.
-
-- **Utilities & Files** is the merged group name for cleanup, file
-  handling, secure erase and utilities; Portable Apps entries open
-  official download pages only, keeping the package light.
 
 ## [1.0.2] — Preview
 

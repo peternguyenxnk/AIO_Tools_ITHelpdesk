@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -112,7 +112,7 @@ namespace Optimizer {
                 case "Hash & Duplicates": case "Hash & Trùng lặp": return "Hash";
                 case "Device Health & Drivers": case "Sức khỏe thiết bị & Driver": return "Drivers";
                 case "Driver Backup & Restore": case "Sao lưu & Khôi phục Driver": return "Driver Backup";
-                case "Troubleshoot Commands": case "Lệnh xử lý sự cố": return t == "Lệnh xử lý sự cố" ? "Lệnh sự cố" : "Commands";
+                case "Useful Commands": case "Lệnh hữu ích": case "实用命令": return t;
                 case "Error Messages & Fixes": case "Thông báo lỗi & Khắc phục": return t.StartsWith("Thông") ? "Thông báo lỗi" : "Errors";
                 default: return t;
             }

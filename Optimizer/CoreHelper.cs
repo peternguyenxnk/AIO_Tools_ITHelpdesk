@@ -4,41 +4,17 @@ using System.Text;
 
 namespace Optimizer {
     internal static class CoreHelper {
-        // Portable mode: when a portable.txt marker sits next to the
-        // executable (the portable ZIP ships one), all app data -
-        // settings, logs, backups, extracted icons, config.js - lives
-        // in a Data folder beside the exe instead of ProgramData, so
-        // the folder can run from USB and be removed cleanly. Without
-        // the marker nothing changes: the legacy internal data folder
-        // (ProgramData\Optimizer) is kept on purpose, because renaming
-        // it would orphan existing settings, startup backups and
-        // extracted icons. User-facing name is
-        // AIO Tools IT Helpdesk / AIO_Helpdesk_Tools.
-        internal readonly static bool PortableMode = DetectPortableMode();
-        internal readonly static string CoreFolder = PortableMode
-            ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data") + "\\"
-            : CleanHelper.ProgramData + "\\Optimizer\\";
+        // App data always lives in the legacy internal data folder
+        // (ProgramData\Optimizer), kept on purpose because renaming it
+        // would orphan existing settings, startup backups and
+        // extracted icons. There is no portable version/mode.
+        internal readonly static string CoreFolder =
+            CleanHelper.ProgramData + "\\Optimizer\\";
         internal readonly static string ReadyMadeMenusFolder = CoreFolder + "ReadyMadeMenus\\";
         internal readonly static string ScriptsFolder = CoreFolder + "Required\\";
         internal readonly static string ExtractedIconsFolder = CoreFolder + "ExtractedIcons\\";
         internal readonly static string FavIconsFolder = CoreFolder + "FavIcons\\";
         internal readonly static string StartupItemsBackupFolder = CoreFolder + "StartupBackup\\";
-
-        static bool DetectPortableMode()
-        {
-            try
-            {
-                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                if (string.IsNullOrWhiteSpace(baseDir)) return false;
-                return File.Exists(Path.Combine(baseDir, "portable.txt"));
-            }
-            catch
-            {
-                // Never let portable detection break startup; fall back
-                // to the standard ProgramData location.
-                return false;
-            }
-        }
 
         readonly static string[] readyMadeMenusItems =
         {

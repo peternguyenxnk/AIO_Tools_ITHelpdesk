@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -4349,7 +4349,7 @@ namespace Optimizer {
                 case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
                 case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
                 case "indiciumTab": return "hardware diagnostics smart cpu ram gpu disk benchmark partition memtest phan cung chan doan do toc do phan vung";
-                case "diagnosticsTab": return "diagnostics troubleshoot commands error catalog lenh xu ly su co thong bao loi khac phuc cmd powershell";
+                case "diagnosticsTab": return "diagnostics useful commands troubleshoot error catalog lenh huu ich lenh xu ly su co thong bao loi khac phuc cmd powershell";
                 case "deviceDriverTab": return "device driver wifi profile backup restore export pnputil inf printer spooler thiet bi trinh dieu khien sao luu khoi phuc driver may in";
                 case "appsTab": return "apps download install ung dung tai cai dat";
                 case "modernAppsTab": return "installed apps uninstall startup export csv html xml excel group note inventory go cai dat khoi dong xuat danh sach nhom ghi chu";
@@ -4448,9 +4448,9 @@ namespace Optimizer {
             AddUtilityPaletteEntry(entries, "hex", "Hex Viewer (read-only)",
                 "hex viewer bytes offset magic xem hex chi doc");
             entries.Add(new CommandPaletteEntry {
-                Title = AboutContent.Pick("Troubleshoot Commands", "Lệnh xử lý sự cố", "故障排查命令"),
+                Title = AboutContent.Pick("Useful Commands", "Lệnh hữu ích", "实用命令"),
                 Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
-                Keywords = "troubleshoot commands cmd powershell admin lenh xu ly su co mang driver o cung may in",
+                Keywords = "useful commands troubleshoot cmd powershell admin lenh huu ich lenh xu ly su co mang driver o cung may in",
                 Go = () => { SelectWorkspacePage(diagnosticsTab); if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); }
             });
             entries.Add(new CommandPaletteEntry {
@@ -8163,6 +8163,7 @@ namespace Optimizer {
             // existing owning tabs only; sidebar/tab order untouched.
             _overviewPanel.NavigateRequested += target =>
             {
+                if (target == "useful-commands") { SelectWorkspacePage(diagnosticsTab); if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); return; }
                 if (target == "diagnostics") { ShowDiagnosticsSubTab(); return; }
                 if (target == "hardware") { ShowHardwareInventorySubTab(); return; }
                 if (target == "network") { ShowNetworkMonitorSubTab(); return; }

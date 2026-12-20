@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace Optimizer {
     /// <summary>About sections for Diagnostics sub-tabs 9-10:
@@ -8,8 +8,8 @@ namespace Optimizer {
         static void AddTroubleshoot(Dictionary<string, AboutSection[]> map)
         {
             var extra = new[] {
-                S("Troubleshoot Commands: what this is",
-                  "Lệnh xử lý sự cố: đây là gì",
+                S("Useful Commands: what this is",
+                  "Lệnh hữu ích: đây là gì",
                   "故障排查命令：这是什么",
 @"A library of reviewed Windows commands grouped by problem area (network, Windows Update, drivers, disk, boot guidance, cleanup, printer, keyboard/mouse, display/audio/camera, services, accounts, security, backup, registry, event logs, power, USB, browser). Every group is sorted basic to advanced, common commands first. You can copy a command, run it and capture the output inside the app, or open PowerShell/CMD as administrator with the command prefilled.
 

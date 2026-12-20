@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace Optimizer {
     /// <summary>
     /// Central run log for troubleshooting. Primary location is a "logs"
-    /// folder next to the executable (portable ZIP layout), so a user can
+    /// folder next to the executable, so a user can
     /// zip and send it. If the exe folder is not writable (e.g. installed
     /// under Program Files), it falls back to
     /// %APPDATA%\AIO_Helpdesk\logs, then %TEMP%\AIO_Helpdesk\logs

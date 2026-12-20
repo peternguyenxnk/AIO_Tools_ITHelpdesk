@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -373,7 +373,7 @@ namespace Optimizer {
             actions.Controls.Add(_adminBadge);
             // Overview supplements (approved): shortcuts only,
             // existing layout/cards unchanged.
-            actions.Controls.Add(PanelUi.Button(L("Troubleshoot", "Xử lý sự cố"), 130, ButtonKind.Subtle, () => Navigate("diagnostics")));
+            actions.Controls.Add(PanelUi.Button(L("Useful Commands", "Lệnh hữu ích"), 150, ButtonKind.Subtle, () => Navigate("useful-commands")));
             actions.Controls.Add(PanelUi.Button(L("Restore Point", "Điểm khôi phục"), 140, ButtonKind.Subtle, () => Navigate("restore")));
             actions.Controls.Add(PanelUi.Button(L("Security", "Bảo mật"), 110, ButtonKind.Subtle, () => Navigate("security")));
             actions.Controls.Add(_cleanupBtn);

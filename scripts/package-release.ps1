@@ -13,8 +13,8 @@
     tools\yara-release.json and must match the pinned SHA-256 before use.
     Portable Apps is an official-link catalog only and PDF Tools is
     basic-only, so no portable_apps payload and no PDFium DLL are
-    staged or downloaded during packaging. (The optional portable
-    ZIP of this app itself, -IncludePortable, is unrelated.)
+    staged or downloaded during packaging. There is no portable
+    version of this app; packaging produces one standard ZIP only.
 
     Naming rules (packaging only - the csproj, assembly and project keep
     the Optimizer name, so MSBuild still produces Optimizer.exe):
@@ -81,16 +81,7 @@ param(
     # GitHub Release mode: clean ZIP name AIO_Helpdesk_Tools_<Version>.zip
     # with no build stamp (stable release download name).
     [Parameter(Mandatory = $false)]
-    [switch] $CleanZipName,
-
-    # Also produce the portable ZIP next to the normal ZIP:
-    # AIO_Helpdesk_Tools_<Version>_portable.zip (clean name) or with
-    # the build stamp in CI/preview mode, plus a .sha256 sidecar.
-    # The portable ZIP is the same staged tree plus portable.txt and
-    # README-PORTABLE.txt; the normal ZIP is created first and is
-    # not modified by this step.
-    [Parameter(Mandatory = $false)]
-    [switch] $IncludePortable
+    [switch] $CleanZipName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -496,62 +487,14 @@ a newer verified pack.
         Sort-Object FullName |
         ForEach-Object { Write-Host ('  ' + $_.FullName.Substring($packageFull.Length).TrimStart('\', '/')) }
 
-    if ($IncludePortable) {
-        # Portable ZIP: identical staged tree plus the portable.txt
-        # marker (app keeps settings/logs in Data\ beside the exe)
-        # and a short readme. Built from a copy so the normal staged
-        # tree and ZIP above stay untouched.
-        if ($CleanZipName) {
-            $portableZipName = "AIO_Helpdesk_Tools_${resolvedVersion}_portable.zip"
-        } else {
-            $portableZipName = "AIO_Helpdesk_Tools_${resolvedVersion}_b${resolvedStamp}_portable.zip"
+    # Report largest staged files so package growth is visible in CI.
+    Write-Host 'Largest packaged files:'
+    Get-ChildItem -LiteralPath $packageFull -File -Recurse |
+        Sort-Object Length -Descending | Select-Object -First 12 |
+        ForEach-Object {
+            $relative = $_.FullName.Substring($packageFull.Length).TrimStart('\', '/').Replace('\', '/')
+            Write-Host ('  {0,10:N0}  {1}' -f $_.Length, $relative)
         }
-        $portableStage = Join-Path $tempDir 'portable-stage'
-        New-Item -ItemType Directory -Path $portableStage | Out-Null
-        Copy-Item -Path (Join-Path $packageFull '*') -Destination $portableStage -Recurse -Force
-        Set-Content -LiteralPath (Join-Path $portableStage 'portable.txt') -Encoding ASCII -Value @(
-            'AIO Tools IT Helpdesk - portable mode marker.',
-            'While this file sits next to the executable, settings, logs and',
-            'other app data are kept in the Data folder beside the exe',
-            'instead of ProgramData. Delete this file to use the standard',
-            'ProgramData location again.'
-        )
-        Set-Content -LiteralPath (Join-Path $portableStage 'README-PORTABLE.txt') -Encoding ASCII -Value @(
-            "AIO Tools IT Helpdesk $resolvedVersion - Portable",
-            '',
-            '1. Extract this ZIP to any folder (USB drive works).',
-            '2. Run the AIO_Helpdesk_Tools exe inside; approve the',
-            '   Administrator (UAC) prompt - the app needs admin rights.',
-            '3. Settings, logs and app data stay in the Data folder next',
-            '   to the exe (portable.txt enables this). Nothing is',
-            '   installed; delete the folder to remove the app and its data.',
-            '4. Verify downloads with SHA256SUMS.txt inside this ZIP and',
-            '   the .sha256 file published next to the ZIP.',
-            'Note: the exe is not code-signed, so Windows SmartScreen may',
-            'warn on first run. Scheduled tasks created from this folder',
-            'point at this path; recreate them if you move the folder.'
-        )
-        # Regenerate sums for the portable tree (adds marker/readme).
-        $portableHashLines = Get-ChildItem -LiteralPath $portableStage -File -Recurse |
-            Where-Object { $_.Name -ne 'SHA256SUMS.txt' } |
-            Sort-Object FullName |
-            ForEach-Object {
-                $relative = $_.FullName.Substring($portableStage.Length).TrimStart('\', '/').Replace('\', '/')
-                $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-                "$hash  $relative"
-            }
-        Set-Content -LiteralPath (Join-Path $portableStage 'SHA256SUMS.txt') -Value $portableHashLines -Encoding ASCII
-
-        $portableZipFull = Join-Path $zipDir $portableZipName
-        if (Test-Path -LiteralPath $portableZipFull) {
-            Remove-Item -LiteralPath $portableZipFull -Force
-        }
-        Compress-Archive -Path (Join-Path $portableStage '*') -DestinationPath $portableZipFull -CompressionLevel Optimal
-        $portableHash = (Get-FileHash -LiteralPath $portableZipFull -Algorithm SHA256).Hash.ToLowerInvariant()
-        Set-Content -LiteralPath "$portableZipFull.sha256" -Encoding ASCII -Value "$portableHash  $portableZipName"
-        Write-Host "Portable package created: $portableZipFull"
-        Write-Host "Portable SHA-256: $portableHash"
-    }
 }
 finally {
     if (Test-Path -LiteralPath $tempDir) {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
@@ -1842,12 +1842,30 @@ namespace Optimizer.CoreTests {
                 "Portable panel links-only");
             Contains(portablePanel, "Official Page",
                 "Portable official page button");
+            string packageScript = RepoFile(Path.Combine(
+                "scripts", "package-release.ps1"));
+            foreach (string removed in new[] { "IncludePortable",
+                "portable.txt", "README-PORTABLE", "_portable.zip" })
+                True(packageScript.IndexOf(removed,
+                    StringComparison.Ordinal) < 0,
+                    "no portable ZIP packaging: " + removed);
+            string coreHelper = RepoFile(Path.Combine(
+                "Optimizer", "CoreHelper.cs"));
+            True(coreHelper.IndexOf("PortableMode",
+                    StringComparison.Ordinal) < 0,
+                "no portable data mode");
+            string diagnostics = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "DiagnosticsPanel.cs"));
+            Contains(diagnostics, "Lệnh hữu ích",
+                "Useful Commands tab visible");
+            Contains(diagnostics, "Useful Commands",
+                "Useful Commands EN tab");
         }
 
         static void TestUiShortTabs()
         {
             string[] samples = { "1 \u00b7 Browser & Extensions", "2 \u00b7 Trình duyệt & Tiện ích",
-                "9 \u00b7 Lệnh xử lý sự cố", "10 \u00b7 Thông báo lỗi & Khắc phục", "Giới thiệu" };
+                "9 \u00b7 Lệnh hữu ích", "10 \u00b7 Thông báo lỗi & Khắc phục", "Giới thiệu" };
             foreach (string sample in samples)
             {
                 string shortText = MoonTabs.ShortTabText(sample);
