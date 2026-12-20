@@ -202,6 +202,7 @@
     <Compile Include="WingetHelper.cs" />
     <Compile Include="ScreenshotHelper.cs" />
     <Compile Include="ImageCompressionHelper.cs" />
+    <Compile Include="FileCompressorHelper.cs" />
     <Compile Include="Controls\NotificationAuditPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -233,6 +234,9 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\ImageCompressionPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\FileCompressorPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\FileHashPanel.cs">

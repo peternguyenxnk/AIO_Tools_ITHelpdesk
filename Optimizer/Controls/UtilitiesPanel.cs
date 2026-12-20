@@ -17,7 +17,7 @@ namespace Optimizer {
 
         readonly PdfToolsPanel _pdfPanel;
         readonly ScreenshotPanel _screenshotPanel;
-        readonly ImageCompressionPanel _compressionPanel;
+        readonly FileCompressorPanel _compressionPanel;
         readonly FileHashPanel _hashPanel;
         MoonTabs _tabs;
         TabPage _pdfPage;
@@ -33,14 +33,14 @@ namespace Optimizer {
 
             _pdfPanel = new PdfToolsPanel();
             _screenshotPanel = new ScreenshotPanel();
-            _compressionPanel = new ImageCompressionPanel();
+            _compressionPanel = new FileCompressorPanel();
             _hashPanel = new FileHashPanel();
 
             _pdfPage = new TabPage(I18n.T("PDF Tools"));
             _pdfPage.Controls.Add(_pdfPanel);
             _shotPage = new TabPage(I18n.T("Screenshot / Capture"));
             _shotPage.Controls.Add(_screenshotPanel);
-            _compressPage = new TabPage(I18n.T("File Compression"));
+            _compressPage = new TabPage(I18n.T("File Compressor"));
             _compressPage.Controls.Add(_compressionPanel);
             _hashPage = new TabPage(I18n.T("Hash & Duplicates"));
             _hashPage.Controls.Add(_hashPanel);
@@ -49,8 +49,8 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(
                 L("UTILITIES", "TIỆN ÍCH"),
                 I18n.T("Utilities"),
-                "Everyday helpdesk tools that work fully offline: PDF info and images-to-PDF, " +
-                "screenshot capture with annotation, and image compression. Originals are never overwritten.",
+                "Everyday helpdesk tools that work fully offline: PDF tools, screenshot capture " +
+                "with annotation, file compression and file hash. Originals are never overwritten.",
                 ModuleKind.Utilities), 0, 0);
             _tabs = PanelUi.Tabs(_pdfPage, _shotPage, _compressPage, _hashPage);
             root.Controls.Add(_tabs, 0, 1);
