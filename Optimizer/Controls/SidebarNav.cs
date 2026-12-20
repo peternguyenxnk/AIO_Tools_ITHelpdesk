@@ -168,7 +168,12 @@ namespace Optimizer {
             // explicitly in MainForm.ModuleForTab; an unknown page falls
             // back to UTILITIES & TOOLS (last group), never Overview,
             // so it cannot split the OVERVIEW group header.
-            return page != null && _modules.TryGetValue(page.Name, out module) ? module : ModuleKind.Utilities;
+            if (page != null && _modules.TryGetValue(page.Name, out module)) return module;
+            // Combined navigation hosts (UI 1.1) are created after
+            // MainForm.ModuleForTab runs, so classify them here.
+            if (page != null && (page.Name == "cleanupFilesHostTab" ||
+                page.Name == "appsHostTab")) return ModuleKind.Maintenance;
+            return ModuleKind.Utilities;
         }
 
         int ContentHeight
@@ -221,7 +226,10 @@ namespace Optimizer {
         public Glyph GetGlyph(TabPage page)
         {
             Glyph glyph;
-            return page != null && _glyphs.TryGetValue(page.Name, out glyph) ? glyph : Glyph.Default;
+            if (page != null && _glyphs.TryGetValue(page.Name, out glyph)) return glyph;
+            if (page != null && page.Name == "cleanupFilesHostTab") return Glyph.Broom;
+            if (page != null && page.Name == "appsHostTab") return Glyph.Apps;
+            return Glyph.Default;
         }
 
         /// <summary>

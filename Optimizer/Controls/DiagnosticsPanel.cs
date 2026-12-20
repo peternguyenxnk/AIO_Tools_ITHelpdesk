@@ -42,6 +42,13 @@ namespace Optimizer {
         TextBox _keyTestBox;
         Label _mouseTestLabel;
         Label _peripheralStatus;
+        FluentButton _playToneBtn;
+        FluentButton _speakerLeftBtn;
+        FluentButton _speakerRightBtn;
+        FluentButton _speakerBothBtn;
+        FluentButton _speakerStopBtn;
+        bool _speakerPlaying;
+        int _speakerGeneration;
         int _keyPressCount;
         int _mouseClickCount;
         string _lastKeyName = string.Empty;
@@ -55,6 +62,7 @@ namespace Optimizer {
             Dock = DockStyle.Fill;
             BuildUi();
             ApplyTheme(ThemeManager.Current);
+            Disposed += (sender, e) => GpuPeripheralDiagnosticsHelper.StopSpeakerTest();
         }
 
         void BuildUi()
@@ -67,7 +75,8 @@ namespace Optimizer {
                 I18n.T("Quick / Full / Stress profiles plus classified tests: CPU, RAM, disk SMART + speed, network, battery, GPU inventory + 2D render smoke, and peripherals.")), 0, 0);
 
             _tabs = PanelUi.Tabs(BuildQuickTab(), BuildStressTab(), BuildDiskTab(), BuildNetworkBatteryTab(),
-                BuildGpuTab(), BuildPeripheralsTab());
+                BuildGpuTab(), BuildPeripheralsTab(), BuildHardwareTestTab(),
+                BuildTroubleshootCommandsTab(), BuildErrorCatalogTab());
             root.Controls.Add(_tabs, 0, 1);
 
             FlowLayoutPanel bar = PanelUi.Toolbar();
@@ -220,7 +229,7 @@ namespace Optimizer {
         TabPage BuildPeripheralsTab()
         {
             TabPage page = new TabPage(I18n.T("6 · Peripherals"));
-            TableLayoutPanel root = PanelUi.Rows(52, 40, 44, 64, 40, 28);
+            TableLayoutPanel root = PanelUi.Rows(52, 40, 40, 44, 64, 40, 52);
             Label peripheralGuide = PanelUi.Label(
                 I18n.T("Presence checks read keyboard/mouse/audio/printer/camera status from WMI/PnP only - " +
                 "camera and microphone media is never captured. Then confirm function yourself: type in the box, " +
@@ -230,16 +239,42 @@ namespace Optimizer {
             peripheralGuide.Dock = DockStyle.Fill;
             root.Controls.Add(peripheralGuide, 0, 0);
             FlowLayoutPanel bar = PanelUi.Toolbar();
+            _playToneBtn = PanelUi.Button(I18n.T("Play Audio Test Tone"), 195,
+                ButtonKind.Standard, PlayTone);
             bar.Controls.AddRange(new Control[]
             {
                 PanelUi.Button(I18n.T("Check Peripheral Presence"), 235, ButtonKind.Primary, RunPeripheralPresence),
-                PanelUi.Button(I18n.T("Play Audio Test Tone"), 195, ButtonKind.Standard, PlayTone),
+                _playToneBtn,
                 PanelUi.Button(I18n.T("Tone Heard (Pass)"), 165, ButtonKind.Standard,
                     () => RecordGuided("Audio tone (guided)", true)),
                 PanelUi.Button(I18n.T("Tone Not Heard (Fail)"), 185, ButtonKind.Standard,
                     () => RecordGuided("Audio tone (guided)", false))
             });
             root.Controls.Add(bar, 0, 1);
+
+            // Speaker channel test: its own wrapping toolbar row, so the
+            // buttons grow/wrap instead of overlapping at high DPI or in
+            // longer translations (PanelUi.Rows makes 40px rows AutoSize).
+            FlowLayoutPanel speakerBar = PanelUi.Toolbar();
+            _speakerLeftBtn = PanelUi.Button(I18n.T("Speaker test: Left"), 150,
+                ButtonKind.Standard,
+                () => PlaySpeaker(GpuPeripheralDiagnosticsHelper.SpeakerChannel.Left));
+            _speakerRightBtn = PanelUi.Button(I18n.T("Speaker test: Right"), 150,
+                ButtonKind.Standard,
+                () => PlaySpeaker(GpuPeripheralDiagnosticsHelper.SpeakerChannel.Right));
+            _speakerBothBtn = PanelUi.Button(I18n.T("Speaker test: Both"), 150,
+                ButtonKind.Standard,
+                () => PlaySpeaker(GpuPeripheralDiagnosticsHelper.SpeakerChannel.Both));
+            _speakerStopBtn = PanelUi.Button(I18n.T("Speaker test: Stop"), 130,
+                ButtonKind.Subtle, StopSpeaker);
+            _speakerStopBtn.Enabled = false;
+            speakerBar.Controls.AddRange(new Control[]
+            {
+                PanelUi.Label(I18n.T("Speaker test:"), 9.5f,
+                    Typography.Weight.Semibold, false),
+                _speakerLeftBtn, _speakerRightBtn, _speakerBothBtn, _speakerStopBtn
+            });
+            root.Controls.Add(speakerBar, 0, 2);
 
             _keyTestBox = new TextBox
             {
@@ -253,7 +288,7 @@ namespace Optimizer {
                 _lastKeyName = e.KeyCode.ToString();
                 UpdatePeripheralStatus();
             };
-            root.Controls.Add(_keyTestBox, 0, 2);
+            root.Controls.Add(_keyTestBox, 0, 3);
 
             _mouseTestLabel = PanelUi.Label(
                 I18n.T("Mouse test area: click here (left/right/middle) - clicks are counted locally only."),
@@ -267,7 +302,7 @@ namespace Optimizer {
                 _mouseClickCount++;
                 UpdatePeripheralStatus();
             };
-            root.Controls.Add(_mouseTestLabel, 0, 3);
+            root.Controls.Add(_mouseTestLabel, 0, 4);
 
             FlowLayoutPanel recordBar = PanelUi.Toolbar();
             recordBar.Controls.AddRange(new Control[]
@@ -283,13 +318,62 @@ namespace Optimizer {
                     UpdatePeripheralStatus();
                 })
             });
-            root.Controls.Add(recordBar, 0, 4);
+            root.Controls.Add(recordBar, 0, 5);
             _peripheralStatus = PanelUi.Label(
                 I18n.T("Keyboard: 0 key(s). Mouse: 0 click(s). Click the text box and type to start."),
                 9f, Typography.Weight.Regular, true);
-            root.Controls.Add(_peripheralStatus, 0, 5);
+            // Long speaker-test status (incl. the mono note) wraps inside
+            // its own row instead of running past the panel edge.
+            _peripheralStatus.AutoSize = false;
+            _peripheralStatus.Dock = DockStyle.Fill;
+            root.Controls.Add(_peripheralStatus, 0, 6);
             page.Controls.Add(root);
             return page;
+        }
+
+        TabPage BuildHardwareTestTab()
+        {
+            TabPage page = new TabPage(I18n.T("7 · Hardware Test"));
+            HardwareTestPanel panel = new HardwareTestPanel();
+            page.Controls.Add(panel);
+            return page;
+        }
+
+        TroubleshootPanel _commandsPanel;
+        TroubleshootPanel _errorsPanel;
+        TabPage _commandsPage;
+        TabPage _errorsPage;
+
+        TabPage BuildTroubleshootCommandsTab()
+        {
+            _commandsPage = new TabPage(AboutContent.Pick(
+                "8 · Troubleshoot Commands", "8 · Lệnh xử lý sự cố", "8 · 故障排查命令"));
+            _commandsPanel = new TroubleshootPanel(false);
+            _commandsPage.Controls.Add(_commandsPanel);
+            return _commandsPage;
+        }
+
+        TabPage BuildErrorCatalogTab()
+        {
+            _errorsPage = new TabPage(AboutContent.Pick(
+                "9 · Error Catalog", "9 · Thông báo lỗi & Khắc phục", "9 · 错误目录"));
+            _errorsPanel = new TroubleshootPanel(true);
+            _errorsPanel.RelatedCommandsRequested += query =>
+            {
+                if (_commandsPage != null) _tabs.SelectedTab = _commandsPage;
+                if (_commandsPanel != null) _commandsPanel.SetSearch(query);
+            };
+            _errorsPage.Controls.Add(_errorsPanel);
+            return _errorsPage;
+        }
+
+        // Ctrl+K deep link target.
+        internal void SelectTroubleshootTab(bool errors, string query)
+        {
+            TabPage page = errors ? _errorsPage : _commandsPage;
+            if (page != null && _tabs != null) _tabs.SelectedTab = page;
+            TroubleshootPanel panel = errors ? _errorsPanel : _commandsPanel;
+            if (panel != null && !string.IsNullOrEmpty(query)) panel.SetSearch(query);
         }
 
         void UpdatePeripheralStatus()
@@ -398,21 +482,68 @@ namespace Optimizer {
                 token => GpuPeripheralDiagnosticsHelper.PeripheralPresence());
         }
 
+        // Existing entry point: same button, now plays the both-channels
+        // pattern (440 Hz then 1 kHz) instead of one 880 Hz beep.
         void PlayTone()
         {
-            _peripheralStatus.Text = I18n.T("Playing 880 Hz test tone on the default sound device...");
+            PlaySpeaker(GpuPeripheralDiagnosticsHelper.SpeakerChannel.Both);
+        }
+
+        void PlaySpeaker(GpuPeripheralDiagnosticsHelper.SpeakerChannel channel)
+        {
+            if (_speakerPlaying) return;
+            _speakerPlaying = true;
+            int generation = ++_speakerGeneration;
+            SetSpeakerButtonsEnabled();
+            _peripheralStatus.Text = I18n.T(
+                channel == GpuPeripheralDiagnosticsHelper.SpeakerChannel.Left
+                    ? "Speaker test: playing left channel only (440 Hz, two pulses)..."
+                    : channel == GpuPeripheralDiagnosticsHelper.SpeakerChannel.Right
+                        ? "Speaker test: playing right channel only (1 kHz, three pulses)..."
+                        : "Speaker test: playing both channels (440 Hz, then 1 kHz)...");
+            string error = GpuPeripheralDiagnosticsHelper.StartSpeakerTest(channel);
+            if (error != null)
+            {
+                _speakerPlaying = false;
+                SetSpeakerButtonsEnabled();
+                _peripheralStatus.Text = string.Format(
+                    I18n.T("Speaker test: could not play: {0} Press Tone Not Heard (Fail) to record it, then check the audio driver/service and default output device."),
+                    error);
+                return;
+            }
+            int waitMs = GpuPeripheralDiagnosticsHelper.SpeakerTestDurationMs(channel) + 150;
             Task.Run(() =>
             {
-                string error = GpuPeripheralDiagnosticsHelper.PlayTestTone();
+                Thread.Sleep(waitMs);
                 PanelUi.Ui(this, () =>
                 {
-                    if (IsDisposed) return;
-                    _peripheralStatus.Text = error == null
-                        ? "Tone played. If you heard it, press Tone Heard (Pass); otherwise Tone Not Heard (Fail)."
-                        : "Tone could not be played: " + error +
-                          " Press Tone Not Heard (Fail) to record it, then check audio driver/service.";
+                    // A Stop (or a newer test) bumped the generation.
+                    if (IsDisposed || generation != _speakerGeneration) return;
+                    _speakerPlaying = false;
+                    SetSpeakerButtonsEnabled();
+                    _peripheralStatus.Text = I18n.T(
+                        "Speaker test: done. If you heard it on the expected side, press Tone Heard (Pass); otherwise Tone Not Heard (Fail). Note: a mono speaker or mono audio setting plays every channel through the same speaker, so left/right cannot be separated there.");
                 });
             });
+        }
+
+        void StopSpeaker()
+        {
+            if (!_speakerPlaying) return;
+            _speakerGeneration++;
+            GpuPeripheralDiagnosticsHelper.StopSpeakerTest();
+            _speakerPlaying = false;
+            SetSpeakerButtonsEnabled();
+            _peripheralStatus.Text = I18n.T("Speaker test: stopped.");
+        }
+
+        void SetSpeakerButtonsEnabled()
+        {
+            if (_playToneBtn != null) _playToneBtn.Enabled = !_speakerPlaying;
+            if (_speakerLeftBtn != null) _speakerLeftBtn.Enabled = !_speakerPlaying;
+            if (_speakerRightBtn != null) _speakerRightBtn.Enabled = !_speakerPlaying;
+            if (_speakerBothBtn != null) _speakerBothBtn.Enabled = !_speakerPlaying;
+            if (_speakerStopBtn != null) _speakerStopBtn.Enabled = _speakerPlaying;
         }
 
         void RecordGuided(string testName, bool passed)

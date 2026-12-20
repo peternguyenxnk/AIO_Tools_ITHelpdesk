@@ -89,6 +89,10 @@ namespace Optimizer {
         // Utilities: PDF Tools / Screenshot / File Compression (amber module)
         TabPage utilitiesTab;
         UtilitiesPanel _utilitiesPanel;
+
+        // Portable Apps catalog (Utilities group, before Options)
+        TabPage portableAppsTab;
+        PortableAppsPanel _portableAppsPanel;
         System.Windows.Forms.Timer _alertTimer;
         bool _alertChecksStarted;
         DateTime _lastAlertCheckUtc = DateTime.MinValue;
@@ -1083,6 +1087,11 @@ namespace Optimizer {
                 int cisFailed = 0;
                 foreach (CisBenchmarkHelper.CisControl control in CisBenchmarkHelper.GetWindows11Controls())
                 {
+                    // Read-only status checks (Guest account,
+                    // Credential Guard) are never restored: that
+                    // would re-enable Guest / turn off Credential
+                    // Guard. They are not counted as restored/failed.
+                    if (control.IsReadOnly) continue;
                     string error;
                     if (CisBenchmarkHelper.RestoreControlDefault(control, out error)) cisRestored++;
                     else cisFailed++;
@@ -1894,6 +1903,7 @@ namespace Optimizer {
             SafeInit("InitPlaybooksTab", InitPlaybooksTab);
             SafeInit("InitCloudTab", InitCloudTab);
             SafeInit("InitUtilitiesTab", InitUtilitiesTab);
+            SafeInit("InitPortableAppsTab", InitPortableAppsTab);
             SafeInit("InitHardwarePanel", InitHardwarePanel);
             // Merge Hardware Diagnostics into the Hardware host
             // before navigation setup, so the sidebar/menu only
@@ -1977,7 +1987,12 @@ namespace Optimizer {
             TagMenuGlyphs();
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
+            SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
             SafeInit("SetupNavigation", SetupNavigation);
+            // About tab in every workspace (standing rule): appended
+            // beside existing sub-tabs, or content wrapped so About
+            // sits next to it. Isolated per workspace inside.
+            SafeInit("InitAboutTabs", InitAboutTabs);
             // Overview is the home/landing tab: land on it at launch.
             EnsureOverviewSelected("ctor after SetupNavigation");
 
@@ -2138,7 +2153,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(appsTab);
+                RemoveWorkspacePage(appsTab);
                 launcherMenu.Items.RemoveByKey("trayAD");
             }
 
@@ -2149,7 +2164,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(cleanerTab);
+                RemoveWorkspacePage(cleanerTab);
                 launcherMenu.Items.RemoveByKey("trayCleaner");
             }
 
@@ -4012,8 +4027,7 @@ namespace Optimizer {
 
         void SelectTab(TabPage page)
         {
-            if (page != null && tabCollection.TabPages.Contains(page))
-                tabCollection.SelectedTab = page;
+            SelectWorkspacePage(page);
         }
 
         // TabPage.Text/Image setters call TabPage.UpdateParent(), which
@@ -4148,7 +4162,7 @@ namespace Optimizer {
                 "deviceDriverTab", "appsTab", "modernAppsTab",
                 "cleanerTab", "fileHandlesTab", "registryFixerTab",
                 "integratorTab", "softwareLicenseTab", "playbooksTab",
-                "applicationConfigTab", "cloudTab", "utilitiesTab",
+                "applicationConfigTab", "cloudTab", "utilitiesTab", "portableAppsTab",
                 "optionsTab"
             };
             List<string> present = new List<string>();
@@ -4210,6 +4224,7 @@ namespace Optimizer {
                 case "cloudTab":
                     return ModuleKind.Reporting;
                 case "utilitiesTab":
+                case "portableAppsTab":
                 case "optionsTab":
                     return ModuleKind.Utilities;
                 default:
@@ -4240,7 +4255,7 @@ namespace Optimizer {
                 // Audit host (applicationConfigTab) + Cloud.
                 "applicationConfigTab", "cloudTab",
                 // UTILITIES & TOOLS: Utilities + Options last.
-                "utilitiesTab", "optionsTab"
+                "utilitiesTab", "portableAppsTab", "optionsTab"
             };
             List<TabPage> current = new List<TabPage>();
             foreach (TabPage page in tabCollection.TabPages) current.Add(page);
@@ -4287,6 +4302,13 @@ namespace Optimizer {
                 ShowCommandPalette();
                 return true;
             }
+            // Ctrl+/ opens the display-only keyboard shortcuts help.
+            // No other handler uses OemQuestion, so nothing conflicts.
+            if (keyData == (Keys.Control | Keys.OemQuestion))
+            {
+                ShowShortcutsHelp();
+                return true;
+            }
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
@@ -4306,6 +4328,7 @@ namespace Optimizer {
                 case "pingerTab": return "network ping dns wifi hosts lan wake on lan mang kiem tra mang";
                 case "diskActivityTab": return "folder disk activity usage thu muc o dia dung luong";
                 case "indiciumTab": return "hardware diagnostics smart cpu ram gpu phan cung chan doan";
+                case "diagnosticsTab": return "diagnostics troubleshoot commands error catalog lenh xu ly su co thong bao loi khac phuc cmd powershell";
                 case "deviceDriverTab": return "device driver wifi profile thiet bi trinh dieu khien";
                 case "appsTab": return "apps download install ung dung tai cai dat";
                 case "modernAppsTab": return "installed apps uninstall startup go cai dat khoi dong cung may";
@@ -4318,6 +4341,7 @@ namespace Optimizer {
                 case "applicationConfigTab": return "reports alerts audit dispatch bao cao canh bao kiem toan";
                 case "cloudTab": return "cloud readiness dam may";
                 case "utilitiesTab": return "utilities tools pdf screenshot compression hash tien ich cong cu";
+                case "portableAppsTab": return "portable apps unikey evkey 7zip pinyin rime ultraviewer bo go tieng viet tieng hoa nen remote usb mac";
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
                 default: return string.Empty;
             }
@@ -4345,12 +4369,41 @@ namespace Optimizer {
                 "compress image resize nen anh giam dung luong");
             AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
                 "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
+            entries.Add(new CommandPaletteEntry {
+                Title = AboutContent.Pick("Troubleshoot Commands", "Lệnh xử lý sự cố", "故障排查命令"),
+                Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
+                Keywords = "troubleshoot commands cmd powershell admin lenh xu ly su co mang driver o cung may in",
+                Go = () => { if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab; if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(false, null); }
+            });
+            entries.Add(new CommandPaletteEntry {
+                Title = AboutContent.Pick("Error Catalog", "Thông báo lỗi & Khắc phục", "错误目录"),
+                Detail = AboutContent.Pick("Diagnostics", "Chẩn đoán", "诊断"),
+                Keywords = "error catalog code bsod thong bao loi khac phuc ma loi code 43 0x80070005",
+                Go = () => { if (diagnosticsTab != null) tabCollection.SelectedTab = diagnosticsTab; if (_diagnosticsPanel != null) _diagnosticsPanel.SelectTroubleshootTab(true, null); }
+            });
+            entries.Add(new CommandPaletteEntry {
+                Title = I18n.T("Keyboard shortcuts"),
+                Detail = "Ctrl + /",
+                Keywords = "keyboard shortcuts help hotkeys phim tat ban phim tro giup",
+                Go = () => ShowShortcutsHelp()
+            });
             using (CommandPaletteForm palette = new CommandPaletteForm(entries))
             {
                 int maxWidth = ClientSize.Width - Draw.SI(40);
                 if (maxWidth > Draw.SI(320) && palette.Width > maxWidth)
                     palette.Width = maxWidth;
                 palette.ShowDialog(this);
+            }
+        }
+
+        void ShowShortcutsHelp()
+        {
+            using (ShortcutsHelpForm help = new ShortcutsHelpForm())
+            {
+                int maxWidth = ClientSize.Width - Draw.SI(40);
+                if (maxWidth > Draw.SI(360) && help.Width > maxWidth)
+                    help.Width = maxWidth;
+                help.ShowDialog(this);
             }
         }
 
@@ -4413,6 +4466,7 @@ namespace Optimizer {
             sidebarNav.SetGlyph(playbooksTab, SidebarNav.Glyph.Book);
             sidebarNav.SetGlyph(cloudTab, SidebarNav.Glyph.Cloud);
             sidebarNav.SetGlyph(utilitiesTab, SidebarNav.Glyph.Toolbox);
+            sidebarNav.SetGlyph(portableAppsTab, SidebarNav.Glyph.Download);
 
             // Feature-family accents (Palette.ModuleColor) + logical navigation order:
             // Overview -> Hardening -> Security -> Monitoring -> Maintenance -> Reporting -> Utilities (Options last).
@@ -6868,7 +6922,7 @@ namespace Optimizer {
 
         private void cleanerItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = cleanerTab;
+            SelectWorkspacePage(cleanerTab);
             RestoreWindow();
         }
 
@@ -6888,7 +6942,7 @@ namespace Optimizer {
 
         private void appsItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = appsTab;
+            SelectWorkspacePage(appsTab);
             RestoreWindow();
         }
 
@@ -7572,7 +7626,7 @@ namespace Optimizer {
 
         private void trayUnlocker_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = fileHandlesTab;
+            SelectWorkspacePage(fileHandlesTab);
             RestoreWindow();
         }
 
@@ -7942,8 +7996,7 @@ namespace Optimizer {
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
                 else if (target == "security") page = browserAccountTab;
-                if (page != null && tabCollection.TabPages.Contains(page))
-                    tabCollection.SelectedTab = page;
+                SelectWorkspacePage(page);
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";
@@ -7996,6 +8049,12 @@ namespace Optimizer {
             utilitiesTab = AddPanelTab("utilitiesTab", _utilitiesPanel);
         }
 
+        void InitPortableAppsTab()
+        {
+            _portableAppsPanel = new PortableAppsPanel();
+            portableAppsTab = AddPanelTab("portableAppsTab", _portableAppsPanel);
+        }
+
         // Playbook step links reuse existing tabs; no duplicated tools.
         bool NavigateToPlaybookTarget(string target)
         {
@@ -8019,9 +8078,7 @@ namespace Optimizer {
             else if (target == "utilities") page = utilitiesTab;
             else if (target == "cloud") page = cloudTab;
             else if (target == "options") page = optionsTab;
-            if (page == null || !tabCollection.TabPages.Contains(page)) return false;
-            tabCollection.SelectedTab = page;
-            return tabCollection.SelectedTab == page;
+            return SelectWorkspacePage(page);
         }
 
         void InitDeviceDriverTab()
@@ -8179,6 +8236,8 @@ namespace Optimizer {
                 return "Cloud Readiness";
             if (key == "utilitiesTab")
                 return "Utilities";
+            if (key == "portableAppsTab")
+                return I18n.T("Portable Apps");
             return key;
         }
     }
