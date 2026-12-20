@@ -365,7 +365,7 @@ namespace Optimizer {
 
         int AppsCategoryHeight(int category, int w)
         {
-            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(58) // name + short description line;
+            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(58); // name + short description line
             int inner = w - pad * 2;
             int n = AppTiles(category).Count(AppMatches);
             int cols = Math.Max(1, (inner + tg) / (Math.Max(1, _appsTileW) + tg));
@@ -428,7 +428,7 @@ namespace Optimizer {
 
         void LayoutAppsCategory(int category, int w)
         {
-            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(58) // name + short description line;
+            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(58); // name + short description line
             int inner = w - pad * 2;
 
             LinkLabel toggle = _appsCatToggles[category];

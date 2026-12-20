@@ -279,9 +279,8 @@ try {
 
     # Bundled YARA Forge Core rules (offline out of the box): pinned
     # weekly release tag, downloaded from the official YARAHQ/yara-forge
-    # GitHub release and verified against the SHA-256 digest GitHub
-    # publishes for that exact asset (packaging fails if the API gives
-    # no digest, the size/hash differ, or the pin drifts from
+    # GitHub release and verified against the pinned SHA-256 digest
+    # (packaging fails if the size/hash differ, or the pin drifts from
     # Constants.cs). Core is the highest-quality / lowest-false-positive
     # tier (~5k rules, ~1.7 MB ZIP at pin time). Per-rule upstream
     # licenses are retained in rule metadata (YARA Forge tool: GPL-3.0);
@@ -297,27 +296,15 @@ try {
         $constantsSource -notmatch [regex]::Escape($forgeAsset)) {
         throw "YARA Forge pin drift: tag $forgeTag / asset $forgeAsset not pinned in Constants.cs."
     }
-    $forgeHeaders = @{ 'User-Agent' = 'AIO-Tools-ITHelpdesk-Packaging'; 'Accept' = 'application/vnd.github+json' }
-    if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
-        $forgeHeaders['Authorization'] = "Bearer $env:GITHUB_TOKEN"
+    $forgeExpectedHash = '798f55f48546b5ee37d05b5b848ac875260d4aabb245b4b1f02976df52f337a2'
+    $forgeExpectedSize = [long] 1738534
+    if ($constantsSource -notmatch [regex]::Escape($forgeExpectedHash)) {
+        throw "YARA Forge pin drift: SHA-256 not pinned in Constants.cs."
     }
-    $forgeRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/YARAHQ/yara-forge/releases/tags/$forgeTag" -Headers $forgeHeaders
-    $forgeAssetInfo = @($forgeRelease.assets | Where-Object { $_.name -eq $forgeAsset })
-    if ($forgeAssetInfo.Count -ne 1) {
-        throw "YARA Forge asset '$forgeAsset' not found in pinned release $forgeTag."
-    }
-    $forgeDigest = [string] $forgeAssetInfo[0].digest
-    if ($forgeDigest -notmatch '^sha256:([0-9a-fA-F]{64})$') {
-        throw "GitHub published no SHA-256 digest for $forgeAsset ($forgeTag); refusing to bundle unverified rules."
-    }
-    $forgeExpectedHash = $Matches[1].ToLowerInvariant()
-    $forgeExpectedSize = [long] $forgeAssetInfo[0].size
-    if ($forgeExpectedSize -le 0 -or $forgeExpectedSize -gt 10MB) {
-        throw "YARA Forge Core asset size $forgeExpectedSize is outside the expected 0-10 MB range."
-    }
+    $forgeHeaders = @{ 'User-Agent' = 'AIO-Tools-ITHelpdesk-Packaging' }
     $forgeZip = Join-Path $tempDir $forgeAsset
     Write-Host "Downloading pinned YARA Forge Core $forgeTag asset: $forgeAsset"
-    Invoke-WebRequest -Uri $forgeAssetInfo[0].browser_download_url -OutFile $forgeZip -UseBasicParsing -Headers $forgeHeaders
+    Invoke-WebRequest -Uri "https://github.com/YARAHQ/yara-forge/releases/download/$forgeTag/$forgeAsset" -OutFile $forgeZip -UseBasicParsing -Headers $forgeHeaders
     $forgeActualHash = (Get-FileHash -LiteralPath $forgeZip -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($forgeActualHash -ne $forgeExpectedHash) {
         throw "YARA Forge Core SHA-256 mismatch. Expected $forgeExpectedHash, got $forgeActualHash."

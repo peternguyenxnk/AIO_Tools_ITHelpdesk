@@ -23,6 +23,7 @@
         internal static string YARA_FORGE_BUNDLED_TAG = "20261213";
         internal static string YARA_FORGE_BUNDLED_ASSET = "yara-forge-rules-core.zip";
         internal static string YARA_FORGE_SOURCE_URL = "https://github.com/YARAHQ/yara-forge";
+        internal static string YARA_FORGE_BUNDLED_SHA256 = "798f55f48546b5ee37d05b5b848ac875260d4aabb245b4b1f02976df52f337a2";
 
         internal static string INTERNAL_DNS = "1.1.1.1";
         internal static string THEME_FLAG = "themeable";

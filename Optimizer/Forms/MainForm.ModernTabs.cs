@@ -204,6 +204,7 @@ namespace Optimizer {
 
         void CombineNavigationWorkspaces()
         {
+            if (_cleanupFilesHostTab != null || _appsHostTab != null) return;
             TabControl main = MainTabControl();
             if (main == null) return;
 
