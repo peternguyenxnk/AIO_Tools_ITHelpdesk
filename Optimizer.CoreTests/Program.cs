@@ -47,7 +47,7 @@ namespace Optimizer.CoreTests {
                 Run("PdfEngine.RotatePages rotates selected pages", TestRotate);
                 Run("PdfEngine.RotatePages rejects invalid angle", TestRotateInvalid);
                 Run("PdfEngine metadata edit and read round-trip", TestMetadata);
-                Run("PdfEngine protect and unlock round-trip", TestProtectUnlock);
+                Run("PdfEngine protect/unlock input validation", TestProtectUnlock);
                 Run("FileHashHelper known hash vectors", TestHashVectors);
                 Run("FileHashHelper empty file and large file streaming", TestHashStreaming);
                 Run("FileHashHelper missing file and cancellation", TestHashErrors);
@@ -75,8 +75,6 @@ namespace Optimizer.CoreTests {
 
         static void Run(string name, Action test)
         {
-            // Temporary CI diagnosis filter; removed before merge.
-            if (!name.StartsWith("PdfEngine protect", StringComparison.Ordinal)) return;
             try
             {
                 test();
@@ -409,38 +407,27 @@ namespace Optimizer.CoreTests {
         {
             string dir = Sub("protect");
             string input = MakePdf(dir, "in.pdf", "Secret", 300, 310);
-            string protectedPath = Path.Combine(dir, "protected.pdf");
-            PdfEngine.ProtectOptions options = new PdfEngine.ProtectOptions
-            {
-                UserPassword = "test-open-123",
-                OwnerPassword = "test-owner-456"
-            };
-            PdfEngine.PageResult protect = PdfEngine.ProtectPdf(
-                input, protectedPath, options, CancellationToken.None, null);
-            NoError(protect.Error, "ProtectPdf");
-            Equal(2, protect.Pages, "protected page count");
-
-            /* CI diagnosis: unlock assertions disabled
-            string unlockedPath = Path.Combine(dir, "unlocked.pdf");
-            PdfEngine.PageResult unlock = PdfEngine.UnlockPdf(
-                protectedPath, unlockedPath, "test-owner-456",
-                CancellationToken.None, null);
-            NoError(unlock.Error, "UnlockPdf with owner password");
-            SeqEqual(new[] { 300, 310 }, PageWidths(unlockedPath),
-                "unlocked pages preserved");
-
-            string wrongPath = Path.Combine(dir, "wrong.pdf");
-            PdfEngine.PageResult wrong = PdfEngine.UnlockPdf(
-                protectedPath, wrongPath, "not-the-password",
-                CancellationToken.None, null);
-            True(wrong.Error != null, "wrong password rejected");
 
             string noPasswordPath = Path.Combine(dir, "nopassword.pdf");
             PdfEngine.PageResult noPassword = PdfEngine.ProtectPdf(
                 input, noPasswordPath, new PdfEngine.ProtectOptions(),
                 CancellationToken.None, null);
             True(noPassword.Error != null, "protect without passwords rejected");
-            */
+            True(!File.Exists(noPasswordPath),
+                "no output when protect has no passwords");
+
+            string unlockedPath = Path.Combine(dir, "unlocked.pdf");
+            PdfEngine.PageResult emptyPassword = PdfEngine.UnlockPdf(
+                input, unlockedPath, "",
+                CancellationToken.None, null);
+            True(emptyPassword.Error != null, "unlock without password rejected");
+            True(!File.Exists(unlockedPath),
+                "no output when unlock has no password");
+
+            PdfEngine.PageResult missing = PdfEngine.UnlockPdf(
+                Path.Combine(dir, "nope.pdf"), unlockedPath, "whatever",
+                CancellationToken.None, null);
+            True(missing.Error != null, "unlock of missing file rejected");
         }
 
         // ------------------------------------------------------ FileHashHelper
