@@ -136,7 +136,7 @@ namespace Optimizer {
                 if (Width > 0) width = Math.Min(width, Math.Max(Draw.SI(90), Width - Draw.SI(8)));
                 if (!base.Multiline) base.Multiline = true;
                 if (base.SizeMode != TabSizeMode.Fixed) base.SizeMode = TabSizeMode.Fixed;
-                Size size = new Size(width, Math.Max(Draw.SI(36), Font.Height + Draw.SI(16)));
+                Size size = new Size(width, Math.Max(Draw.SI(40), Font.Height + Draw.SI(18)));
                 if (base.ItemSize != size) base.ItemSize = size;
             }
             finally { _updatingItemSize = false; }
@@ -206,7 +206,7 @@ namespace Optimizer {
 
             Margin = new Padding(0);
             Padding = new Point(Draw.SI(13), Draw.SI(7));
-            base.ItemSize = new Size(Draw.SI(160), Draw.SI(36));
+            base.ItemSize = new Size(Draw.SI(160), Draw.SI(40));
             base.Multiline = true;
             ShowToolTips = true;
             base.SizeMode = TabSizeMode.Fixed;
@@ -462,22 +462,26 @@ namespace Optimizer {
                 Rectangle head = GetTabRect(i);
                 bool selected = i == SelectedIndex;
 
-                if (selected || i == _hoverIndex)
                 {
-                    // Selected tab gets a clear filled highlight (accent blend), hover a subtle one.
+                    // Approved sample tabs: white bordered pills,
+                    // selected filled accent with white text.
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    Color fill = selected ? ColorMath.Blend(p.WindowBg, p.Accent, p.IsDark ? 0.22 : 0.14) : p.ControlHover;
-                    using (GraphicsPath path = Draw.RoundedRect(RectangleF.Inflate(head, -2, -3), Draw.S(5)))
+                    Color fill = selected ? p.Accent
+                        : (i == _hoverIndex ? p.Selection : p.Layer1);
+                    Color edge = selected ? p.Accent : p.StrokeStrong;
+                    using (GraphicsPath path = Draw.RoundedRect(RectangleF.Inflate(head, -3, -4), Draw.S(10)))
                     using (SolidBrush b = new SolidBrush(fill))
+                    using (Pen pen = new Pen(edge, 1f))
                     {
                         g.FillPath(b, path);
+                        g.DrawPath(pen, path);
                     }
                     g.SmoothingMode = SmoothingMode.None;
                 }
 
                 if (!(bDrag && selected))
                 {
-                    Color text = selected ? p.TextPrimary : (i == _hoverIndex ? p.TextPrimary : p.TextSecondary);
+                    Color text = selected ? p.OnAccent : (i == _hoverIndex ? p.TextPrimary : p.TextSecondary);
 
                     if (vertical)
                     {
@@ -494,36 +498,8 @@ namespace Optimizer {
                     else
                     {
                         TextRenderer.DrawText(g, ShortTabText(TabPages[i].Text), Font, head, text,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
                     }
-                }
-
-                if (selected)
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    float thickness = Draw.S(3);
-                    RectangleF bar;
-
-                    if (vertical)
-                    {
-                        float len = Math.Min(head.Height * 0.5f, Draw.S(24));
-                        float x = Alignment == TabAlignment.Left ? head.Right - thickness - 1 : head.X + 1;
-                        bar = new RectangleF(x, head.Y + (head.Height - len) / 2f, thickness, len);
-                    }
-                    else
-                    {
-                        int textWidth = TextRenderer.MeasureText(g, ShortTabText(TabPages[i].Text), Font).Width;
-                        float len = Math.Max(Draw.S(16), Math.Min(head.Width - Draw.S(8), textWidth * 0.6f));
-                        float y = Alignment == TabAlignment.Top ? head.Bottom - thickness - 1 : head.Y + 1;
-                        bar = new RectangleF(head.X + (head.Width - len) / 2f, y, len, thickness);
-                    }
-
-                    using (GraphicsPath path = Draw.RoundedRect(bar, thickness / 2f))
-                    using (SolidBrush b = new SolidBrush(bDrag ? p.AccentPressed : p.Accent))
-                    {
-                        g.FillPath(b, path);
-                    }
-                    g.SmoothingMode = SmoothingMode.None;
                 }
 
             }

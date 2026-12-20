@@ -13,7 +13,7 @@ namespace Optimizer {
     public sealed class SidebarNav : Control, IThemeable {
         TabControl _tabs;
         bool _collapsed;
-        int _expandedWidth = 240;
+        int _expandedWidth = 225; // approved sample sidebar 15em
         int _hover = -2;
         int _pressed = -2;
         readonly ToolTip _tip = new ToolTip();
@@ -93,8 +93,8 @@ namespace Optimizer {
         public event EventHandler CollapsedChanged;
 
         int CollapsedWidth { get { return Draw.SI(56); } }
-        int ItemHeight { get { return Draw.SI(36); } }
-        int ItemGap { get { return Draw.SI(2); } }
+        int ItemHeight { get { return Draw.SI(38); } }
+        int ItemGap { get { return Draw.SI(4); } }
         int GroupHeaderHeight { get { return _collapsed ? Draw.SI(12) : Draw.SI(26); } }
         int TopOffset { get { return Draw.SI(8); } }
 
@@ -466,7 +466,7 @@ namespace Optimizer {
                     : (pressed ? p.ControlPressed : p.ControlHover);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 RectangleF pill = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
-                using (GraphicsPath path = Draw.RoundedRect(pill, Draw.S(7)))
+                using (GraphicsPath path = Draw.RoundedRect(pill, Draw.S(10)))
                 {
                     using (SolidBrush b = new SolidBrush(fill))
                         g.FillPath(b, path);
@@ -490,7 +490,7 @@ namespace Optimizer {
             if (Focused && selected && ShowFocusCues)
             {
                 using (Pen fp = new Pen(p.TextPrimary, 1f))
-                using (GraphicsPath path = Draw.RoundedRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Draw.S(7)))
+                using (GraphicsPath path = Draw.RoundedRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Draw.S(10)))
                     g.DrawPath(fp, path);
             }
 
@@ -499,7 +499,8 @@ namespace Optimizer {
                 ? r.Left + (r.Width - iconSize) / 2
                 : r.Left + Draw.SI(12);
             Rectangle icon = new Rectangle(iconX, r.Top + (r.Height - iconSize) / 2, iconSize, iconSize);
-            Color fg = selected ? p.TextPrimary : (hover ? p.TextPrimary : p.TextSecondary);
+            Color fg = selected || hover ? p.TextPrimary : Color.FromArgb(51, 70, 95); // sample #33465F (dark theme keeps palette below)
+            if (p.IsDark && !selected && !hover) fg = p.TextSecondary;
             Color iconColor = selected ? accentColor : (hover ? p.TextPrimary : p.TextSecondary);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;

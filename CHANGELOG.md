@@ -97,6 +97,11 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 ### Interface polish
 
+- Production now follows the approved frontend sample tokens and
+  geometry: sample canvas/sidebar/accent colors, 14 px cards,
+  10 px controls and tabs, filled selected tabs, sample sidebar
+  width and spacing, and bordered Overview shortcut buttons. The
+  Overview Security shortcut opens the Security group.
 - Every workspace now uses one compact layout: About first (leftmost,
   never auto-opened), the functional tab as the landing tab, a single
   compact title/status line instead of stacked banners, and wrapped

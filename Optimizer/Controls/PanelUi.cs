@@ -39,7 +39,7 @@ namespace Optimizer {
         internal static FluentButton Button(string text, int width, ButtonKind kind, Action onClick)
         {
             Font font = Typography.Get(Typography.ButtonPt, Typography.Weight.Semibold);
-            Size size = MeasuredButtonSize(text, font, width, 34);
+            Size size = MeasuredButtonSize(text, font, width, 42); // approved sample button height
             FluentButton btn = new FluentButton
             {
                 Text = text,
@@ -278,7 +278,7 @@ namespace Optimizer {
                 ColumnCount = 1,
                 RowCount = 1,
                 Margin = new Padding(0, 0, 0, Draw.SI(6)),
-                Padding = new Padding(Draw.SI(14), Draw.SI(9), Draw.SI(14), Draw.SI(9)),
+                Padding = new Padding(Draw.SI(16), Draw.SI(13), Draw.SI(16), Draw.SI(13)),
                 BackColor = ThemeManager.Current.Layer2,
                 Tag = "panelui-header",
                 AccessibleName = string.IsNullOrEmpty(category)
@@ -379,8 +379,9 @@ namespace Optimizer {
         static void DrawSubItem(object sender, DrawListViewSubItemEventArgs e)
         {
             Palette p = ThemeManager.Current;
-            Color bg = e.Item.Selected ? p.Selection : (e.ItemIndex % 2 == 0 ? p.Layer1 : p.WindowBg);
+            Color bg = e.Item.Selected ? p.Selection : p.Layer1; // approved sample white table rows
             using (SolidBrush b = new SolidBrush(bg)) e.Graphics.FillRectangle(b, e.Bounds);
+            using (Pen hairline = new Pen(p.Stroke)) e.Graphics.DrawLine(hairline, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
 
             Color fg = StatusColor(e.SubItem.Text, p);
             string badge = e.SubItem.Text == null ? string.Empty : e.SubItem.Text.Trim().ToUpperInvariant();

@@ -1937,6 +1937,25 @@ namespace Optimizer.CoreTests {
             True(portable.IndexOf("Label desc = WrapLabel",
                 StringComparison.Ordinal) < 0,
                 "Portable cards carry no long description");
+            // Production matches approved sample tokens/geometry.
+            string palette = RepoFile(Path.Combine(
+                "Optimizer", "Theme", "Palette.cs"));
+            foreach (string token in new[] { "#F6F8FC", "#EEF3FB",
+                "#DDE6F4", "#2F6BFF", "CardRadius = 14",
+                "ControlRadius = 10" })
+                Contains(palette, token, "approved sample token " + token);
+            string moonTabs = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "MoonTabs.cs"));
+            Contains(moonTabs, "selected filled accent with white text",
+                "approved sample selected tab");
+            Contains(sidebar, "_expandedWidth = 225",
+                "approved sample sidebar width");
+            Contains(main, "Overview Security opens Security group",
+                "Overview Security button route");
+            string overview = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "OverviewPanel.cs"));
+            Contains(overview, "Navigate(\"security\")",
+                "Overview Security button wired");
             Contains(main, "OpenHelpdeskQuickTools",
                 "main Quick Tools wired");
             Contains(main, "IT Quick Tools & Support Bundle",

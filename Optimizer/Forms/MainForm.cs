@@ -4691,7 +4691,7 @@ namespace Optimizer {
             sidebarNav.Visible = true;
             sidebarNav.ShowGroupHeaders = false;
             sidebarNav.Collapsed = false;
-            sidebarNav.Width = Draw.SI(240);
+            sidebarNav.Width = Draw.SI(225); // approved sample sidebar
             sidebarNav.SetGlyph(overviewTab, SidebarNav.Glyph.Home);
             sidebarNav.SetGlyph(universalTab, SidebarNav.Glyph.Windows);
             sidebarNav.SetGlyph(advancedTab, SidebarNav.Glyph.Sliders);
@@ -8269,7 +8269,7 @@ namespace Optimizer {
                 else if (target == "yara") page = yaraScannerTab;
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
-                else if (target == "security") page = browserAccountTab;
+                else if (target == "security") page = _securityHostTab ?? browserAccountTab; // Overview Security opens Security group
                 if (page != null) SelectWorkspacePage(page);
             };
             overviewTab = new TabPage();
@@ -8349,7 +8349,7 @@ namespace Optimizer {
             else if (target == "yara") page = yaraScannerTab;
             else if (target == "cis") page = cisBenchmarkTab;
             else if (target == "restore") return ShowRestoreUndoSubTab();
-            else if (target == "security") page = browserAccountTab;
+            else if (target == "security") page = _securityHostTab ?? browserAccountTab; // Overview Security opens Security group
             else if (target == "utilities") page = _cleanupFilesHostTab ?? utilitiesTab;
             else if (target == "cloud") page = cloudTab;
             else if (target == "options") page = optionsTab;
