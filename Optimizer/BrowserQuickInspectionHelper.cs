@@ -684,10 +684,16 @@ namespace Optimizer {
             string s = input.Trim().ToLowerInvariant();
             Uri uri;
             if (Uri.TryCreate(s, UriKind.Absolute, out uri) &&
-                uri.Host.Length > 0) return uri.Host;
-            s = s.TrimStart('.');
-            int slash = s.IndexOf('/');
-            if (slash >= 0) s = s.Substring(0, slash);
+                uri.Host.Length > 0) s = uri.Host;
+            else
+            {
+                s = s.TrimStart('.');
+                int slash = s.IndexOf('/');
+                if (slash >= 0) s = s.Substring(0, slash);
+            }
+            s = s.TrimEnd('.');
+            if (s.StartsWith("www.", StringComparison.Ordinal))
+                s = s.Substring(4);
             return Regex.IsMatch(s, "^[a-z0-9.-]+\\.[a-z]{2,}$")
                 ? s : string.Empty;
         }
