@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Optimizer {
@@ -17,6 +19,15 @@ namespace Optimizer {
     /// WifiEncryptedExportHelper; this file is UI wiring only.
     /// </summary>
     public sealed class DeviceDriverPanel : UserControl, IThemeable {
+        /// <summary>Deep-link request to an existing workspace
+        /// (MainForm maps the key; no new top-level tab).</summary>
+        internal event Func<string, bool> NavigateRequested;
+
+        internal void ShowDriversTab()
+        {
+            if (_tabs != null && _tabDrivers != null)
+                _tabs.SelectedTab = _tabDrivers;
+        }
         sealed class BufferedListView : ListView {
             public BufferedListView()
             {
@@ -260,8 +271,8 @@ namespace Optimizer {
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar auto-height, never clipped
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // admin tools group, at the top
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));
 
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
             _refreshHealthBtn = MakeBtn("Run Health Check", 150, () => LoadHealthTab());
@@ -271,29 +282,6 @@ namespace Optimizer {
                 new[] { "Component / Area", "Status", "Health Summary", "Details" },
                 new[] { 180, 95, 340, 310 });
 
-            // Admin tools first (grouped, captioned), health results
-            // below: the shortcuts are the primary action on this tab
-            // and must not be buried under the results list.
-            var toolsGroup = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                Margin = new Padding(0, 0, 0, Draw.SI(8))
-            };
-            toolsGroup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            toolsGroup.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            toolsGroup.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(92)));
-            var toolsCaption = new Label
-            {
-                Text = I18n.Pick("Windows admin tools", "Công cụ quản trị Windows"),
-                AutoSize = true,
-                Font = Typography.Get(10f, Typography.Weight.Semibold),
-                Margin = new Padding(Draw.SI(2), Draw.SI(4), 0, Draw.SI(4))
-            };
-            // Fore/Back colour inherit from the panel (ApplyTheme).
-            toolsGroup.Controls.Add(toolsCaption, 0, 0);
-
             _toolsFlow = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -302,8 +290,19 @@ namespace Optimizer {
                 AutoScroll = true,
                 Padding = new Padding(Draw.SI(6), Draw.SI(8), Draw.SI(6), Draw.SI(6))
             };
-            toolsGroup.Controls.Add(_toolsFlow, 0, 1);
 
+            // Admin tools start with the safety net: jump to the
+            // existing History & Recovery > System Restore Points
+            // workspace (canonical home), never a duplicate panel.
+            var restoreBtn = MakeBtn("Create Restore Point…", 215, () =>
+            {
+                Func<string, bool> handler = NavigateRequested;
+                if (handler == null || !handler("restore"))
+                    LaunchProcess("SystemPropertiesProtection.exe", "");
+            });
+            restoreBtn.Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(8));
+            _toolButtons.Add(restoreBtn);
+            _toolsFlow.Controls.Add(restoreBtn);
             AddAdminShortcut("Device Manager", "devmgmt.msc", "");
             AddAdminShortcut("Services", "services.msc", "");
             AddAdminShortcut("Event Viewer", "eventvwr.msc", "");
@@ -318,8 +317,8 @@ namespace Optimizer {
             AddAdminShortcut("Reset Winsock & IP", "cmd.exe", "/k netsh winsock reset && netsh int ip reset");
 
             root.Controls.Add(bar, 0, 0);
-            root.Controls.Add(toolsGroup, 0, 1);
-            root.Controls.Add(_lvHealth, 0, 2);
+            root.Controls.Add(_lvHealth, 0, 1);
+            root.Controls.Add(_toolsFlow, 0, 2);
             page.Controls.Add(root);
             return page;
         }
@@ -613,18 +612,47 @@ namespace Optimizer {
 
         async void BackupDriversAsync()
         {
-            using (var fbd = new FolderBrowserDialog { Description = "Select destination folder to export all 3rd-party Windows drivers" })
+            using (var fbd = new FolderBrowserDialog { Description = I18n.T("Select destination folder to export all 3rd-party Windows drivers") })
             {
                 if (fbd.ShowDialog(this) != DialogResult.OK) return;
-                string outDir = Path.Combine(fbd.SelectedPath, "DriverBackup_" + Environment.MachineName + "_" + DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+                string outDir = Path.Combine(fbd.SelectedPath, "DriverBackup_" + Environment.MachineName + "_" + DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture));
+                string exportArgs = DriverBackupHelper.ExportArguments(outDir);
+                if (exportArgs == null)
+                {
+                    _drvLogBox.Text = I18n.T("Folder path cannot be quoted safely; nothing was exported.");
+                    return;
+                }
+                if (FluentMessageBox.Show(this,
+                        I18n.T("Export all third-party driver packages with the standard Windows tool (pnputil /export-driver *) to:") +
+                        "\r\n\r\n" + outDir +
+                        "\r\n\r\n" + I18n.T("No third-party driver packs are downloaded or bundled. Keep the backup off this machine before reinstalling Windows."),
+                        I18n.T("Confirm Driver Backup"),
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
                 Directory.CreateDirectory(outDir);
 
                 _backupDrvBtn.Enabled = false;
-                _drvLogBox.Text = "Exporting drivers to " + outDir + " via pnputil /export-driver * ...";
+                _drvLogBox.Text = I18n.T("Exporting drivers via pnputil /export-driver * to ") + outDir + " ...";
                 try
                 {
-                    string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", "/export-driver * \"" + outDir + "\"");
-                    if (!IsDisposed) _drvLogBox.Text = result;
+                    string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", exportArgs);
+                    List<InfPackagePreview> packages =
+                        await Task.Run(() => DriverBackupHelper.ScanInfPackages(outDir));
+                    int fileCount; long totalBytes;
+                    DriverBackupHelper.SummarizeFolder(outDir, out fileCount, out totalBytes);
+                    string manifest = DriverBackupHelper.BuildManifestText(packages,
+                        DateTime.UtcNow, Environment.MachineName, fileCount, totalBytes);
+                    try
+                    {
+                        File.WriteAllText(Path.Combine(outDir, "DriverBackupManifest.txt"),
+                            manifest, new UTF8Encoding(true));
+                    }
+                    catch { /* manifest is best-effort; export result stands */ }
+                    AuditChainHelper.Append("DriverBackup",
+                        "packages=" + packages.Count + " files=" + fileCount +
+                        " bytes=" + totalBytes);
+                    if (!IsDisposed)
+                        _drvLogBox.Text = result + "\r\n\r\n" + manifest;
                 }
                 finally
                 {
@@ -635,22 +663,47 @@ namespace Optimizer {
 
         async void InstallDriversFromFolderAsync()
         {
-            using (var fbd = new FolderBrowserDialog { Description = "Select folder containing .inf driver packages to install" })
+            using (var fbd = new FolderBrowserDialog { Description = I18n.T("Select folder containing .inf driver packages to install") })
             {
                 if (fbd.ShowDialog(this) != DialogResult.OK) return;
+                // Preview first: list every INF package that would be
+                // installed, and stop when there is nothing to restore.
+                _drvLogBox.Text = I18n.T("Scanning folder for .inf driver packages (preview only, nothing is installed yet)...");
+                string folder = fbd.SelectedPath;
+                List<InfPackagePreview> packages =
+                    await Task.Run(() => DriverBackupHelper.ScanInfPackages(folder));
+                string preview = DriverBackupHelper.PreviewText(packages, 25);
+                _drvLogBox.Text = preview;
+                if (packages.Count == 0)
+                {
+                    FluentMessageBox.Show(this,
+                        I18n.T("No .inf driver packages were found in that folder, so nothing was installed."),
+                        I18n.T("Restore Drivers"), MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+                if (FluentMessageBox.Show(this,
+                        I18n.T("Install these driver packages with the standard Windows tool (pnputil /add-driver /subdirs /install)?") +
+                        "\r\n\r\n" + preview +
+                        "\r\n\r\n" + I18n.T("Only restore packages from a backup you trust, matching this Windows version and architecture. Old drivers can break newer Windows."),
+                        I18n.T("Confirm Driver Restore"),
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
                 if (!PromptRestorePoint("installing INF driver packages")) return;
-                string addArgs = DriverInstallHelper.AddDriverFolderArguments(fbd.SelectedPath);
+                string addArgs = DriverBackupHelper.AddArguments(folder);
                 if (addArgs == null)
                 {
                     _drvLogBox.Text = I18n.T("Folder path cannot be quoted safely; nothing was installed.");
                     return;
                 }
                 _installDrvBtn.Enabled = false;
-                _drvLogBox.Text = "Installing .inf drivers from " + fbd.SelectedPath + " ...";
+                _drvLogBox.Text = I18n.T("Installing .inf drivers from ") + folder + " ...";
                 try
                 {
                     string result = await DeviceDriverHelper.RunProcessAsync("pnputil.exe", addArgs);
-                    AuditChainHelper.Append("DriverInfInstall", "folder install attempted via pnputil /add-driver /subdirs /install");
+                    AuditChainHelper.Append("DriverInfInstall",
+                        "packages=" + packages.Count +
+                        " folder install attempted via pnputil /add-driver /subdirs /install");
                     if (!IsDisposed)
                     {
                         _drvLogBox.Text = result;
