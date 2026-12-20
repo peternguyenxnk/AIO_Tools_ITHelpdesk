@@ -153,7 +153,7 @@ namespace Optimizer {
             {
                 Name = "overviewPlainHeader",
                 Dock = DockStyle.Top,
-                Height = Typography.Get(13f, Typography.Weight.Semibold).Height + Draw.SI(10),
+                Height = Draw.SI(42),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Font = Typography.Get(13f, Typography.Weight.Semibold),
@@ -531,11 +531,11 @@ namespace Optimizer {
             int rootWidth = Math.Max(Draw.SI(600),
                 width - Padding.Horizontal);
             _root.Location = new Point(Padding.Left,
-                Padding.Top + _plainHeader.Height);
+                Padding.Top + Draw.SI(42));
             _root.Size = new Size(rootWidth, Draw.SI(totalLogical));
             _root.Visible = true;
             AutoScrollMinSize = new Size(0,
-                Draw.SI(totalLogical + 24) + _plainHeader.Height);
+                Draw.SI(totalLogical + 24) + Draw.SI(42));
         }
 
         static int[] RowHeights(int mode)

@@ -41,7 +41,12 @@ namespace Optimizer {
         public bool CanDrag { get; set; }
 
         [Category("Custom"), Description("Hides the tab headers at runtime (navigation is provided by another control)."), DefaultValue(false)]
-        public bool HideHeaders { get; set; }
+        private bool _hideHeaders;
+        public bool HideHeaders
+        {
+            get { return _hideHeaders; }
+            set { _hideHeaders = value; Multiline = !value; }
+        }
 
         private int _hoverIndex = -1;
 
@@ -62,20 +67,48 @@ namespace Optimizer {
             }
         }
 
-        // OVERRIDE TAB HEADER WIDTH
+        // Headers size to their own full title and wrap to a second
+        // row when the strip is too narrow (Multiline). The old
+        // TCM_SETMINTABWIDTH forced EVERY header to the widest title,
+        // so long strips overflowed and WinForms compressed labels
+        // to ellipsis ("Screenshot / Ca...", "Device Health...").
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            // TCM_SETMINTABWIDTH: no artificial minimum.
+            SendMessage(this.Handle, 0x1300 + 49, IntPtr.Zero, IntPtr.Zero);
+            RefreshToolTips();
+        }
 
-            // Send TCM_SETMINTABWIDTH
-            string maxTitle = string.Empty;
-            foreach (TabPage x in this.TabPages)
+        protected override void OnControlAdded(ControlEventArgs e)
+        {
+            base.OnControlAdded(e);
+            TabPage page = e.Control as TabPage;
+            if (page != null)
             {
-                if (x.Text.Length > maxTitle.Length) maxTitle = x.Text;
+                page.ToolTipText = page.Text;
+                page.TextChanged += PageTextChanged;
             }
-            Size textSize = TextRenderer.MeasureText(maxTitle, this.Font);
+            Invalidate();
+        }
 
-            SendMessage(this.Handle, 0x1300 + 49, IntPtr.Zero, (IntPtr)(textSize.Width + Draw.SI(32)));
+        protected override void OnControlRemoved(ControlEventArgs e)
+        {
+            TabPage page = e.Control as TabPage;
+            if (page != null) page.TextChanged -= PageTextChanged;
+            base.OnControlRemoved(e);
+        }
+
+        void PageTextChanged(object sender, EventArgs e)
+        {
+            TabPage page = sender as TabPage;
+            if (page != null) page.ToolTipText = page.Text;
+            Invalidate();
+        }
+
+        void RefreshToolTips()
+        {
+            foreach (TabPage page in TabPages) page.ToolTipText = page.Text;
         }
 
         protected override void Dispose(bool disposing)
@@ -99,9 +132,13 @@ namespace Optimizer {
             Margin = new Padding(0);
             // Generous header padding + Normal size mode: each header sizes to its
             // full title text. Fixed mode truncated titles ("Scan Targe...", "Device Healt...").
-            Padding = new Point(Draw.SI(16), Draw.SI(7));
+            Padding = new Point(Draw.SI(13), Draw.SI(7));
             ItemSize = new Size(Draw.SI(120), Draw.SI(36));
-
+            // Wrap to 2+ rows instead of compressing labels to
+            // ellipsis when titles exceed the strip width; full
+            // label also on hover via ShowToolTips.
+            Multiline = true;
+            ShowToolTips = true;
             this.SizeMode = TabSizeMode.Normal;
         }
 

@@ -36,6 +36,9 @@ namespace Optimizer {
         TableLayoutPanel _cardTable;
         Label _winHeader;
         Label _macHeader;
+        Panel _scroll;
+        int _columns = 1;
+        readonly List<Control> _ordered = new List<Control>();
         CancellationTokenSource _cts;
         bool _busy;
 
@@ -95,7 +98,7 @@ namespace Optimizer {
 
         Control BuildCatalogTab()
         {
-            TableLayoutPanel root = PanelUi.Rows(74, 42, 42, 0, 30);
+            TableLayoutPanel root = PanelUi.Rows(42, 46, 46, 0, 30);
             root.Dock = DockStyle.Fill;
 
             root.Controls.Add(PanelUi.Header(
@@ -156,6 +159,7 @@ namespace Optimizer {
                 ButtonKind.Standard, OpenDestination));
             _progress = new ProgressBar
             {
+                Visible = false,
                 Width = Draw.SI(220),
                 Height = Draw.SI(18),
                 Margin = new Padding(Draw.SI(4), Draw.SI(7), Draw.SI(8), Draw.SI(4)),
@@ -166,7 +170,7 @@ namespace Optimizer {
             bar2.Controls.Add(_progress);
             root.Controls.Add(bar2, 0, 2);
 
-            Panel scroll = new Panel
+            Panel scroll = _scroll = new Panel
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
@@ -188,8 +192,10 @@ namespace Optimizer {
             scroll.Resize += (s, e) =>
             {
                 int w = scroll.ClientSize.Width - scroll.Padding.Horizontal;
-                if (w > Draw.SI(200) && _cardTable.Width != w)
-                    _cardTable.Width = w;
+                if (w <= Draw.SI(200)) return;
+                if (_cardTable.Width != w) _cardTable.Width = w;
+                int cols = w >= Draw.SI(980) ? 2 : 1;
+                if (cols != _columns) { _columns = cols; LayoutCards(); }
             };
             root.Controls.Add(scroll, 0, 3);
 
@@ -208,34 +214,60 @@ namespace Optimizer {
             _cards.Clear();
             _badges.Clear();
             _warningNotes.Clear();
-            _cardTable.Controls.Clear();
-            _cardTable.RowStyles.Clear();
-            _cardTable.RowCount = 0;
-
+            _ordered.Clear();
             _winHeader = GroupHeader(L3("For Windows - use on this PC", "Cho Windows - dùng trên máy này", "适用于 Windows - 在本机使用"));
-            AddRow(_winHeader);
+            _ordered.Add(_winHeader);
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 if (entry.Platform == PortableAppsCatalog.Platform.Windows)
-                    AddRow(BuildCard(entry));
-
+                    _ordered.Add(BuildCard(entry));
             _macHeader = GroupHeader(L3(
                 "For a Mac - official links and built-in guides",
                 "Cho Mac - link chính thức và hướng dẫn có sẵn",
                 "适用于 Mac - 官方链接与内置指南"));
-            AddRow(_macHeader);
+            _ordered.Add(_macHeader);
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 if (entry.Platform == PortableAppsCatalog.Platform.Mac)
-                    AddRow(BuildCard(entry));
+                    _ordered.Add(BuildCard(entry));
+            LayoutCards();
             ApplyFilter();
         }
 
-        void AddRow(Control control)
+        // Responsive card grid: 2 columns on wide windows, 1 on
+        // narrow; group headers span the full width. First row is
+        // never clipped: the scroll host starts at the top with
+        // padding and cards size to content.
+        void LayoutCards()
         {
-            int row = _cardTable.RowCount++;
-            _cardTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            control.Dock = DockStyle.Fill;
-            control.Margin = new Padding(0, 0, 0, Draw.SI(6));
-            _cardTable.Controls.Add(control, 0, row);
+            if (_cardTable == null) return;
+            _cardTable.SuspendLayout();
+            _cardTable.Controls.Clear();
+            _cardTable.RowStyles.Clear();
+            _cardTable.ColumnStyles.Clear();
+            _cardTable.ColumnCount = _columns;
+            for (int c = 0; c < _columns; c++)
+                _cardTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / _columns));
+            int row = 0, col = 0;
+            foreach (Control control in _ordered)
+            {
+                if (!control.Visible) continue;
+                bool header = control == _winHeader || control == _macHeader;
+                if (header && col != 0) { row++; col = 0; }
+                while (_cardTable.RowStyles.Count <= row)
+                    _cardTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                control.Dock = DockStyle.Fill;
+                control.Margin = new Padding(0, 0,
+                    col == _columns - 1 || header ? 0 : Draw.SI(12), Draw.SI(12));
+                _cardTable.Controls.Add(control, col, row);
+                if (header)
+                {
+                    _cardTable.SetColumnSpan(control, _columns);
+                    row++; col = 0;
+                }
+                else if (++col >= _columns) { col = 0; row++; }
+            }
+            _cardTable.RowCount = row + 1;
+            _cardTable.ResumeLayout(true);
+            if (_scroll != null) _scroll.AutoScrollPosition = new Point(0, 0);
         }
 
         Label GroupHeader(string text)
@@ -254,14 +286,13 @@ namespace Optimizer {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2,
+                ColumnCount = 1,
                 Margin = new Padding(0),
                 Padding = new Padding(Draw.SI(12), Draw.SI(8),
                     Draw.SI(10), Draw.SI(8)),
                 BackColor = Color.Transparent
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
             TableLayoutPanel text = new TableLayoutPanel
             {
@@ -285,6 +316,17 @@ namespace Optimizer {
                 Padding = new Padding(0),
                 BackColor = Color.Transparent
             };
+            Label icon = new Label
+            {
+                Text = entry.Name.Length > 0 ? entry.Name.Substring(0, 1).ToUpperInvariant() : "?",
+                AutoSize = false,
+                Width = Draw.SI(38), Height = Draw.SI(38),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Font = Typography.Get(14f, Typography.Weight.Semibold),
+                ForeColor = p.AccentText, BackColor = p.Selection,
+                Margin = new Padding(0, 0, Draw.SI(10), Draw.SI(4))
+            };
+            titleRow.Controls.Add(icon);
             if (PortableAppsCatalog.IsCopyable(entry))
             {
                 CheckBox check = new CheckBox
@@ -336,9 +378,9 @@ namespace Optimizer {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                FlowDirection = FlowDirection.TopDown,
+                FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
-                Margin = new Padding(Draw.SI(10), 0, 0, 0),
+                Margin = new Padding(0, Draw.SI(8), 0, 0),
                 Padding = new Padding(0),
                 BackColor = Color.Transparent
             };
@@ -369,7 +411,8 @@ namespace Optimizer {
                 entry.Kind == PortableAppsCatalog.Kind.Bundled
                     ? ButtonKind.Standard : ButtonKind.Primary,
                 () => SafeOpen(() => PortableAppsCatalog.OpenOfficialPage(captured))));
-            layout.Controls.Add(actions, 1, 0);
+            layout.Controls.Add(actions, 0, 1);
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             card.Controls.Add(layout);
             // Wrap text to the real card width (minus the action column)
@@ -378,7 +421,7 @@ namespace Optimizer {
             card.Resize += (s, e) =>
             {
                 int w = Math.Max(Draw.SI(220),
-                    Math.Min(Draw.SI(900), card.Width - Draw.SI(250)));
+                    card.Width - Draw.SI(36));
                 foreach (Label label in wrapLabels)
                     if (label.MaximumSize.Width != w)
                         label.MaximumSize = new Size(w, 0);
@@ -421,7 +464,7 @@ namespace Optimizer {
             label.Margin = new Padding(0, Draw.SI(1), Draw.SI(6), Draw.SI(1));
             // Cap the width so long EN/VI/ZH text wraps inside the card
             // instead of running under the action buttons (DPI guard).
-            label.MaximumSize = new Size(Draw.SI(760), 0);
+            label.MaximumSize = new Size(Draw.SI(640), 0);
             return label;
         }
 
@@ -443,6 +486,7 @@ namespace Optimizer {
             }
             if (_winHeader != null) _winHeader.Visible = anyWin;
             if (_macHeader != null) _macHeader.Visible = anyMac;
+            LayoutCards();
         }
 
         void Hover(Control control, string english, string vietnamese)
@@ -513,6 +557,7 @@ namespace Optimizer {
                 return;
             }
             _busy = true;
+            _progress.Visible = true;
             _copyBtn.Enabled = false;
             _cancelBtn.Enabled = true;
             _progress.Value = 0;
@@ -550,6 +595,7 @@ namespace Optimizer {
             finally
             {
                 _busy = false;
+            _progress.Visible = false;
                 _copyBtn.Enabled = true;
                 _cancelBtn.Enabled = false;
                 if (_cts != null) { _cts.Dispose(); _cts = null; }
@@ -631,7 +677,7 @@ namespace Optimizer {
                     Math.Max(1, Width - 1), Math.Max(1, Height - 1));
                 using (GraphicsPath path = Draw.RoundedRect(rect, Draw.SI(12)))
                 using (SolidBrush fill = new SolidBrush(p.Layer1))
-                using (Pen stroke = new Pen(p.Stroke))
+                using (Pen stroke = new Pen(p.StrokeStrong))
                 {
                     g.FillPath(fill, path);
                     g.DrawPath(stroke, path);

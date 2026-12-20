@@ -307,8 +307,9 @@ namespace Optimizer {
             _table.Columns.Add(L("Weight", "Trọng số"), Draw.SI(70));
             _table.Columns.Add(L("What it means — select a row for detail + blind-tick risk",
                                  "Ý nghĩa — chọn một hàng để xem chi tiết + rủi ro tick mù"), Draw.SI(280));
-            _table.Resize += (s, e) => StretchLastColumn(_table);
-            _table.HandleCreated += (s, e) => StretchLastColumn(_table);
+            _table.Tag = new[] { Draw.SI(100), Draw.SI(44), Draw.SI(66), Draw.SI(64), Draw.SI(130), Draw.SI(270), Draw.SI(110), Draw.SI(120), Draw.SI(70), Draw.SI(280) };
+            _table.Resize += (s, e) => PanelUi.FitColumns(_table);
+            _table.HandleCreated += (s, e) => PanelUi.FitColumns(_table);
 
             _table.DrawColumnHeader += Table_DrawColumnHeader;
             _table.DrawItem += (s, e) => { };
@@ -364,14 +365,6 @@ namespace Optimizer {
             return btn;
         }
 
-        static void StretchLastColumn(ListView lv)
-        {
-            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
-            if (last > Draw.SI(120)) lv.Columns[lv.Columns.Count - 1].Width = last;
-        }
 
         void Table_ItemChecked(object sender, ItemCheckedEventArgs e)
         {

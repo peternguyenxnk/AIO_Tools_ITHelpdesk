@@ -259,66 +259,40 @@ namespace Optimizer {
             };
         }
 
-        /// <summary>Compact header: title + subtitle only. The category
-        /// text is no longer rendered as a chip/banner row (approved
-        /// compact mockup: single title + status line, no excess
-        /// banners); the parameter stays for call-site compatibility
-        /// and is kept in the accessible name. The module accent moves
-        /// onto the title itself, so the feature family is still
-        /// identifiable without the extra row.</summary>
+        /// <summary>One compact status/description line only. The
+        /// workspace shell already shows the title, so rendering the
+        /// title again here duplicated it ("Utilities" under
+        /// "Utilities", Portable Apps under Portable Apps) and
+        /// stacked banners. Category/title stay in AccessibleName
+        /// for screen readers and call-site compatibility.</summary>
         internal static Panel Header(string category, string title, string subtitle)
         {
             return Header(category, title, subtitle, ModuleKind.Overview);
         }
 
-        /// <summary>Header whose title carries the feature-family accent (Palette.ModuleColor).</summary>
         internal static Panel Header(string category, string title, string subtitle, ModuleKind module)
         {
             TableLayoutPanel root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 2,
+                RowCount = 1,
                 Margin = new Padding(0),
                 Padding = new Padding(Draw.SI(2), Draw.SI(2), 0, Draw.SI(4)),
-                // Rows() must not force the legacy fixed header-row
-                // height back onto this panel as a minimum: the
-                // compact header is exactly as tall as its wrapped
-                // title + subtitle, no banner, no dead space.
                 Tag = "panelui-header",
                 AccessibleName = string.IsNullOrEmpty(category)
                     ? title : category + " - " + title
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            // Auto-height rows: header height comes from the actual
-            // font/DPI and wrapped text, never fixed rows that
-            // clipped the subtitle and overlapped content below at
-            // 150-200% DPI or with long VN text.
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            // Compact title: section size (13 pt) semibold, not the
-            // old 18 pt display size under a category chip.
-            Label head = Label(title, Typography.SectionPt, Typography.Weight.Semibold, false);
-            head.Tag = "module:" + module.ToString();
-            head.ForeColor = ThemeManager.Current.ModuleColor(module);
-            head.Margin = new Padding(0, 0, 0, Draw.SI(2));
             Label sub = Label(subtitle, Typography.DescPt, Typography.Weight.Regular, true);
             sub.Margin = new Padding(0);
-
-            root.Controls.Add(head, 0, 0);
-            root.Controls.Add(sub, 0, 1);
-            // Wrap header text to the available width so AutoSize
-            // rows grow instead of text running under/clipping.
-            // Applied once up front as well as on resize: before the
-            // first resize an uncapped AutoSize label reports its
-            // single-line preferred size and the row height is wrong.
+            root.Controls.Add(sub, 0, 0);
             Action capWidth = () =>
             {
                 int w = Math.Max(Draw.SI(160), root.ClientSize.Width - root.Padding.Horizontal);
-                foreach (Label label in new[] { head, sub })
-                    if (label.MaximumSize.Width != w)
-                        label.MaximumSize = new Size(w, 0);
+                if (sub.MaximumSize.Width != w)
+                    sub.MaximumSize = new Size(w, 0);
             };
             capWidth();
             root.Resize += (s, e) => capWidth();
@@ -337,25 +311,47 @@ namespace Optimizer {
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = Typography.Get(10f, Typography.Weight.Regular)
             };
+            int[] baseWidths = new int[widths.Length];
             for (int i = 0; i < headers.Length; i++)
-                lv.Columns.Add(headers[i], Draw.SI(widths[i]));
-            // Stretch the last column to the full list width: fixed column sums left an
-            // unthemed white strip on wide windows (owner screenshot, YARA process list).
-            lv.Resize += (s, e) => StretchLastColumn(lv);
-            lv.HandleCreated += (s, e) => StretchLastColumn(lv);
+            {
+                baseWidths[i] = Draw.SI(widths[i]);
+                lv.Columns.Add(headers[i], baseWidths[i]);
+            }
+            lv.Tag = baseWidths;
+            // Fit ALL columns inside the visible width proportionally
+            // (Devices screenshot: right columns clipped off-screen).
+            // Below a readable floor the native horizontal scrollbar
+            // takes over instead of squeezing text to nothing.
+            lv.Resize += (s, e) => FitColumns(lv);
+            lv.HandleCreated += (s, e) => FitColumns(lv);
             lv.DrawColumnHeader += DrawHeader;
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += DrawSubItem;
             return lv;
         }
 
-        static void StretchLastColumn(ListView lv)
+        internal static void FitColumns(ListView lv)
         {
-            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
-            if (last > Draw.SI(80)) lv.Columns[lv.Columns.Count - 1].Width = last;
+            int[] baseWidths = lv.Tag as int[];
+            if (baseWidths == null || lv.Columns.Count == 0 ||
+                lv.ClientSize.Width <= 0) return;
+            int total = 0;
+            foreach (int w in baseWidths) total += w;
+            if (total <= 0) return;
+            int avail = lv.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Draw.SI(4);
+            if (avail <= 0) return;
+            // Never shrink below 55% of designed widths: past that,
+            // horizontal scrolling is clearer than unreadable columns.
+            double scale = Math.Max(0.55, (double)avail / total);
+            int assigned = 0;
+            for (int i = 0; i < lv.Columns.Count; i++)
+            {
+                int w = i == lv.Columns.Count - 1 && scale >= 0.55 && avail >= total * 0.55
+                    ? Math.Max(Draw.SI(70), avail - assigned)
+                    : Math.Max(Draw.SI(56), (int)Math.Round(baseWidths[i] * scale));
+                if (lv.Columns[i].Width != w) lv.Columns[i].Width = w;
+                assigned += w;
+            }
         }
 
         static void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)

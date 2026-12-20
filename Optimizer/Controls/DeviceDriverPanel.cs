@@ -379,23 +379,17 @@ namespace Optimizer {
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = Typography.Get(10F, Typography.Weight.Regular)
             };
-            for (int i = 0; i < headers.Length; i++) lv.Columns.Add(headers[i], Draw.SI(widths[i]));
-            lv.Resize += (s, e) => StretchLastColumn(lv);
-            lv.HandleCreated += (s, e) => StretchLastColumn(lv);
+            int[] baseWidths = new int[widths.Length];
+            for (int i = 0; i < headers.Length; i++) { baseWidths[i] = Draw.SI(widths[i]); lv.Columns.Add(headers[i], baseWidths[i]); }
+            lv.Tag = baseWidths;
+            lv.Resize += (s, e) => PanelUi.FitColumns(lv);
+            lv.HandleCreated += (s, e) => PanelUi.FitColumns(lv);
             lv.DrawColumnHeader += DrawHeader;
             lv.DrawItem += (s, e) => { };
             lv.DrawSubItem += DrawSubItem;
             return lv;
         }
 
-        static void StretchLastColumn(ListView lv)
-        {
-            if (lv.Columns.Count == 0 || lv.ClientSize.Width <= 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int last = lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth;
-            if (last > Draw.SI(80)) lv.Columns[lv.Columns.Count - 1].Width = last;
-        }
 
         void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
