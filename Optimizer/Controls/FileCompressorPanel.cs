@@ -71,7 +71,7 @@ namespace Optimizer {
             compressPage.Controls.Add(BuildCompressTab());
             TabPage aboutPage = new TabPage(I18n.T("About"));
             aboutPage.Controls.Add(BuildAboutTab());
-            // Nested About first; Compress remains the landing tab.
+            // About first (standing rule), Compress landing tab.
             MoonTabs tabs = PanelUi.Tabs(aboutPage, compressPage);
             tabs.SelectedTab = compressPage;
             Controls.Add(tabs);

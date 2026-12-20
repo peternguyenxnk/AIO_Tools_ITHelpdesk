@@ -2193,7 +2193,8 @@ namespace Optimizer.CoreTests {
             Contains(allAbout, "no visual editor", "PDF basic-only About");
             Contains(allAbout, "HTTPS is required", "Monitoring HTTPS About");
             foreach (string nested in new[] { "CopyQueuePanel.cs", "DiskHealthPanel.cs",
-                "FileCompressorPanel.cs", "HardwareTestPanel.cs", "UsbHistoryPanel.cs" })
+                "FileCompressorPanel.cs", "HardwarePanel.cs", "HardwareTestPanel.cs",
+                "UsbHistoryPanel.cs" })
             {
                 string src = RepoFile(Path.Combine("Optimizer", "Controls", nested));
                 Contains(src, "About first", "nested About first " + nested);

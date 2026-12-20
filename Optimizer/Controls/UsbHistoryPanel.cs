@@ -115,6 +115,7 @@ namespace Optimizer {
             aboutPage.Controls.Add(about);
 
             TableLayoutPanel root = PanelUi.Rows(0, 30);
+            // About first (standing rule), Devices landing tab.
             MoonTabs tabs = PanelUi.Tabs(aboutPage, devicesPage);
             tabs.SelectedTab = devicesPage;
             root.Controls.Add(tabs, 0, 0);
