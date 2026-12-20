@@ -91,8 +91,8 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   Disk Health (read-only SMART/NVMe wear, power-on hours, temperature,
   host reads/writes and honest N/A for USB enclosures without health data).
 - Portable Apps catalog: bundled UniKey and 7-Zip in `portable_apps`,
-  official-download EVKey and UltraViewer with hash verification, and
-  Chinese input guidance. This is a tools catalog, not a portable package
+  official-page links for the other entries and Chinese
+  input guidance. This is a tools catalog, not a portable package
   of this app; no portable ZIP of the app is published in 1.0.2.
 - About tab in every workspace explaining sub-tabs, theory and standards
   (EN/VI/zh-Hans), keyboard shortcuts help (Ctrl+/), read-only certificate
@@ -178,3 +178,31 @@ Release package: `AIO_Helpdesk_Tools_1.0.1.zip` containing
 - Windows 10 or 11, 64-bit recommended; Windows Server is supported for the advanced/server features.
 - .NET Framework 4.8.
 - Administrator rights — expect a UAC prompt on launch.
+
+### Interface polish
+
+- Hover explanations no longer shift the layout; the hovered item is
+  highlighted and the explanation overlays beside it. Apps/Winget
+  toolbars wrap instead of overlapping, app tiles show a short
+  description with full detail on hover, and Devices & Driver admin
+  tools sit at the top of the health tab.
+- Every About tab has a larger search box with match count and
+  next/previous navigation, clickable full reference URLs (CIS,
+  Microsoft Learn and NIST references on CIS-related pages), and
+  About is shown first when a workspace is opened, then the last
+  sub-tab is remembered for the session.
+- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+  Secure Erase with its own warning strip) and Apps (Apps/Winget,
+  Software & License, Portable Apps). Inner features are unchanged;
+  Ctrl+K deep links route to the grouped sub-tabs.
+- Portable Apps keeps only UniKey and 7-Zip (Windows) as offline
+  copies; every other entry links to its official page. Duplicate
+  About tabs are removed.
+- YARA Forge Core rules are bundled in the package (pinned version,
+  SHA-256 verified at packaging) so scanning works offline; the
+  in-app catalog still updates rules. A rule match is a lead, not a
+  verdict - false positives are possible.
+- Startup items show an estimated boot impact and a plain-language
+  keep/turn-off suggestion (an estimate, not a measurement).
+- The About & support page adds direct contact/community links and
+  a plain statement of the GPL-3.0, no-telemetry model.

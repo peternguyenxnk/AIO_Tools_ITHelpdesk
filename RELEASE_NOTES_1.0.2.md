@@ -62,7 +62,7 @@ at the old exe name/path; re-register them from the 1.0.2 executable.
 
 Visual PDF editor · File Compressor · Copy Queue with scheduled SMB copy ·
 Hardware Test and Disk Health · Portable Apps catalog (bundled UniKey/7-Zip,
-verified official downloads, Chinese input guidance; not a portable package
+official-page links for other entries, Chinese input guidance; not a portable package
 of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
 (Ctrl+/) · certificate expiry viewer · speaker left/right/both test · battery
 health · settings export/import JSON · USB device history · HTML report
@@ -80,3 +80,31 @@ verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded
 | Cloud | Readiness and design only; no cloud server, fleet management, RBAC, remote control or script push |
 | Languages | English default; Vietnamese and Simplified Chinese full UI; other languages use documented English fallback for code-built panels and report text |
 | YARA | A completed No match scan is not a guarantee that a computer is safe |
+
+### Interface polish
+
+- Hover explanations no longer shift the layout; the hovered item is
+  highlighted and the explanation overlays beside it. Apps/Winget
+  toolbars wrap instead of overlapping, app tiles show a short
+  description with full detail on hover, and Devices & Driver admin
+  tools sit at the top of the health tab.
+- Every About tab has a larger search box with match count and
+  next/previous navigation, clickable full reference URLs (CIS,
+  Microsoft Learn and NIST references on CIS-related pages), and
+  About is shown first when a workspace is opened, then the last
+  sub-tab is remembered for the session.
+- Navigation is grouped: Cleanup & Files (Cleanup, File handling,
+  Secure Erase with its own warning strip) and Apps (Apps/Winget,
+  Software & License, Portable Apps). Inner features are unchanged;
+  Ctrl+K deep links route to the grouped sub-tabs.
+- Portable Apps keeps only UniKey and 7-Zip (Windows) as offline
+  copies; every other entry links to its official page. Duplicate
+  About tabs are removed.
+- YARA Forge Core rules are bundled in the package (pinned version,
+  SHA-256 verified at packaging) so scanning works offline; the
+  in-app catalog still updates rules. A rule match is a lead, not a
+  verdict - false positives are possible.
+- Startup items show an estimated boot impact and a plain-language
+  keep/turn-off suggestion (an estimate, not a measurement).
+- The About & support page adds direct contact/community links and
+  a plain statement of the GPL-3.0, no-telemetry model.

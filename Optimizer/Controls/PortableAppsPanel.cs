@@ -10,13 +10,13 @@ using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// Portable Apps workspace: a compact catalog (UniKey, EVKey, 7-Zip,
-    /// Chinese Pinyin/Rime, UltraViewer link) split into Windows and
-    /// "for a Mac - copy to a folder/USB" groups, plus an About tab
-    /// explaining every item, licensing and SHA-256 verification.
-    /// Bundled items copy from portable_apps next to the exe; download
-    /// items are fetched only from the pinned official source and are
-    /// deleted on SHA-256 mismatch; guide/link items download nothing.
+    /// Portable Apps section of the Apps workspace: a compact catalog
+    /// (UniKey, EVKey, 7-Zip, Chinese Pinyin/Rime, UltraViewer link)
+    /// split into Windows and Mac groups. Only UniKey and 7-Zip for
+    /// Windows are bundled (portable_apps next to the exe) and copy
+    /// offline; every other item is an official-page link or a
+    /// built-in-OS guide and is never downloaded or copied by this
+    /// app. No About tab here - the Apps workspace owns About.
     /// Nothing is ever run automatically.
     /// </summary>
     public sealed class PortableAppsPanel : UserControl, IThemeable {
@@ -36,9 +36,6 @@ namespace Optimizer {
         TableLayoutPanel _cardTable;
         Label _winHeader;
         Label _macHeader;
-        TextBox _aboutBox;
-        TabPage _catalogPage;
-        TabPage _aboutPage;
         CancellationTokenSource _cts;
         bool _busy;
 
@@ -59,6 +56,26 @@ namespace Optimizer {
             }
         }
         static string L(string en) { return I18n.T(en); }
+        // New/changed strings with full EN/VI/zh-Hans wording, without
+        // touching the shared I18n table.
+        static string L3(string en, string vi, string zh)
+        {
+            if (Cn) return zh;
+            if (Vn) return vi;
+            return en;
+        }
+        static string DescOf(PortableAppsCatalog.Entry entry)
+        {
+            if (Cn && !string.IsNullOrEmpty(entry.DescriptionZh)) return entry.DescriptionZh;
+            if (Vn && !string.IsNullOrEmpty(entry.DescriptionVi)) return entry.DescriptionVi;
+            return L(entry.Description);
+        }
+        static string NoteOf(PortableAppsCatalog.Entry entry)
+        {
+            if (Cn && !string.IsNullOrEmpty(entry.NoteZh)) return entry.NoteZh;
+            if (Vn && !string.IsNullOrEmpty(entry.NoteVi)) return entry.NoteVi;
+            return L(entry.Note);
+        }
 
         public PortableAppsPanel()
         {
@@ -73,12 +90,7 @@ namespace Optimizer {
         void BuildUi()
         {
             Padding = new Padding(Draw.SI(10), Draw.SI(8), Draw.SI(10), Draw.SI(8));
-            _catalogPage = new TabPage(L("Catalog"));
-            _catalogPage.Controls.Add(BuildCatalogTab());
-            _aboutPage = new TabPage(L("About"));
-            _aboutPage.Controls.Add(BuildAboutTab());
-            MoonTabs tabs = PanelUi.Tabs(_catalogPage, _aboutPage);
-            Controls.Add(tabs);
+            Controls.Add(BuildCatalogTab());
         }
 
         Control BuildCatalogTab()
@@ -87,9 +99,12 @@ namespace Optimizer {
             root.Dock = DockStyle.Fill;
 
             root.Controls.Add(PanelUi.Header(
-                L("UTILITIES & TOOLS"), L("Portable Apps"),
-                L("Essential input methods, 7-Zip and remote support: bundled items copy offline, downloads come only from the official source and are SHA-256 verified. Nothing runs automatically."),
-                ModuleKind.Utilities), 0, 0);
+                L3("APPS", "ỨNG DỤNG", "应用"),
+                L3("Portable Apps", "Ứng dụng di động", "便携应用"),
+                L3("Only UniKey and 7-Zip for Windows are included and copy offline. Everything else opens its official page - this app never downloads it. Nothing runs automatically.",
+                   "Chỉ UniKey và 7-Zip cho Windows được kèm sẵn và copy không cần mạng. Các mục còn lại mở trang chính thức - ứng dụng này không tự tải chúng. Không có gì tự chạy.",
+                   "仅 UniKey 和 Windows 版 7-Zip 随附并可离线复制。其余项目只打开官方页面 - 本应用绝不下载它们。没有任何东西会自动运行。"),
+                ModuleKind.Maintenance), 0, 0);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
             bar1.Controls.Add(PanelUi.Label(L("Search:"), 9.5f,
@@ -106,11 +121,11 @@ namespace Optimizer {
                 "Search without accents: 'go tieng viet', 'nen', 'pinyin', 'remote' all work.",
                 "Tìm không dấu: 'go tieng viet', 'nen', 'pinyin', 'remote' đều được.");
             bar1.Controls.Add(_searchBox);
-            _copyBtn = PanelUi.Button(L("Copy Selected"), 170,
+            _copyBtn = PanelUi.Button(L3("Copy Selected", "Copy mục đã chọn", "复制所选"), 170,
                 ButtonKind.Primary, CopySelected);
             Hover(_copyBtn,
-                "What it does: copies every ticked item to the destination folder below. Downloads are verified by SHA-256 first and deleted on mismatch. Existing files are never overwritten - a numbered copy is created.",
-                "Copy mọi mục đã tick vào thư mục đích bên dưới. File tải về được kiểm SHA-256 trước, không khớp thì xóa. Không ghi đè file cũ.");
+                "What it does: copies the ticked bundled items (UniKey / 7-Zip for Windows) to the destination folder below, offline. Existing files are never overwritten - a numbered copy is created.",
+                "Copy các mục kèm sẵn đã tick (UniKey / 7-Zip cho Windows) vào thư mục đích bên dưới, không cần mạng. Không ghi đè file cũ - bản sao đánh số sẽ được tạo.");
             bar1.Controls.Add(_copyBtn);
             _cancelBtn = PanelUi.Button(L("Cancel"), 110,
                 ButtonKind.Standard, CancelWork);
@@ -132,8 +147,8 @@ namespace Optimizer {
                     "PortableApps")
             };
             Hover(_destBox,
-                "Choose once: every copy/download lands here (for example a USB drive for a Mac). The folder is created when you copy.",
-                "Chọn một lần: mọi bản copy/tải đều vào đây (ví dụ USB để mang sang Mac). Thư mục được tạo khi copy.");
+                "Choose once: bundled UniKey / 7-Zip copies land here (for example a USB drive). The folder is created when you copy.",
+                "Chọn một lần: bản copy UniKey / 7-Zip kèm sẵn vào đây (ví dụ ổ USB). Thư mục được tạo khi copy.");
             bar2.Controls.Add(_destBox);
             bar2.Controls.Add(PanelUi.Button(L("Browse..."), 130,
                 ButtonKind.Standard, BrowseDestination));
@@ -179,7 +194,9 @@ namespace Optimizer {
             root.Controls.Add(scroll, 0, 3);
 
             _status = PanelUi.Label(
-                L("Ready. Tick items, choose the destination once, then Copy Selected - or use each card's own button."),
+                L3("Ready. Tick UniKey / 7-Zip to copy offline, or open any other item's official page.",
+                   "Sẵn sàng. Tick UniKey / 7-Zip để copy không cần mạng, hoặc mở trang chính thức của các mục còn lại.",
+                   "就绪。勾选 UniKey / 7-Zip 进行离线复制，或打开其他项目的官方页面。"),
                 9.5f, Typography.Weight.Regular, true);
             root.Controls.Add(_status, 0, 4);
             return root;
@@ -195,14 +212,16 @@ namespace Optimizer {
             _cardTable.RowStyles.Clear();
             _cardTable.RowCount = 0;
 
-            _winHeader = GroupHeader(L("For Windows - use on this PC"));
+            _winHeader = GroupHeader(L3("For Windows - use on this PC", "Cho Windows - dùng trên máy này", "适用于 Windows - 在本机使用"));
             AddRow(_winHeader);
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 if (entry.Platform == PortableAppsCatalog.Platform.Windows)
                     AddRow(BuildCard(entry));
 
-            _macHeader = GroupHeader(
-                L("For a Mac - copy to a folder/USB to use on the Mac"));
+            _macHeader = GroupHeader(L3(
+                "For a Mac - official links and built-in guides",
+                "Cho Mac - link chính thức và hướng dẫn có sẵn",
+                "适用于 Mac - 官方链接与内置指南"));
             AddRow(_macHeader);
             foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
                 if (entry.Platform == PortableAppsCatalog.Platform.Mac)
@@ -215,7 +234,7 @@ namespace Optimizer {
             int row = _cardTable.RowCount++;
             _cardTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             control.Dock = DockStyle.Fill;
-            control.Margin = new Padding(0, 0, 0, Draw.SI(8));
+            control.Margin = new Padding(0, 0, 0, Draw.SI(6));
             _cardTable.Controls.Add(control, 0, row);
         }
 
@@ -237,8 +256,8 @@ namespace Optimizer {
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 2,
                 Margin = new Padding(0),
-                Padding = new Padding(Draw.SI(14), Draw.SI(10),
-                    Draw.SI(12), Draw.SI(10)),
+                Padding = new Padding(Draw.SI(12), Draw.SI(8),
+                    Draw.SI(10), Draw.SI(8)),
                 BackColor = Color.Transparent
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
@@ -279,7 +298,7 @@ namespace Optimizer {
                 titleRow.Controls.Add(check);
             }
             Label title = PanelUi.Label(entry.Name + "  " + entry.Version,
-                11f, Typography.Weight.Semibold, false);
+                10.5f, Typography.Weight.Semibold, false);
             title.Margin = new Padding(0, Draw.SI(2), Draw.SI(10), Draw.SI(2));
             titleRow.Controls.Add(title);
             titleRow.Controls.Add(Badge(entry));
@@ -295,14 +314,14 @@ namespace Optimizer {
             text.Controls.Add(meta, 0, 1);
             text.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            Label desc = WrapLabel(L(entry.Description), 9.5f, false);
+            Label desc = WrapLabel(DescOf(entry), 9.5f, false);
             wrapLabels.Add(desc);
             text.Controls.Add(desc, 0, 2);
             text.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             if (!string.IsNullOrEmpty(entry.Note))
             {
-                Label note = WrapLabel(L(entry.Note), 9f, true);
+                Label note = WrapLabel(NoteOf(entry), 9f, true);
                 if (entry.Warning) { note.ForeColor = p.Danger; _warningNotes.Add(note); }
                 note.Tag = entry.Warning ? "danger" : "secondary";
                 wrapLabels.Add(note);
@@ -328,8 +347,9 @@ namespace Optimizer {
             {
                 bool available = PortableAppsCatalog.BundledAvailable(entry);
                 FluentButton copy = PanelUi.Button(
-                    available ? L("Copy to Destination") : L("Bundled files missing"),
-                    190, ButtonKind.Primary,
+                    available ? L3("Copy Offline", "Copy không cần mạng", "离线复制")
+                              : L3("Bundled files missing", "Thiếu file kèm sẵn", "缺少随附文件"),
+                    168, ButtonKind.Primary,
                     () => CopyOne(captured));
                 copy.Enabled = available;
                 if (!available)
@@ -338,20 +358,16 @@ namespace Optimizer {
                         "Thiếu thư mục portable_apps cạnh app. Hãy giải nén lại toàn bộ ZIP phát hành.");
                 actions.Controls.Add(copy);
             }
-            else if (PortableAppsCatalog.IsDownloadable(entry))
-            {
-                actions.Controls.Add(PanelUi.Button(
-                    L("Download & Copy"), 190, ButtonKind.Primary,
-                    () => CopyOne(captured)));
-            }
             else if (!string.IsNullOrEmpty(entry.SettingsUri))
             {
                 actions.Controls.Add(PanelUi.Button(
-                    L("Open Windows Settings"), 190, ButtonKind.Primary,
+                    L3("Open Windows Settings", "Mở Cài đặt Windows", "打开 Windows 设置"), 168, ButtonKind.Primary,
                     () => SafeOpen(() => PortableAppsCatalog.OpenSettings(captured))));
             }
             actions.Controls.Add(PanelUi.Button(
-                L("Official Page"), 190, ButtonKind.Standard,
+                L3("Official Page", "Trang chính thức", "官方页面"), 168,
+                entry.Kind == PortableAppsCatalog.Kind.Bundled
+                    ? ButtonKind.Standard : ButtonKind.Primary,
                 () => SafeOpen(() => PortableAppsCatalog.OpenOfficialPage(captured))));
             layout.Controls.Add(actions, 1, 0);
 
@@ -377,11 +393,11 @@ namespace Optimizer {
             string text;
             Color fore;
             if (entry.Kind == PortableAppsCatalog.Kind.Bundled)
-            { text = L("Bundled"); fore = p.Success; }
+            { text = L3("Offline copy", "Copy offline", "离线复制"); fore = p.Success; }
             else if (entry.Kind == PortableAppsCatalog.Kind.Guide)
-            { text = L("Guide"); fore = p.Warning; }
+            { text = L3("Built-in guide", "Hướng dẫn có sẵn", "内置指南"); fore = p.Warning; }
             else
-            { text = L("Download"); fore = p.Info; }
+            { text = L3("Official link", "Link chính thức", "官方链接"); fore = p.Info; }
             Label badge = new Label
             {
                 Text = text,
@@ -428,86 +444,6 @@ namespace Optimizer {
             if (_winHeader != null) _winHeader.Visible = anyWin;
             if (_macHeader != null) _macHeader.Visible = anyMac;
         }
-
-        Control BuildAboutTab()
-        {
-            _aboutBox = new TextBox
-            {
-                Dock = DockStyle.Fill,
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                WordWrap = true,
-                BorderStyle = BorderStyle.None,
-                Font = Typography.Get(10f, Typography.Weight.Regular),
-                Text = AboutText()
-            };
-            return _aboutBox;
-        }
-
-        static string AboutText()
-        {
-            if (Cn) return AboutZh;
-            if (Vn) return AboutVi;
-            return AboutEn;
-        }
-
-        const string AboutEn =
-            "PORTABLE APPS - ABOUT\r\n\r\n" +
-            "WHAT EACH PART DOES\r\n" +
-            "- Catalog: a compact list of essentials for a fresh machine. Bundled = already inside this ZIP (portable_apps folder), copies offline. Download = fetched on demand only from the pinned official source, SHA-256 verified, then copied to the folder you chose. Guide = built into Windows/macOS, nothing to download. The Mac group is for copying to a folder/USB to use on a Mac; Windows cannot run Mac files.\r\n" +
-            "- UniKey (Windows, bundled): Vietnamese Telex/VNI/VIQR input, portable, no installation. On a Mac there is no official UniKey app - its input core is built into macOS Vietnamese input (System Settings > Keyboard > Input Sources > Vietnamese).\r\n" +
-            "- EVKey (Windows + Mac, download): Vietnamese input with per-app exclusion; the Mac build needs Accessibility permission. It is not bundled because the project publishes no license file, so redistribution rights are unclear - downloading from the author is the clean route. Run only one Vietnamese input method at a time; two at once fight over keystrokes.\r\n" +
-            "- 7-Zip (Windows bundled installer; Mac console link): creates 7z/ZIP (AES-256 optional), extracts RAR/ISO/TAR and more. macOS has no official graphical 7-Zip, only a Terminal build.\r\n" +
-            "- Chinese input: Microsoft Pinyin (Windows) and macOS Pinyin are built in, lightest and most common - add them in system settings, switch with Win+Space / Control+Space. Rime (Weasel on Windows, Squirrel on Mac) is the optional customizable schema-based alternative; it needs installation and configuration.\r\n" +
-            "- UltraViewer (link only): Windows remote support. It is never bundled or downloaded by this app.\r\n\r\n" +
-            "SAFETY, IN PLAIN WORDS\r\n" +
-            "- SHA-256 is a fingerprint of a file: change one byte and the fingerprint changes completely (FIPS 180-4). Every download here is compared with the pinned official fingerprint; on mismatch the file is deleted and nothing is copied. A matching fingerprint proves you got the exact official file - it does not by itself prove software is safe, which is why the source must also be official.\r\n" +
-            "- A digital signature (Authenticode) proves who published a Windows program. UniKey releases are signed; packaging verifies the signature and the ZIP hash before bundling.\r\n" +
-            "- Fake download sites are the main malware route for UniKey/EVKey/7-Zip: only unikey.org, the EVKey author's GitHub, 7-zip.org / official GitHub, rime.im / rime GitHub and ultraviewer.net are used here. Check the address bar spelling.\r\n" +
-            "- Remote access: anyone with an UltraViewer ID + password can control the PC. Never install it or share the password because a stranger asked by phone/email; close it after the session.\r\n" +
-            "- Nothing here runs automatically, and existing files in the destination are never overwritten - a numbered copy is created.\r\n\r\n" +
-            "LICENSES AND STANDARDS\r\n" +
-            "- UniKey: free, input core under GPL, bundled unmodified with notice. 7-Zip: LGPL-2.1 or later, unRAR part under its own restriction, bundled unmodified with notice. Rime Weasel/Squirrel: GPL-3.0, librime BSD-3-Clause. EVKey: free, no license file published - download only. UltraViewer: free/paid plans, no redistribution - link only. Microsoft Pinyin / macOS input: operating-system components.\r\n" +
-            "- Versions, sources, SHA-256 hashes and licenses are pinned in portable_apps/manifest.json inside the ZIP. SHA-256: FIPS 180-4. ZIP: APPNOTE (PKWARE). 7z format and AES-256 encryption are documented by the 7-Zip project.";
-
-        const string AboutVi =
-            "PORTABLE APPS - GIỚI THIỆU\r\n\r\n" +
-            "TỪNG PHẦN LÀM GÌ\r\n" +
-            "- Danh mục: bộ thiết yếu gọn cho máy mới. Kèm sẵn = đã có trong ZIP này (thư mục portable_apps), copy không cần mạng. Tải khi cần = chỉ tải từ nguồn chính thức đã ghim, kiểm SHA-256 rồi copy vào thư mục bạn chọn. Hướng dẫn = có sẵn trong Windows/macOS, không tải gì. Nhóm Mac để copy sang thư mục/USB dùng trên Mac; Windows không chạy được file Mac.\r\n" +
-            "- UniKey (Windows, kèm sẵn): gõ tiếng Việt Telex/VNI/VIQR, portable, không cần cài. Trên Mac không có app UniKey chính thức - nhân UniKey đã tích hợp sẵn trong bộ gõ tiếng Việt của macOS (System Settings > Keyboard > Input Sources > Vietnamese).\r\n" +
-            "- EVKey (Windows + Mac, tải khi cần): gõ tiếng Việt, loại trừ theo từng app; bản Mac cần quyền Accessibility. Không kèm sẵn vì dự án không công bố file giấy phép, quyền phân phối lại chưa rõ - tải từ tác giả là sạch nhất. Chỉ chạy một bộ gõ tiếng Việt tại một thời điểm; hai bộ cùng lúc sẽ tranh phím.\r\n" +
-            "- 7-Zip (Windows kèm installer; Mac link bản console): tạo 7z/ZIP (tùy chọn AES-256), giải nén RAR/ISO/TAR... macOS không có 7-Zip giao diện chính thức, chỉ có bản Terminal.\r\n" +
-            "- Gõ tiếng Hoa: Microsoft Pinyin (Windows) và Pinyin của macOS có sẵn, nhẹ và phổ biến nhất - bật trong cài đặt hệ thống, chuyển bằng Win+Space / Control+Space. Rime (Weasel trên Windows, Squirrel trên Mac) là lựa chọn tùy biến theo schema; cần cài đặt và cấu hình.\r\n" +
-            "- UltraViewer (chỉ để link): hỗ trợ từ xa trên Windows. App này không bao giờ đóng gói hay tự tải nó.\r\n\r\n" +
-            "AN TOÀN, NÓI DỄ HIỂU\r\n" +
-            "- SHA-256 là vân tay của file: đổi một byte là vân tay đổi hoàn toàn (FIPS 180-4). Mọi file tải ở đây đều so với vân tay chính thức đã ghim; không khớp thì xóa file, không copy gì. Vân tay khớp chứng minh bạn nhận đúng file chính thức - tự nó không chứng minh phần mềm an toàn, nên nguồn cũng phải chính thức.\r\n" +
-            "- Chữ ký số (Authenticode) chứng minh ai phát hành chương trình Windows. UniKey có ký số; khi đóng gói, chữ ký và hash ZIP được kiểm trước khi kèm sẵn.\r\n" +
-            "- Trang tải giả là đường malware chính với UniKey/EVKey/7-Zip: ở đây chỉ dùng unikey.org, GitHub của tác giả EVKey, 7-zip.org / GitHub chính thức, rime.im / GitHub rime và ultraviewer.net. Hãy kiểm tra chính tả thanh địa chỉ.\r\n" +
-            "- Điều khiển từ xa: ai có ID + mật khẩu UltraViewer đều điều khiển được máy. Không bao giờ cài hay gửi mật khẩu vì người lạ yêu cầu qua điện thoại/email; đóng lại sau phiên hỗ trợ.\r\n" +
-            "- Không có gì ở đây tự chạy, và file cũ ở thư mục đích không bị ghi đè - bản sao đánh số sẽ được tạo.\r\n\r\n" +
-            "GIẤY PHÉP VÀ CHUẨN\r\n" +
-            "- UniKey: miễn phí, nhân gõ GPL, kèm nguyên bản kèm thông báo. 7-Zip: LGPL-2.1 trở lên, phần unRAR có hạn chế riêng, kèm nguyên bản kèm thông báo. Rime Weasel/Squirrel: GPL-3.0, librime BSD-3-Clause. EVKey: miễn phí, không công bố file giấy phép - chỉ tải. UltraViewer: miễn phí/trả phí, không phân phối lại - chỉ để link. Microsoft Pinyin / bộ gõ macOS: thành phần hệ điều hành.\r\n" +
-            "- Phiên bản, nguồn, hash SHA-256 và giấy phép được ghim trong portable_apps/manifest.json trong ZIP. SHA-256: FIPS 180-4. ZIP: APPNOTE (PKWARE). Định dạng 7z và mã hóa AES-256 do dự án 7-Zip tài liệu hóa.";
-
-        const string AboutZh =
-            "便携应用 - 关于\r\n\r\n" +
-            "各部分功能\r\n" +
-            "- 目录：新机器必备的精简清单。已捆绑 = 已在本 ZIP 内（portable_apps 文件夹），离线复制。下载 = 仅从固定的官方来源按需下载，SHA-256 验证后复制到您选择的文件夹。指南 = Windows/macOS 内置，无需下载。Mac 组用于复制到文件夹/USB 在 Mac 上使用；Windows 无法运行 Mac 文件。\r\n" +
-            "- UniKey（Windows，已捆绑）：越南语 Telex/VNI/VIQR 输入，便携免安装。Mac 上没有官方 UniKey 应用 - 其输入核心已内置于 macOS 越南语输入（系统设置 > 键盘 > 输入法 > 越南语）。\r\n" +
-            "- EVKey（Windows + Mac，下载）：越南语输入，支持按应用排除；Mac 版需要辅助功能权限。因项目未发布许可证文件、分发权利不明确，故不捆绑 - 从作者处下载最干净。同一时间只运行一个越南语输入法；两个同时运行会争抢按键。\r\n" +
-            "- 7-Zip（Windows 捆绑安装程序；Mac 控制台链接）：创建 7z/ZIP（可选 AES-256），解压 RAR/ISO/TAR 等。macOS 没有官方图形版 7-Zip，只有终端版。\r\n" +
-            "- 中文输入：Microsoft 拼音（Windows）和 macOS 拼音均为系统内置，最轻量、最常用 - 在系统设置中添加，用 Win+Space / Control+Space 切换。Rime（Windows 上 Weasel、Mac 上 Squirrel）是可选的可定制方案式替代，需要安装和配置。\r\n" +
-            "- UltraViewer（仅链接）：Windows 远程支持。本应用永不捆绑或下载它。\r\n\r\n" +
-            "安全通俗说明\r\n" +
-            "- SHA-256 是文件的指纹：改动一个字节，指纹完全改变（FIPS 180-4）。此处每次下载都与固定的官方指纹比较；不匹配则删除文件、不复制任何内容。指纹匹配证明您拿到的是确切的官方文件 - 它本身不证明软件安全，因此来源也必须是官方的。\r\n" +
-            "- 数字签名（Authenticode）证明 Windows 程序的发布者。UniKey 发布版已签名；打包时在捆绑前验证签名和 ZIP 哈希。\r\n" +
-            "- 假冒下载站是 UniKey/EVKey/7-Zip 的主要恶意软件渠道：此处仅使用 unikey.org、EVKey 作者的 GitHub、7-zip.org / 官方 GitHub、rime.im / rime GitHub 和 ultraviewer.net。请核对地址栏拼写。\r\n" +
-            "- 远程访问：任何拥有 UltraViewer ID + 密码的人都能控制电脑。切勿因陌生人电话/邮件要求而安装或分享密码；会话后关闭它。\r\n" +
-            "- 此处没有任何东西会自动运行，目标文件夹中的现有文件永不被覆盖 - 会创建带编号的副本。\r\n\r\n" +
-            "许可证与标准\r\n" +
-            "- UniKey：免费，输入核心为 GPL，原样捆绑并附声明。7-Zip：LGPL-2.1 或更高，unRAR 部分有其自身限制，原样捆绑并附声明。Rime Weasel/Squirrel：GPL-3.0，librime BSD-3-Clause。EVKey：免费，未发布许可证文件 - 仅下载。UltraViewer：免费/付费计划，不可再分发 - 仅链接。Microsoft 拼音 / macOS 输入：操作系统组件。\r\n" +
-            "- 版本、来源、SHA-256 哈希和许可证固定在 ZIP 内的 portable_apps/manifest.json 中。SHA-256：FIPS 180-4。ZIP：APPNOTE (PKWARE)。7z 格式和 AES-256 加密由 7-Zip 项目记录。";
 
         void Hover(Control control, string english, string vietnamese)
         {
@@ -561,7 +497,7 @@ namespace Optimizer {
             }
             if (selected.Count == 0)
             {
-                _status.Text = L("Tick at least one item first, or use a card's own button.");
+                _status.Text = L3("Tick UniKey / 7-Zip first, or use a card's own button.", "Hãy tick UniKey / 7-Zip trước, hoặc dùng nút trên từng thẻ.", "请先勾选 UniKey / 7-Zip，或使用卡片上的按钮。");
                 return;
             }
             RunCopy(selected);
@@ -573,7 +509,7 @@ namespace Optimizer {
             string destination = _destBox.Text.Trim();
             if (destination.Length == 0)
             {
-                _status.Text = L("Choose a destination folder first.");
+                _status.Text = L3("Choose a destination folder first.", "Hãy chọn thư mục đích trước.", "请先选择目标文件夹。");
                 return;
             }
             _busy = true;
@@ -622,23 +558,25 @@ namespace Optimizer {
 
         public void RefreshLanguage()
         {
-            if (_catalogPage != null) _catalogPage.Text = L("Catalog");
-            if (_aboutPage != null) _aboutPage.Text = L("About");
-            if (_aboutBox != null) _aboutBox.Text = AboutText();
-            // Rebuild cards so every description/note follows the new
-            // language; keep ticks, search and destination untouched.
+            // Rebuild so header, toolbar, group headers, badges and
+            // cards all follow the new language; keep ticks, search
+            // text and destination untouched.
             HashSet<string> ticked = new HashSet<string>();
             foreach (KeyValuePair<string, CheckBox> kv in _checks)
                 if (kv.Value.Checked) ticked.Add(kv.Key);
-            if (_cardTable != null)
+            string search = _searchBox == null ? string.Empty : _searchBox.Text;
+            string destination = _destBox == null ? null : _destBox.Text;
+            while (Controls.Count > 0) Controls[0].Dispose();
+            Controls.Clear();
+            BuildUi();
+            if (destination != null) _destBox.Text = destination;
+            foreach (string id in ticked)
             {
-                BuildCards();
-                foreach (string id in ticked)
-                {
-                    CheckBox check;
-                    if (_checks.TryGetValue(id, out check)) check.Checked = true;
-                }
+                CheckBox check;
+                if (_checks.TryGetValue(id, out check)) check.Checked = true;
             }
+            if (_searchBox != null && search.Length > 0) _searchBox.Text = search;
+            else ApplyFilter();
             ApplyTheme(ThemeManager.Current);
         }
 

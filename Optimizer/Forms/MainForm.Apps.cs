@@ -299,8 +299,17 @@ namespace Optimizer {
                     int mw1 = _appsModeDownload.Width, mw2 = _appsModeWinget.Width;
                     int mh = Math.Max(bh, Math.Max(_appsModeDownload.Height, _appsModeWinget.Height));
                     Place(_appsModeDownload, margin, y, mw1, mh);
-                    Place(_appsModeWinget, margin + mw1 + Draw.SI(8), y, mw2, mh);
-                    y += mh + Draw.SI(10);
+                    if (mw1 + Draw.SI(8) + mw2 <= innerW)
+                    {
+                        Place(_appsModeWinget, margin + mw1 + Draw.SI(8), y, mw2, mh);
+                        y += mh + Draw.SI(10);
+                    }
+                    else
+                    {
+                        // Narrow window: stack instead of overlapping.
+                        Place(_appsModeWinget, margin, y + mh + Draw.SI(8), mw2, mh);
+                        y += mh * 2 + Draw.SI(18);
+                    }
                 }
 
                 if (_appsWingetMode && _wingetPanel != null)
@@ -356,7 +365,7 @@ namespace Optimizer {
 
         int AppsCategoryHeight(int category, int w)
         {
-            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(44);
+            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(58); // name + short description line
             int inner = w - pad * 2;
             int n = AppTiles(category).Count(AppMatches);
             int cols = Math.Max(1, (inner + tg) / (Math.Max(1, _appsTileW) + tg));
@@ -419,7 +428,7 @@ namespace Optimizer {
 
         void LayoutAppsCategory(int category, int w)
         {
-            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(44);
+            int pad = Draw.SI(16), tg = Draw.SI(8), tileH = Draw.SI(58); // name + short description line
             int inner = w - pad * 2;
 
             LinkLabel toggle = _appsCatToggles[category];

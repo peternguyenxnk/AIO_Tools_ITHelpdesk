@@ -26,7 +26,7 @@ namespace Optimizer {
         bool _obsolete;
         string _baseText;
         bool _layingOut;
-        readonly Timer _tipTimer = new Timer { Interval = 450 };
+        readonly Timer _tipTimer = new Timer { Interval = 650 }; // delayed: no flicker while scanning rows
 
         static bool Vn { get { return OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; } }
 
@@ -91,7 +91,7 @@ namespace Optimizer {
         void TipTimer_Tick(object sender, EventArgs e)
         {
             _tipTimer.Stop();
-            if (!_hover || Label.Tag == null) return;
+            if (!_hover || Label.Tag == null || OverToggle()) return;
             TipBubble.ShowHover(Label, LabelText, Label.Tag.ToString());
         }
 
@@ -112,6 +112,7 @@ namespace Optimizer {
                 display += Vn ? " (đã lỗi thời trên Windows này)"
                               : " (obsolete on this Windows)";
             Label.Text = display;
+            if (Label.Tag != null) AccessibleDescription = Label.Tag.ToString();
             this.AccessibleName = display;
             Label.AccessibleName = display;
             Toggle.AccessibleName = display;
@@ -319,14 +320,39 @@ namespace Optimizer {
             ApplyTheme(ThemeManager.Current);
         }
 
+        bool OverToggle()
+        {
+            return Toggle != null && Toggle.IsHandleCreated
+                && Toggle.RectangleToScreen(Toggle.ClientRectangle).Contains(Cursor.Position);
+        }
+
         void SetHover(bool hover)
         {
-            if (_hover == hover) return;
-
+            bool changed = _hover != hover;
             _hover = hover;
-            ApplyTheme(ThemeManager.Current);
-            if (hover && Label.Tag != null) _tipTimer.Start();
+            if (changed) ApplyTheme(ThemeManager.Current);
+            // Highlight only on hover; the explanatory tip is a
+            // delayed overlay and never opens over the toggle itself.
+            if (hover && Label.Tag != null && !OverToggle())
+            {
+                if (!TipBubble.IsOpenFor(Label) && !_tipTimer.Enabled) _tipTimer.Start();
+            }
             else { _tipTimer.Stop(); TipBubble.HideHover(Label); }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Escape && TipBubble.IsOpenFor(Label))
+            {
+                TipBubble.CloseAll();
+                return true;
+            }
+            if (keyData == Keys.F1 && Label.Tag != null)
+            {
+                TipBubble.Toggle(Label, LabelText, Label.Tag.ToString());
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void Card_MouseEnter(object sender, EventArgs e)
@@ -416,8 +442,8 @@ namespace Optimizer {
 
         private void Label_MouseLeave(object sender, EventArgs e)
         {
-            Typography.Pin(Label, Typography.LabelPt, Typography.Weight.Semibold);
-            Label.Font = Typography.WithStyle(Label.Font, FontStyle.Regular);
+            // Colour only: changing the font (underline) reflows the
+            // text and makes the row appear to jump on hover.
             Label.ForeColor = (_obsolete || !Enabled)
                 ? ThemeManager.Current.TextSecondary
                 : ThemeManager.Current.TextPrimary;
@@ -428,8 +454,6 @@ namespace Optimizer {
             Label.Cursor = Label.Tag == null ? Cursors.Default : Cursors.Hand;
             if (Label.Tag == null) return;
 
-            Typography.Pin(Label, Typography.LabelPt, Typography.Weight.Semibold);
-            Label.Font = Typography.WithStyle(Label.Font, FontStyle.Underline);
             Label.ForeColor = ThemeManager.Current.ToggleOnText;
         }
 

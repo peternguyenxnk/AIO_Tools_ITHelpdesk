@@ -12,9 +12,19 @@ namespace Optimizer {
     /// Injection is central so panels stay untouched: if a workspace
     /// already hosts a sub-tab TabControl, About is appended beside
     /// its sub-tabs; otherwise the existing content is wrapped into a
-    /// first tab and About becomes the second. Each workspace is
-    /// isolated in try/catch: an About failure can never break the
-    /// workspace itself.</summary>
+    /// first tab and About becomes the second. A workspace that
+    /// already has its own About (its own AboutPanel, or a tab named
+    /// or titled About) is skipped, so About never appears twice.
+    ///
+    /// About is selected once, here at startup, so it is the first
+    /// thing seen when a workspace is first opened. After that the
+    /// TabControl itself remembers the last sub-tab chosen in each
+    /// workspace for the rest of the session, and anything that
+    /// selects a sub-tab later - a user click or a Ctrl+K deep link -
+    /// simply overrides this initial selection. Nothing here hooks
+    /// selection changes, so deep links are never blocked or undone.
+    /// Each workspace is isolated in try/catch: an About failure can
+    /// never break the workspace itself.</summary>
     public sealed partial class MainForm {
         void InitAboutTabs()
         {
@@ -29,13 +39,15 @@ namespace Optimizer {
         {
             AboutSection[] sections = AboutContent.For(workspace.Name);
             if (sections == null || sections.Length == 0) return;
+            if (HasExistingAbout(workspace)) return;
 
             TabControl host = FindSubTabHost(workspace);
             if (host != null)
             {
-                foreach (TabPage existing in host.TabPages)
-                    if (existing.Name == "aboutTabPage") return;
-                host.TabPages.Add(NewAboutPage(sections));
+                TabPage about = NewAboutPage(sections);
+                host.TabPages.Add(about);
+                // First-open default only; see class summary.
+                host.SelectedTab = about;
                 return;
             }
 
@@ -51,6 +63,7 @@ namespace Optimizer {
                 Name = "aboutMainPage",
                 AutoScroll = true
             };
+            TabPage aboutPage = NewAboutPage(sections);
             var moved = new List<Control>();
             foreach (Control child in workspace.Controls) moved.Add(child);
             workspace.SuspendLayout();
@@ -62,10 +75,43 @@ namespace Optimizer {
                     main.Controls.Add(child);
                 }
                 tabs.TabPages.Add(main);
-                tabs.TabPages.Add(NewAboutPage(sections));
+                tabs.TabPages.Add(aboutPage);
                 workspace.Controls.Add(tabs);
+                // First-open default only; see class summary.
+                tabs.SelectedTab = aboutPage;
             }
             finally { workspace.ResumeLayout(false); }
+        }
+
+        // A workspace may already ship its own About (for example a
+        // hand-built catalog About tab). Detect it generically - an
+        // AboutPanel anywhere inside, or any nested tab whose name
+        // mentions About or whose title is About in EN/VI/zh-Hans -
+        // and leave that workspace exactly as it is.
+        bool HasExistingAbout(TabPage workspace)
+        {
+            var queue = new Queue<Control>();
+            foreach (Control child in workspace.Controls) queue.Enqueue(child);
+            while (queue.Count > 0)
+            {
+                Control current = queue.Dequeue();
+                if (current is AboutPanel) return true;
+                TabPage page = current as TabPage;
+                if (page != null && IsAboutTab(page)) return true;
+                foreach (Control child in current.Controls) queue.Enqueue(child);
+            }
+            return false;
+        }
+
+        static bool IsAboutTab(TabPage page)
+        {
+            if (!string.IsNullOrEmpty(page.Name) &&
+                page.Name.IndexOf("about", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            string text = (page.Text ?? string.Empty).Trim();
+            return string.Equals(text, "About", StringComparison.OrdinalIgnoreCase) ||
+                text == "Giới thiệu" ||
+                text == "关于";
         }
 
         TabPage NewAboutPage(AboutSection[] sections)

@@ -57,6 +57,12 @@ namespace Optimizer {
 
             TableLayoutPanel root = PanelUi.Rows(74, 30, 12, 42, 42, 0, 42, 150);
             root.Padding = new Padding(Draw.SI(4), 0, Draw.SI(4), 0);
+            // Toolbar rows grow when their wrapping flow wraps in a
+            // narrow window (fixed 42px rows clipped/overlapped the
+            // list); the list row absorbs the difference.
+            foreach (int row in new[] { 3, 4, 6 })
+                if (row < root.RowStyles.Count)
+                    root.RowStyles[row].SizeType = SizeType.AutoSize;
             Controls.Add(root);
 
             _header = PanelUi.Header(
@@ -163,9 +169,11 @@ namespace Optimizer {
                 // Keep the search box inside a narrow window; the wrapping
                 // toolbar moves the Search button to the next row instead
                 // of letting controls overlap.
-                int w = Math.Max(Draw.SI(140),
-                    Math.Min(Draw.SI(320), ClientSize.Width - Draw.SI(180)));
+                int reserve = _searchCaption.Width + _searchBtn.Width + Draw.SI(40);
+                int w = Math.Max(Draw.SI(110),
+                    Math.Min(Draw.SI(320), ClientSize.Width - reserve));
                 if (_searchBox.Width != w) _searchBox.Width = w;
+                FitColumns();
                 PanelUi.AuditGeometry(this, "WingetPanel");
             };
             ThemeManager.ThemeChanged += (s, e) =>
@@ -218,6 +226,29 @@ namespace Optimizer {
             Size size = PanelUi.MeasuredButtonSize(text, btn.Font, minWidth, 34);
             btn.Width = size.Width;
             btn.Height = size.Height;
+        }
+
+        // Keep every column inside the list at narrow widths/DPI:
+        // Package/Id/Result shrink proportionally (with minimums),
+        // the short Version/Available/Source columns stay readable.
+        void FitColumns()
+        {
+            if (_list.Columns.Count < 6 || _list.ClientSize.Width <= 0) return;
+            int avail = _list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Draw.SI(4);
+            if (avail <= 0) return;
+            int fixedW = Draw.SI(100 + 100 + 100);
+            int flex = Math.Max(Draw.SI(240), avail - fixedW);
+            int[] widths =
+            {
+                Math.Max(Draw.SI(120), flex * 38 / 100),
+                Math.Max(Draw.SI(100), flex * 34 / 100),
+                Draw.SI(100), Draw.SI(100), Draw.SI(100), 0
+            };
+            widths[5] = Math.Max(Draw.SI(80),
+                avail - widths[0] - widths[1] - fixedW);
+            for (int i = 0; i < widths.Length; i++)
+                if (_list.Columns[i].Width != widths[i])
+                    _list.Columns[i].Width = widths[i];
         }
 
         // ---------- status / log / busy ----------
@@ -511,7 +542,15 @@ namespace Optimizer {
                         })
                         {
                             Tag = p,
-                            ToolTipText = p.Name + "  (" + p.Id + ")"
+                            // Only fields winget actually returned:
+                            // no invented description for search rows.
+                            ToolTipText = p.Name + "\n" + p.Id
+                                + (string.IsNullOrEmpty(p.Version) ? string.Empty
+                                    : "\n" + L("Version: ", "Phiên bản: ") + p.Version)
+                                + (string.IsNullOrEmpty(p.Available) ? string.Empty
+                                    : "\n" + L("Available: ", "Bản mới: ") + p.Available)
+                                + (string.IsNullOrEmpty(p.Source) ? string.Empty
+                                    : "\n" + L("Source: ", "Nguồn: ") + p.Source)
                         };
                         _list.Items.Add(item);
                     }

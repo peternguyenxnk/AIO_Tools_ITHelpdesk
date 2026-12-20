@@ -78,12 +78,12 @@ namespace Optimizer {
         public void SelectUtility(string key)
         {
             if (_tabs == null) return;
-            if (key == "pdf") _tabs.SelectedTab = _pdfPage;
-            else if (key == "screenshot") _tabs.SelectedTab = _shotPage;
-            else if (key == "compression") _tabs.SelectedTab = _compressPage;
-            else if (key == "hash") _tabs.SelectedTab = _hashPage;
+            if (key == "pdf" || key == "pdf-tools") _tabs.SelectedTab = _pdfPage;
+            else if (key == "screenshot" || key == "capture") _tabs.SelectedTab = _shotPage;
+            else if (key == "compression" || key == "file-compressor") _tabs.SelectedTab = _compressPage;
+            else if (key == "hash" || key == "hash-duplicates") _tabs.SelectedTab = _hashPage;
             else if (key == "usb-history") _tabs.SelectedTab = _usbPage;
-            else if (key == "copyqueue") _tabs.SelectedTab = _copyQueuePage;
+            else if (key == "copyqueue" || key == "copy-queue") _tabs.SelectedTab = _copyQueuePage;
         }
 
         public void ApplyTheme(Palette palette)

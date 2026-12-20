@@ -31,58 +31,41 @@
     }
   ],
   "catalogVersion": 1,
-  "description": "Compact Portable Apps catalog. Bundled items are downloaded from the pinned official source by scripts/package-release.ps1, SHA-256 verified (UniKey signature too), and staged into portable_apps in the release ZIP. Download items are fetched by the app on demand from the pinned official source and deleted on SHA-256 mismatch. Guide/link items download nothing.",
-  "download": [
+  "description": "Compact Portable Apps catalog. Only the bundled UniKey and 7-Zip for Windows are downloaded from the pinned official source by scripts/package-release.ps1, SHA-256 verified (UniKey signature too), staged into portable_apps in the release ZIP, and copied offline by the app. Every guideOrLink item is an official-page link or built-in-OS guide only: the app never downloads or copies it.",
+  "download": [],
+  "guideOrLink": [
     {
-      "file": "EVKey.zip",
       "id": "evkey-win",
-      "license": "Free; no license file published - download only, not bundled",
+      "license": "Free; no license file published - link only, not bundled or downloaded by the app",
       "name": "EVKey",
       "platform": "windows",
-      "sha256": "65f497586de4591b9fefd4c17a4f0ea3fa6c73a188e25b2cb49fb5bd90455d7a",
-      "sizeBytes": 1090842,
       "source": "https://github.com/lamquangminh/EVKey/releases",
-      "url": "https://github.com/lamquangminh/EVKey/releases/download/Release/EVKey.zip",
       "version": "6.2.0"
     },
     {
-      "file": "EVKeyMac.zip",
       "id": "evkey-mac",
-      "license": "Free; no license file published - download only, not bundled",
+      "license": "Free; no license file published - link only, not bundled or downloaded by the app",
       "name": "EVKey for Mac",
       "platform": "macos",
-      "sha256": "00dd48bd33c8fe61fe07e8b5aa1f820d552a0ca8795e4694677357667ff58437",
-      "sizeBytes": 991911,
       "source": "https://github.com/lamquangminh/EVKey/releases",
-      "url": "https://github.com/lamquangminh/EVKey/releases/download/Release/EVKeyMac.zip",
       "version": "3.3.10"
     },
     {
-      "file": "weasel-0.18.0.0-installer.exe",
       "id": "rime-win",
       "license": "GPL-3.0 (librime BSD-3-Clause)",
       "name": "Rime Weasel",
       "platform": "windows",
-      "sha256": "f2eebdc008df4516a3392fb581885974a1af4a66aef8609bbdc9f7910b9943a8",
-      "sizeBytes": 13225678,
       "source": "https://rime.im/download/",
-      "url": "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe",
       "version": "0.18.0"
     },
     {
-      "file": "Squirrel-1.1.2.pkg",
       "id": "rime-mac",
       "license": "GPL-3.0 (librime BSD-3-Clause)",
       "name": "Rime Squirrel",
       "platform": "macos",
-      "sha256": "614746013212937623d5bbab9901e9c43d1ec937aa32307d6b6092a05e308287",
-      "sizeBytes": 25498033,
       "source": "https://rime.im/download/",
-      "url": "https://github.com/rime/squirrel/releases/download/1.1.2/Squirrel-1.1.2.pkg",
       "version": "1.1.2"
-    }
-  ],
-  "guideOrLink": [
+    },
     {
       "id": "pinyin-win",
       "license": "Windows component",

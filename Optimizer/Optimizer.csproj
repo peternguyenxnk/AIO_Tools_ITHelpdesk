@@ -178,6 +178,7 @@
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
     <Compile Include="AboutContent.cs" />
+    <Compile Include="AboutReferences.cs" />
     <Compile Include="AboutContent.Monitoring.cs" />
     <Compile Include="AboutContent.Hardening.cs" />
     <Compile Include="AboutContent.Maintenance.cs" />

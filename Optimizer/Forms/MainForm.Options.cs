@@ -111,7 +111,7 @@ namespace Optimizer {
         FluentLabel _optSetxHeader;
         FluentLabel _optAccentTitle, _optAccentHint, _optLangTitle, _optLangHint;
         FluentLabel _optAppName, _optVersion, _optUpdateHint;
-        FluentLabel _optLogFolder, _optAboutText, _optAboutVersion;
+        FluentLabel _optLogFolder, _optAboutText, _optAboutVersion, _optTrust;
         AccentSwatches _optSwatches;
         ToggleCard _dpiAwarenessToggle;
         FluentButton _btnOpenLogs, _btnOpenReleases, _btnCopyDiagnostics;
@@ -875,9 +875,50 @@ namespace Optimizer {
             _optAboutVersion = OptionsLabel(string.Empty, Typography.DescPt, Typography.Weight.Regular, LabelTone.Secondary);
             _optContact = OptionsLabel(string.Empty, Typography.DescPt,
                 Typography.Weight.Regular, LabelTone.Primary);
+            _optTrust = OptionsLabel(string.Empty, Typography.DescPt,
+                Typography.Weight.Regular, LabelTone.Secondary);
             AddOptionsRow(inner, _optAboutText);
             AddOptionsRow(inner, _optAboutVersion);
             AddOptionsRow(inner, _optContact);
+            AddOptionsRow(inner, _optTrust);
+
+            // Direct support channels (icons + links). WhatsApp is a
+            // tap-to-chat link button instead of a QR image: no extra
+            // dependency or binary asset, and it works on the same PC.
+            FlowLayoutPanel supportFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                Margin = new Padding(0, Draw.SI(4), 0, 0),
+                Padding = new Padding(0)
+            };
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Chat,
+                () => AboutContent.Pick("WhatsApp chat", "Chat WhatsApp", "WhatsApp 聊天"),
+                Constants.SUPPORT_WHATSAPP_URL);
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Chat,
+                () => AboutContent.Pick("Telegram", "Telegram", "Telegram"),
+                Constants.SUPPORT_TELEGRAM_URL);
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Document,
+                () => AboutContent.Pick("Email support", "Email hỗ trợ", "邮件支持"),
+                Constants.SUPPORT_EMAIL_URL);
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Code,
+                () => "GitHub",
+                Constants.GITHUB_REPO);
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Bug,
+                () => AboutContent.Pick("Report a bug", "Báo lỗi", "报告问题"),
+                Constants.GITHUB_REPO + "/issues/new?labels=bug");
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Bulb,
+                () => AboutContent.Pick("Request a feature", "Đề xuất tính năng", "功能建议"),
+                Constants.GITHUB_REPO + "/issues/new?labels=enhancement");
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Document,
+                () => AboutContent.Pick("License (GPL)", "Giấy phép (GPL)", "许可证 (GPL)"),
+                Constants.GITHUB_REPO + "/blob/main/LICENSE");
+            AddSupportChip(supportFlow, SidebarNav.Glyph.Help,
+                () => AboutContent.Pick("Changelog / Releases", "Nhật ký thay đổi / Bản phát hành", "更新日志 / 发布"),
+                Constants.GITHUB_REPO + "/releases");
+            AddOptionsRow(inner, supportFlow);
 
             FlowLayoutPanel flow = new FlowLayoutPanel
             {
@@ -922,6 +963,45 @@ namespace Optimizer {
             chip.Click += delegate { handler(source, null); };
             flow.Controls.Add(chip);
             _optChips.Add(chip);
+        }
+
+        readonly List<KeyValuePair<LinkChip, Func<string>>> _supportChips =
+            new List<KeyValuePair<LinkChip, Func<string>>>();
+
+        void AddSupportChip(FlowLayoutPanel flow, SidebarNav.Glyph glyph,
+            Func<string> text, string url)
+        {
+            LinkChip chip = new LinkChip(glyph)
+            {
+                Text = text(),
+                AccessibleName = text(),
+                Height = Draw.SI(36),
+                Margin = new Padding(0, 0, Draw.SI(8), Draw.SI(8))
+            };
+            chip.Width = chip.PreferredWidth;
+            chip.Click += delegate { OpenSupportUrl(url); };
+            flow.Controls.Add(chip);
+            _optChips.Add(chip);
+            _supportChips.Add(new KeyValuePair<LinkChip, Func<string>>(chip, text));
+        }
+
+        void OpenSupportUrl(string url)
+        {
+            try
+            {
+                Process.Start(url);
+                AppLog.Info("options", "opened support link");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MainForm.Options.OpenSupport", ex);
+                FluentMessageBox.Show(
+                    AboutContent.Pick(
+                        "Could not open the link. Visit this address manually:",
+                        "Không mở được liên kết. Hãy truy cập địa chỉ này thủ công:",
+                        "无法打开链接。请手动访问此地址：") + "\n" + url,
+                    Constants.APP_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
 
         void DpiAwarenessToggle_ToggleClicked(object sender, EventArgs e)
@@ -988,6 +1068,16 @@ namespace Optimizer {
                     T("optContact", "Design by {0} - {1} - Whatsapp/Telegram: {2}"),
                     Constants.AUTHOR, Constants.CONTACT_EMAIL,
                     Constants.CONTACT_WHATSAPP);
+                if (_optTrust != null) _optTrust.Text = AboutContent.Pick(
+                    "Open source under the GPL license \u00b7 No telemetry \u00b7 No account needed \u00b7 Updates are manual and verified by you. Tip: use Copy diagnostics (Troubleshooting) and paste it into your bug report.",
+                    "Mã nguồn mở theo giấy phép GPL \u00b7 Không thu thập dữ liệu (no telemetry) \u00b7 Không cần tài khoản \u00b7 Cập nhật thủ công và do bạn kiểm chứng. Mẹo: dùng Sao chép chẩn đoán (Khắc phục sự cố) và dán vào báo lỗi.",
+                    "基于 GPL 许可证开源 \u00b7 无遥测 \u00b7 无需账户 \u00b7 手动更新并由你自行验证。提示：使用“复制诊断信息”（故障排除）并粘贴到问题报告中。");
+                foreach (KeyValuePair<LinkChip, Func<string>> pair in _supportChips)
+                {
+                    pair.Key.Text = pair.Value();
+                    pair.Key.AccessibleName = pair.Key.Text;
+                    pair.Key.Width = pair.Key.PreferredWidth;
+                }
                 if (_optAboutText != null) _optAboutText.Text = string.Format(
                     T("optAboutText", "{0} by {1}. All-in-one Windows endpoint hardening, network diagnostics, execution control and ISO/IEC 27001 audit toolkit for IT Helpdesk engineers."),
                     Constants.APP_NAME, Constants.AUTHOR);

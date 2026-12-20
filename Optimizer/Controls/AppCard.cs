@@ -8,6 +8,7 @@ namespace Optimizer {
         bool _hover;
         Control _host;
         UwpApp _app;
+        readonly ToolTip _tips = new ToolTip { InitialDelay = 500, ReshowDelay = 100, AutoPopDelay = 10000 };
 
         internal bool OwnsImage { get; set; }
 
@@ -140,6 +141,12 @@ namespace Optimizer {
             InitializeComponent();
             appTitle.Font = Typography.Get(11f, Typography.Weight.Semibold);
             appSubtitle.Font = Typography.Get(9.5f, Typography.Weight.Regular);
+            // Fixed bounds from OnLayout: long names/descriptions
+            // stay inside the tile instead of overlapping the
+            // next tile; the full text is in the hover tooltip.
+            appTitle.AutoSize = false;
+            appSubtitle.AutoSize = false;
+            appSubtitle.AutoEllipsis = true;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
             foreach (Control c in new Control[] { appTitle, appImage, appSubtitle })
@@ -195,18 +202,38 @@ namespace Optimizer {
                 int pad = Draw.SI(10), icon = Draw.SI(24);
                 appImage.Bounds = new Rectangle(pad, (Height - icon) / 2, icon, icon);
                 int tx = pad + icon + Draw.SI(6);
+                int tw = Math.Max(0, Width - tx - Draw.SI(10));
+                bool hasSub = appSubtitle.Visible && !string.IsNullOrWhiteSpace(appSubtitle.Text);
                 int th = Math.Min(Height, Math.Max(Draw.SI(24), appTitle.GetPreferredSize(Size.Empty).Height));
-                appTitle.Bounds = new Rectangle(tx, (Height - th) / 2, Math.Max(0, Width - tx - Draw.SI(6)), th);
+                if (!hasSub)
+                {
+                    appTitle.Bounds = new Rectangle(tx, (Height - th) / 2, tw, th);
+                    return;
+                }
+                // Short description inline under the name (full text
+                // in the tooltip); both lines bounded to the tile.
+                int sh = Math.Max(Draw.SI(16), appSubtitle.GetPreferredSize(Size.Empty).Height);
+                int total = th + sh - Draw.SI(4);
+                int ty = Math.Max(Draw.SI(2), (Height - total) / 2);
+                appTitle.Bounds = new Rectangle(tx, ty, tw, th);
+                int sx = tx + appTitle.Padding.Left + Draw.SI(27);
+                appSubtitle.Bounds = new Rectangle(sx, ty + th - Draw.SI(4),
+                    Math.Max(0, Width - sx - Draw.SI(10)), sh);
                 return;
             }
 
             int left = Draw.SI(10);
             int top = Draw.SI(6);
             int logo = Draw.SI(32);
-
-            appTitle.Location = new Point(left + logo + Draw.SI(8), top);
+            int titleX = left + logo + Draw.SI(8);
+            int titleH = Math.Max(Draw.SI(24), appTitle.GetPreferredSize(Size.Empty).Height);
+            appTitle.Bounds = new Rectangle(titleX, top,
+                Math.Max(0, Width - titleX - Draw.SI(10)), titleH);
             // align the package name with the title text, past the check glyph
-            appSubtitle.Location = new Point(appTitle.Left + appTitle.Padding.Left + Draw.SI(27), appTitle.Bottom - Draw.SI(1));
+            int subX = titleX + appTitle.Padding.Left + Draw.SI(27);
+            int subH = Math.Max(Draw.SI(16), appSubtitle.GetPreferredSize(Size.Empty).Height);
+            appSubtitle.Bounds = new Rectangle(subX, top + titleH - Draw.SI(1),
+                Math.Max(0, Width - subX - Draw.SI(10)), subH);
 
             int content = appSubtitle.Bottom - top;
             appImage.Bounds = new Rectangle(left, top + (content - logo) / 2, logo, logo);
@@ -232,6 +259,19 @@ namespace Optimizer {
             if (_hover == hover) return;
             _hover = hover;
             ApplyTheme(ThemeManager.Current);
+            if (!hover) return;
+            // Full name + description on delayed hover, from the
+            // data already on the card (nothing invented). Built on
+            // hover so text set by the owner after creation is used.
+            string tip = (appTitle.Text ?? string.Empty).Trim();
+            string sub = (appSubtitle.Text ?? string.Empty).Trim();
+            if (sub.Length > 0 && !string.Equals(sub, tip, StringComparison.OrdinalIgnoreCase))
+                tip = tip.Length > 0 ? tip + "\n" + sub : sub;
+            if (tip.Length == 0) return;
+            _tips.SetToolTip(this, tip);
+            _tips.SetToolTip(appTitle, tip);
+            _tips.SetToolTip(appSubtitle, tip);
+            _tips.SetToolTip(appImage, tip);
         }
 
         protected override void OnMouseEnter(EventArgs e) { SetHover(true); base.OnMouseEnter(e); }
