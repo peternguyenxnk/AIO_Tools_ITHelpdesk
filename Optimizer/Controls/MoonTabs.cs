@@ -12,9 +12,6 @@ namespace Optimizer {
         DefaultProperty("TabPages"), DefaultEvent("SelectedIndexChanged")
     ]
     public sealed class MoonTabs : TabControl, IThemeable, IThemeContainer {
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, IntPtr lp);
-
         [Category("Custom"), Description("Indicates whether or not you the components Tabpages Headers have border edges."), DefaultValue(false)]
         public bool BorderEdges { get; set; } = false;
 

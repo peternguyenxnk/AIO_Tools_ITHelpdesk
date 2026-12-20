@@ -229,9 +229,6 @@ namespace Optimizer {
         List<PingReply> _pingResults;
         string _shodanIP = string.Empty;
 
-        int _tabHeaderHeightMargin = Draw.SI(18);
-        int _tabHeaderWidthMargin = Draw.SI(32);
-
         //NetworkMonitor _networkMonitor;
         //double uploadSpeed = 0;
         //double downloadSpeed = 0;
