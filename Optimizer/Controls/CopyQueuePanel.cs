@@ -1325,7 +1325,7 @@ namespace Optimizer {
         {
             if (_running) return;
             ApplyEditor();
-            SetBusy(true);
+            SetBusy(true, false);
             try
             {
                 foreach (CopyJob job in new List<CopyJob>(_jobs))
@@ -1571,16 +1571,18 @@ namespace Optimizer {
             }
         }
 
-        void SetBusy(bool busy)
+        void SetBusy(bool busy) { SetBusy(busy, true); }
+
+        void SetBusy(bool busy, bool cancellable)
         {
             _running = busy;
             PanelUi.Ui(this, () =>
             {
                 _runBtn.Enabled = !busy;
                 _previewBtn.Enabled = !busy;
-                _pauseBtn.Enabled = busy;
-                _cancelJobBtn.Enabled = busy;
-                _cancelQueueBtn.Enabled = busy;
+                _pauseBtn.Enabled = busy && cancellable;
+                _cancelJobBtn.Enabled = busy && cancellable;
+                _cancelQueueBtn.Enabled = busy && cancellable;
             });
         }
 

@@ -47,7 +47,13 @@ namespace Optimizer {
             _compressPage.Controls.Add(_compressionPanel);
             _hashPage = new TabPage(I18n.T("Hash & Duplicates"));
             _hashPage.Controls.Add(_hashPanel);
-            _copyQueuePage = new TabPage("Copy Queue");
+            _copyQueuePage = new TabPage(
+                OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN
+                    ? "Hàng chờ sao chép"
+                    : OptionsHelper.CurrentOptions != null &&
+                      OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN
+                        ? "复制队列" : "Copy Queue");
             _copyQueuePage.Controls.Add(_copyQueuePanel);
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
