@@ -178,6 +178,12 @@
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
     <Compile Include="AboutContent.cs" />
+    <Compile Include="AboutContent.SuppC.cs" />
+    <Compile Include="SuppCHelpers.cs" />
+    <Compile Include="Controls\SuppCPanels.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\MainForm.SuppC.cs" />
     <Compile Include="AboutReferences.cs" />
     <Compile Include="AboutContent.Monitoring.cs" />
     <Compile Include="AboutContent.Hardening.cs" />

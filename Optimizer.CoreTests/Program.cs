@@ -61,6 +61,10 @@ namespace Optimizer.CoreTests {
                 Run("ReportRedactionHelper masks usernames and paths", TestRedactUsernames);
                 Run("ReportRedactionHelper toggles and defaults", TestRedactToggles);
                 Run("ReportRedactionHelper leaves plain text alone", TestRedactPlainText);
+                Run("SuppC autoruns protection rules", TestSuppCProtection);
+                Run("SuppC wifi channel congestion", TestSuppCChannels);
+                Run("SuppC file search folding and filters", TestSuppCSearch);
+                Run("SuppC csv splitting", TestSuppCCsv);
             }
             finally
             {
@@ -763,6 +767,85 @@ namespace Optimizer.CoreTests {
             string original = "Build finished with 3 warnings in 12 seconds.";
             Equal(original, RedactAll(original),
                 "non-sensitive text unchanged");
+        }
+
+        // ------------------------------------------------------ SuppC
+
+        static void TestSuppCProtection()
+        {
+            True(SuppCHelpers.IsProtected("WinDefend",
+                @"C:\Program Files\Windows Defender\MsMpEng.exe"), "defender protected");
+            True(SuppCHelpers.IsProtected("Something",
+                @"C:\Windows\System32\svchost.exe -k netsvcs"), "system32 protected");
+            True(SuppCHelpers.IsProtected("MyDriver",
+                @"system32\drivers\mydriver.sys"), "driver protected");
+            True(!SuppCHelpers.IsProtected("ChatApp",
+                @"C:\Users\me\AppData\Local\ChatApp\chat.exe"), "user app toggleable");
+            True(!SuppCHelpers.IsProtected(null, null), "empty not protected");
+        }
+
+        static void TestSuppCChannels()
+        {
+            var busy = new List<KeyValuePair<int, int>> {
+                new KeyValuePair<int, int>(1, 90),
+                new KeyValuePair<int, int>(2, 80),
+                new KeyValuePair<int, int>(6, 70)
+            };
+            var advice = SuppCHelpers.ScoreChannels(busy, true);
+            Equal(11, advice[0].Channel, "empty channel 11 wins on 2.4 GHz");
+            Equal(3, advice.Count, "2.4 GHz candidates are 1/6/11");
+            var five = SuppCHelpers.ScoreChannels(new List<KeyValuePair<int, int>> {
+                new KeyValuePair<int, int>(36, 90),
+                new KeyValuePair<int, int>(149, 50)
+            }, false);
+            True(five[0].Score == 0, "empty 5 GHz channel scores zero");
+            True(SuppCHelpers.IsWeakSecurity("Open"), "open is weak");
+            True(SuppCHelpers.IsWeakSecurity("WEP"), "wep is weak");
+            True(SuppCHelpers.IsWeakSecurity("WPA-Personal"), "wpa1 is weak");
+            True(!SuppCHelpers.IsWeakSecurity("WPA2-Personal"), "wpa2 ok");
+            True(!SuppCHelpers.IsWeakSecurity("WPA3-Personal"), "wpa3 ok");
+        }
+
+        static void TestSuppCSearch()
+        {
+            Equal("bao cao thang 12.pdf",
+                SuppCHelpers.Fold("Báo cáo tháng 12.pdf"), "fold vietnamese");
+            Equal("duong dan", SuppCHelpers.Fold("Đường dẫn"), "fold d-stroke");
+            True(SuppCHelpers.NameMatches("Báo cáo.pdf", "bao cao"), "accent-free match");
+            True(!SuppCHelpers.NameMatches("notes.txt", "bao"), "no false match");
+
+            string dir = Sub("suppc-search");
+            File.WriteAllText(Path.Combine(dir, "Báo cáo.pdf"), "x");
+            File.WriteAllText(Path.Combine(dir, "notes.txt"), "hello world");
+            string nested = Path.Combine(dir, "sub");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(nested, "bao-cao-2.pdf"), "y");
+
+            var result = SuppCHelpers.Search(new SuppCHelpers.SearchOptions {
+                Root = dir, Query = "bao cao", Extension = ".pdf", Limit = 500
+            }, CancellationToken.None, null);
+            Equal(1, result.Hits.Count, "accent query + extension filter");
+            Equal(3, result.Scanned, "all files scanned");
+
+            var limited = SuppCHelpers.Search(new SuppCHelpers.SearchOptions {
+                Root = dir, Query = "", Limit = 2
+            }, CancellationToken.None, null);
+            Equal(2, limited.Hits.Count, "limit caps hits");
+            True(limited.LimitReached, "limit flag set");
+
+            var missing = SuppCHelpers.Search(new SuppCHelpers.SearchOptions {
+                Root = Path.Combine(dir, "nope")
+            }, CancellationToken.None, null);
+            Equal(0, missing.Hits.Count, "missing root is empty, not a crash");
+        }
+
+        static void TestSuppCCsv()
+        {
+            string[] cols = SuppCHelpers.SplitCsv(
+                "\"\\My Task\",\"Ready\",\"At logon time\",\"C:\\a,b.exe\"");
+            Equal(4, cols.Length, "csv column count");
+            Equal(@"\My Task", cols[0], "csv quoted name");
+            Equal(@"C:\a,b.exe", cols[3], "csv comma inside quotes");
         }
     }
 }

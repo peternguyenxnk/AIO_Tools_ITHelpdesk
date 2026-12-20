@@ -1988,6 +1988,10 @@ namespace Optimizer {
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
             SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
+            // Supplementary batch C subtabs inside the regrouped
+            // hosts, before About injection appends the one global
+            // About tab per workspace after them.
+            SafeInit("InitSuppC", InitSuppC);
             SafeInit("SetupNavigation", SetupNavigation);
             // About tab in every workspace (standing rule): appended
             // beside existing sub-tabs, or content wrapped so About
@@ -3375,6 +3379,7 @@ namespace Optimizer {
             RefreshAppsStartupLanguage();
             RefreshHardwareLanguage();
             RefreshNetworkLanguage();
+            RefreshSuppCLanguage();
             RefreshHistoryRecoveryLanguage();
             RefreshReportsAlertsLanguage();
             if (_overviewPanel != null) _overviewPanel.RefreshLanguage();
