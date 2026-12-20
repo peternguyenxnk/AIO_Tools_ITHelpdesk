@@ -18,6 +18,8 @@ namespace Optimizer {
         int _pressed = -2;
         readonly ToolTip _tip = new ToolTip();
         readonly List<TabPage> _items = new List<TabPage>();
+        readonly List<NavHub> _hubs = new List<NavHub>();
+        NavHub _pinnedHub;
         readonly Dictionary<string, Glyph> _glyphs = new Dictionary<string, Glyph>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, ModuleKind> _modules = new Dictionary<string, ModuleKind>(StringComparer.OrdinalIgnoreCase);
         // With 30+ tabs the item list is taller than most windows; without scrolling
@@ -25,6 +27,25 @@ namespace Optimizer {
         int _scrollOffset;
 
         const int MenuIndex = -1;
+        const int PinnedIndex = -3;
+
+        public sealed class NavHub {
+            public string Id;
+            public string GroupEn;
+            public string GroupVn;
+            public string TitleEn;
+            public string TitleVn;
+            public string DescEn;
+            public string DescVn;
+            public Glyph Icon;
+            public bool PinnedBottom;
+            public readonly List<TabPage> Pages = new List<TabPage>();
+            public TabPage LastSelectedPage;
+
+            internal string GroupLabel(bool vn) { return vn ? (GroupVn ?? GroupEn ?? string.Empty) : (GroupEn ?? string.Empty); }
+            internal string TitleLabel(bool vn) { return vn ? (TitleVn ?? TitleEn ?? string.Empty) : (TitleEn ?? string.Empty); }
+            internal string DescLabel(bool vn) { return vn ? (DescVn ?? DescEn ?? string.Empty) : (DescEn ?? string.Empty); }
+        }
 
         public enum Glyph {
             Default, Shield, Windows, Gear, Apps, Rocket, Download, Broom, Pulse, Globe, Wrench, Chip, Puzzle, Options,
@@ -127,22 +148,95 @@ namespace Optimizer {
             }
         }
 
+        bool HubMode { get { return _hubs.Count > 0; } }
+        int NavCount { get { return HubMode ? _hubs.Count : _items.Count; } }
+        int PinnedFooterHeight { get { return _pinnedHub != null ? ItemHeight + Draw.SI(16) : 0; } }
+        int ViewportBottom { get { return Math.Max(ClipTop, Height - PinnedFooterHeight); } }
+
+        static bool IsVn
+        {
+            get { return OptionsHelper.CurrentOptions != null && OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN; }
+        }
+
+        public void ConfigureHubs(IList<NavHub> hubs)
+        {
+            _hubs.Clear();
+            _pinnedHub = null;
+            if (hubs != null)
+            {
+                foreach (NavHub h in hubs)
+                {
+                    if (h == null) continue;
+                    if (h.PinnedBottom) _pinnedHub = h;
+                    else _hubs.Add(h);
+                }
+            }
+            ClampScroll();
+            Invalidate();
+        }
+
+        public NavHub FindHubFor(TabPage page)
+        {
+            if (page == null) return null;
+            if (_pinnedHub != null && _pinnedHub.Pages.Contains(page)) return _pinnedHub;
+            foreach (NavHub h in _hubs)
+            {
+                if (h.Pages.Contains(page)) return h;
+            }
+            return null;
+        }
+
+        int ActiveHubCount(NavHub hub)
+        {
+            if (hub == null || _tabs == null) return 0;
+            int count = 0;
+            foreach (TabPage p in hub.Pages)
+                if (p != null && _tabs.TabPages.Contains(p)) count++;
+            return count;
+        }
+
+        TabPage FirstLivePage(NavHub hub)
+        {
+            if (hub == null || _tabs == null) return null;
+            if (hub.LastSelectedPage != null && _tabs.TabPages.Contains(hub.LastSelectedPage))
+                return hub.LastSelectedPage;
+            foreach (TabPage p in hub.Pages)
+                if (p != null && _tabs.TabPages.Contains(p)) return p;
+            return null;
+        }
+
         bool StartsNewGroup(int index)
         {
+            if (HubMode)
+            {
+                if (index < 0 || index >= _hubs.Count) return false;
+                if (index == 0) return true;
+                return !string.Equals(_hubs[index].GroupEn, _hubs[index - 1].GroupEn, StringComparison.OrdinalIgnoreCase);
+            }
             if (index < 0 || index >= _items.Count) return false;
             if (index == 0) return true;
             return ModuleFor(_items[index]) != ModuleFor(_items[index - 1]);
         }
 
+        string GroupTitleAt(int index)
+        {
+            if (HubMode && index >= 0 && index < _hubs.Count)
+                return _hubs[index].GroupLabel(IsVn);
+            if (index >= 0 && index < _items.Count)
+                return ModuleGroupLabel(ModuleFor(_items[index]));
+            return string.Empty;
+        }
+
         int ItemTop(int index)
         {
+            int count = NavCount;
             int y = TopOffset + ItemHeight + Draw.SI(6); // below pinned menu button
-            for (int i = 0; i < index && i < _items.Count; i++)
+            for (int i = 0; i < index && i < count; i++)
             {
                 if (StartsNewGroup(i)) y += GroupHeaderHeight;
                 y += ItemHeight + ItemGap;
             }
-            if (index >= 0 && index < _items.Count && StartsNewGroup(index))
+            if (index >= 0 && index < count && StartsNewGroup(index))
                 y += GroupHeaderHeight;
             return y;
         }
@@ -175,11 +269,12 @@ namespace Optimizer {
         {
             get
             {
-                if (_items.Count == 0) return TopOffset + ItemHeight + Draw.SI(12);
-                return ItemTop(_items.Count - 1) + ItemHeight + Draw.SI(14);
+                int count = NavCount;
+                if (count == 0) return TopOffset + ItemHeight + Draw.SI(12);
+                return ItemTop(count - 1) + ItemHeight + Draw.SI(14);
             }
         }
-        int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
+        int MaxScroll { get { return Math.Max(0, ContentHeight - ViewportBottom); } }
 
         void ClampScroll()
         {
@@ -190,12 +285,13 @@ namespace Optimizer {
 
         void EnsureVisible(int index)
         {
-            if (index < 0 || index >= _items.Count) return;
+            if (index < 0 || index >= NavCount) return;
             Rectangle r = ItemRect(index);
             int topEdge = StartsNewGroup(index) ? r.Top - GroupHeaderHeight : r.Top;
             int clipTop = ClipTop;
+            int bottomLimit = ViewportBottom;
             if (topEdge < clipTop) _scrollOffset -= clipTop - topEdge;
-            else if (r.Bottom > Height) _scrollOffset += r.Bottom - Height;
+            else if (r.Bottom > bottomLimit) _scrollOffset += r.Bottom - bottomLimit;
             ClampScroll();
         }
 
@@ -280,7 +376,23 @@ namespace Optimizer {
         void Page_TextChanged(object sender, EventArgs e) { Invalidate(); }
         void Tabs_Changed(object sender, EventArgs e)
         {
-            if (_tabs != null) EnsureVisible(_items.IndexOf(_tabs.SelectedTab));
+            if (_tabs != null && _tabs.SelectedTab != null)
+            {
+                if (HubMode)
+                {
+                    NavHub h = FindHubFor(_tabs.SelectedTab);
+                    if (h != null)
+                    {
+                        h.LastSelectedPage = _tabs.SelectedTab;
+                        int idx = _hubs.IndexOf(h);
+                        if (idx >= 0) EnsureVisible(idx);
+                    }
+                }
+                else
+                {
+                    EnsureVisible(_items.IndexOf(_tabs.SelectedTab));
+                }
+            }
             Invalidate();
         }
         void Tabs_ControlChanged(object sender, ControlEventArgs e)
@@ -301,6 +413,8 @@ namespace Optimizer {
             int pad = Draw.SI(8);
             if (index == MenuIndex)
                 return new Rectangle(pad, TopOffset, Width - pad * 2, ItemHeight);
+            if (index == PinnedIndex)
+                return new Rectangle(pad, Height - ItemHeight - Draw.SI(8), Width - pad * 2, ItemHeight);
             int y = ItemTop(index) - _scrollOffset;
             return new Rectangle(pad, y, Width - pad * 2, ItemHeight);
         }
@@ -308,8 +422,10 @@ namespace Optimizer {
         int HitTest(Point pt)
         {
             if (ItemRect(MenuIndex).Contains(pt)) return MenuIndex;
-            if (pt.Y < ClipTop) return -2;
-            for (int i = 0; i < _items.Count; i++)
+            if (_pinnedHub != null && ItemRect(PinnedIndex).Contains(pt)) return PinnedIndex;
+            if (pt.Y < ClipTop || pt.Y > ViewportBottom) return -2;
+            int count = NavCount;
+            for (int i = 0; i < count; i++)
                 if (ItemRect(i).Contains(pt)) return i;
             return -2;
         }
@@ -322,7 +438,15 @@ namespace Optimizer {
             {
                 _hover = h;
                 Cursor = h != -2 ? Cursors.Hand : Cursors.Default;
-                if (_collapsed && h >= 0) _tip.SetToolTip(this, _items[h].Text);
+                if (_collapsed && h >= 0)
+                {
+                    string tip = HubMode ? _hubs[h].TitleLabel(IsVn) : _items[h].Text;
+                    _tip.SetToolTip(this, tip);
+                }
+                else if (_collapsed && h == PinnedIndex && _pinnedHub != null)
+                {
+                    _tip.SetToolTip(this, _pinnedHub.TitleLabel(IsVn));
+                }
                 else _tip.SetToolTip(this, null);
                 Invalidate();
             }
@@ -357,7 +481,20 @@ namespace Optimizer {
         void Activate(int index)
         {
             if (index == MenuIndex) Collapsed = !Collapsed;
-            else if (index >= 0 && _tabs != null && index < _items.Count) _tabs.SelectedTab = _items[index];
+            else if (index == PinnedIndex && _pinnedHub != null && _tabs != null)
+            {
+                TabPage p = FirstLivePage(_pinnedHub);
+                if (p != null) _tabs.SelectedTab = p;
+            }
+            else if (HubMode && index >= 0 && index < _hubs.Count && _tabs != null)
+            {
+                TabPage p = FirstLivePage(_hubs[index]);
+                if (p != null) _tabs.SelectedTab = p;
+            }
+            else if (!HubMode && index >= 0 && _tabs != null && index < _items.Count)
+            {
+                _tabs.SelectedTab = _items[index];
+            }
         }
 
         protected override bool IsInputKey(Keys keyData)
@@ -369,9 +506,12 @@ namespace Optimizer {
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (_tabs == null || _items.Count == 0) return;
-            int sel = _items.IndexOf(_tabs.SelectedTab);
-            if (e.KeyCode == Keys.Down) { int n = Math.Min(_items.Count - 1, sel + 1); Activate(n); EnsureVisible(n); e.Handled = true; }
+            int count = NavCount;
+            if (_tabs == null || count == 0) return;
+            int sel = HubMode
+                ? _hubs.IndexOf(FindHubFor(_tabs.SelectedTab))
+                : _items.IndexOf(_tabs.SelectedTab);
+            if (e.KeyCode == Keys.Down) { int n = Math.Min(count - 1, sel + 1); Activate(n); EnsureVisible(n); e.Handled = true; }
             else if (e.KeyCode == Keys.Up) { int n = Math.Max(0, sel - 1); Activate(n); EnsureVisible(n); e.Handled = true; }
         }
 
@@ -385,17 +525,20 @@ namespace Optimizer {
             g.Clear(p.Sidebar);
 
             TabPage selected = _tabs != null ? _tabs.SelectedTab : null;
-            // Items scroll under the pinned menu button; clip so they never paint over it.
+            NavHub selectedHub = HubMode ? FindHubFor(selected) : null;
+            // Items scroll under the pinned menu button and above the pinned footer.
             int clipTop = ClipTop;
+            int clipBottom = ViewportBottom;
             System.Drawing.Drawing2D.GraphicsState state = g.Save();
-            g.SetClip(new Rectangle(0, clipTop, Width, Math.Max(0, Height - clipTop)));
-            for (int i = 0; i < _items.Count; i++)
+            g.SetClip(new Rectangle(0, clipTop, Width, Math.Max(0, clipBottom - clipTop)));
+            int count = NavCount;
+            for (int i = 0; i < count; i++)
             {
                 Rectangle r = ItemRect(i);
                 if (StartsNewGroup(i))
                 {
                     int headerTop = r.Top - GroupHeaderHeight;
-                    if (r.Top >= clipTop && headerTop <= Height)
+                    if (r.Top >= clipTop && headerTop <= clipBottom)
                     {
                         if (_collapsed)
                         {
@@ -409,16 +552,33 @@ namespace Optimizer {
                         else
                         {
                             Rectangle hr = new Rectangle(Draw.SI(14), headerTop + Draw.SI(6), Width - Draw.SI(24), GroupHeaderHeight - Draw.SI(6));
-                            TextRenderer.DrawText(g, ModuleGroupLabel(ModuleFor(_items[i])), GroupFont, hr, p.TextDisabled,
+                            TextRenderer.DrawText(g, GroupTitleAt(i), GroupFont, hr, p.TextDisabled,
                                 TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                         }
                     }
                 }
-                if (r.Bottom < clipTop || r.Top > Height) continue;
-                DrawItem(g, p, i, _items[i], _items[i] == selected);
+                if (r.Bottom < clipTop || r.Top > clipBottom) continue;
+                if (HubMode)
+                {
+                    NavHub hub = _hubs[i];
+                    DrawNavRow(g, p, i, hub.TitleLabel(IsVn), hub.Icon, hub == selectedHub, ActiveHubCount(hub));
+                }
+                else
+                {
+                    DrawItem(g, p, i, _items[i], _items[i] == selected);
+                }
             }
             g.Restore(state);
             DrawItem(g, p, MenuIndex, null, false);
+
+            if (_pinnedHub != null)
+            {
+                int sepY = ViewportBottom;
+                using (Pen sep = new Pen(p.Stroke))
+                    g.DrawLine(sep, 0, sepY, Width - 1, sepY);
+                DrawNavRow(g, p, PinnedIndex, _pinnedHub.TitleLabel(IsVn), _pinnedHub.Icon, _pinnedHub == selectedHub, 0);
+            }
+
             DrawScrollThumb(g, p);
 
             using (Pen line = new Pen(p.Stroke))
@@ -435,6 +595,88 @@ namespace Optimizer {
             using (GraphicsPath path = Draw.RoundedRect(thumb, Draw.S(1.5f)))
             using (SolidBrush b = new SolidBrush(p.StrokeStrong))
                 g.FillPath(b, path);
+        }
+
+        void DrawNavRow(Graphics g, Palette p, int index, string label, Glyph glyph, bool selected, int subCount)
+        {
+            Rectangle r = ItemRect(index);
+            bool hover = _hover == index;
+            bool pressed = _pressed == index && hover;
+            Color accentColor = p.IsDark ? p.ToggleOnText : p.ToggleOn;
+
+            if (selected || hover)
+            {
+                Color fill = selected
+                    ? (p.IsDark ? p.Selection : p.Layer1)
+                    : (pressed ? p.ControlPressed : p.ControlHover);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                RectangleF pill = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
+                using (GraphicsPath path = Draw.RoundedRect(pill, Draw.S(7)))
+                {
+                    using (SolidBrush b = new SolidBrush(fill))
+                        g.FillPath(b, path);
+                    if (selected)
+                    {
+                        using (Pen border = new Pen(p.IsDark ? p.StrokeStrong : p.Stroke, 1f))
+                            g.DrawPath(border, path);
+                    }
+                }
+            }
+
+            if (selected)
+            {
+                float barH = Draw.S(16);
+                RectangleF bar = new RectangleF(r.Left + Draw.S(1), r.Top + (r.Height - barH) / 2f, Draw.S(3), barH);
+                using (GraphicsPath path = Draw.RoundedRect(bar, Draw.S(1.5f)))
+                using (SolidBrush b = new SolidBrush(accentColor))
+                    g.FillPath(b, path);
+            }
+
+            if (Focused && selected && ShowFocusCues)
+            {
+                using (Pen fp = new Pen(p.TextPrimary, 1f))
+                using (GraphicsPath path = Draw.RoundedRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Draw.S(7)))
+                    g.DrawPath(fp, path);
+            }
+
+            int iconSize = Draw.SI(15);
+            int iconX = _collapsed
+                ? r.Left + (r.Width - iconSize) / 2
+                : r.Left + Draw.SI(12);
+            Rectangle icon = new Rectangle(iconX, r.Top + (r.Height - iconSize) / 2, iconSize, iconSize);
+            Color fg = selected ? p.TextPrimary : (hover ? p.TextPrimary : p.TextSecondary);
+            Color iconColor = selected ? accentColor : (hover ? p.TextPrimary : p.TextSecondary);
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            DrawGlyph(g, glyph, icon, iconColor);
+            g.SmoothingMode = SmoothingMode.None;
+
+            if (!_collapsed && !string.IsNullOrEmpty(label))
+            {
+                int badgeReserve = subCount > 1 ? Draw.SI(26) : 0;
+                int tx = icon.Right + Draw.SI(10);
+                Rectangle tr = new Rectangle(tx, r.Top, Math.Max(0, r.Right - tx - Draw.SI(8) - badgeReserve), r.Height);
+                TextRenderer.DrawText(g, label, selected ? SelectedFont : Font, tr, fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+                if (subCount > 1)
+                {
+                    int bw = Draw.SI(20);
+                    int bh = Draw.SI(18);
+                    Rectangle br = new Rectangle(r.Right - Draw.SI(8) - bw, r.Top + (r.Height - bh) / 2, bw, bh);
+                    if (selected)
+                    {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (GraphicsPath bp = Draw.RoundedRect(new RectangleF(br.X, br.Y, br.Width, br.Height), Draw.S(5)))
+                        using (SolidBrush bb = new SolidBrush(p.Selection))
+                            g.FillPath(bb, bp);
+                        g.SmoothingMode = SmoothingMode.None;
+                    }
+                    TextRenderer.DrawText(g, subCount.ToString(), Typography.GetMono(8f, FontStyle.Bold), br,
+                        selected ? accentColor : p.TextDisabled,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                }
+            }
         }
 
         void DrawItem(Graphics g, Palette p, int index, TabPage page, bool selected)

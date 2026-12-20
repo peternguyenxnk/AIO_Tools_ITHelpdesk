@@ -150,6 +150,9 @@
     <Compile Include="Controls\HardwarePanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\HeroBannerBar.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
     <Compile Include="ToggleCatalog.cs" />
