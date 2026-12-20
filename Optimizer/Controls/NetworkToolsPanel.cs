@@ -24,6 +24,7 @@ namespace Optimizer {
         PanelUi.BufferedListView _wolList, _historyList, _historyDevices;
         Label _historyStatus;
         List<NetworkExtrasHelper.ScanHistoryEntry> _historyScans = new List<NetworkExtrasHelper.ScanHistoryEntry>();
+        bool _initialDataLoaded;
 
         internal NetworkToolsPanel()
         {
@@ -32,12 +33,88 @@ namespace Optimizer {
             root.Controls.Add(PanelUi.Header(I18n.T("NETWORK / TOOLBOX"), I18n.T("Network Toolbox"), I18n.T("Beginner-friendly network checks: your connection, route, DNS names, open ports and quick fixes. Hover any button for a plain-language explanation.")), 0, 0);
             root.Controls.Add(PanelUi.Tabs(Page("1 \u00b7 Overview", BuildOverview()), Page("2 \u00b7 Traceroute", BuildTrace()), Page("3 \u00b7 DNS Lookup", BuildDns()), Page("4 \u00b7 Port Checker", BuildPort()), Page("5 \u00b7 Quick Fix", BuildFix()), Page("6 \u00b7 Public IP", BuildPublicIp()), Page("7 \u00b7 Speed Test", BuildSpeed()), Page("8 \u00b7 Wake-on-LAN", BuildWol()), Page("9 \u00b7 Scan History", BuildHistory())), 0, 1);
             Controls.Add(root);
-            // Local saved data only (no network): Wake-on-LAN devices + scan history.
-            // Public IP is NEVER fetched automatically - button click only.
-            RefreshWolList();
-            RefreshHistory();
             PanelUi.ApplyTheme(this, ThemeManager.Current);
+            // Startup must never block here (build 166 hang at
+            // InitNetworkToolsUi): saved-data file reads and the
+            // adapter overview load lazily, async, on first show.
+            // Public IP is NEVER fetched automatically.
+            VisibleChanged += (sender, e) => { if (Visible) LoadInitialDataOnce(); };
+            AppLog.Trace("NetworkToolsPanel ctor ok (data deferred)");
+        }
+
+        void LoadInitialDataOnce()
+        {
+            if (_initialDataLoaded || IsDisposed) return;
+            _initialDataLoaded = true;
+            AppLog.Trace("NetworkToolsPanel initial data start");
+            // Each section isolated + async with UI marshal; a slow
+            // store (shared/redirected profile) cannot freeze the UI.
+            Task.Run(() =>
+            {
+                List<NetworkExtrasHelper.WakeDevice> devices = null;
+                List<NetworkExtrasHelper.ScanHistoryEntry> scans = null;
+                string wolError = null, historyError = null;
+                try { devices = NetworkExtrasHelper.LoadWakeDevices(); }
+                catch (Exception ex) { wolError = ex.Message; }
+                try { scans = NetworkExtrasHelper.LoadScanHistory(); }
+                catch (Exception ex) { historyError = ex.Message; }
+                PanelUi.Ui(this, () =>
+                {
+                    if (IsDisposed) return;
+                    if (wolError != null) PanelUi.AppendLog(_wolLog, "Saved devices could not be loaded: " + wolError);
+                    else ApplyWolDevices(devices);
+                    if (historyError != null) _historyStatus.Text = "History could not be loaded: " + historyError;
+                    else ApplyHistory(scans);
+                    AppLog.Trace("NetworkToolsPanel initial data ok");
+                });
+            });
             RefreshOverview();
+        }
+
+        void ApplyWolDevices(List<NetworkExtrasHelper.WakeDevice> devices)
+        {
+            _wolList.BeginUpdate();
+            try
+            {
+                _wolList.Items.Clear();
+                foreach (NetworkExtrasHelper.WakeDevice device in devices)
+                {
+                    ListViewItem item = new ListViewItem(device.Name ?? string.Empty);
+                    item.SubItems.Add(device.MacAddress ?? string.Empty);
+                    item.SubItems.Add(device.BroadcastAddress ?? string.Empty);
+                    item.SubItems.Add(device.Port.ToString(CultureInfo.InvariantCulture));
+                    item.SubItems.Add(device.LastSentUtc.HasValue
+                        ? device.LastSentUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+                        : "never");
+                    _wolList.Items.Add(item);
+                }
+            }
+            finally { _wolList.EndUpdate(); }
+        }
+
+        void ApplyHistory(List<NetworkExtrasHelper.ScanHistoryEntry> scans)
+        {
+            _historyScans = scans ?? new List<NetworkExtrasHelper.ScanHistoryEntry>();
+            _historyList.BeginUpdate();
+            try
+            {
+                _historyList.Items.Clear();
+                foreach (NetworkExtrasHelper.ScanHistoryEntry scan in _historyScans)
+                {
+                    ListViewItem item = new ListViewItem(
+                        scan.ScannedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                    item.SubItems.Add(scan.SubnetPrefix ?? string.Empty);
+                    item.SubItems.Add(scan.Devices == null ? "0" : scan.Devices.Count.ToString(CultureInfo.InvariantCulture));
+                    _historyList.Items.Add(item);
+                }
+            }
+            finally { _historyList.EndUpdate(); }
+            _historyDevices.Items.Clear();
+            _historyStatus.Text = _historyScans.Count == 0
+                ? "No saved scans yet. Run Network Monitor > Scan; finished scans appear here."
+                : _historyScans.Count + " saved scan(s). Select one to see its devices.";
+            if (_historyList.Items.Count > 0)
+                _historyList.Items[0].Selected = true;
         }
 
         static TabPage Page(string title, Control content)

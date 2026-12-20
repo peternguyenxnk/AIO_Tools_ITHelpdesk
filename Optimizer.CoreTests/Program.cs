@@ -82,6 +82,7 @@ namespace Optimizer.CoreTests {
                 Run("PortableAppsCatalog official link entries", TestOfficialLinkCatalog);
                 Run("UI Variant A short tab names, no ellipsis", TestUiShortTabs);
                 Run("UI compact banner description not red", TestUiBanner);
+                Run("Startup MoonTabs resize no feedback loop", TestMoonTabsResizeStable);
             }
             finally
             {
@@ -1232,6 +1233,30 @@ namespace Optimizer.CoreTests {
                 if (string.IsNullOrEmpty(shortText) || shortText.Contains("...") || shortText.Contains("\u2026"))
                     throw new Exception("ellipsis/empty tab: " + sample);
                 if (shortText.Length > 22) throw new Exception("tab too long: " + shortText);
+            }
+        }
+
+        static void TestMoonTabsResizeStable()
+        {
+            // Build 166 startup hang guard: repeated resize +
+            // UpdateTabItemSize must settle, never feedback-loop.
+            using (MoonTabs tabs = new MoonTabs())
+            {
+                for (int i = 1; i <= 9; i++)
+                    tabs.TabPages.Add(new System.Windows.Forms.TabPage(i + " \u00b7 Tab " + i));
+                tabs.Width = 800;
+                tabs.UpdateTabItemSize();
+                System.Drawing.Size first = tabs.ItemSize;
+                for (int i = 0; i < 50; i++)
+                {
+                    tabs.Width = 800 + (i % 2);
+                    tabs.UpdateTabItemSize();
+                }
+                tabs.Width = 800;
+                tabs.UpdateTabItemSize();
+                if (tabs.ItemSize != first)
+                    throw new Exception("ItemSize not stable: " + first + " -> " + tabs.ItemSize);
+                if (!tabs.Multiline) throw new Exception("tabs must stay multiline");
             }
         }
 

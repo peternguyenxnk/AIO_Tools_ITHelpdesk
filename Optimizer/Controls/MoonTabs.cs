@@ -46,6 +46,7 @@ namespace Optimizer {
         }
 
         private int _hoverIndex = -1;
+        private bool _updatingItemSize;
 
         // Invariant for every strip (nested/custom included):
         // callers/designer cannot reintroduce one-row ellipsis.
@@ -119,18 +120,26 @@ namespace Optimizer {
 
         internal void UpdateTabItemSize()
         {
-            if (HideHeaders || TabCount == 0) return;
-            int widest = 0;
-            foreach (TabPage page in TabPages)
-                widest = Math.Max(widest,
-                    TextRenderer.MeasureText(ShortTabText(page.Text), Font).Width);
-            int width = widest + Draw.SI(34);
-            if (Width > 0) width = Math.Min(width, Math.Max(Draw.SI(90), Width - Draw.SI(8)));
-            base.Multiline = true;
-            base.SizeMode = TabSizeMode.Fixed;
-            Size size = new Size(width, Math.Max(Draw.SI(36), Font.Height + Draw.SI(16)));
-            if (base.ItemSize != size) base.ItemSize = size;
-            Invalidate();
+            // Reentrancy guard: setting ItemSize can raise Resize /
+            // layout synchronously (DPI 200% startup hang, build 166);
+            // without this OnResize -> UpdateTabItemSize -> ItemSize
+            // can feedback-loop before the window ever shows.
+            if (_updatingItemSize || HideHeaders || TabCount == 0) return;
+            _updatingItemSize = true;
+            try
+            {
+                int widest = 0;
+                foreach (TabPage page in TabPages)
+                    widest = Math.Max(widest,
+                        TextRenderer.MeasureText(ShortTabText(page.Text), Font).Width);
+                int width = widest + Draw.SI(34);
+                if (Width > 0) width = Math.Min(width, Math.Max(Draw.SI(90), Width - Draw.SI(8)));
+                if (!base.Multiline) base.Multiline = true;
+                if (base.SizeMode != TabSizeMode.Fixed) base.SizeMode = TabSizeMode.Fixed;
+                Size size = new Size(width, Math.Max(Draw.SI(36), Font.Height + Draw.SI(16)));
+                if (base.ItemSize != size) base.ItemSize = size;
+            }
+            finally { _updatingItemSize = false; }
         }
 
         protected override void OnFontChanged(EventArgs e)
@@ -154,8 +163,7 @@ namespace Optimizer {
                 page.ToolTipText = page.Text;
                 page.TextChanged += PageTextChanged;
             }
-            UpdateTabItemSize();
-            Invalidate();
+            if (IsHandleCreated) UpdateTabItemSize();
         }
 
         protected override void OnControlRemoved(ControlEventArgs e)

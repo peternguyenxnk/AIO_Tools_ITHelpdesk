@@ -370,15 +370,38 @@ namespace Optimizer {
             // confused with the outer Toolbox subtab.
             _networkToolsPage = new TabPage(I18n.T("Tools"));
             _networkToolsPage.Name = "networkToolsPage";
-            NetworkToolsPanel panel = new NetworkToolsPanel();
-            panel.NavigateRequested += target =>
+            // Lazy: constructing the 9-tab toolbox during MainForm
+            // ctor hung startup (build 166, DPI 200%). Build it on
+            // first selection so the window always shows fast.
+            Label placeholder = new Label
             {
-                // LAN Scanner / Wi-Fi Analyzer / Connections live
-                // in Network > Monitor, on their own section.
-                ShowNetworkMonitorSubTab(target);
+                Dock = DockStyle.Fill,
+                TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
+                Text = I18n.T("Loading...")
             };
-            _networkToolsPage.Controls.Add(panel);
+            _networkToolsPage.Controls.Add(placeholder);
+            bool built = false;
+            netTools.SelectedIndexChanged += (sender, e) =>
+            {
+                if (built || netTools.SelectedTab != _networkToolsPage) return;
+                built = true;
+                AppLog.Trace("NetworkToolsPanel lazy build start");
+                try
+                {
+                    NetworkToolsPanel panel = new NetworkToolsPanel();
+                    panel.NavigateRequested += target => ShowNetworkMonitorSubTab(target);
+                    _networkToolsPage.Controls.Clear();
+                    _networkToolsPage.Controls.Add(panel);
+                    AppLog.Trace("NetworkToolsPanel lazy build ok");
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("NetworkToolsPanel.LazyBuild", ex);
+                    placeholder.Text = I18n.T("Could not load this tab. See logs.");
+                }
+            };
             netTools.TabPages.Add(_networkToolsPage);
+            AppLog.Trace("InitNetworkToolsUi ok (lazy placeholder)");
         }
 
         // Ctrl+K entries for supplementary batch D, each jumping to

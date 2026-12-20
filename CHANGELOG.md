@@ -12,6 +12,10 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 [FEATURES_1.0.2.md](FEATURES_1.0.2.md) ·
 [RELEASE_NOTES_1.0.2.md](RELEASE_NOTES_1.0.2.md).
 
+### Fixed
+
+- Startup no longer blocks building the Network toolbox: it loads lazily on first open, saved data loads asynchronously, and tab sizing cannot feedback-loop at high DPI.
+
 ### Interface polish
 
 - Every workspace now uses one compact layout: About first (leftmost,
