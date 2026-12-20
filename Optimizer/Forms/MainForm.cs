@@ -4335,11 +4335,11 @@ namespace Optimizer {
                 case "fileHandlesTab": return "file handles locked process unlock tep bi khoa mo khoa";
                 case "registryFixerTab": return "registry fix repair sua registry";
                 case "integratorTab": return "integrator context menu take ownership menu chuot phai";
-                case "softwareLicenseTab": return "software license windows office ban quyen kich hoat";
+                case "softwareLicenseTab": return "software license windows activation edition channel office ban quyen kich hoat phien ban kenh";
                 case "playbooksTab": return "playbooks guide incident huong dan xu ly su co";
                 case "applicationConfigTab": return "reports alerts audit dispatch bao cao canh bao kiem toan";
                 case "cloudTab": return "cloud readiness dam may";
-                case "utilitiesTab": return "utilities tools pdf screenshot compression hash tien ich cong cu";
+                case "utilitiesTab": return "utilities tools pdf screenshot compression hash iso mount burn hex viewer tien ich cong cu gan iso ghi dia xem hex";
                 case "portableAppsTab": return "portable apps unikey evkey 7zip pinyin rime ultraviewer bo go tieng viet tieng hoa nen remote usb mac";
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
                 default: return string.Empty;
@@ -4368,6 +4368,10 @@ namespace Optimizer {
                 "compress image resize nen anh giam dung luong");
             AddUtilityPaletteEntry(entries, "hash", "Hash & Duplicates",
                 "hash sha256 md5 checksum duplicate trung lap kiem tra tep");
+            AddUtilityPaletteEntry(entries, "iso", "ISO Mount & Burn",
+                "iso mount eject burn disc image gan thao ghi dia");
+            AddUtilityPaletteEntry(entries, "hex", "Hex Viewer (read-only)",
+                "hex viewer bytes offset magic xem hex chi doc");
             entries.Add(new CommandPaletteEntry {
                 Title = I18n.T("Keyboard shortcuts"),
                 Detail = "Ctrl + /",

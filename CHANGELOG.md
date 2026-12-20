@@ -104,6 +104,16 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   Windows 10 profile) with expected-vs-actual evidence.
 - Automated core tests run in CI (PDF, hash/duplicates, snapshot diff,
   redaction); EN/VI/zh-Hans and DPI layout review.
+- Windows activation card in Software & License: edition, license
+  channel, status, masked partial key, grace/evaluation end, plus
+  links to Activation Settings and Microsoft help. Read-only and
+  legitimate-status only; no key is installed, changed or bypassed.
+- ISO Mount & Burn in Utilities: mount/eject an ISO as a read-only
+  virtual drive with the built-in Windows storage tools, open the
+  drive, verify SHA-256, or burn with the Windows disc image burner.
+- Hex Viewer (read-only) in Utilities: offset/hex/ASCII pages for
+  files of any size, offset jump and text/hex-pattern search. No
+  edit or save path.
 
 ### Notes
 

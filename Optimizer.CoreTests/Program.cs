@@ -61,6 +61,10 @@ namespace Optimizer.CoreTests {
                 Run("ReportRedactionHelper masks usernames and paths", TestRedactUsernames);
                 Run("ReportRedactionHelper toggles and defaults", TestRedactToggles);
                 Run("ReportRedactionHelper leaves plain text alone", TestRedactPlainText);
+                Run("TinyToolsHelper activation channel and masking", TestActivationParsing);
+                Run("TinyToolsHelper hex page formatting", TestHexFormatting);
+                Run("TinyToolsHelper offset and pattern parsing", TestHexParsing);
+                Run("TinyToolsHelper streaming search", TestHexSearch);
             }
             finally
             {
@@ -756,6 +760,121 @@ namespace Optimizer.CoreTests {
                 ReportRedactionHelper.Redact(null, defaults), "null text");
             Equal("plain",
                 ReportRedactionHelper.Redact("plain", null), "null options");
+        }
+
+
+        // ------------------------------------------------ tiny tools
+
+        static void TestActivationParsing()
+        {
+            Equal("Retail", TinyToolsHelper.ParseChannel(
+                "Windows(R) Operating System, RETAIL channel"), "retail channel");
+            Equal("OEM", TinyToolsHelper.ParseChannel(
+                "Windows(R) Operating System, OEM_DM channel"), "oem channel");
+            Equal("Volume (KMS client)", TinyToolsHelper.ParseChannel(
+                "Windows(R) Operating System, VOLUME_KMSCLIENT channel"),
+                "kms client channel");
+            Equal("Volume (MAK)", TinyToolsHelper.ParseChannel(
+                "Windows(R) Operating System, VOLUME_MAK channel"), "mak channel");
+            Equal("Unknown", TinyToolsHelper.ParseChannel(""), "empty channel");
+            Equal("Unknown", TinyToolsHelper.ParseChannel(null), "null channel");
+            Equal("XXXXX-XXXXX-XXXXX-XXXXX-ABCDE",
+                TinyToolsHelper.MaskPartialKey("abcde"), "partial key masked");
+            Equal(string.Empty, TinyToolsHelper.MaskPartialKey(""),
+                "empty partial key");
+            Equal(string.Empty, TinyToolsHelper.MaskPartialKey(null),
+                "null partial key");
+            // A full key passed by mistake is still only shown masked.
+            Equal("XXXXX-XXXXX-XXXXX-XXXXX-VWXYZ",
+                TinyToolsHelper.MaskPartialKey("ABCDE-FGHIJ-KLMNO-PQRST-VWXYZ"),
+                "full key never shown");
+            True(TinyToolsHelper.IsIsoPath(@"C:\Images\win.iso"), "iso path");
+            True(TinyToolsHelper.IsIsoPath("WIN.ISO"), "iso path uppercase");
+            True(!TinyToolsHelper.IsIsoPath("win.img"), "img is not iso");
+            True(!TinyToolsHelper.IsIsoPath(""), "empty path is not iso");
+            Equal("'a''b.iso'", TinyToolsHelper.QuotePowerShell("a'b.iso"),
+                "powershell quote escaping");
+        }
+
+        static void TestHexFormatting()
+        {
+            byte[] data = new byte[]
+            {
+                0x4D, 0x5A, 0x90, 0x00, 0x41, 0x42, 0x7E, 0x7F,
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0xFF
+            };
+            string text = TinyToolsHelper.FormatHexPage(data, 0x100);
+            string[] lines = text.Split(new[] { "\r\n" },
+                StringSplitOptions.None);
+            Equal(2, lines.Length, "17 bytes = 2 lines");
+            True(lines[0].StartsWith("00000100  4D 5A 90 00"),
+                "offset and first bytes");
+            Contains(lines[0], "|MZ..AB~.|", "ascii gutter printable only");
+            True(lines[1].StartsWith("00000110  FF"), "second line offset");
+            Equal(string.Empty, TinyToolsHelper.FormatHexPage(new byte[0], 0),
+                "empty page");
+            Equal(string.Empty, TinyToolsHelper.FormatHexPage(null, 0),
+                "null page");
+        }
+
+        static void TestHexParsing()
+        {
+            long offset;
+            True(TinyToolsHelper.TryParseOffset("4096", 100000, out offset),
+                "decimal offset parses");
+            Equal(4096L, offset, "decimal offset value");
+            True(TinyToolsHelper.TryParseOffset("0x1000", 100000, out offset),
+                "hex offset parses");
+            Equal(4096L, offset, "hex offset value");
+            True(TinyToolsHelper.TryParseOffset("1000h", 100000, out offset),
+                "h-suffix offset parses");
+            Equal(4096L, offset, "h-suffix offset value");
+            True(TinyToolsHelper.TryParseOffset("999999", 1000, out offset),
+                "offset past end parses");
+            Equal(1000L, offset, "offset clamped to file length");
+            True(!TinyToolsHelper.TryParseOffset("-5", 1000, out offset),
+                "negative offset rejected");
+            True(!TinyToolsHelper.TryParseOffset("xyz", 1000, out offset),
+                "garbage offset rejected");
+            True(!TinyToolsHelper.TryParseOffset("", 1000, out offset),
+                "empty offset rejected");
+
+            byte[] pattern = TinyToolsHelper.ParseHexPattern("4D 5A 90");
+            Equal(3, pattern.Length, "pattern length");
+            Equal((byte)0x4D, pattern[0], "pattern byte 0");
+            Equal((byte)0x90, pattern[2], "pattern byte 2");
+            Equal(2, TinyToolsHelper.ParseHexPattern("4d5a").Length,
+                "compact lowercase pattern");
+            True(TinyToolsHelper.ParseHexPattern("4D5") == null,
+                "odd nibble count rejected");
+            True(TinyToolsHelper.ParseHexPattern("ZZ") == null,
+                "non-hex pattern rejected");
+            True(TinyToolsHelper.ParseHexPattern("") == null,
+                "empty pattern rejected");
+        }
+
+        static void TestHexSearch()
+        {
+            string path = Path.Combine(root, "hex-search.bin");
+            byte[] data = new byte[3000];
+            for (int i = 0; i < data.Length; i++) data[i] = 0x2E;
+            byte[] needle = new byte[] { 0xDE, 0xAD, 0xBE, 0xEF };
+            Array.Copy(needle, 0, data, 1234, needle.Length);
+            Array.Copy(needle, 0, data, 2996, needle.Length);
+            File.WriteAllBytes(path, data);
+            Equal(1234L, TinyToolsHelper.SearchFile(path, needle, 0,
+                CancellationToken.None), "first match offset");
+            Equal(2996L, TinyToolsHelper.SearchFile(path, needle, 1235,
+                CancellationToken.None), "match at end of file");
+            Equal(-1L, TinyToolsHelper.SearchFile(path,
+                new byte[] { 0x01, 0x02 }, 0, CancellationToken.None),
+                "absent pattern");
+            Equal(-1L, TinyToolsHelper.SearchFile(path, needle, 3000,
+                CancellationToken.None), "start past end");
+            byte[] page = TinyToolsHelper.ReadHexPage(path, 2990, 4096);
+            Equal(10, page.Length, "last page is short, not padded");
+            Equal(0, TinyToolsHelper.ReadHexPage(path, 99999, 16).Length,
+                "page past end is empty");
         }
 
         static void TestRedactPlainText()

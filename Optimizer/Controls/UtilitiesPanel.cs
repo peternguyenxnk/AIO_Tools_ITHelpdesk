@@ -21,6 +21,8 @@ namespace Optimizer {
         readonly FileHashPanel _hashPanel;
         readonly UsbHistoryPanel _usbPanel;
         readonly CopyQueuePanel _copyQueuePanel;
+        readonly IsoToolsPanel _isoPanel;
+        readonly HexViewerPanel _hexPanel;
         MoonTabs _tabs;
         TabPage _pdfPage;
         TabPage _shotPage;
@@ -28,6 +30,8 @@ namespace Optimizer {
         TabPage _hashPage;
         TabPage _usbPage;
         TabPage _copyQueuePage;
+        TabPage _isoPage;
+        TabPage _hexPage;
 
         public UtilitiesPanel()
         {
@@ -41,6 +45,8 @@ namespace Optimizer {
             _hashPanel = new FileHashPanel();
             _usbPanel = new UsbHistoryPanel();
             _copyQueuePanel = new CopyQueuePanel();
+            _isoPanel = new IsoToolsPanel();
+            _hexPanel = new HexViewerPanel();
 
             _pdfPage = new TabPage(I18n.T("PDF Tools"));
             _pdfPage.Controls.Add(_pdfPanel);
@@ -60,6 +66,10 @@ namespace Optimizer {
                       OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN
                         ? "复制队列" : "Copy Queue");
             _copyQueuePage.Controls.Add(_copyQueuePanel);
+            _isoPage = new TabPage(I18n.T("ISO Mount & Burn"));
+            _isoPage.Controls.Add(_isoPanel);
+            _hexPage = new TabPage(I18n.T("Hex Viewer (read-only)"));
+            _hexPage.Controls.Add(_hexPanel);
 
             TableLayoutPanel root = PanelUi.Rows(74, 0);
             root.Controls.Add(PanelUi.Header(
@@ -68,7 +78,7 @@ namespace Optimizer {
                 "Everyday helpdesk tools that work fully offline: PDF tools, screenshot capture " +
                 "with annotation, file compression and file hash. Originals are never overwritten.",
                 ModuleKind.Utilities), 0, 0);
-            _tabs = PanelUi.Tabs(_pdfPage, _shotPage, _compressPage, _hashPage, _usbPage, _copyQueuePage);
+            _tabs = PanelUi.Tabs(_pdfPage, _shotPage, _compressPage, _hashPage, _usbPage, _copyQueuePage, _isoPage, _hexPage);
             root.Controls.Add(_tabs, 0, 1);
             Controls.Add(root);
             ApplyTheme(ThemeManager.Current);
@@ -84,6 +94,8 @@ namespace Optimizer {
             else if (key == "hash" || key == "hash-duplicates") _tabs.SelectedTab = _hashPage;
             else if (key == "usb-history") _tabs.SelectedTab = _usbPage;
             else if (key == "copyqueue" || key == "copy-queue") _tabs.SelectedTab = _copyQueuePage;
+            else if (key == "iso" || key == "iso-mount" || key == "mount-iso") _tabs.SelectedTab = _isoPage;
+            else if (key == "hex" || key == "hex-viewer") _tabs.SelectedTab = _hexPage;
         }
 
         public void ApplyTheme(Palette palette)
@@ -95,6 +107,8 @@ namespace Optimizer {
             _hashPanel.ApplyTheme(palette);
             _usbPanel.ApplyTheme(palette);
             _copyQueuePanel.ApplyTheme(palette);
+            _isoPanel.ApplyTheme(palette);
+            _hexPanel.ApplyTheme(palette);
         }
     }
 }
