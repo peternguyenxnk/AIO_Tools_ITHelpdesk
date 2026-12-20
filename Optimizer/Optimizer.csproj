@@ -242,6 +242,10 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="FileHashHelper.cs" />
+    <Compile Include="UsbHistoryHelper.cs" />
+    <Compile Include="Controls\UsbHistoryPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="AuditReportGenerator.cs" />
     <Compile Include="QuickReportHelper.cs" />
     <Compile Include="SystemReportCollectors.cs" />
