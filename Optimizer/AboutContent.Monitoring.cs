@@ -547,17 +547,17 @@ Test tốc độ ghi và đọc file test kích thước chọn trong thư mục
 
 GPU inventory/driver check confirms the adapter and driver Windows sees; 2D render smoke runs five seconds of drawing to catch gross driver/render failures. It is not a gaming benchmark and will not prove 3D stability.
 
-Peripherals check presence of keyboard, mouse and audio; play the 880 Hz tone and record heard/not heard honestly, click the mouse area and type in the box to count inputs. These guided results record what you observed - marking pass without hearing the tone only hides the fault from the next technician.",
+Peripherals check presence of keyboard, mouse and audio; play the speaker tones (left 440 Hz, right 1 kHz, or both) and record heard/not heard honestly, click the mouse area and type in the box to count inputs. These guided results record what you observed - marking pass without hearing the tone only hides the fault from the next technician.",
 @"Test độ trễ mạng cho đọc khả năng tới và độ trễ nhanh từ Chẩn đoán; cho lỗi mạng thật dùng workspace Mạng, nơi tách gateway, internet và DNS. Kiểm tra chai pin báo dung lượng thiết kế so sạc đầy như Kiểm kê.
 
 Kiểm tra kiểm kê/driver GPU xác nhận adapter và driver Windows thấy; smoke render 2D chạy năm giây vẽ để bắt lỗi driver/render thô. Nó không phải benchmark game và không chứng minh ổn định 3D.
 
-Ngoại vi kiểm tra hiện diện bàn phím, chuột và âm thanh; phát âm 880 Hz và ghi nghe/không nghe trung thực, bấm vùng chuột và gõ vào ô để đếm đầu vào. Kết quả hướng dẫn này ghi thứ bạn quan sát - đánh dấu đạt mà không nghe âm chỉ giấu lỗi khỏi kỹ thuật viên tiếp theo.",
+Ngoại vi kiểm tra hiện diện bàn phím, chuột và âm thanh; phát âm loa (trái 440 Hz, phải 1 kHz, hoặc cả hai) và ghi nghe/không nghe trung thực, bấm vùng chuột và gõ vào ô để đếm đầu vào. Kết quả hướng dẫn này ghi thứ bạn quan sát - đánh dấu đạt mà không nghe âm chỉ giấu lỗi khỏi kỹ thuật viên tiếp theo.",
 @"网络延迟测试在诊断中快速给出可达性和延迟读数；真正的网络故障用网络工作区，它区分网关、互联网和 DNS。电池损耗检查报告设计容量与满充容量，如清单中一样。
 
 GPU 清单/驱动检查确认 Windows 看到的适配器和驱动；2D 渲染冒烟运行五秒绘图，捕捉粗大的驱动/渲染故障。它不是游戏基准，也不能证明 3D 稳定性。
 
-外设检查键盘、鼠标和音频的存在；播放 880 Hz 音调并如实记录听到/没听到，点击鼠标区域并在框中打字以计数输入。这些引导结果记录你的观察——没听到音调却标通过，只会把故障藏给下一位技术员。"),
+外设检查键盘、鼠标和音频的存在；播放扬声器音调（左 440 Hz、右 1 kHz 或两者）并如实记录听到/没听到，点击鼠标区域并在框中打字以计数输入。这些引导结果记录你的观察——没听到音调却标通过，只会把故障藏给下一位技术员。"),
                 S("Results table, export and clear", "Bảng kết quả, xuất và xóa", "结果表、导出与清除",
 @"Every test appends a row: category, test, status, metric and detail. Read status with detail together - a WARN with a clear reason (for example wear high but working) needs a plan, while FAIL needs action before returning the machine. Export Results CSV saves evidence for the ticket; it may contain serials and machine names, so handle as internal. Clear Results empties the table for a fresh run; export first if the run matters. Overview widget later shows the last recorded suite pass rate from these results.",
 @"Mọi bài test thêm một hàng: hạng mục, bài test, trạng thái, chỉ số và chi tiết. Đọc trạng thái cùng chi tiết - WARN với lý do rõ (ví dụ mài mòn cao nhưng còn chạy) cần kế hoạch, trong khi FAIL cần hành động trước khi trả máy. Xuất kết quả CSV lưu bằng chứng cho ticket; nó có thể chứa serial và tên máy, nên xử lý như nội bộ. Xóa kết quả làm trống bảng cho lần chạy mới; xuất trước nếu lần chạy quan trọng. Widget Tổng quan sau hiện tỉ lệ đạt bộ test ghi nhận cuối từ các kết quả này.",
@@ -581,13 +581,13 @@ GPU 清单/驱动检查确认 Windows 看到的适配器和驱动；2D 渲染冒
             };
             map["deviceDriverTab"] = new[] {
                 S("About Devices and Drivers", "Giới thiệu Thiết bị và Driver", "关于设备与驱动",
-@"This workspace has four sub-tabs: Device Health (PnP), Driver Backup and Install, Wi-Fi Passwords and Backup, and System Health and Admin Tools. A driver is the translator between Windows and a piece of hardware; Plug and Play (PnP) is the Windows system that detects devices, matches them to drivers by hardware IDs, and reports problem codes when that fails.
+@"This workspace has five sub-tabs: Device Health (PnP), Driver Backup and Install, Wi-Fi Passwords and Backup, System Health and Admin Tools, and Printer & Print Spooler. A driver is the translator between Windows and a piece of hardware; Plug and Play (PnP) is the Windows system that detects devices, matches them to drivers by hardware IDs, and reports problem codes when that fails.
 
 Golden rules: back up drivers before changing them, prefer the PC vendor then the chip vendor then Microsoft Catalog, verify installer signatures, create a restore point before install/remove, and change one driver at a time with a retest. Newest is not always best on older hardware; the driver that works and is supported beats a newer one that breaks sleep or Wi-Fi.",
-@"Workspace này có bốn sub-tab: Sức khỏe thiết bị (PnP), Sao lưu và Cài driver, Mật khẩu Wi-Fi và Sao lưu, và Sức khỏe hệ thống và Công cụ quản trị. Driver là người dịch giữa Windows và phần cứng; Plug and Play (PnP) là hệ thống Windows phát hiện thiết bị, khớp chúng với driver bằng hardware ID, và báo mã vấn đề khi việc đó thất bại.
+@"Workspace này có năm sub-tab: Sức khỏe thiết bị (PnP), Sao lưu và Cài driver, Mật khẩu Wi-Fi và Sao lưu, Sức khỏe hệ thống và Công cụ quản trị, và Máy in & Print Spooler. Driver là người dịch giữa Windows và phần cứng; Plug and Play (PnP) là hệ thống Windows phát hiện thiết bị, khớp chúng với driver bằng hardware ID, và báo mã vấn đề khi việc đó thất bại.
 
 Quy tắc vàng: sao lưu driver trước khi đổi, ưu tiên hãng PC rồi hãng chip rồi Microsoft Catalog, xác minh chữ ký trình cài, tạo điểm khôi phục trước cài/gỡ, và đổi một driver mỗi lần kèm test lại. Mới nhất không luôn tốt nhất trên phần cứng cũ; driver chạy được và được hỗ trợ thắng driver mới hơn làm hỏng ngủ hoặc Wi-Fi.",
-@"本工作区有四个子标签：设备健康（PnP）、驱动备份与安装、Wi-Fi 密码与备份、系统健康与管理工具。驱动是 Windows 与硬件之间的翻译；即插即用（PnP）是 Windows 检测设备、按硬件 ID 匹配驱动、失败时报告问题代码的系统。
+@"本工作区有五个子标签：设备健康（PnP）、驱动备份与安装、Wi-Fi 密码与备份、系统健康与管理工具、打印机与打印后台处理程序。驱动是 Windows 与硬件之间的翻译；即插即用（PnP）是 Windows 检测设备、按硬件 ID 匹配驱动、失败时报告问题代码的系统。
 
 黄金规则：更改前备份驱动，优先 PC 厂商、其次芯片厂商、再其次 Microsoft 目录，验证安装程序签名，安装/移除前创建还原点，一次改一个驱动并复测。最新不总对旧硬件最好；能工作且受支持的驱动胜过弄坏睡眠或 Wi-Fi 的新驱动。"),
                 S("Device Health (PnP)", "Sức khỏe thiết bị (PnP)", "设备健康（PnP）",

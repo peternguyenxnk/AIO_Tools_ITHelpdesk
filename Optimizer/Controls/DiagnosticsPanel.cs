@@ -107,6 +107,19 @@ namespace Optimizer {
             Controls.Add(root);
         }
 
+        // Ctrl+K deep links by position in the strip built above
+        // (0 Quick, 3 Network & Battery, 5 Peripherals/speaker,
+        // 6 Hardware Test); About injection may prepend a page, so
+        // match by the leading number in the tab title instead.
+        internal void SelectDiagnosticsSubTab(int number)
+        {
+            if (_tabs == null) return;
+            string prefix = number.ToString() + " \u00b7";
+            foreach (TabPage page in _tabs.TabPages)
+                if (page.Text != null && page.Text.StartsWith(prefix))
+                { _tabs.SelectedTab = page; return; }
+        }
+
         TabPage BuildQuickTab()
         {
             TabPage page = new TabPage(I18n.T("1 · Profiles: Quick / Full / Stress"));

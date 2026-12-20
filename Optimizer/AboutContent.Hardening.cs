@@ -327,7 +327,7 @@ Kiểm soát thay đổi: trong ISO/IEC 27001:2022 Phụ lục A 8.32 (quản l�
             };
             map["executionControlTab"] = new[] {
                 S("About Execution Control", "Giới thiệu Kiểm soát thực thi", "关于执行控制",
-@"Execution Control decides which programs and scripts are allowed to run on this PC. Attackers love built-in Windows tools and script files because they look legitimate: a user double-clicks an attachment, or a macro downloads a script, and Windows itself does the damage. This workspace lets a helpdesk block the usual launch paths in three groups: file extensions, script interpreters, and LOLBins.
+@"Execution Control decides which programs and scripts are allowed to run on this PC. Attackers love built-in Windows tools and script files because they look legitimate: a user double-clicks an attachment, or a macro downloads a script, and Windows itself does the damage. This workspace lets a helpdesk block the usual launch paths in three groups: file extensions, script interpreters, and LOLBins, plus an App Install Control sub-tab for install policy.
 
 How it works here:
 • Tick what should be blocked, review the pending count, then Apply. Nothing changes until you apply; the summary shows Live Blocked versus Pending.
@@ -336,7 +336,7 @@ How it works here:
 • Administrator rights are normally required for machine-wide blocks. Rows still showing PENDING after Apply are not enforced.
 
 Start narrow: block what the user does not need, test their real apps and scripts, and widen only with evidence. Blocking PowerShell on a PC whose logon script or management agent needs it will break IT's own tooling.",
-@"Kiểm soát thực thi quyết định chương trình và script nào được chạy trên máy này. Kẻ tấn công thích công cụ Windows tích hợp và file script vì chúng trông hợp lệ: người dùng nhấp đúp đính kèm, hoặc macro tải script, và chính Windows gây hại. Khu vực này cho helpdesk chặn các đường khởi chạy thường gặp theo ba nhóm: phần mở rộng file, trình thông dịch script, và LOLBins.
+@"Kiểm soát thực thi quyết định chương trình và script nào được chạy trên máy này. Kẻ tấn công thích công cụ Windows tích hợp và file script vì chúng trông hợp lệ: người dùng nhấp đúp đính kèm, hoặc macro tải script, và chính Windows gây hại. Khu vực này cho helpdesk chặn các đường khởi chạy thường gặp theo ba nhóm: phần mở rộng file, trình thông dịch script, và LOLBins, cộng sub-tab Kiểm soát cài ứng dụng cho policy cài đặt.
 
 Cách hoạt động tại đây:
 • Tick thứ cần chặn, xem số đang chờ, rồi Áp dụng. Không gì thay đổi đến khi bạn áp dụng; tóm tắt hiện Đang chặn thật so với Đang chờ.
@@ -345,7 +345,7 @@ Cách hoạt động tại đây:
 • Chặn toàn máy thường cần quyền quản trị. Hàng vẫn hiện ĐANG CHỜ sau Áp dụng là chưa được ép.
 
 Bắt đầu hẹp: chặn thứ người dùng không cần, kiểm tra ứng dụng và script thật của họ, và chỉ mở rộng khi có bằng chứng. Chặn PowerShell trên máy mà script đăng nhập hoặc agent quản lý cần nó sẽ hỏng chính công cụ của IT.",
-@"执行控制决定哪些程序和脚本可以在这台电脑上运行。攻击者喜欢内置 Windows 工具和脚本文件，因为它们看起来合法：用户双击附件，或宏下载脚本，Windows 本身造成损害。此工作区让服务台按三组阻断常见启动路径：文件扩展名、脚本解释器和 LOLBins。
+@"执行控制决定哪些程序和脚本可以在这台电脑上运行。攻击者喜欢内置 Windows 工具和脚本文件，因为它们看起来合法：用户双击附件，或宏下载脚本，Windows 本身造成损害。此工作区让服务台按三组阻断常见启动路径：文件扩展名、脚本解释器和 LOLBins，另有应用安装控制子标签用于安装策略。
 
 这里的工作方式：
 • 勾选要阻断的内容，查看待处理数量，然后应用。在应用前什么都不会改变；摘要显示实际已阻断与待处理。
@@ -492,43 +492,43 @@ Windows cung cấp danh sách cho phép qua AppLocker (theo quy tắc nhà phát
 
 Khu vực này là bước trung gian thực dụng cho một máy hoặc site nhỏ không có chính sách tập trung: nó đóng nhanh, quay lui được các đường script và LOLBin bị lạm dụng nhất. Giới hạn của nó từ danh sách chặn: bản sao đổi tên của công cụ, trình thông dịch khác, hoặc kẻ tấn công có quyền admin có thể vượt qua. Đừng trình bày nó tương đương AppLocker/WDAC trong kiểm toán.
 
-Ánh xạ chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.7 (chống mã độc), 8.9 (quản lý cấu hình), 8.19 (cài đặt phần mềm) và 5.15 (kiểm soát truy cập). CIS Benchmarks cũng khuyên hạn chế script host và PowerShell cho người dùng thường khi khả thi.",
+Ánh xạ chuẩn: ISO/IEC 27001:2022 Phụ lục A 8.7 (chống mã độc), 8.9 (quản lý cấu hình), 8.31 (cài đặt phần mềm) và 5.15 (kiểm soát truy cập). CIS Benchmarks cũng khuyên hạn chế script host và PowerShell cho người dùng thường khi khả thi.",
 @"有两种相反的理念。阻断列表（此工作区）列出已知不良启动路径并阻断它们；其他一切都运行。允许列表列出可运行的并阻断其他一切。允许列表更强，因为新恶意工具默认被阻断，但每次软件变化都需要维护。
 
 Windows 通过 AppLocker（基于规则，按发布者、路径或哈希，在较高版本可用并由组策略管理）和 WDAC/Windows Defender 应用程序控制（代码完整性策略，更强，甚至可对管理员强制，通常集中管理）提供允许列表。成熟组织通过策略使用 WDAC 或 AppLocker，先用审计模式看什么会损坏，再用强制模式。
 
 此工作区是单台电脑或无中央策略的小站点的务实中间步骤：它快速、可逆地关闭最常被滥用的脚本和 LOLBin 路径。其限制源于阻断列表：工具的改名副本、不同的解释器，或有管理员权限的攻击者可绕过它。不要在审计中将其说成等同于 AppLocker/WDAC。
 
-标准映射：ISO/IEC 27001:2022 附录 A 8.7（恶意软件防护）、8.9（配置管理）、8.19（软件安装）和 5.15（访问控制）。CIS Benchmarks 也建议在可行时限制标准用户的脚本宿主和 PowerShell。"),
+标准映射：ISO/IEC 27001:2022 附录 A 8.7（恶意软件防护）、8.9（配置管理）、8.31（软件安装）和 5.15（访问控制）。CIS Benchmarks 也建议在可行时限制标准用户的脚本宿主和 PowerShell。"),
             };
             map["cisBenchmarkTab"] = new[] {
                 S("About CIS Benchmark checklist", "Giới thiệu Danh sách CIS Benchmark", "关于 CIS Benchmark 清单",
-@"The CIS Benchmarks, published by the Center for Internet Security, are consensus hardening guides: for each Windows version they list hundreds of settings (password policy, audit logging, services, firewall, user rights) with a recommended value and a rationale. This workspace probes a 19-control subset of that idea on this PC and shows, per control, the expected value, the actual value, and PASS, FAIL or N/A.
+@"The CIS Benchmarks, published by the Center for Internet Security, are consensus hardening guides: for each Windows version they list hundreds of settings (password policy, audit logging, services, firewall, user rights) with a recommended value and a rationale. This workspace probes a 31-control subset of that idea on this PC and shows, per control, the expected value, the actual value, and PASS, FAIL or N/A.
 
 Important honesty limits:
-• This is a 19-control subset, not the full CIS Benchmark for any Windows version. A high score here does not mean 'CIS compliant', and must not be reported that way in an audit.
+• This is a 31-control subset, not the full CIS Benchmark for any Windows version. A high score here does not mean 'CIS compliant', and must not be reported that way in an audit.
 • Scored versus not-scored status from the official Benchmark is not recorded in the app data and is labelled as such instead of being invented.
 • CIS IDs are shown as recorded in the app data; numbering in the official Windows 10 Benchmark may differ from Windows 11.
 
 Use this workspace to find and fix the most valuable misconfigurations on one PC, in a measured order, with per-item explanation. Fleet-wide CIS hardening belongs in Group Policy or MDM, where one change reaches every PC and drift can be reported centrally.",
-@"CIS Benchmarks, do Center for Internet Security xuất bản, là hướng dẫn tăng cường bảo mật đồng thuận: cho mỗi bản Windows chúng liệt kê hàng trăm cài đặt (chính sách mật khẩu, ghi nhật ký kiểm toán, dịch vụ, tường lửa, quyền người dùng) kèm giá trị khuyên dùng và lý do. Khu vực này kiểm tra tập con 19 kiểm soát của ý tưởng đó trên máy này và hiện, cho từng kiểm soát, giá trị kỳ vọng, giá trị thực tế, và ĐẠT, KHÔNG ĐẠT hoặc N/A.
+@"CIS Benchmarks, do Center for Internet Security xuất bản, là hướng dẫn tăng cường bảo mật đồng thuận: cho mỗi bản Windows chúng liệt kê hàng trăm cài đặt (chính sách mật khẩu, ghi nhật ký kiểm toán, dịch vụ, tường lửa, quyền người dùng) kèm giá trị khuyên dùng và lý do. Khu vực này kiểm tra tập con 31 kiểm soát của ý tưởng đó trên máy này và hiện, cho từng kiểm soát, giá trị kỳ vọng, giá trị thực tế, và ĐẠT, KHÔNG ĐẠT hoặc N/A.
 
 Giới hạn trung thực quan trọng:
-• Đây là tập con 19 kiểm soát, không phải toàn bộ CIS Benchmark cho bất kỳ bản Windows nào. Điểm cao tại đây không nghĩa 'tuân thủ CIS', và không được báo cáo như vậy trong kiểm toán.
+• Đây là tập con 31 kiểm soát, không phải toàn bộ CIS Benchmark cho bất kỳ bản Windows nào. Điểm cao tại đây không nghĩa 'tuân thủ CIS', và không được báo cáo như vậy trong kiểm toán.
 • Trạng thái tính điểm hay không tính điểm từ Benchmark chính thức không ghi trong dữ liệu ứng dụng và được ghi nhãn như vậy thay vì bịa ra.
 • Mã CIS hiện như dữ liệu ứng dụng đã ghi; cách đánh số trong Benchmark Windows 10 chính thức có thể khác Windows 11.
 
 Dùng khu vực này để tìm và sửa cấu hình sai giá trị nhất trên một máy, theo thứ tự có đo lường, kèm giải thích từng mục. Tăng cường CIS toàn đội thuộc về Group Policy hoặc MDM, nơi một thay đổi tới mọi máy và độ lệch báo cáo tập trung được.",
-@"CIS Benchmarks 由互联网安全中心发布，是共识加固指南：对每个 Windows 版本列出数百项设置（密码策略、审计日志、服务、防火墙、用户权限），附推荐值和理由。此工作区在此电脑上探测其中 19 项控制的子集，并为每项显示期望值、实际值和通过、未通过或不适用。
+@"CIS Benchmarks 由互联网安全中心发布，是共识加固指南：对每个 Windows 版本列出数百项设置（密码策略、审计日志、服务、防火墙、用户权限），附推荐值和理由。此工作区在此电脑上探测其中 31 项控制的子集，并为每项显示期望值、实际值和通过、未通过或不适用。
 
 重要的诚实限制：
-• 这是 19 项控制的子集，不是任何 Windows 版本的完整 CIS Benchmark。这里的高分不意味着“CIS 合规”，审计中不得如此报告。
+• 这是 31 项控制的子集，不是任何 Windows 版本的完整 CIS Benchmark。这里的高分不意味着“CIS 合规”，审计中不得如此报告。
 • 官方 Benchmark 的计分与不计分状态未记录在应用数据中，并如此标注，而不是编造。
 • CIS 编号按应用数据记录显示；官方 Windows 10 Benchmark 的编号可能与 Windows 11 不同。
 
 用此工作区以可测量的顺序、带逐项解释地查找并修复一台电脑上最有价值的错误配置。全队 CIS 加固属于组策略或 MDM，那里一个更改可到达每台电脑，偏差可集中报告。"),
                 S("Scoring profile and score", "Hồ sơ chấm điểm và điểm số", "评分配置文件与分数",
-@"Choose the scoring profile first: Windows 11 (default) counts all 19 probed controls; Windows 10 counts 18 and shows the Windows Copilot control as N/A, excluded from the score and never counted as PASS. The profile is saved for the next launch. Pick the profile matching the PC in front of you, or the score will mislead.
+@"Choose the scoring profile first: Windows 11 (default) counts all 31 probed controls; Windows 10 counts 18 and shows the Windows Copilot control as N/A, excluded from the score and never counted as PASS. The profile is saved for the next launch. Pick the profile matching the PC in front of you, or the score will mislead.
 
 The score is transparent and equal-weight: each applicable control is worth the same percentage, shown as passed over counted, with Level 1 and Level 2 subtotals. N/A items are excluded, not rewarded.
 
@@ -537,8 +537,8 @@ How to read it:
 • A score can drop after a Windows update or policy change without anyone touching this app. Re-scan and compare expected versus actual before blaming a user.
 • Do not chase 100% blindly. Some controls are Level 2 or Medium/High risk precisely because they can break legacy apps, printers or sharing. A documented exception is better than a broken business process.
 
-Report the score with its profile and subset size, for example '15 of 19 counted controls PASS (Windows 11 profile, app subset)'.",
-@"Chọn hồ sơ chấm điểm trước: Windows 11 (mặc định) tính cả 19 kiểm soát được kiểm tra; Windows 10 tính 18 và hiện kiểm soát Windows Copilot là N/A, loại khỏi điểm và không bao giờ tính ĐẠT. Hồ sơ được lưu cho lần mở sau. Chọn hồ sơ khớp máy trước mặt, kẻo điểm gây hiểu lầm.
+Report the score with its profile and subset size, for example '15 of 31 counted controls PASS (Windows 11 profile, app subset)'.",
+@"Chọn hồ sơ chấm điểm trước: Windows 11 (mặc định) tính cả 31 kiểm soát được kiểm tra; Windows 10 tính 18 và hiện kiểm soát Windows Copilot là N/A, loại khỏi điểm và không bao giờ tính ĐẠT. Hồ sơ được lưu cho lần mở sau. Chọn hồ sơ khớp máy trước mặt, kẻo điểm gây hiểu lầm.
 
 Điểm minh bạch và trọng số bằng nhau: mỗi kiểm soát áp dụng được đáng cùng phần trăm, hiện dạng đạt trên tổng tính, kèm tổng phụ Cấp 1 và Cấp 2. Mục N/A bị loại, không được thưởng.
 
@@ -547,8 +547,8 @@ Cách đọc:
 • Điểm có thể giảm sau cập nhật Windows hoặc đổi chính sách mà không ai đụng ứng dụng này. Quét lại và so kỳ vọng với thực tế trước khi trách người dùng.
 • Đừng đuổi 100% mù quáng. Một số kiểm soát là Cấp 2 hoặc rủi ro Trung bình/Cao chính vì chúng có thể hỏng ứng dụng cũ, máy in hoặc chia sẻ. Ngoại lệ có ghi chép tốt hơn quy trình nghiệp vụ hỏng.
 
-Báo cáo điểm kèm hồ sơ và kích thước tập con, ví dụ '15 trên 19 kiểm soát được tính ĐẠT (hồ sơ Windows 11, tập con ứng dụng)'.",
-@"先选择评分配置文件：Windows 11（默认）计全部 19 项探测控制；Windows 10 计 18 项，并将 Windows Copilot 控制显示为不适用，排除在分数外且永不计为通过。配置文件会保存供下次启动。选择与面前电脑匹配的配置文件，否则分数会误导。
+Báo cáo điểm kèm hồ sơ và kích thước tập con, ví dụ '15 trên 31 kiểm soát được tính ĐẠT (hồ sơ Windows 11, tập con ứng dụng)'.",
+@"先选择评分配置文件：Windows 11（默认）计全部 31 项探测控制；Windows 10 计 18 项，并将 Windows Copilot 控制显示为不适用，排除在分数外且永不计为通过。配置文件会保存供下次启动。选择与面前电脑匹配的配置文件，否则分数会误导。
 
 分数透明且等权重：每项适用控制价值相同百分比，以通过数/计数数显示，并有 1 级和 2 级小计。不适用项被排除，不给予奖励。
 
@@ -557,7 +557,7 @@ Báo cáo điểm kèm hồ sơ và kích thước tập con, ví dụ '15 trên
 • Windows 更新或策略更改后分数可能下降，而无人动过此应用。责备用户前重新扫描并比较期望与实际。
 • 不要盲目追求 100%。一些控制是 2 级或中/高风险，正因为它们可能破坏旧应用、打印机或共享。有记录的例外优于损坏的业务流程。
 
-报告分数时附配置文件和子集大小，例如“19 项计数控制中 15 项通过（Windows 11 配置文件，应用子集）”。"),
+报告分数时附配置文件和子集大小，例如“31 项计数控制中 15 项通过（Windows 11 配置文件，应用子集）”。"),
                 S("Reading PASS, FAIL and N/A; filters", "Đọc ĐẠT, KHÔNG ĐẠT và N/A; bộ lọc", "读懂通过、未通过与不适用；筛选",
 @"Each row is one control with category, level, risk, expected value and actual value. Select a row to read its plain-language meaning, blind-tick risk (what may break), impact note, and the registry or service behind it, in the app language only.
 

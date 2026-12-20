@@ -28,6 +28,26 @@ namespace Optimizer {
             if (_tabs != null && _tabDrivers != null)
                 _tabs.SelectedTab = _tabDrivers;
         }
+
+        TabPage _tabPrinter;
+
+        // Printer & Print Spooler (1.1) lives here as a sub-tab of
+        // Devices & Drivers. MainForm owns the lazy placeholder
+        // page; this panel only hosts and selects it.
+        internal void AddPrinterTab(TabPage page)
+        {
+            if (page == null || _tabs == null || _tabPrinter != null)
+                return;
+            _tabPrinter = page;
+            _tabs.TabPages.Add(page);
+        }
+
+        internal void ShowPrinterTab()
+        {
+            if (_tabs != null && _tabPrinter != null &&
+                _tabs.TabPages.Contains(_tabPrinter))
+                _tabs.SelectedTab = _tabPrinter;
+        }
         sealed class BufferedListView : ListView {
             public BufferedListView()
             {
@@ -1001,8 +1021,9 @@ namespace Optimizer {
             ForeColor = palette.TextPrimary;
 
             _tabs.ApplyTheme(palette);
-            foreach (TabPage tp in new[] { _tabDevices, _tabDrivers, _tabWifi, _tabHealth })
+            foreach (TabPage tp in new[] { _tabDevices, _tabDrivers, _tabWifi, _tabHealth, _tabPrinter })
             {
+                if (tp == null) continue;
                 tp.BackColor = palette.WindowBg;
                 tp.ForeColor = palette.TextPrimary;
             }

@@ -33,7 +33,7 @@ for code-built panels.
 | Playbooks | 13 guided playbooks, troubleshooters, BSOD analysis | Step-by-step help for common incidents, starting with read-only checks, then confirmed changes with restore point, verification and rollback notes; printer and Windows Update troubleshooters; BSOD minidump list with bugcheck explanation | Available; guidance, not silent auto-fix; no crash root cause is claimed |
 | Reports, Alerts & Audit | Reports, Quick Report, diagnostics, snapshots, dispatch, alerts and audit | Offline HTML report in the app language with Computer Health Report, ISO/IEC 27001 mapping aid, risk register, asset inventory, change diff, redaction, SHA-256 digest, dispatch to Teams/Slack/Discord/Telegram/SMTP, threshold alerts, hash-chained audit log, scheduled reports; one-page Quick Report; redacted diagnostic bundle; before/after snapshots with diff | Available; mapping aid, not ISO certification; secrets protected with DPAPI |
 | Cloud Readiness | Cloud readiness checks | Local readiness settings, payload schemas and signed-script verification | Not deployed; no server, fleet management, RBAC, remote control or script push |
-| Utilities | Screenshot, PDF, image, hash and duplicate tools; Ctrl+K palette | Screenshot with annotation; PDF merge, page tools, metadata, password protection/unlock, watermark, page numbers, strong compression and markup; batch image compression; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K command palette | Available; no OCR, no true in-place PDF text editing, highlight is area-based; duplicates are never auto-deleted |
+| Cleanup & Files (incl. Utilities) | Cleanup, File Unlock, Secure Erase, PDF basic, File Compressor, Copy Queue, ISO, Hex, USB history, screenshot, hash, recovery, file search; Ctrl+K palette | PDF merge/extract/split/delete/rotate/reorder/metadata only (compress PDF via File Compressor); File Compressor with estimate, ZIP/TAR/TAR.GZIP, limited-parallel batches and verified outputs; SHA-256/SHA-1/MD5 hashing and duplicate finder; Ctrl+K deep links | Available; no OCR, no visual PDF editor/password/stamps/annotations; duplicates are never auto-deleted; Portable Apps (in Apps) is official links only, nothing bundled/downloaded |
 | Options | Application settings | Language, light/dark theme and accent, app settings, logs folder access | Available; English default, Vietnamese and Simplified Chinese full UI, other languages use documented English fallback for code-built panels |
 
 ## Cross-cutting behaviour
@@ -49,10 +49,8 @@ for code-built panels.
 
 ## New in 1.0.2 (final)
 
-Visual PDF editor · File Compressor · Copy Queue with scheduled SMB copy ·
-Hardware Test and Disk Health · Portable Apps catalog (bundled UniKey/7-Zip,
-official-page links for other entries, Chinese input guidance; not a portable package
-of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
+PDF Tools (basic) · File Compressor (estimate, ZIP/TAR/TAR.GZIP, parallel) · Copy Queue with scheduled SMB copy ·
+Hardware Test and Disk Health · Portable Apps catalog (official-page links only for every entry incl. UniKey/7-Zip, Chinese input guidance; nothing bundled or downloaded; not a portable package of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
 (Ctrl+/) · certificate expiry viewer · speaker left/right/both test · battery
 health · settings export/import JSON · USB device history · HTML report
 verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded
@@ -65,7 +63,7 @@ verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded
 | Code signing | Release ZIPs are unsigned, so SmartScreen may warn on first run; verify `SHA256SUMS.txt` |
 | CIS Benchmark | 31-control probed subset (30 on Windows 10 profile) with Windows 11/Windows 10 profiles; not the complete CIS Benchmark |
 | Secure Erase | Clear implemented; Purge is guided/attested only (no destructive commands executed by the app); Destroy is a physical/vendor process |
-| PDF Tools | No OCR and no true in-place text editing; highlight is area-based; strong compression depends on embedded JPEG images |
+| PDF Tools | Basic only: merge/extract/split/delete/rotate/reorder/metadata. No OCR, visual editor, password, stamps, annotations, watermark or page numbers; compress PDF via File Compressor |
 | GPU and sensors | Honest N/A where Windows exposes no documented interface |
 | Cloud | Readiness and design only; no cloud server, fleet management, RBAC, remote control or script push |
 | License keys | Full key only when OA3 firmware exposes it; installed keys are partial by design |

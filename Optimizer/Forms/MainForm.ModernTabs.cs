@@ -136,7 +136,13 @@ namespace Optimizer {
             SafeInit("InitIntegratorUi", InitIntegratorUi);
             SafeInit("InitRegistryUi", InitRegistryUi);
             SafeInit("InitOptionsUi", InitOptionsUi);
-            SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
+            // CombineNavigationWorkspaces deliberately does NOT run
+            // here: Secure Erase, Software License, Utilities and
+            // Portable Apps are created later in the ctor, and
+            // grouping before they exist silently left them (and
+            // the whole Apps group) ungrouped. The ctor calls it
+            // after those tabs exist, before SuppC/SetupNavigation/
+            // About injection.
             SafeInit("RefreshModernTabStrings", RefreshModernTabStrings);
         }
 
@@ -223,6 +229,19 @@ namespace Optimizer {
                 new[] { "secureEraseTab", "secureErasePage", "eraserTab" },
                 new[] { "secure", "erase" }, cleanup);
             if (secure != null) cleanup.Add(secure);
+            // Utilities tools as visible Cleanup & Files sub-tabs
+            // (PDF basic, File Compressor, Copy Queue, ISO, Hex,
+            // USB History, Screenshot, Hash) instead of a hidden
+            // separate Utilities workspace. Only extracted when the
+            // group will really form, so a failed grouping never
+            // strands the pages.
+            if (cleanup.Count >= 2 && _utilitiesPanel != null)
+            {
+                foreach (TabPage tool in _utilitiesPanel.ExtractToolPages())
+                    if (!cleanup.Contains(tool)) cleanup.Add(tool);
+                if (utilitiesTab != null && utilitiesTab.Parent == main)
+                    main.TabPages.Remove(utilitiesTab);
+            }
             // File Recovery (Recycle Bin + Shadow Copy) belongs to
             // Cleanup & Files, beside Cleanup/File handling/Secure
             // Erase - never an orphan top-level tab. Its About
@@ -241,10 +260,19 @@ namespace Optimizer {
             TabPage appsPage = FindMainPage(main,
                 new[] { "appsTab", "applicationsTab", "appTab" }, null, apps);
             if (appsPage != null) apps.Add(appsPage);
+            // Installed Apps / Startup (Apps & Startup host) belongs
+            // to the same Apps group, beside Download/Winget.
+            if (modernAppsTab != null && modernAppsTab.Parent == main &&
+                !apps.Contains(modernAppsTab)) apps.Add(modernAppsTab);
             if (softwareLicenseTab != null && softwareLicenseTab.Parent == main &&
                 !apps.Contains(softwareLicenseTab)) apps.Add(softwareLicenseTab);
             if (portableAppsTab != null && portableAppsTab.Parent == main &&
                 !apps.Contains(portableAppsTab)) apps.Add(portableAppsTab);
+            // Microsoft 365 Repair (1.1) is an Apps sub-tab; its
+            // lazy placeholder page was created by
+            // InitPhaseBSubTabs and is not on the main strip.
+            if (_microsoft365Tab != null &&
+                !apps.Contains(_microsoft365Tab)) apps.Add(_microsoft365Tab);
             _appsHostTab = CombineGroup(main, "appsHostTab",
                 NavL3("Apps", "Ứng dụng", "应用"), apps, null);
         }
@@ -255,7 +283,13 @@ namespace Optimizer {
             if (pages == null || pages.Count < 2) return null;
             int insertAt = int.MaxValue;
             foreach (TabPage page in pages)
-                insertAt = Math.Min(insertAt, main.TabPages.IndexOf(page));
+            {
+                // Utility tool pages come from the Utilities strip,
+                // not the main strip: IndexOf would be -1.
+                int index = main.TabPages.IndexOf(page);
+                if (index >= 0) insertAt = Math.Min(insertAt, index);
+            }
+            if (insertAt == int.MaxValue) insertAt = main.TabPages.Count;
             TabPage wasSelected = main.SelectedTab;
 
             TabPage host = new TabPage(hostText) { Name = hostName };
@@ -333,6 +367,14 @@ namespace Optimizer {
                     CommandPaletteForm.RegisterDeepLink("file handling", go);
                 else if (n.Contains("recovery"))
                     CommandPaletteForm.RegisterDeepLink("file recovery", go);
+                else if (n.Contains("pdf")) CommandPaletteForm.RegisterDeepLink("pdf tools", go);
+                else if (n.Contains("compressor")) CommandPaletteForm.RegisterDeepLink("file compressor", go);
+                else if (n.Contains("copyqueue")) CommandPaletteForm.RegisterDeepLink("copy queue", go);
+                else if (n.Contains("usb")) CommandPaletteForm.RegisterDeepLink("usb history", go);
+                else if (n.Contains("iso")) CommandPaletteForm.RegisterDeepLink("iso tools", go);
+                else if (n.Contains("hex")) CommandPaletteForm.RegisterDeepLink("hex viewer", go);
+                else if (n.Contains("microsoft365"))
+                    CommandPaletteForm.RegisterDeepLink("microsoft 365", go);
             }
             return host;
         }
@@ -440,13 +482,196 @@ namespace Optimizer {
                     Keywords = "ram test memory diagnostic memtest86 memtest kiem tra ram bo nho",
                     Go = () => { _diagnosticsPanel.SelectRamGuidance(); SelectWorkspacePage(diagnosticsTab); }
                 });
-            if (_appsHostTab != null && portableAppsTab != null)
+            if (portableAppsTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = NavL3("Official Link Catalog", "Danh mục link chính thức", "官方链接目录"),
                     Detail = NavL3("Apps / Portable Apps", "Ứng dụng / Portable Apps", "应用 / 便携应用"),
                     Keywords = "official links catalog rufus sumatrapdf notepad++ vlc everything cpu-z hwinfo malwarebytes eset macrium danh muc link chinh thuc tai phan mem",
                     Go = () => SelectWorkspacePage(portableAppsTab)
                 });
+        }
+
+        // ---- Phase B (1.1) lazy sub-tabs ----
+        // Printer -> Devices & Drivers, Microsoft 365 -> Apps,
+        // App Install Control -> Execution Control (Security).
+        // Monitoring is deferred and deliberately not added.
+        // Each page starts as a placeholder; the real panel is
+        // constructed on first selection (or first Ctrl+K jump),
+        // so startup never pays for WMI/registry diagnostics.
+        TabPage _printerTab;
+        TabPage _microsoft365Tab;
+        TabPage _appInstallTab;
+        Action _ensurePrinterPanel;
+        Action _ensureMicrosoft365Panel;
+        Action _ensureAppInstallPanel;
+
+        TabPage MakeLazyPage(string name, string title,
+            Func<Control> factory, out Action ensure)
+        {
+            TabPage page = new TabPage(title)
+            {
+                Name = name,
+                AutoScroll = true,
+                BackColor = ThemeManager.Current.WindowBg
+            };
+            Label placeholder = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Text = I18n.T("Loading...")
+            };
+            page.Controls.Add(placeholder);
+            bool built = false;
+            Action build = () =>
+            {
+                if (built) return;
+                built = true;
+                AppLog.Trace(name + " lazy build start");
+                try
+                {
+                    Control panel = factory();
+                    panel.Dock = DockStyle.Fill;
+                    page.Controls.Clear();
+                    page.Controls.Add(panel);
+                    AppLog.Trace(name + " lazy build ok");
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error(name + ".LazyBuild", ex);
+                    placeholder.Text =
+                        I18n.T("Could not load this tab. See logs.");
+                }
+            };
+            ensure = build;
+            // Build on first selection: the placeholder becomes
+            // visible only when its page (and host) is selected.
+            placeholder.VisibleChanged += (sender, e) =>
+            {
+                if (placeholder.Visible) build();
+            };
+            return page;
+        }
+
+        void InitPhaseBSubTabs()
+        {
+            _printerTab = MakeLazyPage("printerTab",
+                NavL3("Printer", "Máy in", "打印机"),
+                () => new PrinterPanel(), out _ensurePrinterPanel);
+            if (_deviceDriverPanel != null)
+                _deviceDriverPanel.AddPrinterTab(_printerTab);
+
+            _microsoft365Tab = MakeLazyPage("microsoft365Tab",
+                NavL3("Microsoft 365", "Microsoft 365", "Microsoft 365"),
+                () => new Microsoft365Panel(),
+                out _ensureMicrosoft365Panel);
+
+            _appInstallTab = MakeLazyPage("appInstallControlTab",
+                NavL3("App Install", "Kiểm soát cài đặt", "应用安装控制"),
+                () => new AppInstallControlPanel(),
+                out _ensureAppInstallPanel);
+            if (_executionControlPanel != null)
+                _executionControlPanel.AddAppInstallTab(_appInstallTab);
+        }
+
+        bool ShowPrinterSubTab()
+        {
+            if (deviceDriverTab == null || _deviceDriverPanel == null)
+                return false;
+            bool opened = SelectWorkspacePage(deviceDriverTab);
+            _deviceDriverPanel.ShowPrinterTab();
+            if (_ensurePrinterPanel != null) _ensurePrinterPanel();
+            return opened;
+        }
+
+        bool ShowAppInstallSubTab()
+        {
+            if (executionControlTab == null ||
+                _executionControlPanel == null) return false;
+            bool opened = SelectWorkspacePage(executionControlTab);
+            _executionControlPanel.ShowAppInstallTab();
+            if (_ensureAppInstallPanel != null) _ensureAppInstallPanel();
+            return opened;
+        }
+
+        void AddPhaseBPaletteEntries(List<CommandPaletteEntry> entries)
+        {
+            if (_printerTab != null)
+            {
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Printer & Print Spooler",
+                        "Máy in & Print Spooler", "打印机与打印后台处理程序"),
+                    Detail = NavL3("Devices & Drivers / Printer",
+                        "Thiết bị & Driver / Máy in", "设备与驱动 / 打印机"),
+                    Keywords = "printer spooler print queue default test page cancel jobs network may in hang doi in mac dinh trang test huy job 打印机 打印队列",
+                    Go = () => ShowPrinterSubTab()
+                });
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Restart Print Spooler",
+                        "Khởi động lại Print Spooler", "重启打印后台处理程序"),
+                    Detail = NavL3("Devices & Drivers / Printer",
+                        "Thiết bị & Driver / Máy in", "设备与驱动 / 打印机"),
+                    Keywords = "restart spooler stuck queue may in ket khoi dong lai spooler",
+                    Go = () => ShowPrinterSubTab()
+                });
+            }
+            if (_microsoft365Tab != null)
+            {
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Microsoft 365 Repair Center",
+                        "Trung tâm sửa Microsoft 365",
+                        "Microsoft 365 修复中心"),
+                    Detail = NavL3("Apps / Microsoft 365",
+                        "Ứng dụng / Microsoft 365", "应用 / Microsoft 365"),
+                    Keywords = "microsoft 365 office outlook teams onedrive signature rules cache repair sua office chu ky cache",
+                    Go = () => { SelectWorkspacePage(_microsoft365Tab);
+                        if (_ensureMicrosoft365Panel != null)
+                            _ensureMicrosoft365Panel(); }
+                });
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Outlook Signature + Rules Backup",
+                        "Backup chữ ký + rules Outlook",
+                        "Outlook 签名与规则备份"),
+                    Detail = NavL3("Apps / Microsoft 365",
+                        "Ứng dụng / Microsoft 365", "应用 / Microsoft 365"),
+                    Keywords = "outlook signature backup rules rwz restore chu ky sao luu khoi phuc",
+                    Go = () => { SelectWorkspacePage(_microsoft365Tab);
+                        if (_ensureMicrosoft365Panel != null)
+                            _ensureMicrosoft365Panel(); }
+                });
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Clear Teams / Office Cache",
+                        "Dọn cache Teams / Office",
+                        "清理 Teams / Office 缓存"),
+                    Detail = NavL3("Apps / Microsoft 365",
+                        "Ứng dụng / Microsoft 365", "应用 / Microsoft 365"),
+                    Keywords = "teams office cache clear reset excel word outlook don cache",
+                    Go = () => { SelectWorkspacePage(_microsoft365Tab);
+                        if (_ensureMicrosoft365Panel != null)
+                            _ensureMicrosoft365Panel(); }
+                });
+            }
+            if (_appInstallTab != null)
+            {
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("App Install Control",
+                        "Kiểm soát cài ứng dụng", "应用安装控制"),
+                    Detail = NavL3("Execution Control / App Install",
+                        "Kiểm soát thực thi / Cài đặt",
+                        "执行控制 / 应用安装"),
+                    Keywords = "app install control block msi store winget msix appx applocker policy chan cai dat ung dung",
+                    Go = () => ShowAppInstallSubTab()
+                });
+                entries.Add(new CommandPaletteEntry {
+                    Title = NavL3("Export AppLocker Audit Policy",
+                        "Xuất policy AppLocker Audit",
+                        "导出 AppLocker 审核策略"),
+                    Detail = NavL3("Execution Control / App Install",
+                        "Kiểm soát thực thi / Cài đặt",
+                        "执行控制 / 应用安装"),
+                    Keywords = "applocker auditonly export policy xml xuat policy",
+                    Go = () => ShowAppInstallSubTab()
+                });
+            }
         }
 
         void RefreshModernTabStrings()
@@ -516,6 +741,17 @@ namespace Optimizer {
                 SafeSetTabText(portableAppsTab, Translate("portableAppsTab"));
             if (_portableAppsPanel != null)
                 _portableAppsPanel.RefreshLanguage();
+            if (_printerTab != null)
+                SafeSetTabText(_printerTab,
+                    NavL3("Printer", "Máy in", "打印机"));
+            if (_microsoft365Tab != null)
+                SafeSetTabText(_microsoft365Tab,
+                    NavL3("Microsoft 365", "Microsoft 365",
+                        "Microsoft 365"));
+            if (_appInstallTab != null)
+                SafeSetTabText(_appInstallTab,
+                    NavL3("App Install", "Kiểm soát cài đặt",
+                        "应用安装控制"));
         }
     }
 }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json.Linq;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -80,9 +81,22 @@ namespace Optimizer.CoreTests {
                 Run("RecoveryDiskHelper unique restore names", TestUniqueFileName);
                 Run("RecoveryDiskHelper benchmark limits and math", TestBenchmarkLimits);
                 Run("PortableAppsCatalog official link entries", TestOfficialLinkCatalog);
+                Run("PortableAppsCatalog links-only for every entry", TestPortableLinksOnly);
+                Run("FileCompressor TAR and TAR.GZIP round-trip", TestTarGzip);
+                Run("FileCompressor estimate before run", TestCompressorEstimate);
+                Run("FileCompressor parallel batch unique outputs", TestCompressorParallel);
+                Run("Navigation grouping and Ctrl+K text rules", TestNavigationTextRules);
                 Run("UI Variant A short tab names, no ellipsis", TestUiShortTabs);
                 Run("UI compact banner description not red", TestUiBanner);
                 Run("Startup MoonTabs resize no feedback loop", TestMoonTabsResizeStable);
+                Run("PrinterHelper port host and job name parsing", TestPrinterParsing);
+                Run("PrinterHelper status text mapping", TestPrinterStatus);
+                Run("Microsoft365Helper email masking everywhere", TestM365Masking);
+                Run("Microsoft365Helper cache backup selection", TestM365BackupSelection);
+                Run("AppInstallControl policy backup merge incl unset", TestAppInstallBackupMerge);
+                Run("AppInstallControl restore plan allowlist", TestAppInstallRestorePlan);
+                Run("AppInstallControl AppLocker AuditOnly export", TestAppLockerAuditOnly);
+                Run("Phase B placement, lazy, safety text rules", TestPhaseBTextRules);
             }
             finally
             {
@@ -1199,7 +1213,8 @@ namespace Optimizer.CoreTests {
 
         static void TestOfficialLinkCatalog()
         {
-            string[] ids = { "rufus-win", "sumatrapdf-win", "notepadpp-win",
+            string[] ids = { "unikey-win", "7zip-win",
+                "rufus-win", "sumatrapdf-win", "notepadpp-win",
                 "vlc-win", "everything-win", "cpuz-win", "hwinfo-win",
                 "malwarebytes-win", "eset-online-win", "macrium-win" };
             foreach (string id in ids)
@@ -1223,6 +1238,453 @@ namespace Optimizer.CoreTests {
                 True(seen.Add(entry.Id), "unique catalog id " + entry.Id);
         }
     
+        static void TestPortableLinksOnly()
+        {
+            True(PortableAppsCatalog.Entries.Length >= 15, "catalog size");
+            foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
+            {
+                True(entry.Kind == PortableAppsCatalog.Kind.Link ||
+                     entry.Kind == PortableAppsCatalog.Kind.Guide,
+                    entry.Id + " link/guide only");
+                True(entry.OfficialPage != null &&
+                     entry.OfficialPage.StartsWith("https://"),
+                    entry.Id + " official https page");
+                True(!PortableAppsCatalog.IsCopyable(entry) &&
+                     !PortableAppsCatalog.IsDownloadable(entry),
+                    entry.Id + " never copied/downloaded");
+            }
+        }
+
+        static string MakeTextFolder(string name)
+        {
+            string folder = Path.Combine(root, name);
+            Directory.CreateDirectory(Path.Combine(folder, "sub"));
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < 4000; i++)
+                text.Append("helpdesk log line with repeated words 0123456789\r\n");
+            File.WriteAllText(Path.Combine(folder, "a.log"), text.ToString());
+            File.WriteAllText(Path.Combine(folder, "sub", "b.txt"),
+                text.ToString());
+            return folder;
+        }
+
+        static void TestTarGzip()
+        {
+            string folder = MakeTextFolder("tar-src");
+            string outDir = Path.Combine(root, "tar-out");
+            var tarOptions = new FileCompressorHelper.Options {
+                Format = FileCompressorHelper.ArchiveFormat.Tar };
+            var tarResults = FileCompressorHelper.CompressBatch(
+                new[] { folder }, outDir, tarOptions,
+                CancellationToken.None, null, null);
+            Equal("OK", tarResults[0].Status, "tar status " + tarResults[0].Detail);
+            True(tarResults[0].OutputPath.EndsWith(".tar"), "tar extension");
+            Equal(null, FileCompressorHelper.VerifyOutput(
+                tarResults[0].OutputPath), "tar verifies");
+            using (FileStream fs = File.OpenRead(tarResults[0].OutputPath))
+            {
+                string error;
+                int entries = FileCompressorHelper.VerifyTarStream(fs, out error);
+                Equal(2, entries, "tar entry count");
+                Equal(null, error, "tar verify error");
+            }
+            var gzOptions = new FileCompressorHelper.Options {
+                Format = FileCompressorHelper.ArchiveFormat.TarGzip };
+            var gzResults = FileCompressorHelper.CompressBatch(
+                new[] { folder }, outDir, gzOptions,
+                CancellationToken.None, null, null);
+            Equal("OK", gzResults[0].Status, "tar.gz status " + gzResults[0].Detail);
+            True(gzResults[0].OutputPath.EndsWith(".tar.gz"), "tar.gz extension");
+            True(gzResults[0].AfterBytes < gzResults[0].BeforeBytes,
+                "tar.gz smaller for repetitive text");
+            Equal(null, FileCompressorHelper.VerifyOutput(
+                gzResults[0].OutputPath), "tar.gz verifies");
+            // Originals untouched.
+            True(File.Exists(Path.Combine(folder, "a.log")), "source kept");
+        }
+
+        static void TestCompressorEstimate()
+        {
+            string folder = MakeTextFolder("estimate-src");
+            var tar = FileCompressorHelper.EstimateBatch(new[] { folder },
+                new FileCompressorHelper.Options {
+                    Format = FileCompressorHelper.ArchiveFormat.Tar },
+                CancellationToken.None)[0];
+            True(tar.BeforeBytes > 0, "estimate before");
+            True(tar.EstimatedAfterBytes >= tar.BeforeBytes,
+                "tar estimate includes headers");
+            var gz = FileCompressorHelper.EstimateBatch(new[] { folder },
+                new FileCompressorHelper.Options {
+                    Format = FileCompressorHelper.ArchiveFormat.TarGzip },
+                CancellationToken.None)[0];
+            True(gz.EstimatedAfterBytes > 0 &&
+                 gz.EstimatedAfterBytes < gz.BeforeBytes,
+                "tar.gz estimate smaller for repetitive text");
+            string pdf = Path.Combine(root, "estimate.pdf");
+            File.WriteAllBytes(pdf, new byte[] { 37, 80, 68, 70 });
+            var pdfEstimate = FileCompressorHelper.EstimateBatch(
+                new[] { pdf }, new FileCompressorHelper.Options(),
+                CancellationToken.None)[0];
+            Equal(-1L, pdfEstimate.EstimatedAfterBytes,
+                "pdf estimate honestly unknown");
+        }
+
+        static void TestCompressorParallel()
+        {
+            string outDir = Path.Combine(root, "parallel-out");
+            var sources = new List<string>();
+            for (int i = 0; i < 6; i++)
+            {
+                string dir = Path.Combine(root, "parallel-" + i);
+                Directory.CreateDirectory(dir);
+                string file = Path.Combine(dir, "same-name.log");
+                StringBuilder text = new StringBuilder();
+                for (int j = 0; j < 2000; j++)
+                    text.Append("parallel batch line ").Append(i).Append("\r\n");
+                File.WriteAllText(file, text.ToString());
+                sources.Add(file);
+            }
+            var results = FileCompressorHelper.CompressBatch(sources,
+                outDir, new FileCompressorHelper.Options { MaxParallel = 3 },
+                CancellationToken.None, null, null);
+            Equal(6, results.Count, "parallel result count");
+            var outputs = new HashSet<string>();
+            foreach (var result in results)
+            {
+                Equal("OK", result.Status, "parallel status " + result.Detail);
+                True(outputs.Add(result.OutputPath),
+                    "unique output " + result.OutputPath);
+                Equal(null, FileCompressorHelper.VerifyOutput(
+                    result.OutputPath), "parallel output verifies");
+            }
+            Equal(3, FileCompressorHelper.EffectiveParallelism(
+                new FileCompressorHelper.Options { MaxParallel = 3 }),
+                "parallelism honoured");
+            Equal(8, FileCompressorHelper.EffectiveParallelism(
+                new FileCompressorHelper.Options { MaxParallel = 99 }),
+                "parallelism clamped");
+        }
+
+
+        // ------------------------------------------------------ Phase B
+
+        static void TestPrinterParsing()
+        {
+            Equal("192.168.1.50",
+                PrinterHelper.HostFromPort("IP_192.168.1.50"), "IP_ port");
+            Equal("192.168.1.50",
+                PrinterHelper.HostFromPort("IP_192.168.1.50_1"),
+                "duplicate IP port suffix");
+            Equal("printer-host",
+                PrinterHelper.HostFromPort("printer-host"), "hostname port");
+            Equal(null, PrinterHelper.HostFromPort("USB001"), "USB no host");
+            Equal(null, PrinterHelper.HostFromPort("WSD-abc"), "WSD no host");
+            Equal(null, PrinterHelper.HostFromPort("LPT1"), "LPT no host");
+            Equal(null, PrinterHelper.HostFromPort("FILE:"), "FILE no host");
+            Equal(null, PrinterHelper.HostFromPort(""), "empty port");
+            Equal("HP LaserJet",
+                PrinterHelper.PrinterNameFromJobName("HP LaserJet, 12"),
+                "job name printer");
+            Equal("Office, Floor 2 Printer",
+                PrinterHelper.PrinterNameFromJobName(
+                    "Office, Floor 2 Printer, 7"),
+                "printer name with comma");
+            Equal("", PrinterHelper.PrinterNameFromJobName(""),
+                "empty job name");
+        }
+
+        static void TestPrinterStatus()
+        {
+            Equal("Idle", PrinterHelper.StatusText(3, 0, false), "idle");
+            Equal("Printing", PrinterHelper.StatusText(4, 0, false),
+                "printing");
+            Contains(PrinterHelper.StatusText(3, 8, false), "Paper jam",
+                "error state appended");
+            Contains(PrinterHelper.StatusText(3, 0, true), "offline",
+                "offline flag appended");
+            Equal("Offline", PrinterHelper.StatusText(7, 0, true),
+                "offline not duplicated");
+            Equal("", PrinterHelper.ErrorStateText(0), "no error");
+            Equal("No paper", PrinterHelper.ErrorStateText(4), "no paper");
+        }
+
+        static void TestM365Masking()
+        {
+            Equal("p***@example.com",
+                Microsoft365Helper.MaskEmail("peter.nguyen@example.com"),
+                "mask keeps first char and domain");
+            Equal("a***@example.com",
+                Microsoft365Helper.MaskEmail("a@example.com"),
+                "single char local part");
+            Equal("***", Microsoft365Helper.MaskEmail("not-an-email"),
+                "malformed masked fully");
+            Equal("", Microsoft365Helper.MaskEmail(""), "empty email");
+            string report = "Accounts: peter@example.com, " +
+                "admin@contoso.co.uk\r\n" +
+                "C:\\Users\\<user>\\AppData\\peter@example.com.ost";
+            string masked = Microsoft365Helper.MaskEmails(report);
+            NotContains(masked, "peter@example.com",
+                "report has no full address");
+            NotContains(masked, "admin@contoso.co.uk",
+                "report has no full admin address");
+            Contains(masked, "p***@example.com", "masked form present");
+            Contains(masked, "a***@contoso.co.uk", "masked admin present");
+            Equal("no addresses here",
+                Microsoft365Helper.MaskEmails("no addresses here"),
+                "plain text untouched");
+        }
+
+        static void TestM365BackupSelection()
+        {
+            string dir = Sub("m365cache");
+            Directory.CreateDirectory(Path.Combine(dir, "Cache"));
+            Directory.CreateDirectory(
+                Path.Combine(dir, "Cache.bak-20260101-100000"));
+            Directory.CreateDirectory(
+                Path.Combine(dir, "Cache.bak-20261220-120000"));
+            Directory.CreateDirectory(
+                Path.Combine(dir, "Other.bak-20261221-120000"));
+            string latest = Microsoft365Helper.LatestBackupFolder(
+                dir, "Cache");
+            True(latest != null &&
+                 latest.EndsWith("Cache.bak-20261220-120000",
+                     StringComparison.Ordinal),
+                "latest timestamped backup chosen: " + latest);
+            Equal(null, Microsoft365Helper.LatestBackupFolder(
+                dir, "Missing"), "no backup is null");
+            Equal(Path.Combine("sub", "sig.htm"),
+                Microsoft365Helper.RelativePath(dir,
+                    Path.Combine(dir, "sub", "sig.htm")),
+                "relative signature path");
+        }
+
+        static void TestAppInstallBackupMerge()
+        {
+            JObject root = new JObject();
+            string key = @"SOFTWARE\Policies\Microsoft\Windows\Installer";
+            True(AppInstallControlHelper.MergeBackupEntry(
+                root, key, "DisableMSI", null), "first merge changes");
+            Equal(JTokenType.Null,
+                root[key + "\\DisableMSI"].Type,
+                "unset recorded as explicit null");
+            True(!AppInstallControlHelper.MergeBackupEntry(
+                root, key, "DisableMSI", 1),
+                "first value wins over later change");
+            Equal(JTokenType.Null,
+                root[key + "\\DisableMSI"].Type,
+                "original unset preserved");
+            JObject root2 = new JObject();
+            AppInstallControlHelper.MergeBackupEntry(
+                root2, key, "DisableMSI", 2);
+            Equal(2, root2[key + "\\DisableMSI"].Value<int>(),
+                "previous dword recorded");
+        }
+
+        static void TestAppInstallRestorePlan()
+        {
+            JObject backup = JObject.Parse(
+                "{\"savedUtc\":\"2026-12-20T00:00:00Z\"," +
+                "\"SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows\\\\Installer\\\\DisableMSI\":null," +
+                "\"SOFTWARE\\\\Policies\\\\Microsoft\\\\WindowsStore\\\\RemoveWindowsStore\":1," +
+                "\"SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows\\\\WindowsUpdate\\\\DisableWindowsUpdateAccess\":1," +
+                "\"SOFTWARE\\\\Evil\\\\Run\":1," +
+                "\"malformed\":1}");
+            List<string> rejected;
+            List<AppInstallControlHelper.PolicyValue> plan =
+                AppInstallControlHelper.ParseBackup(backup, out rejected);
+            Equal(2, plan.Count, "only known policies planned");
+            Equal(3, rejected.Count,
+                "windows update, unknown key and malformed rejected");
+            bool sawUnset = false;
+            foreach (AppInstallControlHelper.PolicyValue entry in plan)
+                if (entry.ValueName == "DisableMSI")
+                    sawUnset = !entry.Value.HasValue;
+            True(sawUnset, "unset restores as delete (null value)");
+            True(!AppInstallControlHelper.IsKnownPolicy(
+                @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
+                "DisableWindowsUpdateAccess"),
+                "windows update blocking not a known policy");
+            True(AppInstallControlHelper.IsKnownPolicy(
+                @"SOFTWARE\Policies\Microsoft\Windows\AppInstaller",
+                "EnableAppInstaller"), "winget policy known");
+        }
+
+        static void TestAppLockerAuditOnly()
+        {
+            string xml = AppInstallControlHelper.BuildAppLockerPolicy();
+            Contains(xml, "<AppLockerPolicy", "applocker root");
+            int collections = 0;
+            int at = 0;
+            while ((at = xml.IndexOf("EnforcementMode=",
+                       at, StringComparison.Ordinal)) >= 0)
+            {
+                collections++;
+                True(xml.Substring(at).StartsWith(
+                    "EnforcementMode=\"AuditOnly\"",
+                    StringComparison.Ordinal),
+                    "every collection AuditOnly at " + at);
+                at++;
+            }
+            True(collections >= 4, "exe/msi/script/appx collections");
+            NotContains(xml, "Enforce\"", "never enforces");
+            Equal("Allowed", AppInstallControlHelper.MsiStatus(null),
+                "msi absent allowed");
+            Contains(AppInstallControlHelper.EnforcementName(0),
+                "AuditOnly", "mode 0 audit");
+            Contains(AppInstallControlHelper.EnforcementName(1),
+                "Enforce", "mode 1 enforce");
+        }
+
+        static void TestPhaseBTextRules()
+        {
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            Contains(modern, "MakeLazyPage(\"printerTab\"",
+                "printer lazy page");
+            Contains(modern, "MakeLazyPage(\"microsoft365Tab\"",
+                "m365 lazy page");
+            Contains(modern, "MakeLazyPage(\"appInstallControlTab\"",
+                "app install lazy page");
+            Contains(modern, "AddPrinterTab(_printerTab)",
+                "printer in Devices & Drivers");
+            Contains(modern, "AddAppInstallTab(_appInstallTab)",
+                "app install in Execution Control");
+            Contains(modern, "apps.Add(_microsoft365Tab)",
+                "m365 in Apps group");
+            Contains(modern, "AddPhaseBPaletteEntries",
+                "ctrl+k deep entries");
+            NotContains(modern, "MonitoringPanel",
+                "monitoring deferred, not wired");
+
+            string appHelper = RepoFile(Path.Combine(
+                "Optimizer", "AppInstallControlHelper.cs"));
+            NotContains(appHelper, "SetWindowsUpdateBlocked",
+                "no windows update blocking in first version");
+            Contains(appHelper, "IsKnownPolicy",
+                "restore allowlist present");
+            Contains(appHelper, "SaveBackupEntry",
+                "backup before policy change");
+
+            string m365 = RepoFile(Path.Combine(
+                "Optimizer", "Microsoft365Helper.cs"));
+            Contains(m365, "MaskEmails(item.Detail)",
+                "report masks emails at boundary");
+            Contains(m365, "OutlookAccountEmails",
+                "masked accounts source");
+
+            string printerPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PrinterPanel.cs"));
+            Contains(printerPanel, "Cancel every queued job",
+                "cancel jobs confirms");
+            Contains(printerPanel, "Restart the Print Spooler",
+                "restart spooler confirms");
+
+            string about = RepoFile(Path.Combine(
+                "Optimizer", "AboutContent.PhaseB.cs"));
+            Contains(about, "\"deviceDriverTab\"", "printer about host");
+            Contains(about, "\"microsoft365Tab\"", "m365 about host");
+            Contains(about, "\"executionControlTab\"",
+                "app install about host");
+
+            string csproj = RepoFile(Path.Combine(
+                "Optimizer", "Optimizer.csproj"));
+            foreach (string file in new[] { "PrinterHelper.cs",
+                "Controls\\PrinterPanel.cs", "Microsoft365Helper.cs",
+                "Controls\\Microsoft365Panel.cs",
+                "AppInstallControlHelper.cs",
+                "Controls\\AppInstallControlPanel.cs",
+                "Controls\\GroupedPanelUi.cs",
+                "AboutContent.PhaseB.cs" })
+            {
+                string needle = "Compile Include=\"" + file + "\"";
+                int first = csproj.IndexOf(needle,
+                    StringComparison.Ordinal);
+                True(first >= 0, "csproj has " + file);
+                True(csproj.IndexOf(needle, first + 1,
+                    StringComparison.Ordinal) < 0,
+                    "csproj unique " + file);
+            }
+            NotContains(csproj, "MonitoringPanel.cs",
+                "monitoring not in csproj");
+            NotContains(csproj, "MonitoringHelper.cs",
+                "monitoring helper not in csproj");
+        }
+
+        static string RepoFile(string relative)
+        {
+            DirectoryInfo dir = new DirectoryInfo(
+                AppDomain.CurrentDomain.BaseDirectory);
+            while (dir != null)
+            {
+                string candidate = Path.Combine(dir.FullName, relative);
+                if (File.Exists(candidate)) return File.ReadAllText(candidate);
+                dir = dir.Parent;
+            }
+            throw new Exception("source file not found: " + relative);
+        }
+
+        static void TestNavigationTextRules()
+        {
+            string main = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.cs"));
+            int portable = main.IndexOf(
+                "SafeInit(\"InitPortableAppsTab\"", StringComparison.Ordinal);
+            int combine = main.IndexOf(
+                "SafeInit(\"CombineNavigationWorkspaces\"",
+                StringComparison.Ordinal);
+            int supp = main.IndexOf("SafeInit(\"InitSuppC\"",
+                StringComparison.Ordinal);
+            int setup = main.IndexOf("SafeInit(\"SetupNavigation\"",
+                StringComparison.Ordinal);
+            int about = main.IndexOf("SafeInit(\"InitAboutTabs\"",
+                StringComparison.Ordinal);
+            True(portable >= 0 && combine > portable,
+                "grouping after Portable/License/Secure/Utilities exist");
+            True(supp > combine && setup > supp && about > setup,
+                "grouping before SuppC/SetupNavigation/About");
+            string modern = RepoFile(Path.Combine(
+                "Optimizer", "Forms", "MainForm.ModernTabs.cs"));
+            int initModern = modern.IndexOf("void InitModernTabs()",
+                StringComparison.Ordinal);
+            int initEnd = modern.IndexOf("TabPage _cleanupFilesHostTab;",
+                StringComparison.Ordinal);
+            True(initModern >= 0 && initEnd > initModern &&
+                 modern.Substring(initModern, initEnd - initModern)
+                     .IndexOf("SafeInit(\"CombineNavigationWorkspaces\"",
+                         StringComparison.Ordinal) < 0,
+                "grouping not inside InitModernTabs");
+            Contains(main, "SelectWorkspacePage(diagnosticsTab)",
+                "Ctrl+K commands/errors nested routing");
+            Contains(main, "AddDeepPaletteEntries(entries)",
+                "Ctrl+K deep entries registered");
+            string pdfPanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PdfToolsPanel.cs"));
+            int build = pdfPanel.IndexOf("void BuildUi()",
+                StringComparison.Ordinal);
+            int hover = pdfPanel.IndexOf("void Hover(Control",
+                StringComparison.Ordinal);
+            string buildUi = pdfPanel.Substring(build, hover - build);
+            foreach (string kept in new[] { "Merge PDFs...",
+                "Extract Pages...", "Split PDF...", "Delete Pages...",
+                "Rotate Pages...", "Reorder Pages...", "Edit Metadata..." })
+                Contains(buildUi, kept, "PDF basic keeps " + kept);
+            foreach (string removed in new[] { "Visual Editor...",
+                "Protect PDF...", "Unlock PDF...", "Watermark...",
+                "Page Numbers...", "Compress PDF...", "Add Text...",
+                "Signature Stamp..." })
+                True(buildUi.IndexOf(removed, StringComparison.Ordinal) < 0,
+                    "PDF basic hides " + removed);
+            string portablePanel = RepoFile(Path.Combine(
+                "Optimizer", "Controls", "PortableAppsPanel.cs"));
+            True(portablePanel.IndexOf("Copy Offline",
+                    StringComparison.Ordinal) < 0 &&
+                 portablePanel.IndexOf("portable_apps",
+                    StringComparison.Ordinal) < 0,
+                "Portable panel links-only");
+            Contains(portablePanel, "Official Page",
+                "Portable official page button");
+        }
+
         static void TestUiShortTabs()
         {
             string[] samples = { "1 \u00b7 Browser & Extensions", "2 \u00b7 Trình duyệt & Tiện ích",

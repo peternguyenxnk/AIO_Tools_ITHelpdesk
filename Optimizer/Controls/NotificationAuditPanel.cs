@@ -574,9 +574,20 @@ namespace Optimizer {
             }
         }
 
+        TabPage _diagnosticsPage;
+
+        // Ctrl+K deep link to Diagnostic Bundle / Snapshots.
+        internal void SelectDiagnosticsSnapshots()
+        {
+            if (_tabs != null && _diagnosticsPage != null &&
+                _tabs.TabPages.Contains(_diagnosticsPage))
+                _tabs.SelectedTab = _diagnosticsPage;
+        }
+
         TabPage BuildDiagnosticsTab()
         {
-            TabPage page = new TabPage(I18n.T("4 · Diagnostics & Snapshots"));
+            TabPage page = _diagnosticsPage =
+                new TabPage(I18n.T("4 · Diagnostics & Snapshots"));
             page.Controls.Add(new DiagnosticSnapshotPanel());
             return page;
         }

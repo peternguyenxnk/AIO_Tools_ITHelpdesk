@@ -1,5 +1,37 @@
 # 📜 Changelog
 
+## [Unreleased] — 1.1 (in development, not released)
+
+Phase B feature merge, in order. Each panel is a lazy sub-tab inside an
+existing workspace (placeholder page, built on first selection), with
+EN/VI/zh-Hans text, an About section in its workspace's single About
+tab, and Ctrl+K deep entries. Central Monitoring/Grafana is deferred
+to the fleet work and is not included.
+
+- **Printer & Print Spooler** (Devices & Drivers / Printer): WMI
+  printer/queue/spooler inventory, set default and cancel jobs and
+  restart spooler with confirmation and read-back verification, test
+  page, network printer ping + TCP 9100/631/515 probe, Settings/Print
+  Management shortcuts, audit-logged changes. The Playbooks printer
+  button now shortcuts here instead of opening a second tool.
+- **Microsoft 365 Repair Center** (Apps / Microsoft 365): read-only
+  Office/Outlook/Teams/OneDrive diagnostics with email addresses
+  masked everywhere including the exported report; signature backup
+  (SHA-256 manifest) plus a user-exported rules .rwz, signature
+  restore with previous signatures kept; reversible Teams and
+  Excel/Word/Outlook cache reset by rename-to-backup, blocked while
+  those apps run, with restore. Mail/document content and stored
+  passwords are never read.
+- **App Install Control** (Execution Control / App Install):
+  diagnose and toggle MSI, Microsoft Store, winget and non-admin
+  MSIX install policy with confirmation, previous-value backup
+  (including unset) that must succeed before any change, and
+  read-back verification; restore only accepts known policy values.
+  Windows Update is diagnose-and-open only in this version — it is
+  never blocked. AppLocker is an AuditOnly starter-policy export for
+  IT review, never applied by the app. A local administrator can undo
+  all of this; daily users must be standard accounts.
+
 ## [1.0.2] — Preview
 
 Version **1.0.2 Preview** builds on 1.0.1 with expanded PDF tools, stronger
@@ -44,20 +76,14 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 - Merge PDFs and page tools: extract by range, split, delete, rotate
   (90/180/270) and reorder pages; edit metadata; drag-and-drop support.
-- Password protection (AES-256 open/owner passwords, print/copy/modify/annotate
-  permissions) and unlock with a known password; a wrong password is an honest
-  error with no output file.
-- Watermark, page numbers and header/footer with `{page}`/`{pages}` placeholders.
-- Strong compression with embedded JPEG recompression (Balanced/Strong/Maximum,
-  optional target size); before/after sizes and recompressed/skipped counts are
-  reported honestly. Non-JPEG images are skipped and counted.
-- Writing/markup: text box (Vietnamese supported), highlight area,
-  underline/strikethrough, shapes, sticky notes and a signature image stamp
-  (not a cryptographic signature).
+- Basic only by design: no visual editor, password setting/unlock, stamps,
+  annotations, watermark or page numbers in the UI. Compress a PDF via File
+  Compressor (one compression path); password-protected or damaged PDFs are
+  reported honestly.
 - Originals are never overwritten, output is verified before success is
   reported, operations are cancellable, and password errors are explicit.
 - PDFsharp-GDI 6.2.4 (MIT) is pinned; its DLLs and license ship in the package.
-  No OCR and no true in-place text editing; highlight is area-based.
+  No OCR and no in-place text editing.
 
 ### Secure Erase
 
@@ -88,8 +114,8 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   and official MemTest86/MemTest86+ pages, with restart warnings.
 - Portable Apps catalog adds official-link-only entries: Rufus, SumatraPDF,
   Notepad++, VLC, Everything, CPU-Z, HWiNFO, Malwarebytes, ESET Online
-  Scanner and Macrium Reflect. Nothing is downloaded or bundled; only
-  UniKey and 7-Zip for Windows still copy offline.
+  Scanner and Macrium Reflect. Nothing is downloaded, bundled or copied;
+  every entry (including UniKey and 7-Zip) is an official-page link only.
 
 ### Productivity and IT support tools
 
@@ -122,11 +148,9 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
 
 ### Final 1.0.2 additions
 
-- Visual PDF editor: open PDFs in-app with thumbnails, zoom, multi-select,
-  drag reorder, rotate, delete, extract, split and Save Copy (PDFium
-  rendering, PDFsharp writing; originals never overwritten).
-- File Compressor: images, PDF, Office embedded images and ZIP with
-  Email/Web/Archive presets, before/after sizes and verified outputs.
+- File Compressor: images, PDF, Office embedded images and ZIP/TAR/TAR.GZIP
+  archives with Email/Web/Archive presets, pre-run size estimate,
+  limited-parallel batches, before/after report and verified outputs.
 - Copy Queue: queued copy jobs (Diff/Copy/Sync/Move/Delete) with preview,
   filters, SHA-256 verify, audit log, SMB/NAS destinations and scheduled
   runs (hourly/daily/weekly) via Windows Task Scheduler. Destructive modes
@@ -135,10 +159,11 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   webcam, mouse/touchpad) with a pass/fail summary, battery health, and
   Disk Health (read-only SMART/NVMe wear, power-on hours, temperature,
   host reads/writes and honest N/A for USB enclosures without health data).
-- Portable Apps catalog: bundled UniKey and 7-Zip in `portable_apps`,
-  official-page links for the other entries and Chinese
-  input guidance. This is a tools catalog, not a portable package
-  of this app; no portable ZIP of the app is published in 1.0.2.
+- Portable Apps catalog: official-page links only for every entry
+  (including UniKey and 7-Zip) and Chinese input guidance; nothing is
+  bundled, downloaded or copied, so no `portable_apps` payload or PDFium
+  DLL is staged in packaging. This is a tools catalog, not a portable
+  package of this app.
 - About tab in every workspace explaining sub-tabs, theory and standards
   (EN/VI/zh-Hans), keyboard shortcuts help (Ctrl+/), read-only certificate
   expiry viewer, settings export/import JSON without secrets, and read-only
@@ -153,10 +178,10 @@ Release package: `AIO_Helpdesk_Tools_1.0.2.zip`, containing
   channel, status, masked partial key, grace/evaluation end, plus
   links to Activation Settings and Microsoft help. Read-only and
   legitimate-status only; no key is installed, changed or bypassed.
-- ISO Mount & Burn in Utilities: mount/eject an ISO as a read-only
+- ISO Mount & Burn in Cleanup & Files: mount/eject an ISO as a read-only
   virtual drive with the built-in Windows storage tools, open the
   drive, verify SHA-256, or burn with the Windows disc image burner.
-- Hex Viewer (read-only) in Utilities: offset/hex/ASCII pages for
+- Hex Viewer (read-only) in Cleanup & Files: offset/hex/ASCII pages for
   files of any size, offset jump and text/hex-pattern search. No
   edit or save path.
 - Installed-software catalog in Apps & Startup: diacritics-insensitive

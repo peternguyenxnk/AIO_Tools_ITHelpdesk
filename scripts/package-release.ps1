@@ -11,10 +11,10 @@
     verified against the GitHub-published digest), and licenses.
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
-    The pinned PDFium native DLL (pdfium.dll, beside the exe) is likewise
-    downloaded per tools\pdfium-release.json; both the NuGet package and
-    the extracted DLL must match their pinned SHA-256 hashes, and its
-    license notices ship in LICENSES\PDFIUM-LICENSES.txt.
+    Portable Apps is an official-link catalog only and PDF Tools is
+    basic-only, so no portable_apps payload and no PDFium DLL are
+    staged or downloaded during packaging. (The optional portable
+    ZIP of this app itself, -IncludePortable, is unrelated.)
 
     Naming rules (packaging only - the csproj, assembly and project keep
     the Optimizer name, so MSBuild still produces Optimizer.exe):
@@ -375,79 +375,9 @@ a newer verified pack.
     Set-Content -LiteralPath (Join-Path $forgePackDir 'pack.json') -Value $forgePackJson -Encoding UTF8
     Write-Host "Bundled YARA Forge Core $forgeTag staged: $($forgeFiles.Count) rule file(s) under rules\packs\yara-forge-core"
 
-    # Portable Apps catalog (compact): UniKey + 7-Zip are bundled in
-    # portable_apps; EVKey/Rime download on demand in the app; guides
-    # and UltraViewer are link-only. Bundled files are downloaded from
-    # the pinned official URLs in portable_apps/manifest.json and must
-    # match the pinned SHA-256 (UniKeyNT.exe signature must also be
-    # Valid) or packaging fails - same rule as the YARA asset above.
-    $portableManifestPath = Join-Path $repoRoot 'portable_apps\manifest.json'
-    if (-not (Test-Path -LiteralPath $portableManifestPath -PathType Leaf)) {
-        throw "Required packaging file not found: $portableManifestPath"
-    }
-    $portableManifest = Get-Content -LiteralPath $portableManifestPath -Raw | ConvertFrom-Json
-    # The app pins download hashes in PortableAppsCatalog.cs; the
-    # manifest and the app must never drift apart.
-    $catalogSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Optimizer\PortableAppsCatalog.cs') -Raw
-    foreach ($downloadItem in @($portableManifest.download)) {
-        if ($catalogSource -notmatch [regex]::Escape([string] $downloadItem.sha256)) {
-            throw "Portable Apps pin drift: $($downloadItem.id) SHA-256 in manifest.json is not pinned in PortableAppsCatalog.cs."
-        }
-        if ($catalogSource -notmatch [regex]::Escape([string] $downloadItem.url)) {
-            throw "Portable Apps pin drift: $($downloadItem.id) URL in manifest.json is not pinned in PortableAppsCatalog.cs."
-        }
-    }
-    $portableStage = Join-Path $packageFull 'portable_apps'
-    New-Item -ItemType Directory -Path $portableStage -Force | Out-Null
-    Copy-Item -LiteralPath $portableManifestPath -Destination (Join-Path $portableStage 'manifest.json')
-    $portableTotal = 0
-    foreach ($bundledItem in @($portableManifest.bundled)) {
-        $bundledDownload = Join-Path $tempDir $bundledItem.file
-        Write-Host "Downloading pinned Portable App $($bundledItem.name) $($bundledItem.version): $($bundledItem.file)"
-        Invoke-WebRequest -Uri $bundledItem.url -OutFile $bundledDownload -UseBasicParsing
-        $bundledHash = (Get-FileHash -LiteralPath $bundledDownload -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($bundledHash -ne ([string] $bundledItem.sha256).ToLowerInvariant()) {
-            throw "Portable App $($bundledItem.id) SHA-256 mismatch. Expected $($bundledItem.sha256), got $bundledHash."
-        }
-        Write-Host "Portable App $($bundledItem.id) SHA-256 verified: $bundledHash"
-        $portableTotal += (Get-Item -LiteralPath $bundledDownload).Length
-        if ($bundledItem.id -eq 'unikey-win') {
-            $unikeyStage = Join-Path $portableStage 'UniKey'
-            Expand-Archive -LiteralPath $bundledDownload -DestinationPath $unikeyStage -Force
-            $unikeyExe = Join-Path $unikeyStage 'UniKeyNT.exe'
-            if (-not (Test-Path -LiteralPath $unikeyExe -PathType Leaf)) {
-                throw 'UniKeyNT.exe was not found in the pinned UniKey ZIP.'
-            }
-            $unikeySignature = Get-AuthenticodeSignature -LiteralPath $unikeyExe
-            if ($unikeySignature.Status -ne 'Valid') {
-                throw "UniKeyNT.exe signature is not Valid (status: $($unikeySignature.Status)). Refusing to bundle."
-            }
-            Write-Host "UniKeyNT.exe signature verified: $($unikeySignature.SignerCertificate.Subject)"
-        } elseif ($bundledItem.id -eq '7zip-win') {
-            $sevenZipStage = Join-Path $portableStage '7-Zip'
-            New-Item -ItemType Directory -Path $sevenZipStage -Force | Out-Null
-            Copy-Item -LiteralPath $bundledDownload -Destination (Join-Path $sevenZipStage $bundledItem.file)
-        } else {
-            throw "Unknown bundled Portable App id in manifest.json: $($bundledItem.id)"
-        }
-        $noticeSource = Join-Path $repoRoot ($bundledItem.licenseNotice -replace '/', '\')
-        if (-not (Test-Path -LiteralPath $noticeSource -PathType Leaf)) {
-            throw "Required packaging file not found: $noticeSource"
-        }
-        Copy-Item -LiteralPath $noticeSource -Destination (Join-Path $packageFull ($bundledItem.licenseNotice -replace '/', '\'))
-    }
-    foreach ($stagedPortable in @(
-        'portable_apps\manifest.json',
-        'portable_apps\UniKey\UniKeyNT.exe',
-        'portable_apps\UniKey\keymap.txt',
-        'portable_apps\7-Zip\7z2606-x64.exe',
-        'LICENSES\UNIKEY-NOTICE.txt',
-        'LICENSES\7ZIP-LGPL-NOTICE.txt')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $packageFull $stagedPortable) -PathType Leaf)) {
-            throw "Packaged Portable Apps file missing: $stagedPortable"
-        }
-    }
-    Write-Host "Portable Apps bundled download total: $portableTotal bytes (UniKey + 7-Zip only)"
+    # Portable Apps: official-link catalog only. Nothing is
+    # downloaded, staged or asserted here (no portable_apps folder
+    # in the ZIP); the app only opens vendor official pages.
 
     # PDFsharp-GDI 6.2.4 (last MIT release; 6.5.0+ is AGPL/commercial,
     # never upgrade past 6.2.4) plus its NuGet dependency closure ship
@@ -492,62 +422,8 @@ a newer verified pack.
         }
     }
 
-    # PDFium native renderer: pinned like YARA. Download the NuGet
-    # package named in tools\pdfium-release.json, verify its SHA-256,
-    # extract only the win-x64 pdfium.dll entry, verify the DLL's own
-    # SHA-256, and stage it beside the exe with its license notices.
-    $pdfiumManifestPath = Join-Path $repoRoot 'tools\pdfium-release.json'
-    if (-not (Test-Path -LiteralPath $pdfiumManifestPath -PathType Leaf)) {
-        throw "Required packaging file not found: $pdfiumManifestPath"
-    }
-    $pdfiumManifest = Get-Content -LiteralPath $pdfiumManifestPath -Raw | ConvertFrom-Json
-    $pdfiumAssetPath = Join-Path $tempDir $pdfiumManifest.asset
-    Write-Host "Downloading pinned PDFium $($pdfiumManifest.version) asset: $($pdfiumManifest.asset)"
-    Invoke-WebRequest -Uri $pdfiumManifest.url -OutFile $pdfiumAssetPath -UseBasicParsing
-
-    $pdfiumAssetHash = (Get-FileHash -LiteralPath $pdfiumAssetPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $pdfiumExpectedAssetHash = ([string] $pdfiumManifest.sha256).ToLowerInvariant()
-    if ($pdfiumAssetHash -ne $pdfiumExpectedAssetHash) {
-        throw "PDFium asset SHA-256 mismatch. Expected $pdfiumExpectedAssetHash, got $pdfiumAssetHash."
-    }
-    Write-Host "PDFium asset SHA-256 verified: $pdfiumAssetHash"
-
-    # A .nupkg is a ZIP archive; extract only the pinned DLL entry.
-    # Entry paths inside the archive use forward slashes, exactly as
-    # recorded in dllPathInPackage, so do not rewrite them to '\'.
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $pdfiumDllTempPath = Join-Path $tempDir 'pdfium.dll'
-    $pdfiumArchive = [System.IO.Compression.ZipFile]::OpenRead($pdfiumAssetPath)
-    try {
-        $pdfiumEntry = $pdfiumArchive.GetEntry([string] $pdfiumManifest.dllPathInPackage)
-        if ($null -eq $pdfiumEntry) {
-            throw "PDFium DLL entry '$($pdfiumManifest.dllPathInPackage)' was not found in the pinned PDFium package."
-        }
-        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($pdfiumEntry, $pdfiumDllTempPath, $true)
-    }
-    finally {
-        $pdfiumArchive.Dispose()
-    }
-
-    $pdfiumDllHash = (Get-FileHash -LiteralPath $pdfiumDllTempPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    $pdfiumExpectedDllHash = ([string] $pdfiumManifest.dllSha256).ToLowerInvariant()
-    if ($pdfiumDllHash -ne $pdfiumExpectedDllHash) {
-        throw "PDFium DLL SHA-256 mismatch. Expected $pdfiumExpectedDllHash, got $pdfiumDllHash."
-    }
-
-    Copy-Item -LiteralPath $pdfiumDllTempPath -Destination (Join-Path $packageFull 'pdfium.dll')
-    Copy-Item -LiteralPath $pdfiumManifestPath -Destination (Join-Path $packageFull 'tools\pdfium-release.json')
-    $pdfiumLicensePath = Join-Path $repoRoot 'LICENSES\PDFIUM-LICENSES.txt'
-    if (-not (Test-Path -LiteralPath $pdfiumLicensePath -PathType Leaf)) {
-        throw "Required packaging file not found: $pdfiumLicensePath"
-    }
-    Copy-Item -LiteralPath $pdfiumLicensePath -Destination (Join-Path $packageFull 'LICENSES\PDFIUM-LICENSES.txt')
-    foreach ($pdfiumStaged in @('pdfium.dll', 'LICENSES\PDFIUM-LICENSES.txt', 'tools\pdfium-release.json')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $packageFull $pdfiumStaged) -PathType Leaf)) {
-            throw "Packaged PDFium file missing: $pdfiumStaged"
-        }
-    }
-    Write-Host "PDFium $($pdfiumManifest.version) verified and staged: pdfium.dll (SHA-256 $pdfiumDllHash)"
+    # PDF basic-only: no PDFium native renderer is downloaded or
+    # staged (visual editor removed from the UI).
 
     $packagedYara = Join-Path $packageFull 'tools\yara64.exe'
     $packagedTemplate = Join-Path $packageFull 'rules\helpdesk_template.yar'

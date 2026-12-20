@@ -374,6 +374,19 @@ namespace Optimizer {
 
         void OpenTroubleshooters(int tab)
         {
+            // Printer (tab 0) now lives in Devices & Drivers /
+            // Printer; this button is a shortcut there so there is
+            // one place that changes printer state. The dialog
+            // remains only as a fallback and for Update/BSOD tabs.
+            if (tab == 0)
+            {
+                Func<string, bool> handler = NavigateRequested;
+                if (handler != null && handler("printer"))
+                {
+                    SetStatus("Opened Devices & Drivers / Printer.");
+                    return;
+                }
+            }
             using (TroubleshootersForm form = new TroubleshootersForm(tab))
                 form.ShowDialog(this);
         }

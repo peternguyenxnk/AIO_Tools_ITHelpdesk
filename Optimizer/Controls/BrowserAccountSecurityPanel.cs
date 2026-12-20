@@ -86,8 +86,8 @@ namespace Optimizer {
                 I18n.T("Browser & Account Security"),
                 I18n.T("Read-only extension audit + local account/MFA posture. Badges are review prompts, not accusations.")), 0, 0);
 
-            TabPage bitLockerPage = BuildBitLockerTab();
-            TabPage certPage = BuildCertificatesTab();
+            TabPage bitLockerPage = _bitLockerPage = BuildBitLockerTab();
+            TabPage certPage = _certPage = BuildCertificatesTab();
             _tabs = PanelUi.Tabs(BuildBrowsersTab(), BuildAccountsTab(), BuildGuidanceTab(),
                 bitLockerPage, certPage);
             _tabs.SelectedIndexChanged += (s, e) =>
@@ -141,6 +141,17 @@ namespace Optimizer {
         void Hover(Control control, string english, string vietnamese)
         {
             _toolTip.SetToolTip(control, L(english, vietnamese));
+        }
+
+        // Ctrl+K deep links: 3 = BitLocker, 4 = Certificates
+        // (page references, About injection shifts indices).
+        TabPage _bitLockerPage;
+        TabPage _certPage;
+        internal void SelectSecuritySubTab(bool certificates)
+        {
+            TabPage page = certificates ? _certPage : _bitLockerPage;
+            if (_tabs != null && page != null && _tabs.TabPages.Contains(page))
+                _tabs.SelectedTab = page;
         }
 
         TabPage BuildBrowsersTab()

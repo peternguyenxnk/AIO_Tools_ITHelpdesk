@@ -177,10 +177,10 @@ namespace Optimizer {
             // About is first in the strip: it neither keeps the
             // host alive on its own nor is a valid fallback
             // selection (SelectedIndex = 0 would land on About).
-            if (NonAboutTabCount(_appsStartupTabs) == 0 &&
-                tabCollection.TabPages.Contains(modernAppsTab))
+            if (NonAboutTabCount(_appsStartupTabs) == 0)
             {
-                tabCollection.TabPages.Remove(modernAppsTab);
+                // modernAppsTab may be nested in the Apps host.
+                RemoveWorkspacePage(modernAppsTab);
                 sidebarNav.RefreshItems();
             }
             else if (_appsStartupTabs.TabPages.Count > 0)
@@ -206,14 +206,12 @@ namespace Optimizer {
                 tabCollection.SelectedTab = startupTab;
                 return tabCollection.SelectedTab == startupTab;
             }
-            if (!_appsStartupTabs.TabPages.Contains(startupTab) ||
-                !tabCollection.TabPages.Contains(modernAppsTab))
+            if (!_appsStartupTabs.TabPages.Contains(startupTab))
                 return false;
-            tabCollection.SelectedTab = modernAppsTab;
-            _appsStartupTabs.SelectedTab = startupTab;
+            // Selects Startup -> Apps & Startup -> Apps host.
+            if (!SelectWorkspacePage(startupTab)) return false;
             LayoutStartupTab();
-            return tabCollection.SelectedTab == modernAppsTab &&
-                   _appsStartupTabs.SelectedTab == startupTab;
+            return _appsStartupTabs.SelectedTab == startupTab;
         }
     }
 }

@@ -133,6 +133,19 @@
     <Compile Include="Controls\DeviceDriverPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="PrinterHelper.cs" />
+    <Compile Include="Controls\PrinterPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Microsoft365Helper.cs" />
+    <Compile Include="Controls\Microsoft365Panel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="AppInstallControlHelper.cs" />
+    <Compile Include="Controls\AppInstallControlPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\GroupedPanelUi.cs" />
     <Compile Include="Controls\PanelUi.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -197,6 +210,7 @@
     <Compile Include="AboutContent.Monitoring.cs" />
     <Compile Include="AboutContent.Hardening.cs" />
     <Compile Include="AboutContent.Maintenance.cs" />
+    <Compile Include="AboutContent.PhaseB.cs" />
     <Compile Include="Controls\AboutPanel.cs">
       <SubType>UserControl</SubType>
     </Compile>

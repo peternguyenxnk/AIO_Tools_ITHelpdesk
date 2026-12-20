@@ -2,25 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
-using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Optimizer {
     /// <summary>
-    /// Compact Portable Apps catalog: a small, pinned list of essential
-    /// input-method / archiver / remote-support tools. Only UniKey and
-    /// 7-Zip for Windows are bundled in the portable_apps folder of the
-    /// release ZIP (staged and hash verified by
-    /// scripts/package-release.ps1 from portable_apps/manifest.json)
-    /// and can be copied offline. Every other item is an official-page
-    /// link or a built-in-OS guide: this app never downloads or copies
-    /// it. Nothing is ever run automatically.
+    /// Portable Apps catalog, links only: a small list of essential
+    /// input-method / archiver / support tools. Nothing is bundled,
+    /// downloaded, copied or run by this app - every item opens its
+    /// official page (or a built-in-OS guide) and the user decides
+    /// what to install. This keeps the release ZIP light and the
+    /// build independent of external download servers.
     /// </summary>
     internal static class PortableAppsCatalog {
-        internal enum Kind { Bundled, Download, Guide, Link }
+        internal enum Kind { Guide, Link }
         internal enum Platform { Windows, Mac }
 
         internal sealed class Entry {
@@ -43,15 +37,6 @@ namespace Optimizer {
             public string License;
             public string SourceName;
             public string OfficialPage;
-            // Legacy download pins, kept for source compatibility only:
-            // no entry populates them and nothing downloads any more.
-            public string DownloadUrl;
-            public string FileName;
-            public string Sha256;
-            public long SizeBytes;
-            // Bundled items only: path under portable_apps next to the exe
-            // (a folder for UniKey, the installer file for 7-Zip).
-            public string BundledRelativePath;
             // Guide items only: optional Windows Settings URI to open.
             public string SettingsUri;
             public string Keywords;
@@ -60,14 +45,17 @@ namespace Optimizer {
 
         internal static readonly Entry[] Entries = {
             new Entry {
-                Id = "unikey-win", Name = "UniKey", Version = "4.6 RC2 (build 230919)",
-                Platform = Platform.Windows, Kind = Kind.Bundled,
-                Description = "Vietnamese input method (Telex / VNI / VIQR). Portable: extract-free, runs as-is, no installation.",
-                Note = "Bundled unmodified from the official site. Only ever get UniKey from unikey.org - look-alike sites bundle malware. Run only one Vietnamese input method at a time.",
-                SizeText = "0.7 MB", License = "Free; input core under GPL",
+                Id = "unikey-win", Name = "UniKey", Version = "Official page",
+                Platform = Platform.Windows, Kind = Kind.Link,
+                Description = "Vietnamese input method (Telex / VNI / VIQR). Official link only: download it yourself from unikey.org.",
+                DescriptionVi = "Bộ gõ tiếng Việt (Telex / VNI / VIQR). Chỉ có link chính thức: hãy tự tải từ unikey.org.",
+                DescriptionZh = "越南语输入法（Telex / VNI / VIQR）。仅提供官方链接：请自行从 unikey.org 下载。",
+                Note = "Only ever get UniKey from unikey.org - look-alike sites bundle malware. Run only one Vietnamese input method at a time.",
+                NoteVi = "Chỉ lấy UniKey từ unikey.org - trang giả mạo kèm mã độc. Chỉ chạy một bộ gõ tiếng Việt tại một thời điểm.",
+                NoteZh = "仅从 unikey.org 获取 UniKey - 仿冒站捆绑恶意软件。同一时间只运行一个越南语输入法。",
+                SizeText = "-", License = "Free; input core under GPL",
                 SourceName = "unikey.org",
                 OfficialPage = "https://www.unikey.org/en/download.html",
-                BundledRelativePath = "UniKey",
                 Keywords = "unikey vietnamese telex vni go tieng viet bo go"
             },
             new Entry {
@@ -83,14 +71,17 @@ namespace Optimizer {
                 Keywords = "evkey vietnamese telex go tieng viet bo go"
             },
             new Entry {
-                Id = "7zip-win", Name = "7-Zip", Version = "26.06",
-                Platform = Platform.Windows, Kind = Kind.Bundled,
-                Description = "File archiver: creates 7z/ZIP (AES-256 optional), extracts RAR, ISO, TAR and more. The official x64 installer is bundled; copy it to your folder and run it there.",
-                Note = "Bundled unmodified with its LGPL notice. Only ever get 7-Zip from 7-zip.org or the official GitHub releases.",
-                SizeText = "1.6 MB", License = "LGPL-2.1+ (unRAR part has its own restriction)",
+                Id = "7zip-win", Name = "7-Zip", Version = "Official page",
+                Platform = Platform.Windows, Kind = Kind.Link,
+                Description = "File archiver: creates 7z/ZIP (AES-256 optional), extracts RAR, ISO, TAR and more. Official link only.",
+                DescriptionVi = "Phần mềm nén file: tạo 7z/ZIP (AES-256 tùy chọn), giải nén RAR, ISO, TAR và hơn nữa. Chỉ có link chính thức.",
+                DescriptionZh = "文件归档工具：创建 7z/ZIP（可选 AES-256），解压 RAR、ISO、TAR 等。仅提供官方链接。",
+                Note = "Only ever get 7-Zip from 7-zip.org or the official GitHub releases.",
+                NoteVi = "Chỉ lấy 7-Zip từ 7-zip.org hoặc bản phát hành GitHub chính thức.",
+                NoteZh = "仅从 7-zip.org 或官方 GitHub 发布获取 7-Zip。",
+                SizeText = "-", License = "LGPL-2.1+ (unRAR part has its own restriction)",
                 SourceName = "7-zip.org",
                 OfficialPage = "https://7-zip.org/",
-                BundledRelativePath = "7-Zip\\7z2606-x64.exe",
                 Keywords = "7zip 7-zip archive zip rar nen giai nen"
             },
             new Entry {
@@ -327,35 +318,6 @@ namespace Optimizer {
             },
         };
 
-        internal static string BundledRoot
-        {
-            get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "portable_apps"); }
-        }
-
-        internal static string BundledPath(Entry entry)
-        {
-            if (entry == null || string.IsNullOrEmpty(entry.BundledRelativePath)) return null;
-            return Path.Combine(BundledRoot, entry.BundledRelativePath);
-        }
-
-        internal static bool BundledAvailable(Entry entry)
-        {
-            string path = BundledPath(entry);
-            return path != null && (File.Exists(path) || Directory.Exists(path));
-        }
-
-        // Nothing is downloadable any more: only the two bundled
-        // Windows items copy offline; the rest are official links.
-        internal static bool IsDownloadable(Entry entry)
-        {
-            return false;
-        }
-
-        internal static bool IsCopyable(Entry entry)
-        {
-            return entry != null && entry.Kind == Kind.Bundled;
-        }
-
         // Accent-insensitive search so "go tieng viet" finds the input
         // methods and "nen" finds 7-Zip, in any UI language.
         internal static bool Matches(Entry entry, string query)
@@ -385,119 +347,15 @@ namespace Optimizer {
             return sb.ToString().ToLowerInvariant();
         }
 
-        internal sealed class Result {
-            public bool Ok;
-            public string Message;
-            public string DestinationPath;
+        // Links only: nothing is downloadable or copyable, ever.
+        internal static bool IsDownloadable(Entry entry)
+        {
+            return false;
         }
 
-        /// <summary>
-        /// Copies one bundled entry into the destination folder from
-        /// portable_apps (offline). Link/guide entries are refused:
-        /// they are never downloaded or copied by this app. Existing
-        /// destination files are never overwritten silently: a
-        /// numbered copy is created instead and reported.
-        /// </summary>
-        internal static async Task<Result> CopyToAsync(
-            Entry entry, string destinationFolder,
-            Action<int, string> progress, CancellationToken token)
+        internal static bool IsCopyable(Entry entry)
         {
-            try
-            {
-                if (entry == null) return Fail("No item selected.");
-                if (string.IsNullOrWhiteSpace(destinationFolder))
-                    return Fail("Choose a destination folder first.");
-                Directory.CreateDirectory(destinationFolder);
-
-                if (entry.Kind == Kind.Bundled)
-                {
-                    string source = BundledPath(entry);
-                    if (!BundledAvailable(entry))
-                        return Fail(entry.Name + ": bundled files not found next to the app (portable_apps folder missing). Re-extract the full ZIP.");
-                    if (progress != null) progress(50, entry.Name + ": copying bundled files...");
-                    string dest = await Task.Run(
-                        () => CopyBundled(source, destinationFolder, token), token)
-                        .ConfigureAwait(false);
-                    if (progress != null) progress(100, entry.Name + ": copied.");
-                    return new Result { Ok = true, DestinationPath = dest,
-                        Message = entry.Name + " copied to " + dest };
-                }
-
-                return Fail(entry.Name + " is an official-link/guide item - open its official page instead; nothing is downloaded or copied.");
-            }
-            catch (OperationCanceledException)
-            {
-                return Fail(entry.Name + ": cancelled.");
-            }
-            catch (Exception ex)
-            {
-                return Fail(entry.Name + ": " + ex.Message);
-            }
-        }
-
-        static Result Fail(string message)
-        {
-            return new Result { Ok = false, Message = message };
-        }
-
-        static string CopyBundled(string source, string destinationFolder,
-            CancellationToken token)
-        {
-            if (File.Exists(source))
-            {
-                string destFile = UniquePath(Path.Combine(
-                    destinationFolder, Path.GetFileName(source)));
-                File.Copy(source, destFile, false);
-                return destFile;
-            }
-            string destDir = UniquePath(Path.Combine(
-                destinationFolder, Path.GetFileName(source.TrimEnd(
-                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))));
-            CopyDirectory(source, destDir, token);
-            return destDir;
-        }
-
-        static void CopyDirectory(string source, string dest, CancellationToken token)
-        {
-            Directory.CreateDirectory(dest);
-            foreach (string file in Directory.GetFiles(source))
-            {
-                token.ThrowIfCancellationRequested();
-                File.Copy(file, Path.Combine(dest, Path.GetFileName(file)), false);
-            }
-            foreach (string dir in Directory.GetDirectories(source))
-            {
-                token.ThrowIfCancellationRequested();
-                CopyDirectory(dir, Path.Combine(dest, Path.GetFileName(dir)), token);
-            }
-        }
-
-        internal static string UniquePath(string path)
-        {
-            if (!File.Exists(path) && !Directory.Exists(path)) return path;
-            string dir = Path.GetDirectoryName(path);
-            string name = Path.GetFileNameWithoutExtension(path);
-            string ext = Path.GetExtension(path);
-            for (int i = 2; i < 1000; i++)
-            {
-                string candidate = Path.Combine(dir,
-                    name + " (" + i.ToString(CultureInfo.InvariantCulture) + ")" + ext);
-                if (!File.Exists(candidate) && !Directory.Exists(candidate))
-                    return candidate;
-            }
-            return path;
-        }
-
-        internal static string Sha256Of(string path)
-        {
-            using (SHA256 sha = SHA256.Create())
-            using (FileStream stream = File.OpenRead(path))
-            {
-                byte[] hash = sha.ComputeHash(stream);
-                StringBuilder sb = new StringBuilder(hash.Length * 2);
-                foreach (byte b in hash) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
-                return sb.ToString();
-            }
+            return false;
         }
 
         internal static void OpenOfficialPage(Entry entry)

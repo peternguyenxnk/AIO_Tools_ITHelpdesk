@@ -24,7 +24,7 @@ OCR and ticketing are intentionally not included.
 
 | | Feature | Description |
 |---|---|---|
-| 📄 | **PDF Tools** | Merge, page tools, metadata, AES-256 password protection/unlock, watermark, page numbers, strong JPEG compression, markup and signature stamp |
+| 📄 | **PDF Tools (basic)** | Merge, extract/split/delete/rotate/reorder pages, metadata. Compress PDF via File Compressor (estimate, ZIP/TAR/TAR.GZIP, parallel, verified) |
 | 🧹 | **Secure Erase** | Completed NIST SP 800-88 Clear, guided Purge for eligible secondary drives, Destroy guidance and attested records |
 | ⌨️ | **Ctrl+K + hash tools** | Command palette, SHA-256/SHA-1/MD5 hashing, duplicate finder (never auto-deletes) |
 | 🩺 | **Diagnostics & snapshots** | Redacted diagnostic bundle and before/after snapshots with diff |
@@ -62,10 +62,8 @@ at the old exe name/path; re-register them from the 1.0.2 executable.
 
 ## New in 1.0.2 (final)
 
-Visual PDF editor · File Compressor · Copy Queue with scheduled SMB copy ·
-Hardware Test and Disk Health · Portable Apps catalog (bundled UniKey/7-Zip,
-official-page links for other entries, Chinese input guidance; not a portable package
-of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
+PDF Tools (basic) · File Compressor (estimate, ZIP/TAR/TAR.GZIP, parallel) · Copy Queue with scheduled SMB copy ·
+Hardware Test and Disk Health · Portable Apps catalog (official-page links only for every entry incl. UniKey/7-Zip, Chinese input guidance; nothing bundled or downloaded; not a portable package of this app) · About tab in every workspace (EN/VI/zh-Hans) · shortcuts help
 (Ctrl+/) · certificate expiry viewer · speaker left/right/both test · battery
 health · settings export/import JSON · USB device history · HTML report
 verdict/ticket summary/Owner-Due-Status · CMDB CSV/JSON export · CIS expanded

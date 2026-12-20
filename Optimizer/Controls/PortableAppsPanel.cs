@@ -1,46 +1,34 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Optimizer {
     /// <summary>
-    /// Portable Apps section of the Apps workspace: a compact catalog
-    /// (UniKey, EVKey, 7-Zip, Chinese Pinyin/Rime, UltraViewer link)
-    /// split into Windows and Mac groups. Only UniKey and 7-Zip for
-    /// Windows are bundled (portable_apps next to the exe) and copy
-    /// offline; every other item is an official-page link or a
-    /// built-in-OS guide and is never downloaded or copied by this
-    /// app. No About tab here - the Apps workspace owns About.
-    /// Nothing is ever run automatically.
+    /// Portable Apps section of the Apps workspace: official-link
+    /// catalog only (UniKey, EVKey, 7-Zip, Chinese input, Rufus,
+    /// SumatraPDF, Notepad++, VLC, Everything, CPU-Z/HWiNFO,
+    /// Malwarebytes/ESET, Macrium, UltraViewer with a remote-access
+    /// warning), split into Windows and Mac groups. Nothing is
+    /// bundled, downloaded, copied or run by this app; every button
+    /// opens the vendor's official page. No About tab here - the
+    /// Apps workspace owns About.
     /// </summary>
     public sealed class PortableAppsPanel : UserControl, IThemeable {
         readonly ToolTip _toolTip = new ToolTip();
-        readonly Dictionary<string, CheckBox> _checks =
-            new Dictionary<string, CheckBox>();
         readonly Dictionary<string, Control> _cards =
             new Dictionary<string, Control>();
         readonly List<Label> _badges = new List<Label>();
         readonly List<Label> _warningNotes = new List<Label>();
         TextBox _searchBox;
-        TextBox _destBox;
         Label _status;
-        ProgressBar _progress;
-        FluentButton _copyBtn;
-        FluentButton _cancelBtn;
         TableLayoutPanel _cardTable;
         Label _winHeader;
         Label _macHeader;
         Panel _scroll;
         int _columns = 1;
         readonly List<Control> _ordered = new List<Control>();
-        CancellationTokenSource _cts;
-        bool _busy;
 
         static bool Vn
         {
@@ -98,15 +86,15 @@ namespace Optimizer {
 
         Control BuildCatalogTab()
         {
-            TableLayoutPanel root = PanelUi.Rows(42, 46, 46, 0, 30);
+            TableLayoutPanel root = PanelUi.Rows(42, 46, 0, 30);
             root.Dock = DockStyle.Fill;
 
             root.Controls.Add(PanelUi.Header(
                 L3("APPS", "ỨNG DỤNG", "应用"),
                 L3("Portable Apps", "Ứng dụng di động", "便携应用"),
-                L3("Only UniKey and 7-Zip for Windows are included and copy offline. Everything else opens its official page - this app never downloads it. Nothing runs automatically.",
-                   "Chỉ UniKey và 7-Zip cho Windows được kèm sẵn và copy không cần mạng. Các mục còn lại mở trang chính thức - ứng dụng này không tự tải chúng. Không có gì tự chạy.",
-                   "仅 UniKey 和 Windows 版 7-Zip 随附并可离线复制。其余项目只打开官方页面 - 本应用绝不下载它们。没有任何东西会自动运行。"),
+                L3("Official links only: nothing is bundled, downloaded, copied or run by this app. Each button opens the vendor's official page and you decide what to install.",
+                   "Chỉ có link chính thức: ứng dụng không kèm sẵn, không tải, không copy và không chạy bất cứ thứ gì. Mỗi nút mở trang chính thức của hãng và bạn quyết định cài gì.",
+                   "仅官方链接：本应用不随附、不下载、不复制、不运行任何东西。每个按钮打开厂商官方页面，由您决定安装什么。"),
                 ModuleKind.Maintenance), 0, 0);
 
             FlowLayoutPanel bar1 = PanelUi.Toolbar();
@@ -124,51 +112,7 @@ namespace Optimizer {
                 "Search without accents: 'go tieng viet', 'nen', 'pinyin', 'remote' all work.",
                 "Tìm không dấu: 'go tieng viet', 'nen', 'pinyin', 'remote' đều được.");
             bar1.Controls.Add(_searchBox);
-            _copyBtn = PanelUi.Button(L3("Copy Selected", "Copy mục đã chọn", "复制所选"), 170,
-                ButtonKind.Primary, CopySelected);
-            Hover(_copyBtn,
-                "What it does: copies the ticked bundled items (UniKey / 7-Zip for Windows) to the destination folder below, offline. Existing files are never overwritten - a numbered copy is created.",
-                "Copy các mục kèm sẵn đã tick (UniKey / 7-Zip cho Windows) vào thư mục đích bên dưới, không cần mạng. Không ghi đè file cũ - bản sao đánh số sẽ được tạo.");
-            bar1.Controls.Add(_copyBtn);
-            _cancelBtn = PanelUi.Button(L("Cancel"), 110,
-                ButtonKind.Standard, CancelWork);
-            _cancelBtn.Enabled = false;
-            bar1.Controls.Add(_cancelBtn);
             root.Controls.Add(bar1, 0, 1);
-
-            FlowLayoutPanel bar2 = PanelUi.Toolbar();
-            bar2.Controls.Add(PanelUi.Label(L("Destination folder:"), 9.5f,
-                Typography.Weight.Regular, true));
-            _destBox = new TextBox
-            {
-                Width = Draw.SI(430),
-                Height = Draw.SI(30),
-                Font = Typography.Get(10f, Typography.Weight.Regular),
-                Margin = new Padding(0, Draw.SI(2), Draw.SI(8), Draw.SI(4)),
-                Text = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                    "PortableApps")
-            };
-            Hover(_destBox,
-                "Choose once: bundled UniKey / 7-Zip copies land here (for example a USB drive). The folder is created when you copy.",
-                "Chọn một lần: bản copy UniKey / 7-Zip kèm sẵn vào đây (ví dụ ổ USB). Thư mục được tạo khi copy.");
-            bar2.Controls.Add(_destBox);
-            bar2.Controls.Add(PanelUi.Button(L("Browse..."), 130,
-                ButtonKind.Standard, BrowseDestination));
-            bar2.Controls.Add(PanelUi.Button(L("Open Destination"), 170,
-                ButtonKind.Standard, OpenDestination));
-            _progress = new ProgressBar
-            {
-                Visible = false,
-                Width = Draw.SI(220),
-                Height = Draw.SI(18),
-                Margin = new Padding(Draw.SI(4), Draw.SI(7), Draw.SI(8), Draw.SI(4)),
-                Minimum = 0,
-                Maximum = 100,
-                Value = 0
-            };
-            bar2.Controls.Add(_progress);
-            root.Controls.Add(bar2, 0, 2);
 
             Panel scroll = _scroll = new Panel
             {
@@ -197,20 +141,19 @@ namespace Optimizer {
                 int cols = w >= Draw.SI(980) ? 2 : 1;
                 if (cols != _columns) { _columns = cols; LayoutCards(); }
             };
-            root.Controls.Add(scroll, 0, 3);
+            root.Controls.Add(scroll, 0, 2);
 
             _status = PanelUi.Label(
-                L3("Ready. Tick UniKey / 7-Zip to copy offline, or open any other item's official page.",
-                   "Sẵn sàng. Tick UniKey / 7-Zip để copy không cần mạng, hoặc mở trang chính thức của các mục còn lại.",
-                   "就绪。勾选 UniKey / 7-Zip 进行离线复制，或打开其他项目的官方页面。"),
+                L3("Ready. Open an item's official page to download it yourself from the vendor.",
+                   "Sẵn sàng. Mở trang chính thức của một mục để tự tải từ hãng.",
+                   "就绪。打开某个项目的官方页面，自行从厂商下载。"),
                 9.5f, Typography.Weight.Regular, true);
-            root.Controls.Add(_status, 0, 4);
+            root.Controls.Add(_status, 0, 3);
             return root;
         }
 
         void BuildCards()
         {
-            _checks.Clear();
             _cards.Clear();
             _badges.Clear();
             _warningNotes.Clear();
@@ -327,18 +270,6 @@ namespace Optimizer {
                 Margin = new Padding(0, 0, Draw.SI(10), Draw.SI(4))
             };
             titleRow.Controls.Add(icon);
-            if (PortableAppsCatalog.IsCopyable(entry))
-            {
-                CheckBox check = new CheckBox
-                {
-                    AutoSize = true,
-                    Font = Typography.Get(10f, Typography.Weight.Regular),
-                    Margin = new Padding(0, Draw.SI(3), Draw.SI(6), 0),
-                    BackColor = Color.Transparent
-                };
-                _checks[entry.Id] = check;
-                titleRow.Controls.Add(check);
-            }
             Label title = PanelUi.Label(entry.Name + "  " + entry.Version,
                 10.5f, Typography.Weight.Semibold, false);
             title.Margin = new Padding(0, Draw.SI(2), Draw.SI(10), Draw.SI(2));
@@ -385,31 +316,15 @@ namespace Optimizer {
                 BackColor = Color.Transparent
             };
             PortableAppsCatalog.Entry captured = entry;
-            if (entry.Kind == PortableAppsCatalog.Kind.Bundled)
-            {
-                bool available = PortableAppsCatalog.BundledAvailable(entry);
-                FluentButton copy = PanelUi.Button(
-                    available ? L3("Copy Offline", "Copy không cần mạng", "离线复制")
-                              : L3("Bundled files missing", "Thiếu file kèm sẵn", "缺少随附文件"),
-                    168, ButtonKind.Primary,
-                    () => CopyOne(captured));
-                copy.Enabled = available;
-                if (!available)
-                    Hover(copy,
-                        "The portable_apps folder next to the app is missing. Re-extract the full release ZIP.",
-                        "Thiếu thư mục portable_apps cạnh app. Hãy giải nén lại toàn bộ ZIP phát hành.");
-                actions.Controls.Add(copy);
-            }
-            else if (!string.IsNullOrEmpty(entry.SettingsUri))
+            if (!string.IsNullOrEmpty(entry.SettingsUri))
             {
                 actions.Controls.Add(PanelUi.Button(
-                    L3("Open Windows Settings", "Mở Cài đặt Windows", "打开 Windows 设置"), 168, ButtonKind.Primary,
+                    L3("Open Windows Settings", "Mở Cài đặt Windows", "打开 Windows 设置"), 168, ButtonKind.Standard,
                     () => SafeOpen(() => PortableAppsCatalog.OpenSettings(captured))));
             }
             actions.Controls.Add(PanelUi.Button(
                 L3("Official Page", "Trang chính thức", "官方页面"), 168,
-                entry.Kind == PortableAppsCatalog.Kind.Bundled
-                    ? ButtonKind.Standard : ButtonKind.Primary,
+                ButtonKind.Primary,
                 () => SafeOpen(() => PortableAppsCatalog.OpenOfficialPage(captured))));
             layout.Controls.Add(actions, 0, 1);
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -435,9 +350,7 @@ namespace Optimizer {
             Palette p = ThemeManager.Current;
             string text;
             Color fore;
-            if (entry.Kind == PortableAppsCatalog.Kind.Bundled)
-            { text = L3("Offline copy", "Copy offline", "离线复制"); fore = p.Success; }
-            else if (entry.Kind == PortableAppsCatalog.Kind.Guide)
+            if (entry.Kind == PortableAppsCatalog.Kind.Guide)
             { text = L3("Built-in guide", "Hướng dẫn có sẵn", "内置指南"); fore = p.Warning; }
             else
             { text = L3("Official link", "Link chính thức", "官方链接"); fore = p.Info; }
@@ -500,127 +413,14 @@ namespace Optimizer {
             catch (Exception ex) { _status.Text = ex.Message; }
         }
 
-        void BrowseDestination()
-        {
-            string folder = FolderPicker.ShowDialog(this,
-                L("Choose the destination folder"), _destBox.Text);
-            if (!string.IsNullOrEmpty(folder)) _destBox.Text = folder;
-        }
-
-        void OpenDestination()
-        {
-            try
-            {
-                string folder = _destBox.Text.Trim();
-                if (folder.Length == 0) return;
-                Directory.CreateDirectory(folder);
-                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
-            }
-            catch (Exception ex) { _status.Text = ex.Message; }
-        }
-
-        void CancelWork()
-        {
-            if (_cts != null) _cts.Cancel();
-        }
-
-        void CopyOne(PortableAppsCatalog.Entry entry)
-        {
-            RunCopy(new List<PortableAppsCatalog.Entry> { entry });
-        }
-
-        void CopySelected()
-        {
-            List<PortableAppsCatalog.Entry> selected =
-                new List<PortableAppsCatalog.Entry>();
-            foreach (PortableAppsCatalog.Entry entry in PortableAppsCatalog.Entries)
-            {
-                CheckBox check;
-                if (_checks.TryGetValue(entry.Id, out check) && check.Checked)
-                    selected.Add(entry);
-            }
-            if (selected.Count == 0)
-            {
-                _status.Text = L3("Tick UniKey / 7-Zip first, or use a card's own button.", "Hãy tick UniKey / 7-Zip trước, hoặc dùng nút trên từng thẻ.", "请先勾选 UniKey / 7-Zip，或使用卡片上的按钮。");
-                return;
-            }
-            RunCopy(selected);
-        }
-
-        async void RunCopy(List<PortableAppsCatalog.Entry> entries)
-        {
-            if (_busy) return;
-            string destination = _destBox.Text.Trim();
-            if (destination.Length == 0)
-            {
-                _status.Text = L3("Choose a destination folder first.", "Hãy chọn thư mục đích trước.", "请先选择目标文件夹。");
-                return;
-            }
-            _busy = true;
-            _progress.Visible = true;
-            _copyBtn.Enabled = false;
-            _cancelBtn.Enabled = true;
-            _progress.Value = 0;
-            _cts = new CancellationTokenSource();
-            int ok = 0;
-            List<string> failures = new List<string>();
-            try
-            {
-                foreach (PortableAppsCatalog.Entry entry in entries)
-                {
-                    PortableAppsCatalog.Result result =
-                        await PortableAppsCatalog.CopyToAsync(entry, destination,
-                            (pct, message) => PanelUi.Ui(this, () =>
-                            {
-                                _progress.Value = Math.Max(0, Math.Min(100, pct));
-                                _status.Text = message;
-                            }), _cts.Token);
-                    AppLog.Info("portable-apps",
-                        entry.Id + " ok=" + result.Ok + " " + result.Message);
-                    if (result.Ok) ok++;
-                    else failures.Add(result.Message);
-                    if (_cts.IsCancellationRequested) break;
-                }
-                _progress.Value = failures.Count == 0 ? 100 : 0;
-                _status.Text = failures.Count == 0
-                    ? L("Done:") + " " + ok + "/" + entries.Count + " " +
-                      L("item(s) copied to") + " " + destination
-                    : L("Finished with problems:") + " " +
-                      string.Join(" | ", failures.ToArray());
-            }
-            catch (Exception ex)
-            {
-                _status.Text = ex.Message;
-            }
-            finally
-            {
-                _busy = false;
-            _progress.Visible = false;
-                _copyBtn.Enabled = true;
-                _cancelBtn.Enabled = false;
-                if (_cts != null) { _cts.Dispose(); _cts = null; }
-            }
-        }
-
         public void RefreshLanguage()
         {
             // Rebuild so header, toolbar, group headers, badges and
-            // cards all follow the new language; keep ticks, search
-            // text and destination untouched.
-            HashSet<string> ticked = new HashSet<string>();
-            foreach (KeyValuePair<string, CheckBox> kv in _checks)
-                if (kv.Value.Checked) ticked.Add(kv.Key);
+            // cards all follow the new language; keep search text.
             string search = _searchBox == null ? string.Empty : _searchBox.Text;
-            string destination = _destBox == null ? null : _destBox.Text;
             while (Controls.Count > 0) Controls[0].Dispose();
             Controls.Clear();
             BuildUi();
-            if (destination != null) _destBox.Text = destination;
-            foreach (string id in ticked)
-            {
-                CheckBox check;
-                if (_checks.TryGetValue(id, out check)) check.Checked = true;
-            }
             if (_searchBox != null && search.Length > 0) _searchBox.Text = search;
             else ApplyFilter();
             ApplyTheme(ThemeManager.Current);
@@ -635,8 +435,8 @@ namespace Optimizer {
             {
                 string tag = badge.Tag as string;
                 badge.BackColor = palette.Layer2;
-                badge.ForeColor = tag == "badge:Bundled" ? palette.Success
-                    : tag == "badge:Guide" ? palette.Warning : palette.Info;
+                badge.ForeColor = tag == "badge:Guide"
+                    ? palette.Warning : palette.Info;
             }
             foreach (Label note in _warningNotes)
                 note.ForeColor = palette.Danger;
@@ -647,11 +447,7 @@ namespace Optimizer {
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                if (_cts != null) { _cts.Cancel(); _cts.Dispose(); _cts = null; }
-                _toolTip.Dispose();
-            }
+            if (disposing) _toolTip.Dispose();
             base.Dispose(disposing);
         }
 
