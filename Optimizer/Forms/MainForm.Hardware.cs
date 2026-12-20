@@ -44,7 +44,9 @@ namespace Optimizer {
     public sealed partial class MainForm {
         MoonTabs _hardwareTabs;
         TabPage _hardwareInventorySubTab;
+        TabPage _diskHealthSubTab;
         HardwarePanel _hardwarePanel;
+        DiskHealthPanel _diskHealthPanel;
         bool _hardwareHostReady;
 
         void InitHardwareHost()
@@ -112,6 +114,19 @@ namespace Optimizer {
             // Parent is null here, so this Text set cannot throw.
             diagnosticsTab.Text = HardwareDiagnosticsSubTabText();
             _hardwareTabs.TabPages.Add(diagnosticsTab);
+
+            // Disk Health subtab (read-only wear/health, own panel).
+            _diskHealthPanel = new DiskHealthPanel { Dock = DockStyle.Fill };
+            _diskHealthSubTab = new TabPage
+            {
+                Name = "diskHealthSubTab",
+                AutoScroll = false,
+                Padding = new Padding(0),
+                BackColor = ThemeManager.Current.WindowBg
+            };
+            _diskHealthSubTab.Text = DiskHealthSubTabText();
+            _diskHealthSubTab.Controls.Add(_diskHealthPanel);
+            _hardwareTabs.TabPages.Add(_diskHealthSubTab);
             _hardwareTabs.SelectedIndex = 0;
             _hardwareTabs.SelectedIndexChanged += (s, e) =>
             {
@@ -139,6 +154,14 @@ namespace Optimizer {
                 IsVietnameseUi() ? "Kiểm kê" : "Inventory");
         }
 
+        string DiskHealthSubTabText()
+        {
+            return IsVietnameseUi() ? "Sức khỏe ổ cứng"
+                : OptionsHelper.CurrentOptions != null &&
+                  OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN
+                    ? "磁盘健康" : "Disk Health";
+        }
+
         string HardwareDiagnosticsSubTabText()
         {
             return SoftwareText("hardwareDiagnosticsSubTab",
@@ -160,6 +183,9 @@ namespace Optimizer {
                 _hardwareInventorySubTab.Text = HardwareInventorySubTabText();
             if (_hardwareTabs.TabPages.Contains(diagnosticsTab))
                 diagnosticsTab.Text = HardwareDiagnosticsSubTabText();
+            if (_diskHealthSubTab != null &&
+                _hardwareTabs.TabPages.Contains(_diskHealthSubTab))
+                _diskHealthSubTab.Text = DiskHealthSubTabText();
             if (_hardwareTabs.TabPages.Count > 0)
                 FixTabHeaderWidth(_hardwareTabs);
             UpdatePageTitle();
