@@ -1556,7 +1556,7 @@ namespace Optimizer.CoreTests {
             Contains(modern, "AddAppInstallTab(_appInstallTab)",
                 "app install in Execution Control");
             Contains(modern, "apps.Add(_microsoft365Tab)",
-                "m365 in Apps group");
+                "m365 in Software group");
             Contains(modern, "AddPhaseBPaletteEntries",
                 "ctrl+k deep entries");
 
@@ -1912,7 +1912,7 @@ namespace Optimizer.CoreTests {
                 "About the project and its admin",
                 "Về dự án và người quản trị",
                 "Feature tree and architecture",
-                "1 · Overview", "2 · Security", "3 · Apps",
+                "1 · Overview", "2 · Security", "3 · Software",
                 "4 · Utilities & Files", "5 · Network",
                 "6 · Hardware & Diagnostics", "7 · Devices & Driver",
                 "8 · History & Recovery", "9 · Reports",

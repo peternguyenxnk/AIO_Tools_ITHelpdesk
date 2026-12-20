@@ -2,6 +2,10 @@
 
 ## [Unreleased] — 1.1 (in development, not released)
 
+- Renamed the Apps group to Software (Phần mềm / 软件) in the
+  sidebar, page title, Ctrl+K paths and main About; sub-tabs and
+  features are unchanged.
+
 - Final-plan batch (owner-confirmed): Security group now sits right
   after Overview; navigation verification repairs missing group hosts
   instead of only logging them, so Security / Apps / Utilities & Files

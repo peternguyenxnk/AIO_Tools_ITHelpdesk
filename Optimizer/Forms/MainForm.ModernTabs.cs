@@ -278,7 +278,7 @@ namespace Optimizer {
                 !apps.Contains(_microsoft365Tab)) apps.Add(_microsoft365Tab);
             if (_appsHostTab == null)
             _appsHostTab = CombineGroup(main, "appsHostTab",
-                NavL3("Apps", "Ứng dụng", "应用"), apps, null);
+                NavL3("Software", "Phần mềm", "软件"), apps, null);
         }
 
 
@@ -594,7 +594,7 @@ namespace Optimizer {
             if (portableAppsTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = NavL3("Official Link Catalog", "Danh mục link chính thức", "官方链接目录"),
-                    Detail = NavL3("Apps / Portable Apps", "Ứng dụng / Portable Apps", "应用 / 便携应用"),
+                    Detail = NavL3("Software / Portable Apps", "Phần mềm / Portable Apps", "软件 / 便携应用"),
                     Keywords = "official links catalog rufus sumatrapdf notepad++ vlc everything cpu-z hwinfo malwarebytes eset macrium danh muc link chinh thuc tai phan mem",
                     Go = () => SelectWorkspacePage(portableAppsTab)
                 });
@@ -766,8 +766,8 @@ namespace Optimizer {
                     Title = NavL3("Microsoft 365 Repair Center",
                         "Trung tâm sửa Microsoft 365",
                         "Microsoft 365 修复中心"),
-                    Detail = NavL3("Apps / Microsoft 365",
-                        "Ứng dụng / Microsoft 365", "应用 / Microsoft 365"),
+                    Detail = NavL3("Software / Microsoft 365",
+                        "Phần mềm / Microsoft 365", "软件 / Microsoft 365"),
                     Keywords = "microsoft 365 office outlook teams onedrive signature rules cache repair sua office chu ky cache",
                     Go = () => { SelectWorkspacePage(_microsoft365Tab);
                         if (_ensureMicrosoft365Panel != null)
@@ -777,8 +777,8 @@ namespace Optimizer {
                     Title = NavL3("Outlook Signature + Rules Backup",
                         "Backup chữ ký + rules Outlook",
                         "Outlook 签名与规则备份"),
-                    Detail = NavL3("Apps / Microsoft 365",
-                        "Ứng dụng / Microsoft 365", "应用 / Microsoft 365"),
+                    Detail = NavL3("Software / Microsoft 365",
+                        "Phần mềm / Microsoft 365", "软件 / Microsoft 365"),
                     Keywords = "outlook signature backup rules rwz restore chu ky sao luu khoi phuc",
                     Go = () => { SelectWorkspacePage(_microsoft365Tab);
                         if (_ensureMicrosoft365Panel != null)
@@ -788,8 +788,8 @@ namespace Optimizer {
                     Title = NavL3("Clear Teams / Office Cache",
                         "Dọn cache Teams / Office",
                         "清理 Teams / Office 缓存"),
-                    Detail = NavL3("Apps / Microsoft 365",
-                        "Ứng dụng / Microsoft 365", "应用 / Microsoft 365"),
+                    Detail = NavL3("Software / Microsoft 365",
+                        "Phần mềm / Microsoft 365", "软件 / Microsoft 365"),
                     Keywords = "teams office cache clear reset excel word outlook don cache",
                     Go = () => { SelectWorkspacePage(_microsoft365Tab);
                         if (_ensureMicrosoft365Panel != null)
@@ -896,7 +896,7 @@ namespace Optimizer {
             if (_cleanupFilesHostTab != null)
                 SafeSetTabText(_cleanupFilesHostTab, NavL3("Utilities & Files", "Tiện ích & Tệp", "实用工具与文件"));
             if (_appsHostTab != null)
-                SafeSetTabText(_appsHostTab, NavL3("Apps", "Ứng dụng", "应用"));
+                SafeSetTabText(_appsHostTab, NavL3("Software", "Phần mềm", "软件"));
             RefreshTenGroupTitles();
             if (_secureEraseWarning != null)
                 _secureEraseWarning.Text = SecureEraseWarningText();

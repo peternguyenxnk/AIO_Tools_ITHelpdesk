@@ -4412,7 +4412,7 @@ namespace Optimizer {
                 case "projectAboutTab": return "about project features admin support readme gioi thieu tinh nang ho tro lien he";
                 case "optionsTab": return "options settings language theme tuy chon ngon ngu giao dien";
                 case "cleanupFilesHostTab": return "cleanup files utilities tools secure erase recovery recycle bin pdf compressor copy queue iso hex usb don dep tep tien ich cong cu xoa an toan khoi phuc thung rac 工具 清理 文件";
-                case "appsHostTab": return "apps winget installed startup software license portable official links microsoft 365 office outlook teams ung dung ban quyen danh muc link 应用";
+                case "appsHostTab": return "software phan mem 软件 apps winget installed startup software license portable official links microsoft 365 office outlook teams ung dung ban quyen danh muc link 应用";
                 case "securityHostTab": return "security general advanced execution control cis browser account yara playbooks hardening bao mat chung nang cao kiem soat thuc thi trinh duyet tai khoan huong dan 安全 通用 高级";
                 default: return string.Empty;
             }
@@ -4448,7 +4448,7 @@ namespace Optimizer {
             if (modernAppsTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Export Installed Software List"),
-                    Detail = NavL3("Apps / Installed & Startup", "Ứng dụng / Đã cài & Khởi động", "应用 / 已安装与启动"),
+                    Detail = NavL3("Software / Installed & Startup", "Phần mềm / Đã cài & Khởi động", "软件 / 已安装与启动"),
                     Keywords = "installed software export csv html xml excel group note xuat danh sach phan mem nhom ghi chu",
                     Go = () =>
                     {
@@ -4475,7 +4475,7 @@ namespace Optimizer {
             if (softwareLicenseTab != null)
                 entries.Add(new CommandPaletteEntry {
                     Title = I18n.T("Windows activation"),
-                    Detail = NavL3("Apps / License", "Ứng dụng / Giấy phép", "应用 / 许可证"),
+                    Detail = NavL3("Software / License", "Phần mềm / Giấy phép", "软件 / 许可证"),
                     Keywords = "windows activation license channel edition kms mak oem retail kich hoat ban quyen",
                     Go = () => SelectWorkspacePage(softwareLicenseTab)
                 });
@@ -4571,7 +4571,7 @@ namespace Optimizer {
                     () => SelectWorkspacePage(fileHandlesTab));
             if (appsTab != null)
                 add("Winget", "Winget", "Winget",
-                    NavL3("Apps", "Ứng dụng", "应用"),
+                    NavL3("Software", "Phần mềm", "软件"),
                     "winget install upgrade package cai dat nang cap ung dung",
                     () => { SelectWorkspacePage(appsTab); SetAppsWingetMode(true); });
             if (browserAccountTab != null && _browserAccountPanel != null)

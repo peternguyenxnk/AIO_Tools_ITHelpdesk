@@ -216,7 +216,7 @@ namespace Optimizer {
                   "AIO Tools IT Helpdesk\n" +
                   "├─ 1 Overview - health dashboard and shortcuts\n" +
                   "├─ 2 Security - General toggles, Advanced, Execution/App Install Control, CIS, Browser & Account, YARA + URL/File check, Playbooks\n" +
-                  "├─ 3 Apps - Download/Winget, Installed & Startup, Microsoft 365, Software & License, Portable Apps\n" +
+                  "├─ 3 Software - Download/Winget, Installed & Startup, Microsoft 365, Software & License, Portable Apps\n" +
                   "├─ 4 Utilities & Files - Cleanup, File Unlock, Secure Erase, PDF, File Compressor, Copy Queue, ISO, Hex, USB history, Screenshot, Hash, File Recovery/Search, Registry, Integrator\n" +
                   "├─ 5 Network - Toolbox (DNS, Pinger, Tools), Monitor, Hosts, Wi-Fi Analyzer\n" +
                   "├─ 6 Hardware & Diagnostics - Inventory, Diagnostics, Useful Commands, Error Catalog, Disk Health, Folder Activity\n" +
@@ -229,7 +229,7 @@ namespace Optimizer {
                   "AIO Tools IT Helpdesk\n" +
                   "├─ 1 Tổng quan - bảng sức khỏe và lối tắt\n" +
                   "├─ 2 Bảo mật - công tắc Chung, Nâng cao, Kiểm soát thực thi/cài ứng dụng, CIS, Trình duyệt & Tài khoản, YARA + Kiểm tra URL/Tệp, Playbook\n" +
-                  "├─ 3 Ứng dụng - Tải/Winget, Đã cài & Khởi động, Microsoft 365, Phần mềm & Giấy phép, Portable Apps\n" +
+                  "├─ 3 Phần mềm - Tải/Winget, Đã cài & Khởi động, Microsoft 365, Phần mềm & Giấy phép, Portable Apps\n" +
                   "├─ 4 Tiện ích & Tệp - Dọn dẹp, Mở khóa tệp, Xóa an toàn, PDF, Nén tệp, Hàng chờ sao chép, ISO, Hex, Lịch sử USB, Chụp màn hình, Băm, Khôi phục/Tìm tệp, Registry, Integrator\n" +
                   "├─ 5 Mạng - Hộp công cụ (DNS, Pinger, Công cụ), Giám sát, Hosts, Phân tích Wi-Fi\n" +
                   "├─ 6 Phần cứng & Chẩn đoán - Kiểm kê, Chẩn đoán, Lệnh hữu ích, Danh mục lỗi, Sức khỏe ổ cứng, Hoạt động thư mục\n" +
@@ -242,7 +242,7 @@ namespace Optimizer {
                   "AIO Tools IT Helpdesk\n" +
                   "├─ 1 总览 - 健康仪表板与快捷方式\n" +
                   "├─ 2 安全 - 通用开关、高级、执行/应用安装控制、CIS、浏览器与账户、YARA + URL/文件检查、Playbook\n" +
-                  "├─ 3 应用 - 下载/Winget、已安装与启动、Microsoft 365、软件与许可、Portable Apps\n" +
+                  "├─ 3 软件 - 下载/Winget、已安装与启动、Microsoft 365、软件与许可、Portable Apps\n" +
                   "├─ 4 实用工具与文件 - 清理、文件解锁、安全擦除、PDF、文件压缩、复制队列、ISO、Hex、USB 历史、截图、哈希、文件恢复/搜索、注册表、Integrator\n" +
                   "├─ 5 网络 - 工具箱（DNS、Pinger、工具）、监控、Hosts、Wi-Fi 分析\n" +
                   "├─ 6 硬件与诊断 - 清单、诊断、实用命令、错误目录、磁盘健康、文件夹活动\n" +
@@ -300,9 +300,9 @@ namespace Optimizer {
                   "YARA 分诊（内置经哈希验证的引擎与规则、仅手动隔离）及离线 URL/文件检查（启发式、YARA、" +
                   "Defender 定向扫描、签名与伪装检查、手动 VirusTotal 网页链接 - 无 API、不上传）；" +
                   "13 个引导式 Playbook 与蓝屏分析。"),
-                S("3 · Apps",
-                  "3 · Ứng dụng",
-                  "3 · 应用",
+                S("3 · Software",
+                  "3 · Phần mềm",
+                  "3 · 软件",
                   "Download/Winget (curated installers plus Winget search, upgrade list and " +
                   "confirmed install/upgrade with exact package IDs, company standard-list " +
                   "import/export); Installed & Startup (installed-app inventory with " +
