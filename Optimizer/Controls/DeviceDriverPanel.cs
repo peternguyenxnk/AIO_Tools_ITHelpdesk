@@ -260,8 +260,8 @@ namespace Optimizer {
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toolbar auto-height, never clipped
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // admin tools group, at the top
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
             _refreshHealthBtn = MakeBtn("Run Health Check", 150, () => LoadHealthTab());
@@ -271,6 +271,29 @@ namespace Optimizer {
                 new[] { "Component / Area", "Status", "Health Summary", "Details" },
                 new[] { 180, 95, 340, 310 });
 
+            // Admin tools first (grouped, captioned), health results
+            // below: the shortcuts are the primary action on this tab
+            // and must not be buried under the results list.
+            var toolsGroup = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = new Padding(0, 0, 0, Draw.SI(8))
+            };
+            toolsGroup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            toolsGroup.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            toolsGroup.RowStyles.Add(new RowStyle(SizeType.Absolute, Draw.SI(92)));
+            var toolsCaption = new Label
+            {
+                Text = I18n.Pick("Windows admin tools", "Công cụ quản trị Windows"),
+                AutoSize = true,
+                Font = Typography.Get(10f, Typography.Weight.Semibold),
+                Margin = new Padding(Draw.SI(2), Draw.SI(4), 0, Draw.SI(4))
+            };
+            // Fore/Back colour inherit from the panel (ApplyTheme).
+            toolsGroup.Controls.Add(toolsCaption, 0, 0);
+
             _toolsFlow = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -279,6 +302,7 @@ namespace Optimizer {
                 AutoScroll = true,
                 Padding = new Padding(Draw.SI(6), Draw.SI(8), Draw.SI(6), Draw.SI(6))
             };
+            toolsGroup.Controls.Add(_toolsFlow, 0, 1);
 
             AddAdminShortcut("Device Manager", "devmgmt.msc", "");
             AddAdminShortcut("Services", "services.msc", "");
@@ -294,8 +318,8 @@ namespace Optimizer {
             AddAdminShortcut("Reset Winsock & IP", "cmd.exe", "/k netsh winsock reset && netsh int ip reset");
 
             root.Controls.Add(bar, 0, 0);
-            root.Controls.Add(_lvHealth, 0, 1);
-            root.Controls.Add(_toolsFlow, 0, 2);
+            root.Controls.Add(toolsGroup, 0, 1);
+            root.Controls.Add(_lvHealth, 0, 2);
             page.Controls.Add(root);
             return page;
         }

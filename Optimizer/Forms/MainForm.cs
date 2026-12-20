@@ -1987,6 +1987,7 @@ namespace Optimizer {
             TagMenuGlyphs();
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
+            SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
             SafeInit("SetupNavigation", SetupNavigation);
             // About tab in every workspace (standing rule): appended
             // beside existing sub-tabs, or content wrapped so About
@@ -2152,7 +2153,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(appsTab);
+                RemoveWorkspacePage(appsTab);
                 launcherMenu.Items.RemoveByKey("trayAD");
             }
 
@@ -2163,7 +2164,7 @@ namespace Optimizer {
             }
             else
             {
-                tabCollection.TabPages.Remove(cleanerTab);
+                RemoveWorkspacePage(cleanerTab);
                 launcherMenu.Items.RemoveByKey("trayCleaner");
             }
 
@@ -4026,8 +4027,7 @@ namespace Optimizer {
 
         void SelectTab(TabPage page)
         {
-            if (page != null && tabCollection.TabPages.Contains(page))
-                tabCollection.SelectedTab = page;
+            SelectWorkspacePage(page);
         }
 
         // TabPage.Text/Image setters call TabPage.UpdateParent(), which
@@ -6909,7 +6909,7 @@ namespace Optimizer {
 
         private void cleanerItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = cleanerTab;
+            SelectWorkspacePage(cleanerTab);
             RestoreWindow();
         }
 
@@ -6929,7 +6929,7 @@ namespace Optimizer {
 
         private void appsItem_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = appsTab;
+            SelectWorkspacePage(appsTab);
             RestoreWindow();
         }
 
@@ -7613,7 +7613,7 @@ namespace Optimizer {
 
         private void trayUnlocker_Click(object sender, EventArgs e)
         {
-            tabCollection.SelectedTab = fileHandlesTab;
+            SelectWorkspacePage(fileHandlesTab);
             RestoreWindow();
         }
 
@@ -7983,8 +7983,7 @@ namespace Optimizer {
                 else if (target == "cis") page = cisBenchmarkTab;
                 else if (target == "restore") page = restoreUndoTab;
                 else if (target == "security") page = browserAccountTab;
-                if (page != null && tabCollection.TabPages.Contains(page))
-                    tabCollection.SelectedTab = page;
+                SelectWorkspacePage(page);
             };
             overviewTab = new TabPage();
             overviewTab.Name = "overviewTab";
@@ -8066,9 +8065,7 @@ namespace Optimizer {
             else if (target == "utilities") page = utilitiesTab;
             else if (target == "cloud") page = cloudTab;
             else if (target == "options") page = optionsTab;
-            if (page == null || !tabCollection.TabPages.Contains(page)) return false;
-            tabCollection.SelectedTab = page;
-            return tabCollection.SelectedTab == page;
+            return SelectWorkspacePage(page);
         }
 
         void InitDeviceDriverTab()

@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -135,7 +136,210 @@ namespace Optimizer {
             SafeInit("InitIntegratorUi", InitIntegratorUi);
             SafeInit("InitRegistryUi", InitRegistryUi);
             SafeInit("InitOptionsUi", InitOptionsUi);
+            SafeInit("CombineNavigationWorkspaces", CombineNavigationWorkspaces);
             SafeInit("RefreshModernTabStrings", RefreshModernTabStrings);
+        }
+
+        // ---- Combined navigation hosts (UI 1.1, issues 8-10) ----
+        // Navigation wrapper only: the existing TabPages (and all code
+        // behind them) are moved unchanged into an inner tab strip of
+        // one host page, so the sidebar shows one entry per group.
+        // Pages are found by their designer Name (plus the known
+        // software/portable fields); a group with fewer than two
+        // pages found is left exactly as it was.
+        TabPage _cleanupFilesHostTab;
+        TabPage _appsHostTab;
+        Label _secureEraseWarning;
+
+        static string NavL3(string en, string vi, string zh)
+        {
+            if (OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.CN) return zh;
+            if (OptionsHelper.CurrentOptions != null &&
+                OptionsHelper.CurrentOptions.LanguageCode == LanguageCode.VN) return vi;
+            return en;
+        }
+
+        static string SecureEraseWarningText()
+        {
+            return NavL3(
+                "!  SECURE ERASE: this section permanently destroys data. It is separate from Cleanup - check every target twice before confirming.",
+                "!  XÓA AN TOÀN: mục này hủy dữ liệu vĩnh viễn. Nó tách riêng khỏi Dọn dẹp - kiểm tra kỹ từng mục tiêu hai lần trước khi xác nhận.",
+                "!  安全擦除：此部分会永久销毁数据。它与清理分开 - 确认前请仔细核对每个目标两次。");
+        }
+
+        TabControl MainTabControl()
+        {
+            TabPage[] known = { softwareLicenseTab, portableAppsTab, utilitiesTab };
+            foreach (TabPage page in known)
+            {
+                TabControl tabs = page == null ? null : page.Parent as TabControl;
+                if (tabs != null) return tabs;
+            }
+            return null;
+        }
+
+        static TabPage FindMainPage(TabControl main, string[] names,
+            string[] nameContains, List<TabPage> exclude)
+        {
+            foreach (TabPage page in main.TabPages)
+            {
+                if (exclude.Contains(page)) continue;
+                foreach (string name in names)
+                    if (string.Equals(page.Name, name, StringComparison.OrdinalIgnoreCase))
+                        return page;
+            }
+            if (nameContains != null)
+                foreach (TabPage page in main.TabPages)
+                {
+                    if (exclude.Contains(page)) continue;
+                    string n = (page.Name ?? string.Empty).ToLowerInvariant();
+                    bool all = true;
+                    foreach (string part in nameContains)
+                        if (!n.Contains(part)) { all = false; break; }
+                    if (all) return page;
+                }
+            return null;
+        }
+
+        void CombineNavigationWorkspaces()
+        {
+            TabControl main = MainTabControl();
+            if (main == null) return;
+
+            // Issue 8: Cleanup + File handling + Secure Erase.
+            List<TabPage> cleanup = new List<TabPage>();
+            TabPage cleaner = FindMainPage(main,
+                new[] { "cleanerTab", "cleanupTab", "cleanTab" },
+                new[] { "clean" }, cleanup);
+            if (cleaner != null) cleanup.Add(cleaner);
+            TabPage files = FindMainPage(main,
+                new[] { "fileHandlesTab", "fileHandlingTab", "fileHandlerTab", "filesTab" },
+                new[] { "file", "handl" }, cleanup);
+            if (files != null) cleanup.Add(files);
+            TabPage secure = FindMainPage(main,
+                new[] { "secureEraseTab", "secureErasePage", "eraserTab" },
+                new[] { "secure", "erase" }, cleanup);
+            if (secure != null) cleanup.Add(secure);
+            _cleanupFilesHostTab = CombineGroup(main, "cleanupFilesHostTab",
+                NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"),
+                cleanup, secure);
+
+            // Issues 9+10: Apps + Software/License + Portable Apps.
+            List<TabPage> apps = new List<TabPage>();
+            TabPage appsPage = FindMainPage(main,
+                new[] { "appsTab", "applicationsTab", "appTab" }, null, apps);
+            if (appsPage != null) apps.Add(appsPage);
+            if (softwareLicenseTab != null && softwareLicenseTab.Parent == main &&
+                !apps.Contains(softwareLicenseTab)) apps.Add(softwareLicenseTab);
+            if (portableAppsTab != null && portableAppsTab.Parent == main &&
+                !apps.Contains(portableAppsTab)) apps.Add(portableAppsTab);
+            _appsHostTab = CombineGroup(main, "appsHostTab",
+                NavL3("Apps", "Ứng dụng", "应用"), apps, null);
+        }
+
+        TabPage CombineGroup(TabControl main, string hostName, string hostText,
+            List<TabPage> pages, TabPage warningPage)
+        {
+            if (pages == null || pages.Count < 2) return null;
+            int insertAt = int.MaxValue;
+            foreach (TabPage page in pages)
+                insertAt = Math.Min(insertAt, main.TabPages.IndexOf(page));
+            TabPage wasSelected = main.SelectedTab;
+
+            TabPage host = new TabPage(hostText) { Name = hostName };
+            MoonTabs inner = PanelUi.Tabs(pages.ToArray());
+            inner.Dock = DockStyle.Fill;
+
+            if (warningPage != null)
+            {
+                // Secure Erase keeps a distinct, always-visible warning
+                // strip above the inner tabs whenever it is selected;
+                // its own page/code is untouched.
+                Palette palette = ThemeManager.Current;
+                _secureEraseWarning = new Label
+                {
+                    Dock = DockStyle.Top,
+                    AutoSize = false,
+                    Height = Draw.SI(40),
+                    Padding = new Padding(Draw.SI(12), Draw.SI(6), Draw.SI(12), Draw.SI(6)),
+                    Font = Typography.Get(9.5f, Typography.Weight.Semibold),
+                    ForeColor = palette.Danger,
+                    BackColor = palette.Layer2,
+                    Text = SecureEraseWarningText(),
+                    Visible = false
+                };
+                inner.SelectedIndexChanged += (s, e) =>
+                    _secureEraseWarning.Visible = inner.SelectedTab == warningPage;
+                host.Controls.Add(inner);
+                host.Controls.Add(_secureEraseWarning);
+            }
+            else
+            {
+                host.Controls.Add(inner);
+            }
+
+            // Moving a TabPage into the inner strip removes it from
+            // the main strip (and therefore from the sidebar, which
+            // mirrors the main strip). Inner controls, handlers and
+            // state move with the page object unchanged.
+            main.TabPages.Insert(Math.Min(insertAt, main.TabPages.Count), host);
+            if (wasSelected != null && pages.Contains(wasSelected))
+            {
+                inner.SelectedTab = wasSelected;
+                main.SelectedTab = host;
+            }
+            else if (wasSelected != null && main.TabPages.Contains(wasSelected))
+            {
+                main.SelectedTab = wasSelected;
+            }
+
+            // Ctrl+K deep links: old entries may still name an inner
+            // page; route them to host + inner page instead.
+            foreach (TabPage page in pages)
+            {
+                TabPage captured = page;
+                Action go = () =>
+                {
+                    inner.SelectedTab = captured;
+                    main.SelectedTab = host;
+                };
+                CommandPaletteForm.RegisterDeepLink(captured.Name, go);
+                CommandPaletteForm.RegisterDeepLink(captured.Text, go);
+                string n = (captured.Name ?? string.Empty).ToLowerInvariant();
+                if (n.Contains("secure")) CommandPaletteForm.RegisterDeepLink("secure erase", go);
+                else if (n.Contains("portable")) CommandPaletteForm.RegisterDeepLink("portable apps", go);
+                else if (n.Contains("software") || n.Contains("license"))
+                    CommandPaletteForm.RegisterDeepLink("software license", go);
+                else if (n.Contains("clean")) CommandPaletteForm.RegisterDeepLink("cleanup", go);
+                else if (n.Contains("file") && n.Contains("handl"))
+                    CommandPaletteForm.RegisterDeepLink("file handling", go);
+            }
+            return host;
+        }
+
+        // Select a workspace page whether it is top-level or nested
+        // inside a combined host (issues 8-10). Returns false only
+        // when the page is not hosted anywhere.
+        bool SelectWorkspacePage(TabPage page)
+        {
+            if (page == null) return false;
+            TabControl parent = page.Parent as TabControl;
+            if (parent == null || !parent.TabPages.Contains(page)) return false;
+            parent.SelectedTab = page;
+            if (!ReferenceEquals(parent, tabCollection))
+            {
+                TabPage host = parent.Parent as TabPage;
+                if (host != null) return SelectWorkspacePage(host);
+            }
+            return parent.SelectedTab == page;
+        }
+
+        void RemoveWorkspacePage(TabPage page)
+        {
+            TabControl parent = page == null ? null : page.Parent as TabControl;
+            if (parent != null && parent.TabPages.Contains(page))
+                parent.TabPages.Remove(page);
         }
 
         TabPage _networkToolsPage;
@@ -206,6 +410,12 @@ namespace Optimizer {
             // host now; RefreshReportsAlertsLanguage owns host +
             // subtab titles (guarded until the host is built).
             RefreshReportsAlertsLanguage();
+            if (_cleanupFilesHostTab != null)
+                SafeSetTabText(_cleanupFilesHostTab, NavL3("Cleanup & Files", "Dọn dẹp & Tệp", "清理与文件"));
+            if (_appsHostTab != null)
+                SafeSetTabText(_appsHostTab, NavL3("Apps", "Ứng dụng", "应用"));
+            if (_secureEraseWarning != null)
+                _secureEraseWarning.Text = SecureEraseWarningText();
             if (softwareLicenseTab != null)
                 SafeSetTabText(softwareLicenseTab, Translate("softwareLicenseTab"));
             if (playbooksTab != null)

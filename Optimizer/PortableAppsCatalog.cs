@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -13,16 +11,16 @@ using System.Threading.Tasks;
 namespace Optimizer {
     /// <summary>
     /// Compact Portable Apps catalog: a small, pinned list of essential
-    /// input-method / archiver / remote-support tools. Bundled items ship
-    /// in the portable_apps folder of the release ZIP (staged and hash
-    /// verified by scripts/package-release.ps1 from
-    /// portable_apps/manifest.json); download items are fetched only from
-    /// the official source pinned here and are deleted when the SHA-256
-    /// does not match; guide/link items never download anything by
-    /// themselves. Nothing is ever run automatically.
+    /// input-method / archiver / remote-support tools. Only UniKey and
+    /// 7-Zip for Windows are bundled in the portable_apps folder of the
+    /// release ZIP (staged and hash verified by
+    /// scripts/package-release.ps1 from portable_apps/manifest.json)
+    /// and can be copied offline. Every other item is an official-page
+    /// link or a built-in-OS guide: this app never downloads or copies
+    /// it. Nothing is ever run automatically.
     /// </summary>
     internal static class PortableAppsCatalog {
-        internal enum Kind { Bundled, Download, Guide }
+        internal enum Kind { Bundled, Download, Guide, Link }
         internal enum Platform { Windows, Mac }
 
         internal sealed class Entry {
@@ -34,11 +32,19 @@ namespace Optimizer {
             // English source strings; the panel localizes through I18n.
             public string Description;
             public string Note;
+            // Optional VI / zh-Hans overrides for entries whose wording
+            // changed after the I18n table was written; the panel falls
+            // back to I18n.T(Description/Note) when these are empty.
+            public string DescriptionVi;
+            public string DescriptionZh;
+            public string NoteVi;
+            public string NoteZh;
             public string SizeText;
             public string License;
             public string SourceName;
             public string OfficialPage;
-            // Download items only.
+            // Legacy download pins, kept for source compatibility only:
+            // no entry populates them and nothing downloads any more.
             public string DownloadUrl;
             public string FileName;
             public string Sha256;
@@ -66,16 +72,14 @@ namespace Optimizer {
             },
             new Entry {
                 Id = "evkey-win", Name = "EVKey", Version = "6.2.0",
-                Platform = Platform.Windows, Kind = Kind.Download,
-                Description = "Vietnamese input method with per-app exclusion. Downloaded on demand from the author's official release, SHA-256 verified, then copied to your folder.",
+                Platform = Platform.Windows, Kind = Kind.Link,
+                Description = "Vietnamese input method with per-app exclusion. Official link only: download it yourself from the author's official release page.",
+                DescriptionVi = "Bộ gõ tiếng Việt, loại trừ theo từng ứng dụng. Chỉ có link chính thức: hãy tự tải từ trang phát hành chính thức của tác giả.",
+                DescriptionZh = "越南语输入法，支持按应用排除。仅提供官方链接：请自行从作者的官方发布页下载。",
                 Note = "Not bundled: the project publishes no license file, so redistribution rights are unclear. Run only one Vietnamese input method at a time.",
                 SizeText = "1.0 MB", License = "Free; no license file published",
                 SourceName = "github.com/lamquangminh/EVKey",
                 OfficialPage = "https://github.com/lamquangminh/EVKey/releases",
-                DownloadUrl = "https://github.com/lamquangminh/EVKey/releases/download/Release/EVKey.zip",
-                FileName = "EVKey.zip",
-                Sha256 = "65f497586de4591b9fefd4c17a4f0ea3fa6c73a188e25b2cb49fb5bd90455d7a",
-                SizeBytes = 1090842,
                 Keywords = "evkey vietnamese telex go tieng viet bo go"
             },
             new Entry {
@@ -102,21 +106,19 @@ namespace Optimizer {
             },
             new Entry {
                 Id = "rime-win", Name = "Rime Weasel", Version = "0.18.0",
-                Platform = Platform.Windows, Kind = Kind.Download,
-                Description = "Optional, highly customizable Chinese input method (schema-based). Downloaded on demand from the official release, SHA-256 verified, then copied to your folder. Needs installation and configuration; Microsoft Pinyin above is the simple default.",
+                Platform = Platform.Windows, Kind = Kind.Link,
+                Description = "Optional, highly customizable Chinese input method (schema-based). Official link only: download it yourself from the official release page. Needs installation and configuration; Microsoft Pinyin above is the simple default.",
+                DescriptionVi = "Bộ gõ tiếng Hoa tùy biến cao (theo schema), tùy chọn. Chỉ có link chính thức: hãy tự tải từ trang phát hành chính thức. Cần cài đặt và cấu hình; Microsoft Pinyin ở trên là lựa chọn đơn giản mặc định.",
+                DescriptionZh = "可选的高度可定制中文输入法（方案式）。仅提供官方链接：请自行从官方发布页下载。需要安装和配置；上方的 Microsoft 拼音是简单的默认选择。",
                 Note = "Installer, not portable. Only needed if you want custom schemas/dictionaries.",
                 SizeText = "12.6 MB", License = "GPL-3.0 (librime BSD-3-Clause)",
                 SourceName = "github.com/rime/weasel",
                 OfficialPage = "https://rime.im/download/",
-                DownloadUrl = "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe",
-                FileName = "weasel-0.18.0.0-installer.exe",
-                Sha256 = "f2eebdc008df4516a3392fb581885974a1af4a66aef8609bbdc9f7910b9943a8",
-                SizeBytes = 13225678,
                 Keywords = "rime weasel chinese pinyin tieng hoa bo go"
             },
             new Entry {
                 Id = "ultraviewer-win", Name = "UltraViewer", Version = "6.6.124",
-                Platform = Platform.Windows, Kind = Kind.Download,
+                Platform = Platform.Windows, Kind = Kind.Link,
                 Description = "Remote desktop / remote support for Windows. Link only: this app never bundles or downloads it - get it from the official page and check the address bar says ultraviewer.net.",
                 Note = "REMOTE ACCESS SAFETY: anyone with your ID and password can control this PC. Never install or share the password because a stranger on the phone/email asked you to - that is a common scam. Close it when the session ends.",
                 SizeText = "3.5 MB", License = "Free / paid plans; no redistribution",
@@ -127,16 +129,14 @@ namespace Optimizer {
             },
             new Entry {
                 Id = "evkey-mac", Name = "EVKey for Mac", Version = "3.3.10",
-                Platform = Platform.Mac, Kind = Kind.Download,
-                Description = "Vietnamese input method for macOS. Downloaded on demand from the author's official release, SHA-256 verified, then copied to your folder/USB for use on a Mac. On the Mac it needs Accessibility permission (System Settings > Privacy & Security > Accessibility).",
-                Note = "Windows cannot run this file; it is only copied. Not bundled: no license file is published.",
+                Platform = Platform.Mac, Kind = Kind.Link,
+                Description = "Vietnamese input method for macOS. Official link only: download it yourself from the author's official release page. On the Mac it needs Accessibility permission (System Settings > Privacy & Security > Accessibility).",
+                DescriptionVi = "Bộ gõ tiếng Việt cho macOS. Chỉ có link chính thức: hãy tự tải từ trang phát hành chính thức của tác giả. Trên Mac cần quyền Accessibility (System Settings > Privacy & Security > Accessibility).",
+                DescriptionZh = "macOS 越南语输入法。仅提供官方链接：请自行从作者的官方发布页下载。在 Mac 上需要辅助功能权限（系统设置 > 隐私与安全性 > 辅助功能）。",
+                Note = "Official link only - this app does not download or copy it. Not bundled: no license file is published.",
                 SizeText = "1.0 MB", License = "Free; no license file published",
                 SourceName = "github.com/lamquangminh/EVKey",
                 OfficialPage = "https://github.com/lamquangminh/EVKey/releases",
-                DownloadUrl = "https://github.com/lamquangminh/EVKey/releases/download/Release/EVKeyMac.zip",
-                FileName = "EVKeyMac.zip",
-                Sha256 = "00dd48bd33c8fe61fe07e8b5aa1f820d552a0ca8795e4694677357667ff58437",
-                SizeBytes = 991911,
                 Keywords = "evkey mac macos vietnamese telex go tieng viet"
             },
             new Entry {
@@ -151,7 +151,7 @@ namespace Optimizer {
             },
             new Entry {
                 Id = "7zip-mac", Name = "7-Zip for Mac", Version = "26.06",
-                Platform = Platform.Mac, Kind = Kind.Download,
+                Platform = Platform.Mac, Kind = Kind.Link,
                 Description = "Official 7-Zip for macOS is a console (Terminal) build, .tar.xz, no graphical app: 7z2606-mac.tar.xz for Apple Silicon, 7z2606-mac-x64.tar.xz for Intel. Link only - pick the right file on the official release page.",
                 Note = "For everyday archives, macOS Archive Utility already opens ZIP; use this only when you need 7z/RAR in Terminal.",
                 SizeText = "1.0 MB", License = "LGPL-2.1+ (unRAR part has its own restriction)",
@@ -171,16 +171,14 @@ namespace Optimizer {
             },
             new Entry {
                 Id = "rime-mac", Name = "Rime Squirrel", Version = "1.1.2",
-                Platform = Platform.Mac, Kind = Kind.Download,
-                Description = "Optional, highly customizable Chinese input method for macOS 13+. Downloaded on demand from the official release, SHA-256 verified, then copied to your folder/USB. Installing the .pkg on the Mac needs an administrator account; log out and back in afterwards.",
-                Note = "Windows cannot run this file; it is only copied. macOS Pinyin above is the simple default.",
+                Platform = Platform.Mac, Kind = Kind.Link,
+                Description = "Optional, highly customizable Chinese input method for macOS 13+. Official link only: download it yourself from the official release page. Installing the .pkg on the Mac needs an administrator account; log out and back in afterwards.",
+                DescriptionVi = "Bộ gõ tiếng Hoa tùy biến cao cho macOS 13+, tùy chọn. Chỉ có link chính thức: hãy tự tải từ trang phát hành chính thức. Cài file .pkg trên Mac cần tài khoản quản trị; đăng xuất rồi đăng nhập lại sau khi cài.",
+                DescriptionZh = "适用于 macOS 13+ 的可选高度可定制中文输入法。仅提供官方链接：请自行从官方发布页下载。在 Mac 上安装 .pkg 需要管理员账户；安装后注销并重新登录。",
+                Note = "Official link only - this app does not download or copy it. macOS Pinyin above is the simple default.",
                 SizeText = "24.3 MB", License = "GPL-3.0 (librime BSD-3-Clause)",
                 SourceName = "github.com/rime/squirrel",
                 OfficialPage = "https://rime.im/download/",
-                DownloadUrl = "https://github.com/rime/squirrel/releases/download/1.1.2/Squirrel-1.1.2.pkg",
-                FileName = "Squirrel-1.1.2.pkg",
-                Sha256 = "614746013212937623d5bbab9901e9c43d1ec937aa32307d6b6092a05e308287",
-                SizeBytes = 25498033,
                 Keywords = "rime squirrel mac macos chinese pinyin tieng hoa"
             }
         };
@@ -202,17 +200,16 @@ namespace Optimizer {
             return path != null && (File.Exists(path) || Directory.Exists(path));
         }
 
+        // Nothing is downloadable any more: only the two bundled
+        // Windows items copy offline; the rest are official links.
         internal static bool IsDownloadable(Entry entry)
         {
-            return entry != null && entry.Kind == Kind.Download &&
-                !string.IsNullOrEmpty(entry.DownloadUrl) &&
-                !string.IsNullOrEmpty(entry.Sha256);
+            return false;
         }
 
         internal static bool IsCopyable(Entry entry)
         {
-            return entry != null &&
-                (entry.Kind == Kind.Bundled || IsDownloadable(entry));
+            return entry != null && entry.Kind == Kind.Bundled;
         }
 
         // Accent-insensitive search so "go tieng viet" finds the input
@@ -251,10 +248,10 @@ namespace Optimizer {
         }
 
         /// <summary>
-        /// Copies one entry into the destination folder. Bundled items are
-        /// copied from portable_apps; download items are fetched to a temp
-        /// file, SHA-256 verified (deleted on mismatch), then copied.
-        /// Existing destination files are never overwritten silently: a
+        /// Copies one bundled entry into the destination folder from
+        /// portable_apps (offline). Link/guide entries are refused:
+        /// they are never downloaded or copied by this app. Existing
+        /// destination files are never overwritten silently: a
         /// numbered copy is created instead and reported.
         /// </summary>
         internal static async Task<Result> CopyToAsync(
@@ -282,36 +279,7 @@ namespace Optimizer {
                         Message = entry.Name + " copied to " + dest };
                 }
 
-                if (IsDownloadable(entry))
-                {
-                    string temp = Path.Combine(Path.GetTempPath(),
-                        "aio-portable-" + Guid.NewGuid().ToString("N") + "-" + entry.FileName);
-                    try
-                    {
-                        await DownloadAsync(entry, temp, progress, token)
-                            .ConfigureAwait(false);
-                        if (progress != null)
-                            progress(95, entry.Name + ": verifying SHA-256...");
-                        string actual = await Task.Run(() => Sha256Of(temp), token)
-                            .ConfigureAwait(false);
-                        if (!string.Equals(actual, entry.Sha256,
-                                StringComparison.OrdinalIgnoreCase))
-                        {
-                            TryDelete(temp);
-                            return Fail(entry.Name + ": SHA-256 mismatch - the downloaded file does not match the official release and was deleted. Nothing was copied. Expected " +
-                                entry.Sha256 + ", got " + actual + ".");
-                        }
-                        string dest = UniquePath(Path.Combine(destinationFolder, entry.FileName));
-                        File.Copy(temp, dest, false);
-                        if (progress != null) progress(100, entry.Name + ": verified and copied.");
-                        return new Result { Ok = true, DestinationPath = dest,
-                            Message = entry.Name + " downloaded from " + entry.SourceName +
-                                ", SHA-256 verified, copied to " + dest };
-                    }
-                    finally { TryDelete(temp); }
-                }
-
-                return Fail(entry.Name + " is a guide/link item - nothing to copy.");
+                return Fail(entry.Name + " is an official-link/guide item - open its official page instead; nothing is downloaded or copied.");
             }
             catch (OperationCanceledException)
             {
@@ -376,49 +344,6 @@ namespace Optimizer {
             return path;
         }
 
-        static async Task DownloadAsync(Entry entry, string tempPath,
-            Action<int, string> progress, CancellationToken token)
-        {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            using (HttpClient client = new HttpClient())
-            {
-                client.Timeout = TimeSpan.FromMinutes(10);
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("AIO-Tools-ITHelpdesk");
-                using (HttpResponseMessage response = await client.GetAsync(
-                    entry.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, token)
-                    .ConfigureAwait(false))
-                {
-                    response.EnsureSuccessStatusCode();
-                    long total = response.Content.Headers.ContentLength ??
-                        entry.SizeBytes;
-                    using (Stream input = await response.Content.ReadAsStreamAsync()
-                        .ConfigureAwait(false))
-                    using (FileStream output = new FileStream(tempPath,
-                        FileMode.Create, FileAccess.Write, FileShare.None))
-                    {
-                        byte[] buffer = new byte[81920];
-                        long done = 0;
-                        int read;
-                        while ((read = await input.ReadAsync(buffer, 0,
-                            buffer.Length, token).ConfigureAwait(false)) > 0)
-                        {
-                            await output.WriteAsync(buffer, 0, read, token)
-                                .ConfigureAwait(false);
-                            done += read;
-                            if (progress != null && total > 0)
-                            {
-                                int pct = (int)Math.Min(90, done * 90 / total);
-                                progress(pct, entry.Name + ": downloading from " +
-                                    entry.SourceName + " " +
-                                    PanelUi.FormatBytes(done) + " / " +
-                                    PanelUi.FormatBytes(total));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         internal static string Sha256Of(string path)
         {
             using (SHA256 sha = SHA256.Create())
@@ -429,11 +354,6 @@ namespace Optimizer {
                 foreach (byte b in hash) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
                 return sb.ToString();
             }
-        }
-
-        static void TryDelete(string path)
-        {
-            try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
 
         internal static void OpenOfficialPage(Entry entry)

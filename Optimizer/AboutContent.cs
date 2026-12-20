@@ -84,6 +84,24 @@ namespace Optimizer {
                 AddMaintenance(map);
                 _map = map;
             }
+            // Combined navigation hosts (issues 8-10) show the About
+            // sections of every constituent workspace, in order.
+            string[] constituents = null;
+            if (workspaceName == "cleanupFilesHostTab")
+                constituents = new[] { "cleanerTab", "fileHandlesTab", "secureEraseTab" };
+            else if (workspaceName == "appsHostTab")
+                constituents = new[] { "appsTab", "softwareLicenseTab", "portableAppsTab" };
+            if (constituents != null)
+            {
+                var all = new List<AboutSection>();
+                foreach (string key in constituents)
+                {
+                    AboutSection[] part;
+                    if (_map.TryGetValue(key, out part) && part != null)
+                        all.AddRange(part);
+                }
+                return all.Count > 0 ? all.ToArray() : null;
+            }
             AboutSection[] sections;
             return _map.TryGetValue(workspaceName, out sections) ? sections : null;
         }

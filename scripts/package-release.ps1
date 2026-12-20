@@ -6,7 +6,9 @@
     Stages the build output under the owner published-name convention
     AIO_Helpdesk_Tools_<Version>.exe (for example AIO_Helpdesk_Tools_1.0.1.exe)
     with the pinned official YARA engine at
-    tools\yara64.exe, the rules\ pack, and the YARA BSD-3-Clause license.
+    tools\yara64.exe, the rules\ pack (including pinned bundled
+    YARA Forge Core under rules\packs\yara-forge-core, SHA-256
+    verified against the GitHub-published digest), and licenses.
     The YARA release asset is downloaded from the URL in
     tools\yara-release.json and must match the pinned SHA-256 before use.
     The pinned PDFium native DLL (pdfium.dll, beside the exe) is likewise
@@ -275,6 +277,117 @@ try {
     Copy-Item -Path (Join-Path $rulesDir '*') -Destination (Join-Path $packageFull 'rules') -Recurse -Force
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $packageFull 'LICENSES\YARA-COPYING.txt')
 
+    # Bundled YARA Forge Core rules (offline out of the box): pinned
+    # weekly release tag, downloaded from the official YARAHQ/yara-forge
+    # GitHub release and verified against the SHA-256 digest GitHub
+    # publishes for that exact asset (packaging fails if the API gives
+    # no digest, the size/hash differ, or the pin drifts from
+    # Constants.cs). Core is the highest-quality / lowest-false-positive
+    # tier (~5k rules, ~1.7 MB ZIP at pin time). Per-rule upstream
+    # licenses are retained in rule metadata (YARA Forge tool: GPL-3.0);
+    # a NOTICE with source/tag/hash ships beside the rules and in
+    # LICENSES. Staged as rules\packs\yara-forge-core with pack.json
+    # ("bundled": true) so the app detects it offline; the in-app
+    # catalog update path to a newer weekly release is unchanged and
+    # backs this version up for rollback like any other pack update.
+    $forgeTag = '20261213'
+    $forgeAsset = 'yara-forge-rules-core.zip'
+    $constantsSource = Get-Content -LiteralPath (Join-Path $repoRoot 'Optimizer\Constants.cs') -Raw
+    if ($constantsSource -notmatch [regex]::Escape($forgeTag) -or
+        $constantsSource -notmatch [regex]::Escape($forgeAsset)) {
+        throw "YARA Forge pin drift: tag $forgeTag / asset $forgeAsset not pinned in Constants.cs."
+    }
+    $forgeHeaders = @{ 'User-Agent' = 'AIO-Tools-ITHelpdesk-Packaging'; 'Accept' = 'application/vnd.github+json' }
+    if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+        $forgeHeaders['Authorization'] = "Bearer $env:GITHUB_TOKEN"
+    }
+    $forgeRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/YARAHQ/yara-forge/releases/tags/$forgeTag" -Headers $forgeHeaders
+    $forgeAssetInfo = @($forgeRelease.assets | Where-Object { $_.name -eq $forgeAsset })
+    if ($forgeAssetInfo.Count -ne 1) {
+        throw "YARA Forge asset '$forgeAsset' not found in pinned release $forgeTag."
+    }
+    $forgeDigest = [string] $forgeAssetInfo[0].digest
+    if ($forgeDigest -notmatch '^sha256:([0-9a-fA-F]{64})$') {
+        throw "GitHub published no SHA-256 digest for $forgeAsset ($forgeTag); refusing to bundle unverified rules."
+    }
+    $forgeExpectedHash = $Matches[1].ToLowerInvariant()
+    $forgeExpectedSize = [long] $forgeAssetInfo[0].size
+    if ($forgeExpectedSize -le 0 -or $forgeExpectedSize -gt 10MB) {
+        throw "YARA Forge Core asset size $forgeExpectedSize is outside the expected 0-10 MB range."
+    }
+    $forgeZip = Join-Path $tempDir $forgeAsset
+    Write-Host "Downloading pinned YARA Forge Core $forgeTag asset: $forgeAsset"
+    Invoke-WebRequest -Uri $forgeAssetInfo[0].browser_download_url -OutFile $forgeZip -UseBasicParsing -Headers $forgeHeaders
+    $forgeActualHash = (Get-FileHash -LiteralPath $forgeZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($forgeActualHash -ne $forgeExpectedHash) {
+        throw "YARA Forge Core SHA-256 mismatch. Expected $forgeExpectedHash, got $forgeActualHash."
+    }
+    if ((Get-Item -LiteralPath $forgeZip).Length -ne $forgeExpectedSize) {
+        throw "YARA Forge Core size mismatch for $forgeAsset."
+    }
+    Write-Host "YARA Forge Core $forgeTag SHA-256 verified: $forgeActualHash"
+    $forgeExtract = Join-Path $tempDir 'yara-forge-core'
+    Expand-Archive -LiteralPath $forgeZip -DestinationPath $forgeExtract -Force
+    $forgePackDir = Join-Path $packageFull 'rules\packs\yara-forge-core'
+    if (Test-Path -LiteralPath $forgePackDir) {
+        Remove-Item -LiteralPath $forgePackDir -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $forgePackDir -Force | Out-Null
+    $forgeFiles = @()
+    foreach ($forgeFile in @(Get-ChildItem -LiteralPath $forgeExtract -File -Recurse)) {
+        $forgeRel = $forgeFile.FullName.Substring($forgeExtract.Length).TrimStart('\', '/')
+        if ($forgeFile.Extension -in @('.exe', '.dll', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.jar', '.msi', '.com', '.scr')) {
+            throw "YARA Forge Core asset contains an executable/script payload: $forgeRel"
+        }
+        $keepForge = $forgeFile.Extension -in @('.yar', '.yara') -or
+            $forgeFile.Name -match '^(LICENSE|LICENCE|NOTICE|README|COPYING)'
+        if (-not $keepForge) { continue }
+        $forgeDest = Join-Path $forgePackDir $forgeRel
+        New-Item -ItemType Directory -Path (Split-Path -Parent $forgeDest) -Force | Out-Null
+        Copy-Item -LiteralPath $forgeFile.FullName -Destination $forgeDest
+        if ($forgeFile.Extension -in @('.yar', '.yara')) {
+            $forgeFiles += [ordered]@{
+                path = $forgeRel.Replace('\', '/')
+                sha256 = (Get-FileHash -LiteralPath $forgeDest -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+        }
+    }
+    if ($forgeFiles.Count -eq 0) {
+        throw 'YARA Forge Core asset contained no .yar/.yara rule files.'
+    }
+    $forgeLicense = 'Per-rule upstream licenses retained in rule metadata (YARA Forge tool: GPL-3.0). Keep author/license metadata when sharing.'
+    $forgeNotice = @"
+YARA Forge Core rule pack (bundled)
+===================================
+Source: https://github.com/YARAHQ/yara-forge
+Pinned release: $forgeTag
+Asset: $forgeAsset
+Asset SHA-256: $forgeActualHash
+License: $forgeLicense
+Core is the highest-quality, lowest-false-positive YARA Forge tier.
+A YARA match is a clue, not proof of malware: legitimate tools can
+match a rule (false positive). Verify before deleting anything.
+Update in the app via Rule Pack Catalog, or replace this folder with
+a newer verified pack.
+"@
+    Set-Content -LiteralPath (Join-Path $forgePackDir 'NOTICE.txt') -Value $forgeNotice -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $packageFull 'LICENSES\YARA-FORGE-NOTICE.txt') -Value $forgeNotice -Encoding UTF8
+    $forgePackJson = [ordered]@{
+        id = 'yara-forge-core'
+        name = 'YARA Forge Core (recommended)'
+        version = $forgeTag
+        family = 'yara-forge'
+        sourceUrl = 'https://github.com/YARAHQ/yara-forge'
+        license = $forgeLicense
+        zipSha256 = $forgeActualHash
+        installedUtc = [DateTime]::UtcNow.ToString('o')
+        enabled = $true
+        bundled = $true
+        files = $forgeFiles
+    } | ConvertTo-Json -Depth 4
+    Set-Content -LiteralPath (Join-Path $forgePackDir 'pack.json') -Value $forgePackJson -Encoding UTF8
+    Write-Host "Bundled YARA Forge Core $forgeTag staged: $($forgeFiles.Count) rule file(s) under rules\packs\yara-forge-core"
+
     # Portable Apps catalog (compact): UniKey + 7-Zip are bundled in
     # portable_apps; EVKey/Rime download on demand in the app; guides
     # and UltraViewer are link-only. Bundled files are downloaded from
@@ -484,6 +597,16 @@ try {
         }
         Write-Host "Bundled YARA rule validated: $($ruleFile.Name)"
     }
+
+    # Combined compile: scans load every enabled rule together, so a
+    # duplicate rule name between the bundled YARA Forge Core pack and
+    # the shipped template/baseline must fail packaging, not the scan.
+    $combinedArgs = @('-N') + @($packagedRules | ForEach-Object { $_.FullName }) + @($probePath)
+    $combinedOutput = (& $packagedYara @combinedArgs 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) {
+        throw "Bundled YARA combined rule validation failed with exit code $LASTEXITCODE. Output: $combinedOutput"
+    }
+    Write-Host 'Bundled YARA rules validated together (no duplicate rule names).'
 
     # SHA256SUMS is generated from the staged tree, so it lists the
     # published AIO_Helpdesk versioned exe/config names automatically.
