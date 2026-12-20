@@ -169,6 +169,14 @@
     </Compile>
     <Compile Include="TweakDescriptions.cs" />
     <Compile Include="FeatureDescriptions.cs" />
+    <Compile Include="AboutContent.cs" />
+    <Compile Include="AboutContent.Monitoring.cs" />
+    <Compile Include="AboutContent.Hardening.cs" />
+    <Compile Include="AboutContent.Maintenance.cs" />
+    <Compile Include="Controls\AboutPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\MainForm.AboutTabs.cs" />
     <Compile Include="ToggleCatalog.cs" />
     <Compile Include="ToggleStateReader.cs" />
     <Compile Include="Controls\ToggleCatalogPanel.cs" />

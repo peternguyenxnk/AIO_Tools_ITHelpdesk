@@ -1978,6 +1978,10 @@ namespace Optimizer {
             ThemeManager.ApplyMenu(launcherMenu);
             ThemeManager.ApplyMenu(indiciumMenu);
             SafeInit("SetupNavigation", SetupNavigation);
+            // About tab in every workspace (standing rule): appended
+            // beside existing sub-tabs, or content wrapped so About
+            // sits next to it. Isolated per workspace inside.
+            SafeInit("InitAboutTabs", InitAboutTabs);
             // Overview is the home/landing tab: land on it at launch.
             EnsureOverviewSelected("ctor after SetupNavigation");
 
